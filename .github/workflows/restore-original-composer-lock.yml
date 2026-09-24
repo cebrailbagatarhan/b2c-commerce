@@ -44,10 +44,10 @@ jobs:
           PY
 
           rm -f composer.lock
-          composer update --no-interaction --no-scripts --prefer-dist
+          composer update --no-interaction --no-scripts --prefer-dist --no-security-blocking
 
           mv composer.original.json composer.json
-          composer update --lock --no-interaction --no-scripts
+          composer update --lock --no-interaction --no-scripts --no-security-blocking
 
       - name: Commit restored lock
         shell: bash
