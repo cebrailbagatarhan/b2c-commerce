@@ -24,14 +24,16 @@ Güncelleme: 24 Eylül 2026.
 Çalışma dalı: `gpt-5-6/b2c-foundation`
 Base commit: `b59b62dbe970f266e7317d80aa0c4664325df2b7`
 
-**T00 CALISILIYOR:** B2C sınırını, Netsis adapter contract'ını ve ayrı storefront ürün projection'ını kur.
+**T00 INCELEMEDE:** B2C sınırı, storefront projection, Netsis adapter contract'ı, idempotent sync motoru ve CI hazır. PR #1 final kod snapshot'ında CI run #4 başarılıdır.
+
+**T01 DIS_BAGIMLILIK:** Genel sync motoru hazır; gerçek Netsis REST/NetOpenX adapter'ının EXT kabulü için Netsis sürümü, erişim URL'si, firma/şube/depo ve B2C fiyat listesi bilgileri gerekir.
 
 ## Görev tablosu
 
 | ID | Öncelik | Görev | Bağımlılık | Durum | Ana engel / kanıt |
 |---|---|---|---|---|---|
-| T00 | P0 | B2C temel sınırı ve storefront projection | — | CALISILIYOR | Kod + migration + model + adapter contract hazırlanıyor |
-| T01 | P0 | Gerçek Netsis ürün/fiyat/stok okuma adapter'ı | T00 | BEKLIYOR | Netsis sürümü, REST endpoint, firma/şube/depo ve B2C fiyat listesi gerekli |
+| T00 | P0 | B2C temel sınırı ve storefront projection | — | INCELEMEDE | PR #1; migration+seed, PHPUnit ve Vite build CI run #4'te başarılı |
+| T01 | P0 | Gerçek Netsis ürün/fiyat/stok okuma adapter'ı | T00 | DIS_BAGIMLILIK | Sync/upsert çekirdeği hazır; gerçek Netsis sürümü, REST endpoint, firma/şube/depo ve B2C fiyat listesi gerekli |
 | T02 | P0 | Kategori/marka/özellik/varyant/görsel modeli | T00, T01 | BEKLIYOR | Gerçek veri örneği ve ürün eşlemesi |
 | T03 | P0 | Herkese açık B2C vitrin ve ürün detay | T02 | BEKLIYOR | B2C fiyatı güvenli projection'dan gelmeli |
 | T04 | P0 | Arama, filtre, sıralama ve pagination | T02, T03 | BEKLIYOR | İndeks ve gerçek katalog senaryosu |
@@ -50,6 +52,22 @@ Base commit: `b59b62dbe970f266e7317d80aa0c4664325df2b7`
 | T17 | P0 | SEO, performans, güvenlik ve gözlemlenebilirlik | T03-T16 | BEKLIYOR | Gerçek staging/load kanıtı |
 | T18 | P0 | Satış açılışı kabul paketi | T00-T17 | BEKLIYOR | Tüm P0 kanıtları |
 | T19 | P1 | Trendyol/Hepsiburada kanal entegrasyonları | T18 | BEKLIYOR | Kanal hesapları/API kararları |
+
+## Son görev kayıtları
+
+```text
+Görev: T00
+Durum: INCELEMEDE
+Base commit: b59b62dbe970f266e7317d80aa0c4664325df2b7
+Değişiklik commit / PR: gpt-5-6/b2c-foundation / PR #1
+Karşılanan kabul ölçütleri: Eski B2B products tablosuna dokunmadan storefront_products projection'ı kuruldu; public/sellable scope'ları test edildi; Netsis kapalıyken adapter sahte başarı vermiyor; idempotent katalog sync motoru aynı ürünü duplicate oluşturmadan güncelliyor ve B2C merchandising alanlarını koruyor.
+Çalıştırılan kontroller: GitHub Actions CI run #4 başarılı — composer install, PHP syntax, migrate:fresh --seed, PHPUnit, frontend dependency install, Vite build.
+Yapılmayan kontroller ve nedeni: Gerçek Netsis EXT testi yapılamadı; erişim/ortam bilgileri sağlanmadı.
+DB/UI/EXT kanıtı: SQLite migration+seed replay ve PHPUnit başarılı; public B2C UI bu pakette bilinçli olarak açılmadı; Netsis EXT yok.
+Migration / rollback etkisi: Yalnız yeni storefront_products tablosu eklenir; down migration tabloyu kaldırır; mevcut products tablosu değişmez.
+Kalan dış bağımlılık: Netsis sürümü, base URL/auth, firma, şube, depo ve B2C fiyat listesi.
+Sıradaki hazır görev: T01'in gerçek adapter bölümü dış bilgi bekliyor; bilgi geldiğinde full+delta Netsis sync tamamlanacak.
+```
 
 ## Beklenen işletme/Netsis bilgileri
 
