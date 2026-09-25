@@ -20,8 +20,10 @@ public class AccountCsrfFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/v1/account/")
-            || SAFE.contains(request.getMethod());
+        String uri = request.getRequestURI();
+        boolean protectedApi = uri.startsWith("/api/v1/account/")
+            || uri.startsWith("/api/v1/cart");
+        return !protectedApi || SAFE.contains(request.getMethod());
     }
 
     @Override
