@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.6.0
+  version: 0.7.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -185,6 +185,91 @@ paths:
                 type: array
                 items: { type: string }
         "400": { description: Geçersiz öneri sorgusu. }
+
+  /api/v1/cart:
+    get:
+      operationId: getCart
+      summary: Misafir veya oturumdaki müşterinin sunucu tarafı sepetini döndürür.
+      responses:
+        "200":
+          description: Sepet, değişiklik uyarıları ve sunucu fiyat teklifi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartView" }
+    delete:
+      operationId: clearCart
+      summary: Mevcut sepeti temizler.
+      responses:
+        "200":
+          description: Temizlenmiş sepet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartView" }
+        "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/cart/items:
+    post:
+      operationId: addCartItem
+      summary: Satışa açık SKU'yu sepete ekler.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CartAddItemRequest" }
+      responses:
+        "200":
+          description: Güncel sepet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartView" }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "409": { description: SKU, stok veya adet kuralı ihlali. }
+  /api/v1/cart/items/{skuCode}:
+    put:
+      operationId: setCartItemQuantity
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CartQuantityRequest" }
+      responses:
+        "200":
+          description: Güncel sepet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartView" }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "409": { description: Stok veya adet kuralı ihlali. }
+    delete:
+      operationId: removeCartItem
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Güncel sepet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartView" }
+        "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/cart/merge:
+    post:
+      operationId: mergeGuestCart
+      summary: Guest sepetini oturumdaki müşterinin sepetiyle idempotent birleştirir.
+      responses:
+        "200":
+          description: Birleştirilmiş müşteri sepeti.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartView" }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
 
   /api/v1/account/csrf:
     get:
@@ -391,6 +476,52 @@ paths:
 components:
   schemas:
 
+    CartAddItemRequest:
+      type: object
+      required: [skuCode]
+      properties:
+        skuCode: { type: string, minLength: 1 }
+        quantity: { type: integer, minimum: 1, maximum: 20, default: 1 }
+    CartQuantityRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 0, maximum: 20 }
+    CartLine:
+      type: object
+      required: [skuCode, productSlug, productName, quantity, observedUnitPrice, currency, priceChanged, stockChanged, available]
+      properties:
+        skuCode: { type: string }
+        productSlug: { type: string }
+        productName: { type: string }
+        brand: { type: [string, "null"] }
+        quantity: { type: integer, minimum: 1, maximum: 20 }
+        observedUnitPrice: { type: number, minimum: 0 }
+        currentUnitPrice: { type: [number, "null"], minimum: 0 }
+        availableStock: { type: [number, "null"], minimum: 0 }
+        currency: { type: string, const: TRY }
+        imageUrl: { type: [string, "null"], format: uri }
+        priceChanged: { type: boolean }
+        stockChanged: { type: boolean }
+        available: { type: boolean }
+    CartView:
+      type: object
+      required: [ownerType, version, items, itemCount, hasChanges]
+      properties:
+        ownerType:
+          type: string
+          enum: [GUEST, CUSTOMER]
+        version: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CartLine" }
+        itemCount: { type: integer, minimum: 0 }
+        quote:
+          oneOf:
+            - { $ref: "#/components/schemas/PricingQuote" }
+            - { type: "null" }
+        hasChanges: { type: boolean }
+        pricingError: { type: [string, "null"] }
     PricingQuoteLineInput:
       type: object
       required: [skuCode, quantity]
