@@ -29,7 +29,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | TAMAMLANDI |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | DIS_BAGIMLILIK |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | TAMAMLANDI |
-| N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | HAZIR |
+| N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | CALISILIYOR |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
@@ -159,6 +159,19 @@ Yapılmayan kontroller ve nedeni: Gerçek Netsis ürünü/fiyatı/stoku kullanı
 Migration / geri dönüş etkisi: Yeni Flyway migration yok. Redis cache disposable ve public katalog projection'ın yeniden üretilebilir kopyasıdır; kapatıldığında API doğrudan PostgreSQL'den çalışır. Legacy Laravel DB/runtime değişmedi.
 Kalan dış bağımlılık: N07 için bloklayıcı yok. Gerçek ERP kabulü N06'da beklemektedir.
 Sıradaki hazır görev: N08 Elasticsearch arama ve filtreleri HAZIR. N09 müşteri hesabı ve N10 fiyatlama da bağımsız HAZIR.
+```
+
+```text
+Görev / durum: N08 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: 24939414725f974566f68d0eac05b50f55176c11 / Elasticsearch + search outbox branch / hazırlanıyor
+Değişen dosyalar: Flyway V4 search_index_outbox; Elasticsearch HTTP/index/alias/reindex katmanı; N05 projection writer transactional outbox; Türkçe fuzzy/exact SKU-barkod arama; kategori/marka/fiyat/özellik filtreleri; SQL fallback; storefront /arama ve global arama formu; Elasticsearch entegrasyon testi.
+Karşılanan kabul ölçütleri: Çalışma sürüyor. Elasticsearch yalnız keşif projection'ı; public response ürün/fiyat özeti PostgreSQL'den hydrate ediliyor. Search index ödeme kaynağı değildir.
+Çalıştırılan komutlar ve sonuç: CI henüz tamamlanmadı.
+UI / API / DB / EXT kanıtı: Elasticsearch 8.17.4 Testcontainers ile Türkçe/ascii, typo, exact, filtre, pagination, alias reindex, outbox ve motor kapalı fallback testi hazırlanmıştır.
+Yapılmayan kontroller ve nedeni: İlk N08 CI koşusu bekleniyor.
+Migration / geri dönüş etkisi: V4 yalnız search_index_outbox ekler. Elasticsearch index disposable/rebuild edilebilir.
+Kalan dış bağımlılık: N08 için dış servis hesabı gerekmez; Elasticsearch test container ile doğrulanır.
+Sıradaki hazır görev: N08 tamamlanınca N20'nin arama bağımlılığı açılır; öncelikli sırada N09.
 ```
 
 ## Her görev sonrası kayıt şablonu
