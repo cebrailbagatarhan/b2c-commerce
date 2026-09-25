@@ -22,6 +22,7 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText("b2b_price");
 
   await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
   await page.goto("/sepet");
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 2 })).toBeVisible();
 
