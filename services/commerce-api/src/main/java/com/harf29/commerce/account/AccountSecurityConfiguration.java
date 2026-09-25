@@ -39,6 +39,8 @@ public class AccountSecurityConfiguration {
                 .requestMatchers("/api/v1/system/**").permitAll()
                 .requestMatchers("/api/v1/catalog/**").permitAll()
                 .requestMatchers("/api/v1/search/**").permitAll()
+                .requestMatchers("/api/v1/pricing/**").permitAll()
+                .requestMatchers("/api/v1/cart/**", "/api/v1/cart").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/account/csrf").permitAll()
                 .requestMatchers(
                     "/api/v1/account/register",
