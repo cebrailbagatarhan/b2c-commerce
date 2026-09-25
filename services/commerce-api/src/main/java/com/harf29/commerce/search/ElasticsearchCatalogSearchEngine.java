@@ -29,7 +29,7 @@ public class ElasticsearchCatalogSearchEngine implements CatalogSearchEngine {
             Map<String, Object> bounds = new java.util.LinkedHashMap<>();
             if (query.minPrice() != null) bounds.put("gte", query.minPrice());
             if (query.maxPrice() != null) bounds.put("lte", query.maxPrice());
-            filters.add(Map.of("range", Map.of("prices", bounds)));
+            filters.add(Map.of("range", Map.of("minPrice", bounds)));
         }
         query.attributes().forEach((code, values) -> {
             if (!values.isEmpty()) {
