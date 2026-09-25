@@ -46,8 +46,8 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
             <button type="submit" aria-label="Ara"><SearchIcon /></button>
           </form>
           <nav className="h29-header__actions" aria-label="Hesap işlemleri">
-            <a href="#hesabim"><UserIcon /><span><small>Giriş yap</small>Hesabım</span></a>
-            <a href="#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
+            <a href="/hesabim"><UserIcon /><span><small>Giriş / hesap</small>Hesabım</span></a>
+            <a href="/hesabim#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
             <a className="h29-header__cart" href="/sepet"><CartIcon /><span><small>Sepetim</small>{cartCount} ürün</span>{cartCount > 0 && <b className="h29-header__cart-badge" aria-label={`Sepette ${cartCount} ürün var`}>{cartCount}</b>}</a>
           </nav>
         </div>

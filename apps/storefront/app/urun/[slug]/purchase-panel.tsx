@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@29harf/ui";
 import { useTestCart } from "@/app/cart/test-cart-provider";
 import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
+import { FavoriteButton } from "@/app/components/favorite-button";
 
 export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
   const { addItem } = useTestCart();
@@ -36,7 +37,7 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
         <div className="product-buy__cart-status" aria-live="polite">
           {added && <><span>Ürün test sepetine eklendi.</span><a href="/sepet">Sepete git →</a></>}
         </div>
-        <button className="product-buy__favorite" type="button">♡ Favorilere ekle</button>
+        <FavoriteButton slug={product.slug} />
         <div className="product-buy__info">
           <div><strong>Sepet</strong><span>Tarayıcıda kalıcı test sepeti</span></div>
           <div><strong>Ödeme</strong><span>N14 aşamasında aktif olacak</span></div>
