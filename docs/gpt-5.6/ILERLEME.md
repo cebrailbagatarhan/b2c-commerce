@@ -32,7 +32,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | TAMAMLANDI |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | TAMAMLANDI |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | TAMAMLANDI |
-| N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | CALISILIYOR |
+| N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | TAMAMLANDI |
 | N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
 | N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | BEKLIYOR |
 | N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | BEKLIYOR |
@@ -201,16 +201,16 @@ Sıradaki hazır görev: N11 misafir ve kullanıcı sepeti HAZIR.
 ```
 
 ```text
-Görev / durum: N11 / CALISILIYOR
+Görev / durum: N11 / TAMAMLANDI
 Base commit / değişiklik commit'i / PR: 7e7022f37827d97dc77a817eaf39c724efa20aa4 / gpt-5.6/n11-server-cart-v2 / #15
 Değişen dosyalar: Flyway V7 commerce_carts/cart_items; HttpOnly guest cart cookie; customer/guest cart repository ve service; idempotent guest→customer merge; cart CSRF; server pricing quote entegrasyonu; storefront cart BFF/provider; kalıcı sepet UI; fiyat/stok değişiklik uyarıları; cart API/OpenAPI 0.7; API/browser concurrency ve merge testleri.
-Karşılanan kabul ölçütleri: Uygulama ve CI doğrulaması sürüyor.
-Çalıştırılan komutlar ve sonuç: PR CI çalışıyor.
-UI / API / DB / EXT kanıtı: CartIntegrationTests ve API-mode Playwright server cart senaryosu eklendi.
-Yapılmayan kontroller ve nedeni: PR henüz merge edilmedi; canlı storefront kullanıcı talebiyle bakım modunda.
-Migration / geri dönüş etkisi: V7 yeni commerce_carts ve commerce_cart_items tablolarını ekler; katalog SKU FK'si restrict ile korunur.
+Karşılanan kabul ölçütleri: Misafir sepeti HttpOnly cookie ile sunucuda kalıcı; farklı guest cookie başka sepeti okuyamaz. Girişte guest→customer merge tek seferlik ve idempotent; tekrar giriş miktarı ikiye katlamaz. Eşzamanlı sekme eklemelerinde cart-row lock kayıp güncellemeyi engeller. SKU/adet sınırları, güncel stok ve satış durumu sunucuda doğrulanır. Sepette gözlenen fiyat/stok ile güncel katalog değerleri karşılaştırılır ve değişiklik kullanıcıya açıkça işaretlenir.
+Çalıştırılan komutlar ve sonuç: Legacy CI run #116 başarılı. Platform CI run #103 başarılı: commerce-api PostgreSQL Testcontainers, storefront/admin build, OpenAPI generate/typecheck, fixture browser regresyonu ve DB→API→storefront N11 Playwright akışı.
+UI / API / DB / EXT kanıtı: CartIntegrationTests guest persistence/isolation, 20 adet sınırı, fiyat/stok değişimi, guest→customer idempotent merge ve concurrent-tab increment senaryolarını doğruladı. API-mode Playwright sepet ekleme → reload → kayıt/giriş merge → logout/login sonrası aynı miktar akışını doğruladı; n11-server-cart screenshot artifact'ı CI'da üretildi.
+Yapılmayan kontroller ve nedeni: Gerçek checkout/sipariş/ödeme N12–N14 kapsamındadır. Canlı storefront kullanıcı talebiyle bakım modunda tutulmaktadır.
+Migration / geri dönüş etkisi: V7 commerce_carts ve commerce_cart_items tablolarını ekler; katalog SKU FK'si restrict ile korunur. Guest token'ın yalnız hash'i DB'de tutulur. Legacy Laravel DB/runtime etkilenmez.
 Kalan dış bağımlılık: N11 için dış sağlayıcı bağımlılığı yok.
-Sıradaki hazır görev: N11 geçince N12 checkout ekranları ve N13 sipariş domain modeli açılır.
+Sıradaki hazır görev: N12 checkout ekranları ve N13 sipariş/rezervasyon domain modeli HAZIR.
 ```
 
 ## Her görev sonrası kayıt şablonu
