@@ -10,7 +10,7 @@
 
 ```bash
 cd apps/admin
-npm install
+npm ci
 npm run typecheck
 npm run build
 npm run dev

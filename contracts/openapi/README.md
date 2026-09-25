@@ -10,7 +10,7 @@ Frontend ve backend arasındaki HTTP sözleşmesinin kaynak alanı.
 
 ```bash
 cd contracts/openapi
-npm install
+npm ci
 npm run generate
 npm run typecheck
 ```
