@@ -1,10 +1,21 @@
 # Storefront
 
-29 Harf AVM müşteri mağazası için ayrılmış Next.js App Router çalışma alanı.
+29 Harf AVM müşteri mağazası için Next.js App Router çalışma alanı.
 
-- React + TypeScript + Next.js
-- SSR/SEO ve müşteri gezinmesi
-- İş kuralları `services/commerce-api` içinde kalır
-- Legacy Laravel runtime'ına bağımlılık kurulmaz
+## Gereksinim
 
-N01 bu dizinde çalışır uygulama scaffold'unu oluşturacaktır.
+- Node.js 24.21.0
+
+## Komutlar
+
+```bash
+cd apps/storefront
+npm install
+npm run typecheck
+npm run build
+npm run dev
+```
+
+Geliştirme adresi: http://localhost:3000
+
+İş kuralları `services/commerce-api` içinde kalır. Legacy Laravel runtime'ına bağımlılık kurulmaz. N02 tasarım sistemini, N03 gerçek mağaza önizlemesini ekler.

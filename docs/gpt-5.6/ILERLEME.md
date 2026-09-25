@@ -72,12 +72,12 @@ Sıradaki hazır görev: N01 CALISILIYOR.
 
 ```text
 Görev / durum: N01 / CALISILIYOR
-Base commit / değişiklik commit'i / PR: e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / ilk scaffold commit'i hazırlanıyor / henüz yok
+Base commit / değişiklik commit'i / PR: e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / 82477f73885c77e234ca920e951a96b2b23f7db0 / #3
 Değişen dosyalar: apps/storefront ve apps/admin Next.js temeli; services/commerce-api Spring Boot temeli; contracts/openapi sözleşmesi; infra/compose.dev.yml; ayrı platform CI.
 Karşılanan kabul ölçütleri: Uygulama iskeleti ve doğrulama işleri kuruluyor; tamamlanmış sayılmaz.
 Çalıştırılan komutlar ve sonuç: Henüz yok; PR CI'sında frontend build/typecheck, OpenAPI üretimi ve Maven/Testcontainers verify çalıştırılacak.
 UI / API / DB / EXT kanıtı: Bekleniyor.
-Yapılmayan kontroller ve nedeni: İlk scaffold commit'i ve CI henüz oluşmadı.
+Yapılmayan kontroller ve nedeni: Platform CI run #1 halen çalışıyor; sonuçları tamamlanmadan görev bitmiş sayılmayacak.
 Migration / geri dönüş etkisi: Yeni PostgreSQL B2C şeması ayrı compose veritabanında başlayacak; legacy Laravel DB değişmeyecek.
 Kalan dış bağımlılık: N01 için gerçek dış servis bağımlılığı yok.
 Sıradaki hazır görev: N01 kabul kanıtı tamamlandıktan sonra N02 ve N04 hazır olacak.

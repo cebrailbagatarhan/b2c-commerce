@@ -1,7 +1,21 @@
 # Admin
 
-29 Harf personel operasyon arayüzü için ayrılmış Next.js çalışma alanı.
+29 Harf personel operasyon arayüzü için ayrı Next.js uygulaması.
 
-Yetki yalnız UI kontrolü değildir; rol ve kaynak erişimi `services/commerce-api` tarafından zorunlu tutulur.
+## Gereksinim
 
-N01 temel scaffold'u, N19 operasyon ekranlarını tamamlayacaktır.
+- Node.js 24.21.0
+
+## Komutlar
+
+```bash
+cd apps/admin
+npm install
+npm run typecheck
+npm run build
+npm run dev
+```
+
+Geliştirme adresi: http://localhost:3001
+
+UI'deki rol kontrolleri güvenlik sınırı değildir; yetki `services/commerce-api` tarafından zorunlu tutulur. Operasyon ekranları N19 kapsamındadır.
