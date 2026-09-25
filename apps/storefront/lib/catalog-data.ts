@@ -164,6 +164,7 @@ function detailToProduct(product: ApiProduct): DemoProduct {
       altText: image.altText ?? product.name,
     })),
     stockQuantity: pricedVariant?.stockQuantity,
+    skuCode: pricedVariant?.skuCode,
   };
 }
 
