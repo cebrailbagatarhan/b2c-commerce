@@ -80,7 +80,7 @@ public class ElasticsearchIndexManager {
     public void swapAlias(String newIndex) {
         List<Map<String, Object>> actions = new ArrayList<>();
         JsonNode aliases = elastic.getAllowNotFound("/_alias/" + elastic.encodePath(elastic.alias()));
-        if (!aliases.path("found").asBoolean(false)) {
+        if (!notFound(aliases)) {
             for (String oldIndex : aliases.propertyNames()) {
                 actions.add(Map.of("remove", Map.of("index", oldIndex, "alias", elastic.alias())));
             }
@@ -91,12 +91,16 @@ public class ElasticsearchIndexManager {
 
     public List<String> aliasIndices() {
         JsonNode aliases = elastic.getAllowNotFound("/_alias/" + elastic.encodePath(elastic.alias()));
-        if (aliases.path("found").asBoolean(false)) {
+        if (notFound(aliases)) {
             return List.of();
         }
         List<String> result = new ArrayList<>();
         result.addAll(aliases.propertyNames());
         return result;
+    }
+
+    private boolean notFound(JsonNode response) {
+        return response.has("found") && !response.path("found").asBoolean(true);
     }
 
     public void deleteIndex(String index) {
