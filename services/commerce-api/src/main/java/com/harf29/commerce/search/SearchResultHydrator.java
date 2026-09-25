@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -65,7 +66,7 @@ public class SearchResultHydrator {
         Map<Long, PublicCatalogProductSummary> rows = new LinkedHashMap<>();
         jdbc.query(
             sql,
-            rs -> rows.put(
+            (RowCallbackHandler) rs -> rows.put(
                 rs.getLong("id"),
                 new PublicCatalogProductSummary(
                     rs.getString("slug"),
