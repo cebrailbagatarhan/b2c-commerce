@@ -22,15 +22,15 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | ID | Öncelik | Görev | Bağımlılık | Durum |
 |---|---|---|---|---|
 | N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | TAMAMLANDI |
-| N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | CALISILIYOR |
-| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | BEKLIYOR |
+| N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
+| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | HAZIR |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | BEKLIYOR |
-| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | BEKLIYOR |
+| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | HAZIR |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | BEKLIYOR |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
-| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | BEKLIYOR |
+| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | BEKLIYOR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
 | N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
@@ -71,16 +71,16 @@ Sıradaki hazır görev: N01 CALISILIYOR.
 
 
 ```text
-Görev / durum: N01 / CALISILIYOR
-Base commit / değişiklik commit'i / PR: e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / 82477f73885c77e234ca920e951a96b2b23f7db0 / #3
-Değişen dosyalar: apps/storefront ve apps/admin Next.js temeli; services/commerce-api Spring Boot temeli; contracts/openapi sözleşmesi; infra/compose.dev.yml; ayrı platform CI.
-Karşılanan kabul ölçütleri: Uygulama iskeleti ve doğrulama işleri kuruluyor; tamamlanmış sayılmaz.
-Çalıştırılan komutlar ve sonuç: Henüz yok; PR CI'sında frontend build/typecheck, OpenAPI üretimi ve Maven/Testcontainers verify çalıştırılacak.
-UI / API / DB / EXT kanıtı: Bekleniyor.
-Yapılmayan kontroller ve nedeni: Platform CI run #1 halen çalışıyor; sonuçları tamamlanmadan görev bitmiş sayılmayacak.
-Migration / geri dönüş etkisi: Yeni PostgreSQL B2C şeması ayrı compose veritabanında başlayacak; legacy Laravel DB değişmeyecek.
-Kalan dış bağımlılık: N01 için gerçek dış servis bağımlılığı yok.
-Sıradaki hazır görev: N01 kabul kanıtı tamamlandıktan sonra N02 ve N04 hazır olacak.
+Görev / durum: N01 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / 495a440270174e89685809f8a2b755478a69f97b / #3
+Değişen dosyalar: apps/storefront ve apps/admin Next.js App Router temeli ve lockfile'ları; services/commerce-api Spring Boot API, Flyway migration, Testcontainers testi ve Maven Wrapper; contracts/openapi OpenAPI 3.1 sözleşmesi, tip üretimi ve lockfile; infra/compose.dev.yml; .github/workflows/platform-ci.yml; çalışma alanı README'leri.
+Karşılanan kabul ölçütleri: Node.js 24.21.0, Next.js 16.3.6, React 19.3.0, JDK 25 ve Spring Boot 4.1.1 sabitlendi; üç Node çalışma alanı package-lock ile deterministik npm ci kullanıyor; Maven Wrapper 3.3.4 / Maven 3.9.16 sabitlendi; storefront ve admin temiz CI ortamında build/typecheck oluyor; PostgreSQL 18.6 + Flyway ayrı B2C veri temeli kuruldu; commerce API health endpoint'i gerçek proses üzerinde doğrulandı; OpenAPI tip üretimi ve typed client temeli çalışıyor; legacy PHP CI yeni platform CI'dan ayrı kaldı.
+Çalıştırılan komutlar ve sonuç: Platform CI run #7 (36106203130) başarılı — storefront npm ci/typecheck/build, admin npm ci/typecheck/build, contract npm ci/generate/typecheck, commerce-api Maven Wrapper verify + PostgreSQL Testcontainers + actuator health smoke. Legacy CI run #18 (36106203142) de başarılı.
+UI / API / DB / EXT kanıtı: Storefront ve admin production build'i başarılı. Spring Boot /actuator/health gerçek proses smoke testinde UP döndü. Testcontainers PostgreSQL üzerinde Flyway V1 uygulanıp platform_metadata/schema_generation satırı doğrulandı. OpenAPI şemasından TypeScript tipleri üretilip istemci typecheck edildi. N01 dış servis EXT gerektirmiyor.
+Yapılmayan kontroller ve nedeni: N01 görünür ürün deneyimi veya gerçek Netsis/ödeme entegrasyonu içermez; bunlar sonraki görevlerin kabul kapsamındadır.
+Migration / geri dönüş etkisi: Yeni V1 yalnız ayrı commerce PostgreSQL şemasında platform_metadata tablosu oluşturur; legacy Laravel/SQLite verisi ve kök Dockerfile değiştirilmedi. N01 rollback'i yeni uygulama çalışma alanlarının kaldırılmasıyla legacy runtime'ı etkilemez.
+Kalan dış bağımlılık: N01 için yok. 30 Eylül 2026 için duyurulan Next.js 16.3.7 güvenlik sürümü çıkınca aynı minor içindeki patch N02 başlamadan/merge öncesi tekrar doğrulanacak.
+Sıradaki hazır görev: N02 tasarım sistemi, N04 katalog/görsel veri modeli ve N09 müşteri hesabı paralel olarak HAZIR; öncelikli yürüyüş N02 → N03.
 ```
 
 ## Her görev sonrası kayıt şablonu
