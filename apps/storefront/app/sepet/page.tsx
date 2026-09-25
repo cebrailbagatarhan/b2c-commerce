@@ -1,69 +1,128 @@
 "use client";
 
 import { Button } from "@29harf/ui";
-import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { StoreHeader } from "@/app/components/store-header";
-import { useTestCart } from "@/app/cart/test-cart-provider";
-import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
+import { useCart } from "@/app/cart/cart-provider";
+import type { ServerCartLine } from "@/lib/cart-client";
 
-function CartVisual({ product }: { product: DemoProduct }) {
-  if (product.imageUrl) {
-    return <img className="store-product-image" src={product.imageUrl} alt={product.imageAlt ?? product.name} />;
+function money(value: number | null | undefined) {
+  return new Intl.NumberFormat("tr-TR", {
+    style: "currency",
+    currency: "TRY",
+  }).format(value ?? 0);
+}
+
+function CartVisual({ line }: { line: ServerCartLine }) {
+  if (line.imageUrl) {
+    return <img className="store-product-image" src={line.imageUrl} alt={line.productName} />;
   }
-  return <DemoProductVisual kind={product.visual} tone={product.tone} compact />;
+  return <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">29H</span>;
 }
 
 export default function CartPage() {
-  const { items, itemCount, hydrated, setQuantity, removeItem, clear } = useTestCart();
-  const subtotalMinor = items.reduce((sum, line) => sum + line.product.priceMinor * line.quantity, 0);
+  const { cart, itemCount, hydrated, busy, error, setQuantity, removeItem, clear } = useCart();
+  const items = cart?.items ?? [];
+  const quote = cart?.quote ?? null;
 
   return (
     <>
       <StoreHeader />
       <main id="main-content" className="cart-page">
-        <div className="storefront__notice"><strong>Test sepeti</strong><span>Sepet bu tarayıcıda kalıcıdır; gerçek sipariş veya ödeme oluşturmaz.</span></div>
+        <div className="storefront__notice">
+          <strong>Kalıcı sepet</strong>
+          <span>Misafir sepeti güvenli cookie ile korunur; girişte kullanıcı sepetiyle tek kez birleştirilir.</span>
+        </div>
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>Sepetim</span></nav>
-        <header className="cart-heading"><div><span>Alışveriş sepeti</span><h1>Sepetim</h1></div>{hydrated && itemCount > 0 && <strong>{itemCount} ürün</strong>}</header>
+        <header className="cart-heading">
+          <div><span>Alışveriş sepeti</span><h1>Sepetim</h1></div>
+          {hydrated && itemCount > 0 && <strong>{itemCount} ürün</strong>}
+        </header>
+
+        {error && <p className="account-message" role="alert">{error}</p>}
 
         {!hydrated ? <div className="cart-loading" aria-busy="true">Sepet yükleniyor…</div> : items.length === 0 ? (
           <section className="cart-empty">
-            <span>Sepetin boş</span><h2>Beğendiğin ürünleri sepete ekleyebilirsin.</h2>
+            <span>Sepetin boş</span>
+            <h2>Beğendiğin ürünleri sepete ekleyebilirsin.</h2>
             <p>Mağazadaki ürünlerden başlayabilirsin.</p>
             <a className="h29-button h29-button--primary h29-button--md" href="/">Alışverişe dön</a>
           </section>
         ) : (
           <div className="cart-layout">
             <section className="cart-lines" aria-label="Sepetteki ürünler">
-              {items.map(({ product, quantity }) => (
-                <article className="cart-line" key={product.id}>
-                  <a className="cart-line__visual" href={`/urun/${product.slug}`} aria-label={`${product.name} ürününü incele`}>
-                    <CartVisual product={product} />
+              {cart?.hasChanges && (
+                <div className="storefront__notice">
+                  <strong>Sepet güncellendi</strong>
+                  <span>Fiyat veya stokta değişiklik var. Aşağıdaki uyarıları kontrol et.</span>
+                </div>
+              )}
+
+              {items.map((line) => (
+                <article className="cart-line" key={line.skuCode}>
+                  <a className="cart-line__visual" href={`/urun/${line.productSlug}`} aria-label={`${line.productName} ürününü incele`}>
+                    <CartVisual line={line} />
                   </a>
                   <div className="cart-line__info">
-                    <span>{product.brand}</span>
-                    <h2><a href={`/urun/${product.slug}`}>{product.name}</a></h2>
-                    <small>{product.source === "api" ? "Backend katalog ürünü" : "Demo ürün"} · checkout stok doğrulaması bağlı değil</small>
+                    <span>{line.brand ?? "29 Harf AVM"}</span>
+                    <h2><a href={`/urun/${line.productSlug}`}>{line.productName}</a></h2>
+                    <small>SKU: {line.skuCode} · {line.available ? "Satışa açık" : "Stok/satış durumu değişti"}</small>
+                    {line.priceChanged && (
+                      <p className="account-message" role="status">
+                        Fiyat değişti: sepete eklenirken {money(line.observedUnitPrice)}, güncel {money(line.currentUnitPrice)}.
+                      </p>
+                    )}
+                    {line.stockChanged && (
+                      <p className="account-message" role="status">
+                        Stok güncellendi. Güncel kullanılabilir stok: {line.availableStock ?? 0}.
+                      </p>
+                    )}
                     <div className="cart-line__controls">
-                      <div className="cart-quantity" aria-label={`${product.name} adedi`}>
-                        <button type="button" aria-label={`${product.name} adedini azalt`} onClick={() => setQuantity(product.id, quantity - 1)}>−</button>
-                        <span aria-live="polite">{quantity}</span>
-                        <button type="button" aria-label={`${product.name} adedini artır`} onClick={() => setQuantity(product.id, quantity + 1)}>+</button>
+                      <div className="cart-quantity" aria-label={`${line.productName} adedi`}>
+                        <button
+                          type="button"
+                          aria-label={`${line.productName} adedini azalt`}
+                          disabled={busy}
+                          onClick={() => void setQuantity(line.skuCode, line.quantity - 1)}
+                        >−</button>
+                        <span aria-live="polite">{line.quantity}</span>
+                        <button
+                          type="button"
+                          aria-label={`${line.productName} adedini artır`}
+                          disabled={busy || line.quantity >= 20}
+                          onClick={() => void setQuantity(line.skuCode, line.quantity + 1)}
+                        >+</button>
                       </div>
-                      <button className="cart-line__remove" type="button" onClick={() => removeItem(product.id)}>Sil</button>
+                      <button className="cart-line__remove" type="button" disabled={busy} onClick={() => void removeItem(line.skuCode)}>Sil</button>
                     </div>
                   </div>
-                  <div className="cart-line__price"><small>{quantity} × {formatDemoPrice(product.priceMinor)}</small><strong>{formatDemoPrice(product.priceMinor * quantity)}</strong></div>
+                  <div className="cart-line__price">
+                    <small>{line.quantity} × {money(line.currentUnitPrice ?? line.observedUnitPrice)}</small>
+                    <strong>{money((line.currentUnitPrice ?? line.observedUnitPrice) * line.quantity)}</strong>
+                  </div>
                 </article>
               ))}
-              <button className="cart-clear" type="button" onClick={clear}>Sepeti temizle</button>
+              <button className="cart-clear" type="button" disabled={busy} onClick={() => void clear()}>Sepeti temizle</button>
             </section>
+
             <aside className="cart-summary">
               <span>Sipariş özeti</span>
-              <div><small>Ara toplam</small><strong>{formatDemoPrice(subtotalMinor)}</strong></div>
-              <div><small>Kargo</small><strong>Henüz hesaplanmıyor</strong></div>
-              <div className="cart-summary__total"><small>Test toplam</small><strong>{formatDemoPrice(subtotalMinor)}</strong></div>
-              <Button size="lg" disabled>Checkout N12’de aktif olacak</Button>
-              <p>Gerçek checkout, sunucu fiyatlaması, stok doğrulaması ve ödeme henüz bağlı değil.</p>
+              {quote ? (
+                <>
+                  <div><small>Ürünler</small><strong>{money(quote.merchandiseGross)}</strong></div>
+                  {quote.discount > 0 && <div><small>İndirim</small><strong>−{money(quote.discount)}</strong></div>}
+                  <div><small>Kargo</small><strong>{quote.shippingGross === 0 ? "Ücretsiz" : money(quote.shippingGross)}</strong></div>
+                  <div><small>KDV</small><strong>{money(quote.vatTotal)}</strong></div>
+                  <div className="cart-summary__total"><small>Genel toplam</small><strong>{money(quote.grandTotal)}</strong></div>
+                </>
+              ) : (
+                <div className="cart-summary__total">
+                  <small>Toplam</small>
+                  <strong>Yeniden hesaplama gerekli</strong>
+                </div>
+              )}
+              {cart?.pricingError && <p className="account-message" role="alert">{cart.pricingError}</p>}
+              <Button size="lg" disabled>Checkout N12’de açılacak</Button>
+              <p>Ödeme başlamadan önce fiyat, stok, adres ve teslimat kuralları sunucuda tekrar doğrulanacak.</p>
             </aside>
           </div>
         )}
