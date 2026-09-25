@@ -30,7 +30,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | DIS_BAGIMLILIK |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | TAMAMLANDI |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | TAMAMLANDI |
-| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
+| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | CALISILIYOR |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
 | N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
@@ -172,6 +172,19 @@ Yapılmayan kontroller ve nedeni: Railway/production Elasticsearch açılmadı; 
 Migration / geri dönüş etkisi: V4 yalnız search_index_outbox tablosu/indexleri ekler. Elasticsearch indexleri disposable ve PostgreSQL'den full rebuild edilebilir; alias swap eski nesli atomik olarak değiştirir. Legacy Laravel DB değişmedi.
 Kalan dış bağımlılık: N08 için bloklayıcı yok. Production Elasticsearch kapasite/secret/backup/operasyon ayarları N21 kapsamındadır.
 Sıradaki hazır görev: N09 müşteri hesabı, adres ve favoriler HAZIR; sıralı yürüyüşte sıradaki N09.
+```
+
+```text
+Görev / durum: N09 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: 38c4f7f01a22c37182047f4ed8fc4a1800656e2c / müşteri hesabı backend+UI branch / hazırlanıyor
+Değişen dosyalar: Flyway V5 müşteri hesap/session/token/adres/favori/rate-limit şeması; Spring Security session auth; CSRF; BCrypt; rate limit; reset/verify token akışı; adres/favori sahipliği; storefront BFF ve hesap ekranları hazırlanıyor.
+Karşılanan kabul ölçütleri: Çalışma sürüyor.
+Çalıştırılan komutlar ve sonuç: CI ilk koşu bekleniyor.
+UI / API / DB / EXT kanıtı: İki kullanıcı izolasyonu, CSRF, rate limit, reset token tek kullanım/süre testleri hazırlandı.
+Yapılmayan kontroller ve nedeni: Storefront canlı ve Railway açılışı kod tamamlandıktan sonra yapılacak.
+Migration / geri dönüş etkisi: V5 yalnız yeni customer_* tabloları ekler; legacy DB etkilenmez.
+Kalan dış bağımlılık: Gerçek e-posta taşıması N18 kapsamındadır. Public preview yalnız @example.test hesapları ve test token echo ile çalışacak; gerçek müşteri e-postası toplanmayacak.
+Sıradaki hazır görev: N09 tamamlanınca N11'in hesap bağımlılığı açılır; N10 hâlâ HAZIR.
 ```
 
 ## Her görev sonrası kayıt şablonu
