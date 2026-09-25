@@ -1,0 +1,62 @@
+package com.harf29.commerce.account;
+
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+
+@Configuration
+@EnableConfigurationProperties(AccountProperties.class)
+public class AccountSecurityConfiguration {
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(12);
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+        HttpSecurity http,
+        SessionAuthenticationFilter sessionAuthentication,
+        AccountCsrfFilter csrf
+    ) throws Exception {
+        http
+            .csrf(config -> config.disable())
+            .httpBasic(config -> config.disable())
+            .formLogin(config -> config.disable())
+            .logout(config -> config.disable())
+            .sessionManagement(config ->
+                config.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/actuator/**").permitAll()
+                .requestMatchers("/api/v1/system/**").permitAll()
+                .requestMatchers("/api/v1/catalog/**").permitAll()
+                .requestMatchers("/api/v1/search/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/account/csrf").permitAll()
+                .requestMatchers(
+                    "/api/v1/account/register",
+                    "/api/v1/account/login",
+                    "/api/v1/account/verify-email",
+                    "/api/v1/account/password/reset/request",
+                    "/api/v1/account/password/reset/confirm"
+                ).permitAll()
+                .requestMatchers("/api/v1/account/**").hasRole("CUSTOMER")
+                .anyRequest().permitAll()
+            )
+            .exceptionHandling(config ->
+                config.authenticationEntryPoint((request, response, exception) ->
+                    response.sendError(401)
+                )
+            )
+            .addFilterBefore(sessionAuthentication, AuthorizationFilter.class)
+            .addFilterBefore(csrf, SessionAuthenticationFilter.class);
+
+        return http.build();
+    }
+}
