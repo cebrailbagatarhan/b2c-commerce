@@ -29,7 +29,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | TAMAMLANDI |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | DIS_BAGIMLILIK |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | TAMAMLANDI |
-| N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | HAZIR |
+| N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | TAMAMLANDI |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
@@ -159,6 +159,19 @@ Yapılmayan kontroller ve nedeni: Gerçek Netsis ürünü/fiyatı/stoku kullanı
 Migration / geri dönüş etkisi: Yeni Flyway migration yok. Redis cache disposable ve public katalog projection'ın yeniden üretilebilir kopyasıdır; kapatıldığında API doğrudan PostgreSQL'den çalışır. Legacy Laravel DB/runtime değişmedi.
 Kalan dış bağımlılık: N07 için bloklayıcı yok. Gerçek ERP kabulü N06'da beklemektedir.
 Sıradaki hazır görev: N08 Elasticsearch arama ve filtreleri HAZIR. N09 müşteri hesabı ve N10 fiyatlama da bağımsız HAZIR.
+```
+
+```text
+Görev / durum: N08 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 24939414725f974566f68d0eac05b50f55176c11 / 12de479c82e01c8010677895388db699c8c0f5bd / #10
+Değişen dosyalar: Flyway V4 search_index_outbox; Elasticsearch HTTP/config/index manager; versioned index + atomik alias swap + full rebuild; transactional search outbox + durable retry/recovery worker; N05 projection writer outbox bağlantısı; Türkçe fuzzy search, SKU/barkod exact match, kategori/marka/fiyat/özellik filtreleri ve stabil sıralama/pagination; PostgreSQL SQL fallback; public-result hydrator; /api/v1/search ve /api/v1/search/suggest; OpenAPI 0.5; storefront /arama ve global search formu; infra Elasticsearch 8.17.4; backend ve browser kabul testleri.
+Karşılanan kabul ölçütleri: Elasticsearch yalnız yeniden üretilebilir discovery projection'ıdır; public ürün/fiyat cevabı Elasticsearch dokümanından doğrudan dönmez, hit productId sırası PostgreSQL public projection ile tekrar hydrate edilir. Türkçe/ascii sorgu ve typo toleransı; exact SKU/barkod; kategori, marka, fiyat ve attribute filtresi; price/newest/relevance stabil sıralama; pagination; öneri; full rebuild + versioned index + alias swap; sync transaction'ında outbox; worker retry/recovery; Elasticsearch kapalı/erişilemez durumda SQL fallback uygulanır. DRAFT ürün arama indeksine/public response'a girmez.
+Çalıştırılan komutlar ve sonuç: Platform CI run #57 (36165459540) başarılı. Commerce API Maven verify: 20 test, 0 failure/error; ElasticsearchSearchIntegrationTests 1/1; mevcut N04/N05/N07 regresyon testleri de başarılı. PostgreSQL 18.6 Testcontainers üzerinde Flyway V1→V2→V3→V4 uygulandı. Elasticsearch 8.17.4 container gerçek HTTP index/search/alias akışında kullanıldı. Actuator smoke başarılı. Storefront/admin build+typecheck, OpenAPI generate/typecheck ve Playwright browser regresyonu başarılı. catalog-integration DB→API→storefront arama SQL fallback testi başarılı. Legacy CI run #70 (36165459548) başarılı.
+UI / API / DB / EXT kanıtı: Elasticsearch entegrasyon testi cizgili/çizgili Türkçe araması, cizgilli typo, KEY-TR-01 SKU, 8693333333333 barkod, kirtasiye+paperco+maxPrice+renk:siyah birleşik filtre, page 0/1 stabil pagination, suggestion, ikinci full rebuild alias swap, N05 projection update sonrası outbox worker ile “Yenilenmiş Çizgili Defter” güncellemesi ve simüle Elasticsearch outage sonrası SQL_FALLBACK doğruladı. Browser testinde header araması /arama?q=... URL'sine gider; category/min/max/sort filtreleri URL ve formda korunur. API-mode integration browser testi Elasticsearch kapalıyken SQL fallback kaynağını ve public ürünü gösterir, DRAFT/B2B alanlarını göstermez. GitHub artifact storefront-browser-screenshots #10877986460 ve n07-db-api-storefront #10877811266 saklandı.
+Yapılmayan kontroller ve nedeni: Railway/production Elasticsearch açılmadı; kullanıcı canlıyı kapalı istedi. Gerçek Netsis verisi kullanılmadı; N06 DIS_BAGIMLILIK olarak ayrı.
+Migration / geri dönüş etkisi: V4 yalnız search_index_outbox tablosu/indexleri ekler. Elasticsearch indexleri disposable ve PostgreSQL'den full rebuild edilebilir; alias swap eski nesli atomik olarak değiştirir. Legacy Laravel DB değişmedi.
+Kalan dış bağımlılık: N08 için bloklayıcı yok. Production Elasticsearch kapasite/secret/backup/operasyon ayarları N21 kapsamındadır.
+Sıradaki hazır görev: N09 müşteri hesabı, adres ve favoriler HAZIR; sıralı yürüyüşte sıradaki N09.
 ```
 
 ## Her görev sonrası kayıt şablonu

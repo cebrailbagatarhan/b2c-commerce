@@ -1,6 +1,7 @@
 package com.harf29.commerce.catalog.sync;
 
 import com.harf29.commerce.catalog.cache.CatalogCacheInvalidationCoordinator;
+import com.harf29.commerce.search.SearchIndexOutboxRepository;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -32,15 +33,18 @@ public class CatalogProjectionWriter {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final CatalogCacheInvalidationCoordinator cacheInvalidation;
+    private final SearchIndexOutboxRepository searchOutbox;
 
     public CatalogProjectionWriter(
         JdbcTemplate jdbc,
         PlatformTransactionManager transactionManager,
-        CatalogCacheInvalidationCoordinator cacheInvalidation
+        CatalogCacheInvalidationCoordinator cacheInvalidation,
+        SearchIndexOutboxRepository searchOutbox
     ) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.cacheInvalidation = cacheInvalidation;
+        this.searchOutbox = searchOutbox;
     }
 
     public ProjectionOutcome apply(long syncRunId, CatalogProductSnapshot snapshot) {
@@ -56,6 +60,39 @@ public class CatalogProjectionWriter {
 
     public int reconcileCompletedFullSync(long syncRunId) {
         Integer reconciled = transaction.execute(status -> {
+            List<Long> affectedProductIds = new ArrayList<>(jdbc.query("""
+                select distinct s.product_id
+                from catalog_skus s
+                where s.is_active = true
+                  and not exists (
+                    select 1
+                    from catalog_sync_records r
+                    where r.sync_run_id = ?
+                      and r.entity_type = 'SKU'
+                      and r.external_id = s.erp_sku_id
+                      and r.operation <> 'ERROR'
+                  )
+                """,
+                (rs, rowNum) -> rs.getLong("product_id"),
+                syncRunId
+            ));
+            affectedProductIds.addAll(jdbc.query("""
+                select p.id
+                from catalog_products p
+                where p.is_active = true
+                  and not exists (
+                    select 1
+                    from catalog_sync_records r
+                    where r.sync_run_id = ?
+                      and r.entity_type = 'PRODUCT'
+                      and r.external_id = p.erp_product_id
+                      and r.operation <> 'ERROR'
+                  )
+                """,
+                (rs, rowNum) -> rs.getLong("id"),
+                syncRunId
+            ));
+
             int skus = jdbc.update("""
                 update catalog_skus s
                 set is_active = false, updated_at = now()
@@ -83,6 +120,8 @@ public class CatalogProjectionWriter {
                       and r.operation <> 'ERROR'
                   )
                 """, syncRunId);
+
+            affectedProductIds.stream().distinct().forEach(searchOutbox::enqueue);
             return skus + products;
         });
         int count = reconciled == null ? 0 : reconciled;
@@ -114,6 +153,11 @@ public class CatalogProjectionWriter {
             SyncOperation operation = applySku(productResult.productId(), sku, skuChecksum);
             operations.add(operation);
             record(syncRunId, "SKU", sku.erpSkuId(), operation, skuChecksum, sku.sourceRevision());
+        }
+
+        if (operations.stream().anyMatch(operation ->
+            operation == SyncOperation.CREATE || operation == SyncOperation.UPDATE)) {
+            searchOutbox.enqueue(productResult.productId());
         }
 
         return new ProjectionOutcome(List.copyOf(operations));

@@ -60,6 +60,7 @@ class PublicCatalogApiCacheIntegrationTests {
 
     @BeforeEach
     void cleanCatalog() {
+        jdbc.update("delete from search_index_outbox");
         jdbc.update("delete from durable_jobs");
         jdbc.update("delete from catalog_sync_records");
         jdbc.update("delete from catalog_sync_runs");
