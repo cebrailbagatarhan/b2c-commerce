@@ -90,3 +90,9 @@ account:
 preview:
   catalog:
     seed: ${PREVIEW_CATALOG_SEED:false}
+
+
+pricing:
+  shipping-gross: ${PRICING_SHIPPING_GROSS:79.90}
+  free-shipping-threshold: ${PRICING_FREE_SHIPPING_THRESHOLD:1500.00}
+  shipping-vat-rate: ${PRICING_SHIPPING_VAT_RATE:20.00}
