@@ -26,8 +26,8 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | TAMAMLANDI |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | TAMAMLANDI |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | TAMAMLANDI |
-| N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | CALISILIYOR |
-| N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
+| N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | TAMAMLANDI |
+| N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | HAZIR |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | HAZIR |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
@@ -123,16 +123,16 @@ Sıradaki hazır görev: N05 Netsis sync çekirdeği, N07 storefront gerçek kat
 ```
 
 ```text
-Görev / durum: N05 / CALISILIYOR
-Base commit / değişiklik commit'i / PR: dbaa14ae116f47238958b618251e641f5d8f9382 / ilk sync çekirdeği commit'i hazırlanıyor / henüz yok
-Değişen dosyalar: Java CatalogGateway/disabled adapter, full-delta sync service, revision/checksum projection writer, PostgreSQL durable_jobs worker altyapısı, Flyway V3 ve testler.
-Karşılanan kabul ölçütleri: Çalışma sürüyor; N05 sözleşmesi NETSIS_ENTEGRASYON.md ve legacy PHP CatalogGateway/sync testleriyle karşılaştırıldı.
-Çalıştırılan komutlar ve sonuç: CI henüz çalışmadı.
-UI / API / DB / EXT kanıtı: PostgreSQL idempotency/concurrency/full-failure/worker-restart testleri hazırlanıyor. Gerçek Netsis EXT N06 kapsamındadır.
-Yapılmayan kontroller ve nedeni: İlk commit henüz CI görmedi.
-Migration / geri dönüş etkisi: V3 source_revision/sync sayaçları ve durable_jobs ekleyecek; legacy Laravel DB değişmeyecek.
-Kalan dış bağımlılık: N05 için gerçek Netsis erişimi gerekmez; gerçek adapter N06 dış girdisidir.
-Sıradaki hazır görev: N05 tamamlanınca N06 ve N08'in N05 bağımlılığı açılacak.
+Görev / durum: N05 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: dbaa14ae116f47238958b618251e641f5d8f9382 / d890c8d57bcaa53ee92d46fd670bcaf61be4b017 / #7
+Değişen dosyalar: Java CatalogGateway sözleşmesi, disabled adapter/config; Product/SKU snapshot ve FULL/DELTA page contract'ları; sourceRevision/checksum projection writer; catalog sync service/run kayıtları; PostgreSQL advisory lock eşzamanlılık koruması; Flyway V3 source_revision/sync sayaçları/durable_jobs; SKIP LOCKED job queue, retry/backoff, stale lock recovery, scheduled worker; N05 teknik notu ve sahte gateway/integration testleri.
+Karşılanan kabul ölçütleri: Tekrar sync duplicate Product/SKU üretmiyor; aynı Product/SKU için paralel full sync advisory lock + unique constraint ile güvenli; düşük sourceRevision STALE olarak kaydedilip yeni veriyi ezmiyor; aynı revision farklı payload conflict ile fail ediyor; B2C slug/açıklama/publication/görsel verisi ERP sync'te korunuyor; yarıda hata veren FULL sync eksik ürünleri topluca pasifleştirmiyor; yalnız tamamlanmış FULL sonrası eksikler silinmeden is_active=false oluyor; disabled gateway başarısız sync run kaydediyor ve sahte başarı dönmüyor; durable worker exponential backoff, max attempt ve stale RUNNING recovery ile restart sonrası işi tekrar alabiliyor.
+Çalıştırılan komutlar ve sonuç: Platform CI run #37 (36128014934) başarılı. Maven verify: 17 test, 0 failure/error. N05 CatalogSyncCoreIntegrationTests 7/7, CatalogGatewayContractTests 3/3; N04 katalog/media regresyon testleri ve temel application testi de başarılı. PostgreSQL 18.6 Testcontainers üzerinde Flyway V1→V2→V3 uygulandı; actuator health smoke başarılı. Storefront/admin typecheck+build ve Playwright browser regresyonu başarılı. Legacy CI run #48 (36128014827) başarılı.
+UI / API / DB / EXT kanıtı: DB: V3 source_revision ve durable_jobs şeması temiz PostgreSQL'de kuruldu. Eşzamanlı iki FULL sync aynı ERP Product/SKU üzerinde tek kayıt bıraktı. Eski revision fiyat/stok/name değerini ezmedi. Hatalı ikinci sayfalı FULL mevcut ürünü aktif bıraktı. Worker retry sonrası available_at ileri taşındı; ikinci attempt başarılı oldu; stale RUNNING lock başka worker tarafından recover edilip attempt 2'de tamamlandı. EXT: sahte CatalogGateway kullanıldı; gerçek Netsis çağrısı yapılmadı.
+Yapılmayan kontroller ve nedeni: Gerçek Netsis REST/NetOpenX endpoint, auth, firma/şube/depo, perakende fiyat listesi ve gerçek delta/version alanı bilinmediği için adapter uygulanmadı; bunlar N06 dış girdisidir. Worker varsayılan CATALOG_SYNC_WORKER_ENABLED=false; gerçek adapter doğrulanmadan otomatik ERP trafiği başlamaz.
+Migration / geri dönüş etkisi: V3 ayrı commerce PostgreSQL'de catalog_products/catalog_skus'a source_revision, sync tablosuna sayaç/revision ve durable_jobs tablosu ekler. Legacy Laravel DB'ye dokunmaz. V3 geri alınırken önce durable_jobs düşürülür ve ek kolon/constraint'ler kaldırılır; katalog verisi silinmez.
+Kalan dış bağımlılık: N05 için bloklayıcı yok. N06 için Netsis sürümü, erişim yöntemi, test firma/şube/depo, B2C fiyat listesi ve delta/version semantiği gerekli.
+Sıradaki hazır görev: N06 gerçek Netsis katalog bağlantısı HAZIR; N07 storefront gerçek katalog API bağlantısı ve N10 fiyatlama da HAZIR. Sıralı yürüyüşte sıradaki N06.
 ```
 
 ## Her görev sonrası kayıt şablonu
