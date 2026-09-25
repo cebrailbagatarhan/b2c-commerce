@@ -19,9 +19,10 @@ test("mobile category filter, empty state and product sticky action", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/kategori/kirtasiye");
   await page.getByRole("button", { name: "Filtrele" }).click();
-  await expect(page.getByRole("dialog", { name: "Filtreler" })).toBeVisible();
-  await page.getByLabel("Ürünlerde ara").fill("olmayan-urun");
-  await page.getByRole("button", { name: "Sonuçları göster" }).click();
+  const filterDialog = page.getByRole("dialog", { name: "Filtreler" });
+  await expect(filterDialog).toBeVisible();
+  await filterDialog.getByLabel("Ürünlerde ara").fill("olmayan-urun");
+  await filterDialog.getByRole("button", { name: "Sonuçları göster" }).click();
   await expect(page.getByRole("heading", { name: /aramana uygun demo ürün bulunamadı/i })).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-category-empty-390.png", fullPage: true });
 
