@@ -9,9 +9,10 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
   const { addItem } = useTestCart();
   const [added, setAdded] = useState(false);
   const price = formatDemoPrice(product.priceMinor);
+  const apiMode = product.source === "api";
 
   function handleAdd() {
-    addItem(product.id);
+    addItem(product);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1800);
   }
@@ -22,8 +23,15 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
         <span className="product-buy__brand">{product.brand}</span>
         <h1>{product.name}</h1>
         <p>{product.shortDescription}</p>
-        <div className="product-buy__price"><small>Demo fiyat</small><strong>{price}</strong><span>KDV dahil gösterim · gerçek satış fiyatı değildir</span></div>
-        <div className="product-buy__status"><span>Demo ürün</span><p>Gerçek stok ve teslimat verisi N07+ aşamasında bağlanacak.</p></div>
+        <div className="product-buy__price">
+          <small>{apiMode ? "Katalog fiyatı" : "Demo fiyat"}</small>
+          <strong>{price}</strong>
+          <span>{apiMode ? "PostgreSQL catalog projection · KDV semantiği N06/N10 ile kesinleşecek" : "KDV dahil gösterim · gerçek satış fiyatı değildir"}</span>
+        </div>
+        <div className="product-buy__status">
+          <span>{apiMode ? "Backend katalog ürünü" : "Demo ürün"}</span>
+          <p>{apiMode ? "Ürün Spring Boot public katalog API'sinden geliyor; gerçek Netsis EXT kabulü N06 bekliyor." : "Gerçek stok ve teslimat verisi sonraki aşamalarda bağlanacak."}</p>
+        </div>
         <Button size="lg" onClick={handleAdd}>{added ? "Sepete eklendi" : "Sepete ekle"}</Button>
         <div className="product-buy__cart-status" aria-live="polite">
           {added && <><span>Ürün test sepetine eklendi.</span><a href="/sepet">Sepete git →</a></>}
@@ -36,7 +44,7 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
         </div>
       </aside>
       <div className="mobile-buybar">
-        <div><small>Demo fiyat</small><strong>{price}</strong></div>
+        <div><small>{apiMode ? "Katalog fiyatı" : "Demo fiyat"}</small><strong>{price}</strong></div>
         <Button onClick={handleAdd}>{added ? "Eklendi" : "Sepete ekle"}</Button>
       </div>
     </>

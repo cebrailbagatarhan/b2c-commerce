@@ -1,0 +1,29 @@
+import { expect, test } from "@playwright/test";
+
+test("DB to API to storefront catalog integration", async ({ page }) => {
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Runs only in N07 API integration job.");
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(page.getByText("Backend test kataloğu")).toBeVisible();
+  await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
+  await expect(page.getByText("Compact TR Klavye")).toBeVisible();
+  await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
+
+  await page.goto("/kategori/kirtasiye");
+  await expect(page.getByRole("heading", { name: "Kırtasiye" })).toBeVisible();
+  await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
+  await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
+
+  await page.getByRole("link", { name: /daily grid spiralli defter ürününü incele/i }).click();
+  await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
+  await expect(page.getByText("PostgreSQL catalog projection", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("fiyat1");
+  await expect(page.locator("body")).not.toContainText("b2b_price");
+
+  await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await page.goto("/sepet");
+  await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
+
+  await page.screenshot({ path: "test-results/n07-db-api-storefront.png", fullPage: true });
+});

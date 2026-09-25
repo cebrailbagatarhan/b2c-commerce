@@ -34,6 +34,11 @@ export type DemoProduct = {
   tone: string;
   features: string[];
   featured?: boolean;
+  source?: "fixture" | "api";
+  imageUrl?: string;
+  imageAlt?: string;
+  images?: Array<{ url: string; altText?: string }>;
+  stockQuantity?: number;
 };
 
 export const categories: DemoCategory[] = [
