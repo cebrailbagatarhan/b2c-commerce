@@ -22,54 +22,67 @@ public class PreviewCatalogSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        Long count = jdbc.queryForObject(
-            "select count(*) from catalog_products where erp_product_id like 'PREVIEW-%'",
-            Long.class
-        );
-        if (count != null && count > 0) return;
+        long electronics = category("elektronik", "Elektronik", 10);
+        long home = category("ev-yasam", "Ev & Yaşam", 20);
+        long stationery = category("kirtasiye", "Kırtasiye", 30);
+        long care = category("kisisel-bakim", "Kişisel Bakım", 40);
+        long kids = category("anne-cocuk", "Anne & Çocuk", 50);
+        long sport = category("spor-outdoor", "Spor & Outdoor", 60);
 
-        long brand = id("""
+        long select = brand("29-harf-seckisi", "29 Harf Seçkisi", "PREVIEW-BRAND-SELECT");
+        long homeBrand = brand("29-harf-home", "29 Harf Home", "PREVIEW-BRAND-HOME");
+        long paper = brand("29-harf-paper", "29 Harf Paper", "PREVIEW-BRAND-PAPER");
+        long careBrand = brand("29-harf-care", "29 Harf Care", "PREVIEW-BRAND-CARE");
+        long kidsBrand = brand("29-harf-kids", "29 Harf Kids", "PREVIEW-BRAND-KIDS");
+        long active = brand("29-harf-active", "29 Harf Active", "PREVIEW-BRAND-ACTIVE");
+
+        product(select, electronics, "ELEC-01", "studio-kablosuz-kulaklik", "Studio Kablosuz Kulaklık",
+            "Günlük kullanım için sade tasarımlı önizleme kulaklık.", "2499.90", "9");
+        product(select, electronics, "ELEC-02", "compact-tr-klavye", "Compact TR Klavye",
+            "Masaüstü çalışma alanları için kompakt önizleme klavye.", "1399.00", "14");
+
+        product(homeBrand, home, "HOME-01", "moduler-masaustu-duzenleyici", "Modüler Masaüstü Düzenleyici",
+            "Çalışma alanını düzenlemek için modüler önizleme ürünü.", "649.90", "18");
+        product(homeBrand, home, "HOME-02", "soft-light-masa-lambasi", "Soft Light Masa Lambası",
+            "Okuma ve çalışma masası için sıcak ışıklı önizleme lamba.", "899.90", "11");
+
+        product(paper, stationery, "PAPER-01", "daily-grid-defter", "Daily Grid Spiralli Defter",
+            "Notlar ve günlük planlama için kareli önizleme defter.", "189.90", "32");
+        product(paper, stationery, "PAPER-02", "soft-tip-marker-seti", "Soft Tip 6'lı Marker Seti",
+            "Çalışma ve planlama için yumuşak tonlu önizleme marker seti.", "149.90", "27");
+
+        product(careBrand, care, "CARE-01", "compact-sac-kurutma-makinesi", "Compact Saç Kurutma Makinesi",
+            "Ev ve seyahat kullanımı için kompakt önizleme cihaz.", "1099.90", "7");
+        product(careBrand, care, "CARE-02", "daily-care-set", "Daily Care 3'lü Bakım Seti",
+            "Günlük kişisel bakım rutini için önizleme set.", "459.90", "16");
+
+        product(kidsBrand, kids, "KIDS-01", "mini-school-sirt-cantasi", "Mini School Sırt Çantası",
+            "Günlük okul kullanımı için hafif önizleme sırt çantası.", "799.90", "13");
+        product(kidsBrand, kids, "KIDS-02", "renkli-yapi-bloklari", "Renkli Yapı Blokları",
+            "Serbest oyun için büyük parçalı önizleme blok seti.", "529.90", "19");
+
+        product(active, sport, "SPORT-01", "active-steel-matara", "Active Steel Matara",
+            "Günlük kullanım ve spor için çelik önizleme matara.", "699.90", "22");
+        product(active, sport, "SPORT-02", "comfort-yoga-mati", "Comfort Yoga Matı",
+            "Ev egzersizi için kaymaz yüzeyli önizleme mat.", "849.90", "10");
+    }
+
+    private long brand(String slug, String name, String externalId) {
+        return id("""
             insert into catalog_brands(slug, name, erp_external_id)
-            values ('preview-29harf', '29 Harf Preview', 'PREVIEW-BRAND')
-            on conflict (erp_external_id) do update set name = excluded.name
+            values (?, ?, ?)
+            on conflict (erp_external_id) do update
+            set slug = excluded.slug, name = excluded.name
             returning id
-            """);
-
-        long stationery = category("kirtasiye", "Kırtasiye", 10);
-        long electronics = category("elektronik", "Elektronik", 20);
-        long home = category("ev-yasam", "Ev & Yaşam", 30);
-
-        product(
-            brand, stationery,
-            "PREVIEW-P-DEFTER", "daily-grid-defter", "Daily Grid Spiralli Defter",
-            "Canlı önizleme için PostgreSQL katalog projection ürünü.",
-            "PREVIEW-SKU-DEFTER", "PV-DEFTER-01", new BigDecimal("189.90"), new BigDecimal("12")
-        );
-        product(
-            brand, stationery,
-            "PREVIEW-P-KALEM", "soft-touch-kalem-seti", "Soft Touch Kalem Seti",
-            "Kırtasiye kategorisi canlı test ürünü.",
-            "PREVIEW-SKU-KALEM", "PV-KALEM-01", new BigDecimal("129.90"), new BigDecimal("20")
-        );
-        product(
-            brand, electronics,
-            "PREVIEW-P-KLAVYE", "compact-tr-klavye", "Compact TR Klavye",
-            "Commerce API üzerinden gelen canlı test ürünü.",
-            "PREVIEW-SKU-KLAVYE", "PV-KLAVYE-01", new BigDecimal("1399.00"), new BigDecimal("5")
-        );
-        product(
-            brand, home,
-            "PREVIEW-P-DUZEN", "masaustu-duzenleyici", "Masaüstü Düzenleyici",
-            "Ev ve yaşam kategorisi canlı test ürünü.",
-            "PREVIEW-SKU-DUZEN", "PV-DUZEN-01", new BigDecimal("349.90"), new BigDecimal("8")
-        );
+            """, slug, name, externalId);
     }
 
     private long category(String slug, String name, int sort) {
         return id("""
             insert into catalog_categories(slug, name, sort_order, is_active)
             values (?, ?, ?, true)
-            on conflict (slug) do update set name = excluded.name, is_active = true
+            on conflict (slug) do update
+            set name = excluded.name, sort_order = excluded.sort_order, is_active = true
             returning id
             """, slug, name, sort);
     }
@@ -77,21 +90,23 @@ public class PreviewCatalogSeeder implements ApplicationRunner {
     private void product(
         long brandId,
         long categoryId,
-        String erpProductId,
+        String code,
         String slug,
         String name,
         String description,
-        String erpSkuId,
-        String skuCode,
-        BigDecimal price,
-        BigDecimal stock
+        String price,
+        String stock
     ) {
+        String erpProductId = "PREVIEW-P-" + code;
+        String erpSkuId = "PREVIEW-SKU-" + code;
+        String skuCode = "PV-" + code;
+
         long productId = id("""
             insert into catalog_products(
                 erp_product_id, slug, brand_id, name, description, is_active,
                 publication_status, published_at, source_revision, external_version
             )
-            values (?, ?, ?, ?, ?, true, 'PUBLISHED', now() - interval '1 minute', 1, 'preview-v1')
+            values (?, ?, ?, ?, ?, true, 'PUBLISHED', now() - interval '1 minute', 1, 'preview-v2')
             on conflict (erp_product_id) do update
             set slug = excluded.slug,
                 brand_id = excluded.brand_id,
@@ -100,6 +115,7 @@ public class PreviewCatalogSeeder implements ApplicationRunner {
                 is_active = true,
                 publication_status = 'PUBLISHED',
                 published_at = coalesce(catalog_products.published_at, now() - interval '1 minute'),
+                external_version = 'preview-v2',
                 updated_at = now()
             returning id
             """,
@@ -107,9 +123,15 @@ public class PreviewCatalogSeeder implements ApplicationRunner {
         );
 
         jdbc.update("""
+            update catalog_product_categories
+            set is_primary = false
+            where product_id = ?
+            """, productId);
+        jdbc.update("""
             insert into catalog_product_categories(product_id, category_id, sort_order, is_primary)
             values (?, ?, 0, true)
-            on conflict (product_id, category_id) do update set is_primary = true
+            on conflict (product_id, category_id) do update
+            set sort_order = 0, is_primary = true
             """, productId, categoryId);
 
         jdbc.update("""
@@ -118,14 +140,17 @@ public class PreviewCatalogSeeder implements ApplicationRunner {
                 currency, vat_rate, public_price, stock_quantity, is_active,
                 source_revision, external_version
             )
-            values (?, ?, ?, 'default', null, 'AD', 'TRY', 20.00, ?, ?, true, 1, 'preview-v1')
+            values (?, ?, ?, 'default', null, 'AD', 'TRY', 20.00, ?, ?, true, 1, 'preview-v2')
             on conflict (erp_sku_id) do update
-            set public_price = excluded.public_price,
+            set product_id = excluded.product_id,
+                sku_code = excluded.sku_code,
+                public_price = excluded.public_price,
                 stock_quantity = excluded.stock_quantity,
                 is_active = true,
+                external_version = 'preview-v2',
                 updated_at = now()
             """,
-            productId, erpSkuId, skuCode, price, stock
+            productId, erpSkuId, skuCode, new BigDecimal(price), new BigDecimal(stock)
         );
     }
 
