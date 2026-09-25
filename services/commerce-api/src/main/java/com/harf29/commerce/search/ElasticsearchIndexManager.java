@@ -81,9 +81,9 @@ public class ElasticsearchIndexManager {
         List<Map<String, Object>> actions = new ArrayList<>();
         JsonNode aliases = elastic.getAllowNotFound("/_alias/" + elastic.encodePath(elastic.alias()));
         if (!aliases.path("found").asBoolean(false)) {
-            aliases.propertyNames().forEachRemaining(oldIndex ->
-                actions.add(Map.of("remove", Map.of("index", oldIndex, "alias", elastic.alias())))
-            );
+            for (String oldIndex : aliases.propertyNames()) {
+                actions.add(Map.of("remove", Map.of("index", oldIndex, "alias", elastic.alias())));
+            }
         }
         actions.add(Map.of("add", Map.of("index", newIndex, "alias", elastic.alias(), "is_write_index", true)));
         elastic.post("/_aliases", Map.of("actions", actions));
@@ -95,7 +95,7 @@ public class ElasticsearchIndexManager {
             return List.of();
         }
         List<String> result = new ArrayList<>();
-        aliases.propertyNames().forEachRemaining(result::add);
+        result.addAll(aliases.propertyNames());
         return result;
     }
 
