@@ -7,7 +7,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.harf29.commerce.account.AccountCsrfFilter;
+import com.harf29.commerce.account.TokenCodec;
 import jakarta.servlet.http.Cookie;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +52,8 @@ class CartIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired CartService carts;
+    @Autowired TokenCodec tokens;
 
     @BeforeEach
     void cleanAndSeed() {
@@ -191,6 +197,35 @@ class CartIntegrationTests {
         )).isZero();
     }
 
+
+    @Test
+    void concurrentTabsIncrementSameGuestCartWithoutLostUpdate() throws Exception {
+        MvcResult added = mvc.perform(
+            post("/api/v1/cart/items")
+                .cookie(csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"skuCode\":\"CART-SKU-1\",\"quantity\":1}")
+        ).andExpect(status().isOk()).andReturn();
+
+        String guestHash = tokens.sha256(cookieValue(added, "29harf_cart"));
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+
+        Future<?> first = pool.submit(() -> addAfter(start, guestHash));
+        Future<?> second = pool.submit(() -> addAfter(start, guestHash));
+        start.countDown();
+        first.get();
+        second.get();
+        pool.shutdown();
+
+        var cart = carts.get(null, guestHash);
+        assertThat(cart.itemCount()).isEqualTo(3);
+        assertThat(cart.items()).singleElement().satisfies(line ->
+            assertThat(line.quantity()).isEqualTo(3)
+        );
+    }
+
     private Session registerVerifyAndLogin(String email, String password) throws Exception {
         MvcResult registered = mvc.perform(
             post("/api/v1/account/register")
@@ -220,6 +255,17 @@ class CartIntegrationTests {
         ).andExpect(status().isOk()).andReturn();
 
         return new Session(cookieValue(login, "29harf_session"));
+    }
+
+
+    private void addAfter(CountDownLatch start, String guestHash) {
+        try {
+            start.await();
+            carts.add(null, guestHash, "CART-SKU-1", 1);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(interrupted);
+        }
     }
 
     private String cookieValue(MvcResult result, String name) {
