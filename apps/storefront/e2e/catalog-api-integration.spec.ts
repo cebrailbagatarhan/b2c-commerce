@@ -26,4 +26,11 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
   await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
 
   await page.screenshot({ path: "test-results/n07-db-api-storefront.png", fullPage: true });
+
+  await page.goto("/arama?q=Daily&category=kirtasiye&maxPrice=500&sort=relevance");
+  await expect(page.getByText(/Kaynak: SQL fallback/i)).toBeVisible();
+  await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
+  await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("b2b_price");
+  await page.screenshot({ path: "test-results/n08-search-sql-fallback.png", fullPage: true });
 });
