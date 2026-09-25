@@ -13,21 +13,25 @@ export type HeaderProps = {
 };
 
 const defaults: HeaderLink[] = [
-  { label: "Elektronik", href: "#elektronik" },
-  { label: "Ev & Yaşam", href: "#ev-yasam" },
-  { label: "Kırtasiye", href: "#kirtasiye" },
-  { label: "Kişisel Bakım", href: "#bakim" },
-  { label: "Anne & Çocuk", href: "#anne-cocuk" },
-  { label: "Spor", href: "#spor" },
+  { label: "Elektronik", href: "/kategori/elektronik" },
+  { label: "Ev & Yaşam", href: "/kategori/ev-yasam" },
+  { label: "Kırtasiye", href: "/kategori/kirtasiye" },
+  { label: "Kişisel Bakım", href: "/kategori/kisisel-bakim" },
+  { label: "Anne & Çocuk", href: "/kategori/anne-cocuk" },
+  { label: "Spor & Outdoor", href: "/kategori/spor-outdoor" },
 ];
 
 export function Header({ categories = defaults }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [megaOpen, setMegaOpen] = useState(false);
 
   return (
     <>
       <a className="h29-skip-link" href="#main-content">İçeriğe geç</a>
       <header className="h29-header">
+        <div className="h29-header__utility">
+          <div><span>29 Harf AVM</span><nav aria-label="Yardımcı bağlantılar"><a href="#yardim">Yardım</a><a href="#siparis">Sipariş Takibi</a></nav></div>
+        </div>
         <div className="h29-header__main">
           <button className="h29-icon-button h29-header__menu" aria-label="Kategorileri aç" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
             <MenuIcon />
@@ -37,18 +41,42 @@ export function Header({ categories = defaults }: HeaderProps) {
           </a>
           <label className="h29-search">
             <span className="h29-visually-hidden">Ürün, kategori veya marka ara</span>
-            <SearchIcon />
             <input type="search" placeholder="Ürün, kategori veya marka ara" />
+            <SearchIcon />
           </label>
           <nav className="h29-header__actions" aria-label="Hesap işlemleri">
-            <a href="#hesabim"><UserIcon /><span>Hesabım</span></a>
-            <a href="#favoriler"><HeartIcon /><span>Favoriler</span></a>
-            <a href="#sepet"><CartIcon /><span>Sepet</span></a>
+            <a href="#hesabim"><UserIcon /><span><small>Giriş yap</small>Hesabım</span></a>
+            <a href="#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
+            <a className="h29-header__cart" href="#sepet"><CartIcon /><span><small>Sepetim</small>0 ürün</span></a>
           </nav>
         </div>
-        <nav className="h29-header__categories" aria-label="Ana kategoriler">
-          {categories.map((item) => <a href={item.href} key={item.label}>{item.label}</a>)}
-        </nav>
+        <div className="h29-header__nav-row">
+          <nav className="h29-header__categories" aria-label="Ana kategoriler">
+            <button type="button" className="h29-header__all" aria-expanded={megaOpen} aria-controls="desktop-mega-menu" onClick={() => setMegaOpen((value) => !value)}>
+              <MenuIcon /> Tüm Kategoriler
+            </button>
+            {categories.map((item) => <a href={item.href} key={item.label}>{item.label}</a>)}
+          </nav>
+          {megaOpen && (
+            <div className="h29-mega" id="desktop-mega-menu">
+              <div>
+                <span>Öne çıkan</span>
+                <a href="/kategori/kirtasiye"><strong>Kırtasiye</strong><small>Defter, kalem ve çalışma alanı</small></a>
+                <a href="/kategori/elektronik"><strong>Elektronik</strong><small>Kulaklık, klavye ve aksesuar</small></a>
+              </div>
+              <div>
+                <span>Ev & yaşam</span>
+                <a href="/kategori/ev-yasam"><strong>Ev & Yaşam</strong><small>Düzenleme ve aydınlatma</small></a>
+                <a href="/kategori/kisisel-bakim"><strong>Kişisel Bakım</strong><small>Günlük bakım ürünleri</small></a>
+              </div>
+              <div>
+                <span>Aile & hareket</span>
+                <a href="/kategori/anne-cocuk"><strong>Anne & Çocuk</strong><small>Okul ve günlük yaşam</small></a>
+                <a href="/kategori/spor-outdoor"><strong>Spor & Outdoor</strong><small>Aktif yaşam seçkisi</small></a>
+              </div>
+            </div>
+          )}
+        </div>
       </header>
       <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Kategoriler" description="29 Harf AVM ürün grupları">
         <nav className="h29-drawer-nav">

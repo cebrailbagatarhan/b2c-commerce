@@ -24,7 +24,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | TAMAMLANDI |
 | N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | TAMAMLANDI |
-| N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | HAZIR |
+| N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | CALISILIYOR |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | HAZIR |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
@@ -94,6 +94,19 @@ Yapılmayan kontroller ve nedeni: Yetkili final B2C logo varlığı repo içinde
 Migration / geri dönüş etkisi: DB migration yok. Değişiklikler yeni UI paketi/storefront ve CI browser doğrulamasıyla sınırlı; legacy Laravel runtime kaldırılmadı.
 Kalan dış bağımlılık: Yalnız final yetkili B2C logo varlığı. N02 tamamlanmasını engellemiyor.
 Sıradaki hazır görev: N03 ana sayfa/kategori/ürün detay önizlemesi HAZIR; N04 ve N09 da bağımsız HAZIR.
+```
+
+```text
+Görev / durum: N03 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: 81f1523fa272c66afd1dde32ac6bb2635e06613f / storefront önizlemesi hazırlanıyor / henüz yok
+Değişen dosyalar: apps/storefront ana sayfa, kategori, ürün detay, sentetik demo katalog ve Playwright akışları; packages/ui header/product card; OpenAPI katalog preview şemaları.
+Karşılanan kabul ölçütleri: Çalışma sürüyor. N02 tasarım sistemi demo görünümü storefront ana sayfasından kaldırılıyor; gerçek mağaza bilgi mimarisi uygulanıyor.
+Çalıştırılan komutlar ve sonuç: CI henüz çalışmadı.
+UI / API / DB / EXT kanıtı: 1440 px ve 390 px ana sayfa/liste/detay kanıtları CI'da üretilecek.
+Yapılmayan kontroller ve nedeni: İlk uygulama commit'i henüz doğrulanmadı.
+Migration / geri dönüş etkisi: DB migration yok.
+Kalan dış bağımlılık: Yetkili ürün fotoğrafları ve final B2C logo varlığı yok; N03 sentetik görsellerle test ortamında ilerliyor.
+Sıradaki hazır görev: N03 tamamlanınca N07, N04 tamamlandığında başlanabilir duruma yaklaşacak; N04 ve N09 bağımsız HAZIR.
 ```
 
 ## Her görev sonrası kayıt şablonu

@@ -1,0 +1,142 @@
+export type DemoVisualKind =
+  | "headphones"
+  | "keyboard"
+  | "organizer"
+  | "lamp"
+  | "notebook"
+  | "markers"
+  | "dryer"
+  | "care"
+  | "backpack"
+  | "blocks"
+  | "bottle"
+  | "yoga";
+
+export type DemoCategory = {
+  slug: string;
+  name: string;
+  shortName: string;
+  kicker: string;
+  description: string;
+  visual: DemoVisualKind;
+};
+
+export type DemoProduct = {
+  id: string;
+  slug: string;
+  categorySlug: string;
+  brand: string;
+  name: string;
+  shortDescription: string;
+  priceMinor: number;
+  currency: "TRY";
+  visual: DemoVisualKind;
+  tone: string;
+  features: string[];
+  featured?: boolean;
+};
+
+export const categories: DemoCategory[] = [
+  { slug: "elektronik", name: "Elektronik", shortName: "Elektronik", kicker: "Teknoloji", description: "Günlük teknoloji, çevre birimleri ve kişisel elektronik için demo kategori.", visual: "headphones" },
+  { slug: "ev-yasam", name: "Ev & Yaşam", shortName: "Ev & Yaşam", kicker: "Yaşam", description: "Düzenleme, aydınlatma ve günlük yaşam ürünleri için demo kategori.", visual: "organizer" },
+  { slug: "kirtasiye", name: "Kırtasiye", shortName: "Kırtasiye", kicker: "Okul & Ofis", description: "Defter, kalem ve çalışma alanı ihtiyaçları için demo kategori.", visual: "notebook" },
+  { slug: "kisisel-bakim", name: "Kişisel Bakım", shortName: "Kişisel Bakım", kicker: "Bakım", description: "Kişisel bakım cihazları ve günlük bakım ürünleri için demo kategori.", visual: "dryer" },
+  { slug: "anne-cocuk", name: "Anne & Çocuk", shortName: "Anne & Çocuk", kicker: "Aile", description: "Çocukların günlük yaşamı ve okul ihtiyaçları için demo kategori.", visual: "backpack" },
+  { slug: "spor-outdoor", name: "Spor & Outdoor", shortName: "Spor", kicker: "Aktif Yaşam", description: "Spor ve günlük hareket için demo kategori.", visual: "bottle" },
+];
+
+export const products: DemoProduct[] = [
+  {
+    id: "demo-elec-01", slug: "studio-kablosuz-kulaklik", categorySlug: "elektronik", brand: "29 Harf Seçkisi",
+    name: "Studio Kablosuz Kulaklık", shortDescription: "Günlük kullanım için sade tasarımlı demo kulaklık.",
+    priceMinor: 249990, currency: "TRY", visual: "headphones", tone: "mint",
+    features: ["Kablosuz bağlantı", "Katlanabilir gövde", "USB-C şarj"], featured: true,
+  },
+  {
+    id: "demo-elec-02", slug: "compact-tr-klavye", categorySlug: "elektronik", brand: "29 Harf Seçkisi",
+    name: "Compact TR Klavye", shortDescription: "Masaüstü çalışma alanları için kompakt demo klavye.",
+    priceMinor: 139900, currency: "TRY", visual: "keyboard", tone: "ice",
+    features: ["Türkçe Q düzen", "Kompakt gövde", "Sessiz tuş yapısı"], featured: true,
+  },
+  {
+    id: "demo-home-01", slug: "moduler-masaustu-duzenleyici", categorySlug: "ev-yasam", brand: "29 Harf Home",
+    name: "Modüler Masaüstü Düzenleyici", shortDescription: "Çalışma alanını düzenlemek için modüler demo ürün.",
+    priceMinor: 64990, currency: "TRY", visual: "organizer", tone: "sand",
+    features: ["3 bölmeli yapı", "Kolay temizlenen yüzey", "Masaüstü kullanım"], featured: true,
+  },
+  {
+    id: "demo-home-02", slug: "soft-light-masa-lambasi", categorySlug: "ev-yasam", brand: "29 Harf Home",
+    name: "Soft Light Masa Lambası", shortDescription: "Okuma ve çalışma masası için sıcak ışıklı demo lamba.",
+    priceMinor: 89990, currency: "TRY", visual: "lamp", tone: "amber",
+    features: ["Ayarlanabilir başlık", "Dokunmatik kontrol", "Kompakt taban"],
+  },
+  {
+    id: "demo-stationery-01", slug: "daily-grid-defter", categorySlug: "kirtasiye", brand: "29 Harf Paper",
+    name: "Daily Grid Spiralli Defter", shortDescription: "Notlar ve günlük planlama için kareli demo defter.",
+    priceMinor: 18990, currency: "TRY", visual: "notebook", tone: "peach",
+    features: ["A5 boyut", "Kareli iç sayfa", "Spiral cilt"], featured: true,
+  },
+  {
+    id: "demo-stationery-02", slug: "soft-tip-marker-seti", categorySlug: "kirtasiye", brand: "29 Harf Paper",
+    name: "Soft Tip 6'lı Marker Seti", shortDescription: "Çalışma ve planlama için yumuşak tonlu demo marker seti.",
+    priceMinor: 14990, currency: "TRY", visual: "markers", tone: "lilac",
+    features: ["6 renk", "Kesik uç", "Su bazlı mürekkep"], featured: true,
+  },
+  {
+    id: "demo-care-01", slug: "compact-sac-kurutma-makinesi", categorySlug: "kisisel-bakim", brand: "29 Harf Care",
+    name: "Compact Saç Kurutma Makinesi", shortDescription: "Ev ve seyahat kullanımı için kompakt demo cihaz.",
+    priceMinor: 109990, currency: "TRY", visual: "dryer", tone: "rose",
+    features: ["2 hız kademesi", "Katlanabilir sap", "Dar başlık"],
+  },
+  {
+    id: "demo-care-02", slug: "daily-care-set", categorySlug: "kisisel-bakim", brand: "29 Harf Care",
+    name: "Daily Care 3'lü Bakım Seti", shortDescription: "Günlük kişisel bakım rutini için demo set.",
+    priceMinor: 45990, currency: "TRY", visual: "care", tone: "sage",
+    features: ["3 parçalı set", "Seyahat çantası", "Kompakt ambalaj"],
+  },
+  {
+    id: "demo-kids-01", slug: "mini-school-sirt-cantasi", categorySlug: "anne-cocuk", brand: "29 Harf Kids",
+    name: "Mini School Sırt Çantası", shortDescription: "Günlük okul kullanımı için hafif demo sırt çantası.",
+    priceMinor: 79990, currency: "TRY", visual: "backpack", tone: "sky",
+    features: ["Ayarlanabilir askı", "Ön cep", "Hafif gövde"], featured: true,
+  },
+  {
+    id: "demo-kids-02", slug: "renkli-yapi-bloklari", categorySlug: "anne-cocuk", brand: "29 Harf Kids",
+    name: "Renkli Yapı Blokları", shortDescription: "Serbest oyun için büyük parçalı demo blok seti.",
+    priceMinor: 52990, currency: "TRY", visual: "blocks", tone: "play",
+    features: ["Büyük parçalar", "Saklama kutusu", "Serbest oyun"],
+  },
+  {
+    id: "demo-sport-01", slug: "active-steel-matara", categorySlug: "spor-outdoor", brand: "29 Harf Active",
+    name: "Active Steel Matara", shortDescription: "Günlük kullanım ve spor için çelik demo matara.",
+    priceMinor: 69990, currency: "TRY", visual: "bottle", tone: "aqua",
+    features: ["750 ml", "Çelik gövde", "Taşıma halkası"], featured: true,
+  },
+  {
+    id: "demo-sport-02", slug: "comfort-yoga-mati", categorySlug: "spor-outdoor", brand: "29 Harf Active",
+    name: "Comfort Yoga Matı", shortDescription: "Ev egzersizi için kaymaz yüzeyli demo mat.",
+    priceMinor: 84990, currency: "TRY", visual: "yoga", tone: "violet",
+    features: ["6 mm kalınlık", "Taşıma bandı", "Kaymaz yüzey"],
+  },
+];
+
+export function formatDemoPrice(priceMinor: number) {
+  return new Intl.NumberFormat("tr-TR", {
+    style: "currency",
+    currency: "TRY",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(priceMinor / 100);
+}
+
+export function getCategory(slug: string) {
+  return categories.find((category) => category.slug === slug);
+}
+
+export function getProduct(slug: string) {
+  return products.find((product) => product.slug === slug);
+}
+
+export function getProductsByCategory(slug: string) {
+  return products.filter((product) => product.categorySlug === slug);
+}
