@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { StoreHeader } from "@/app/components/store-header";
 import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { StoreProductCard } from "@/app/components/store-product-card";
@@ -18,7 +18,7 @@ function ProductVisual({ product, imageUrl, alt }: { product: DemoProduct; image
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const catalog = await loadProductCatalog(slug);
-  if (!catalog) notFound();
+  if (!catalog) redirect(`/arama?q=${encodeURIComponent(slug)}`);
 
   const { product, category, related } = catalog;
   const gallery = product.images?.length ? product.images : [{ url: product.imageUrl, altText: product.imageAlt }];
