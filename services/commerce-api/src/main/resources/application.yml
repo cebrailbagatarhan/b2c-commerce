@@ -71,3 +71,9 @@ search:
       lock-timeout-seconds: ${SEARCH_INDEX_LOCK_TIMEOUT_SECONDS:120}
       base-backoff-seconds: ${SEARCH_INDEX_BASE_BACKOFF_SECONDS:5}
       max-backoff-seconds: ${SEARCH_INDEX_MAX_BACKOFF_SECONDS:300}
+
+
+pricing:
+  shipping-gross: ${PRICING_SHIPPING_GROSS:79.90}
+  free-shipping-threshold: ${PRICING_FREE_SHIPPING_THRESHOLD:1500.00}
+  shipping-vat-rate: ${PRICING_SHIPPING_VAT_RATE:20.00}
