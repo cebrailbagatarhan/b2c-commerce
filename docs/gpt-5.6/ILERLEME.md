@@ -28,7 +28,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | TAMAMLANDI |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | TAMAMLANDI |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | DIS_BAGIMLILIK |
-| N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | HAZIR |
+| N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | CALISILIYOR |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
@@ -146,6 +146,19 @@ Yapılmayan kontroller ve nedeni: Ürün/fiyat/stok gerçek okuma, delta, KDV/de
 Migration / geri dönüş etkisi: Yok; runtime kodu veya DB migration değiştirilmedi.
 Kalan dış bağımlılık: Netsis ürün/sürüm; REST veya NetOpenX yöntemi; test endpoint/host; auth; firma; şube; depo/depo kümesi; B2C fiyat listesi; KDV semantiği; delta/version alanı; kontrollü test stok kodu/SKU.
 Sıradaki hazır görev: N07 storefront'u gerçek commerce katalog API'sine bağlama HAZIR ve N06 dış girdisini beklemeden test projection'ı ile ilerleyebilir. N10 ve N09 da HAZIR.
+```
+
+```text
+Görev / durum: N07 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: 24dd8d1006c09582c6b3b986da2885bd89b09467 / API+Redis+storefront zinciri hazırlanıyor / henüz yok
+Değişen dosyalar: commerce-api public kategori/ürün pagination API'si ve Redis public cache; N05 sync sonrası cache invalidation; OpenAPI; storefront server-side katalog loader ve API-mode sayfaları; API ürünüyle çalışan test sepeti; N07 DB→API→browser CI işi.
+Karşılanan kabul ölçütleri: Çalışma sürüyor. Fixture modu yalnız UI regresyon testleri için korunuyor; varsayılan storefront kaynağı API.
+Çalıştırılan komutlar ve sonuç: CI henüz çalışmadı.
+UI / API / DB / EXT kanıtı: PostgreSQL + Redis + Spring Boot + Next.js Playwright zinciri CI'da çalıştırılacak. Gerçek Netsis EXT N06 DIS_BAGIMLILIK olarak ayrı kalır.
+Yapılmayan kontroller ve nedeni: İlk N07 CI koşusu henüz yok.
+Migration / geri dönüş etkisi: Yeni DB migration yok. Redis yalnız public katalog response cache'i için kullanılır; sepet/hesap/kişisel fiyat cache'e girmez.
+Kalan dış bağımlılık: Gerçek Netsis kabulü N06; N07 test projection ile bağımsız doğrulanabilir.
+Sıradaki hazır görev: N07 tamamlanınca N08 Elasticsearch bağımlılığı açılacak.
 ```
 
 ## Her görev sonrası kayıt şablonu
