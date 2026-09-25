@@ -5,15 +5,15 @@
 ## Gereksinimler
 
 - JDK 25
-- Maven 3.6.3+ (N01 kapanmadan Maven Wrapper eklenecek)
+- Projeyle birlikte gelen Maven Wrapper 3.3.4 / Maven 3.9.16
 - Yerel çalışma için PostgreSQL; `infra/compose.dev.yml` kullanılabilir
 
 ## Komutlar
 
 ```bash
 docker compose -f infra/compose.dev.yml up -d
-mvn -f services/commerce-api/pom.xml verify
-mvn -f services/commerce-api/pom.xml spring-boot:run
+./services/commerce-api/mvnw -f services/commerce-api/pom.xml verify
+./services/commerce-api/mvnw -f services/commerce-api/pom.xml spring-boot:run
 ```
 
 API: http://localhost:8081  
