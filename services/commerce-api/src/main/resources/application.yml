@@ -96,3 +96,11 @@ pricing:
   shipping-gross: ${PRICING_SHIPPING_GROSS:79.90}
   free-shipping-threshold: ${PRICING_FREE_SHIPPING_THRESHOLD:1500.00}
   shipping-vat-rate: ${PRICING_SHIPPING_VAT_RATE:20.00}
+
+
+cart:
+  cookie-name: ${CART_COOKIE_NAME:__Host-29harf_cart}
+  cookie-secure: ${CART_COOKIE_SECURE:true}
+  guest-ttl-days: ${CART_GUEST_TTL_DAYS:30}
+  max-line-quantity: ${CART_MAX_LINE_QUANTITY:20}
+  max-distinct-items: ${CART_MAX_DISTINCT_ITEMS:100}
