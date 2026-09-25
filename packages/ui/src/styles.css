@@ -336,3 +336,5 @@
   .h29-header__actions a { min-width: 42px; }
   .h29-header__actions a span { display: none; }
 }
+
+.h29-header__cart{position:relative}.h29-header__cart-badge{min-width:18px;height:18px;display:inline-grid;place-items:center;padding:0 5px;border-radius:999px;background:var(--h29-color-accent-700);color:#fff;font-size:9px;line-height:1}

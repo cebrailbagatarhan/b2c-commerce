@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Header } from "@29harf/ui";
+import { StoreHeader } from "@/app/components/store-header";
 import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { ProductPurchasePanel } from "./purchase-panel";
@@ -18,7 +18,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <>
-      <Header />
+      <StoreHeader />
       <main id="main-content" className="product-page">
         <div className="storefront__notice"><strong>Test mağazası</strong><span>Bu ürün, fiyat ve özellikler sentetik demo veridir.</span></div>
         <nav className="breadcrumbs" aria-label="Breadcrumb">

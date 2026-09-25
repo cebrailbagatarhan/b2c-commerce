@@ -1,4 +1,4 @@
-import { Header } from "@29harf/ui";
+import { StoreHeader } from "@/app/components/store-header";
 import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { categories, products } from "@/lib/demo-catalog";
@@ -9,7 +9,7 @@ export default function HomePage() {
 
   return (
     <>
-      <Header />
+      <StoreHeader />
       <main id="main-content" className="storefront">
         <div className="storefront__notice" role="status">
           <strong>Test mağazası</strong>

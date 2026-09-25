@@ -29,8 +29,15 @@ test("mobile category filter, empty state and product sticky action", async ({ p
   await page.goto("/urun/daily-grid-defter");
   await expect(page.locator(".mobile-buybar")).toBeVisible();
   await page.locator(".mobile-buybar").getByRole("button", { name: "Sepete ekle" }).click();
-  await expect(page.getByRole("dialog", { name: /sepet henüz demo aşamasında/i })).toBeVisible();
-  await page.screenshot({ path: "test-results/storefront-product-390.png", fullPage: true });
+  await expect(page.locator(".mobile-buybar").getByRole("button", { name: "Eklendi" })).toBeVisible();
+  await page.goto("/sepet");
+  await expect(page.getByRole("heading", { name: "Sepetim" })).toBeVisible();
+  await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
+  await page.getByRole("button", { name: /daily grid spiralli defter adedini artır/i }).click();
+  await page.reload();
+  await expect(page.getByText("2 ürün")).toBeVisible();
+  await expect(page.getByText(/2 ×/)).toBeVisible();
+  await page.screenshot({ path: "test-results/storefront-cart-390.png", fullPage: true });
 });
 
 test("category controlled error state", async ({ page }) => {

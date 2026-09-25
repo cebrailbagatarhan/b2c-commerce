@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Header } from "@29harf/ui";
+import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
 import { categories, getCategory, getProductsByCategory } from "@/lib/demo-catalog";
 
@@ -24,7 +24,7 @@ export default async function CategoryPage({
 
   return (
     <>
-      <Header />
+      <StoreHeader />
       <main id="main-content" className="catalog-page">
         <div className="storefront__notice">
           <strong>Test mağazası</strong><span>Bu sayfadaki fiyat ve ürünler sentetik demo veridir.</span>

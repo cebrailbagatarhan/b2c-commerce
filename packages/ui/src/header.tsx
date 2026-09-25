@@ -10,6 +10,7 @@ export type HeaderLink = { label: string; href: string };
 
 export type HeaderProps = {
   categories?: HeaderLink[];
+  cartCount?: number;
 };
 
 const defaults: HeaderLink[] = [
@@ -21,7 +22,7 @@ const defaults: HeaderLink[] = [
   { label: "Spor & Outdoor", href: "/kategori/spor-outdoor" },
 ];
 
-export function Header({ categories = defaults }: HeaderProps) {
+export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
 
@@ -47,7 +48,7 @@ export function Header({ categories = defaults }: HeaderProps) {
           <nav className="h29-header__actions" aria-label="Hesap işlemleri">
             <a href="#hesabim"><UserIcon /><span><small>Giriş yap</small>Hesabım</span></a>
             <a href="#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
-            <a className="h29-header__cart" href="#sepet"><CartIcon /><span><small>Sepetim</small>0 ürün</span></a>
+            <a className="h29-header__cart" href="/sepet"><CartIcon /><span><small>Sepetim</small>{cartCount} ürün</span>{cartCount > 0 && <b className="h29-header__cart-badge" aria-label={`Sepette ${cartCount} ürün var`}>{cartCount}</b>}</a>
           </nav>
         </div>
         <div className="h29-header__nav-row">
