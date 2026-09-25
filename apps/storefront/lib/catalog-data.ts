@@ -255,3 +255,96 @@ export async function loadProductCatalog(slug: string) {
 
   return { source: "api" as const, product, category, related };
 }
+
+
+export type StorefrontSearchInput = {
+  q?: string;
+  category?: string;
+  brand?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  attribute?: string;
+  sort?: string;
+  page?: number;
+};
+
+type ApiSearchResponse = {
+  items: ApiProductSummary[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+  source: "ELASTICSEARCH" | "SQL_FALLBACK";
+  suggestions: string[];
+};
+
+export async function loadSearchCatalog(input: StorefrontSearchInput) {
+  const q = input.q?.trim() ?? "";
+  const page = Math.max(0, input.page ?? 0);
+
+  if (source() === "fixture") {
+    const normalized = q.toLocaleLowerCase("tr-TR");
+    let items = fixtureProducts.filter((product) => {
+      if (input.category && product.categorySlug !== input.category) return false;
+      if (input.brand && product.brand.toLocaleLowerCase("tr-TR") !== input.brand.toLocaleLowerCase("tr-TR")) return false;
+      if (normalized && !(`${product.brand} ${product.name} ${product.shortDescription}`).toLocaleLowerCase("tr-TR").includes(normalized)) return false;
+      const price = product.priceMinor / 100;
+      if (input.minPrice && price < Number(input.minPrice)) return false;
+      if (input.maxPrice && price > Number(input.maxPrice)) return false;
+      return true;
+    });
+
+    if (input.sort === "price-asc") items = [...items].sort((a, b) => a.priceMinor - b.priceMinor || a.id.localeCompare(b.id));
+    if (input.sort === "price-desc") items = [...items].sort((a, b) => b.priceMinor - a.priceMinor || a.id.localeCompare(b.id));
+
+    return {
+      source: "fixture" as const,
+      items,
+      page: 0,
+      totalItems: items.length,
+      totalPages: items.length ? 1 : 0,
+      suggestions: [] as string[],
+      categories: fixtureCategories,
+    };
+  }
+
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (input.category) params.append("category", input.category);
+  if (input.brand) params.append("brand", input.brand);
+  if (input.minPrice) params.set("minPrice", input.minPrice);
+  if (input.maxPrice) params.set("maxPrice", input.maxPrice);
+  if (input.attribute) params.append("attribute", input.attribute);
+  params.set("sort", input.sort || "relevance");
+  params.set("page", String(page));
+  params.set("size", "24");
+
+  const [result, apiCategories] = await Promise.all([
+    apiGet<ApiSearchResponse>(`/api/v1/search?${params.toString()}`),
+    apiGet<ApiCategory[]>("/api/v1/catalog/categories"),
+  ]);
+
+  if (!result) {
+    return {
+      source: "api" as const,
+      engine: "SQL_FALLBACK" as const,
+      items: [] as DemoProduct[],
+      page,
+      totalItems: 0,
+      totalPages: 0,
+      suggestions: [] as string[],
+      categories: (apiCategories ?? []).map(categoryMetadata),
+    };
+  }
+
+  return {
+    source: "api" as const,
+    engine: result.source,
+    items: result.items.map(summaryToProduct),
+    page: result.page,
+    totalItems: result.totalItems,
+    totalPages: result.totalPages,
+    suggestions: result.suggestions,
+    categories: (apiCategories ?? []).map(categoryMetadata),
+  };
+}
