@@ -1,123 +1,24 @@
-# 29 Harf B2C uygulama rehberi
+# GPT-5.6 başlangıç — 29 Harf AVM
 
-Bu belge, mevcut Laravel/Livewire kod tabanını **29 Harf'in kendi tek satıcılı B2C e-ticaret platformuna** dönüştürmek için ana uygulama sözleşmesidir.
+**Aktif karar: React + TypeScript + Next.js ön yüz; Java + Spring Boot backend.** 25 Eylül 2026 tarihli kullanıcı kararı eski Laravel/Livewire geliştirme yönünü değiştirmiştir. Repository adı değişmedi. Yeni özellikleri PHP/Livewire üzerinde geliştirmeyin.
 
-## Ürün hedefi
+## Okuma sırası
 
-- Satıcı: yalnız **29 Harf**.
-- Müşteri: normal bireysel/perakende müşteri.
-- Personel: 29 Harf'in eklediği yönetim/depo/destek/içerik kullanıcıları; ayrı satıcı değildir.
-- B2B: bu uygulamanın kapsamı dışındadır ve değiştirilmez.
-- Ortak operasyonel kaynak: Logo Netsis.
-- Başlangıç katalog büyüklüğü: yaklaşık 1.000 ürün; veri modeli ve sorgular on binlerce ürüne büyümeyi engellemeyecek şekilde tasarlanır.
-- Para birimi: TRY.
-- Amaç: Trendyol/Hepsiburada benzeri hızlı katalog, arama, ürün detayı, sepet, checkout, ödeme, kargo, iade ve hesap deneyimi; çok satıcılı marketplace mimarisi değil.
+1. [YOL_HARITASI.md](YOL_HARITASI.md) — ürün, tasarım, mimari ve yayın kararı.
+2. [ILERLEME.md](ILERLEME.md) — mevcut kanıt ve N00–N23 durumları.
+3. [GOREVLER.md](GOREVLER.md) — bağımlılık, kapsam, kabul ve doğrulama.
+4. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
 
-## Bugünkü repository durumu — 24 Eylül 2026
+## İlk teslim
 
-İncelenen `main` commit'i: `b59b62dbe970f266e7317d80aa0c4664325df2b7`.
+N00–N03: yeni uygulama temeli; 29 Harf logosuyla Trendyol/Hepsiburada benzeri ana sayfa, kategori ve ürün detayı; mobil/masaüstü gezilebilir önizleme. Netsis bilgileri eksikse sözleşmeye uygun sentetik test verileriyle ilerleyin.
 
-Mevcut stack:
-- PHP 8.3
-- Laravel 13.x
-- Livewire 4.x
-- Vite + Tailwind 4
-- varsayılan geliştirme veritabanı SQLite
+Bu commit dokümantasyondur. Yeni React/Java uygulamasının yazıldığı veya testlerinin geçtiği anlamına gelmez. Mevcut Laravel kodu ve eski demo ortamı yeni uygulama doğrulanana kadar korunur.
 
-Mevcut uygulama B2B kökenlidir:
-- cari kodu ile giriş zorunlu,
-- vitrin rotalarının tamamı `auth` arkasında,
-- `products` tablosunda `fiyat1..fiyat5`, cari/toptan odaklı ürün alanları bulunuyor,
-- sepet yalnız giriş yapmış kullanıcıya bağlı,
-- sipariş modeli ödeme, sevkiyat ve iade durumlarını ayırmıyor,
-- Logo Netsis entegrasyon adapter'ı bulunmuyor.
+## GPT-5.6'ya başlangıç talimatı
 
-Bu nedenle eski `products` tablosunu doğrudan halka açmak güvenli B2C başlangıcı değildir.
+> Bu repository'de AGENTS.md ve docs/gpt-5.6 belgelerini oku. 25 Eylül 2026 kararını uygula: 29 Harf AVM için React/TypeScript/Next.js ve Java/Spring Boot tabanlı yeni B2C mağaza kur. Tasarım Trendyol/Hepsiburada alışveriş düzenine yakın, marka 29 Harf olacak. Güncel main ve açık PR'ları kontrol et. ILERLEME.md'deki ilk hazır N görevinden başla; ilk görünür teslim N00–N03'tür. Mevcut Laravel uygulamasını silmeden yeni dizinlerde ilerle. Eksik Netsis/ödeme hesabı için sahte başarı üretme; bağımsız tasarım/contract işlerini sürdür. Her kartın kabul ölçütlerini doğrula, durum ve kanıtı güncelle. Önceki T görevlerini yeni mimaride yapılmış sayma.
 
-## Hedef mimari
+## Arşiv
 
-```text
-Müşteri tarayıcısı
-       |
-Laravel + Livewire B2C uygulaması
-       |
-       +-- Storefront Catalog (yerel B2C projection)
-       +-- Search / Filter
-       +-- Cart / Checkout
-       +-- Orders / Payments
-       +-- Shipping / Returns
-       +-- Customer Account
-       +-- Admin / Operations
-       |
-       +-- Queue / Outbox
-       |
-       +----> Logo Netsis REST / NetOpenX
-       +----> Ödeme sağlayıcısı
-       +----> Kargo sağlayıcısı
-       +----> E-posta servisi
-       +----> Object Storage / CDN
-```
-
-### Neden yerel storefront katalog?
-
-Mağaza her ürün listeleme isteğinde Netsis'e bağlanmaz. Netsis ürün/fiyat/stok kaynağıdır; müşteri trafiği Laravel'in yerel B2C katalog tablosundan karşılanır.
-
-Bunun faydaları:
-- Netsis kısa süre erişilemezse vitrin tamamen çökmez.
-- arama, filtre ve SEO sorguları ERP'yi yormaz.
-- yalnız doğrulanmış B2C fiyatı yayımlanır.
-- senkronizasyon tekrar çalıştırıldığında aynı ürün ikinci kez oluşmaz.
-- ürün sayısı büyüdüğünde cache ve arama indeksine geçiş kolaylaşır.
-
-## Veri sahipliği
-
-| Veri | Ana kaynak | B2C davranışı |
-|---|---|---|
-| Stok kodu / barkod / temel ürün kimliği | Netsis | Yerel storefront projection'a senkronize edilir |
-| B2C satış fiyatı | Netsis'te seçilecek gerçek perakende fiyat listesi | Yerelde cache edilir; B2B fiyatından türetilmez |
-| Fiziksel stok | Netsis'te seçilecek depo/depolar | Yerelde okunur; checkout öncesi güncellik kontrol edilir |
-| Ürün SEO metni / slug / merchandising | B2C uygulaması | Yerel yönetilir; Netsis güncellemesiyle silinmez |
-| Görseller | B2C object storage/CDN | Netsis ürün kimliğiyle ilişkilendirilir |
-| Müşteri hesabı / adres / tercih | B2C | B2B cari hesabına dönüştürülmez |
-| Ödeme durumu | Ödeme sağlayıcısı + B2C | Netsis satış belgesi ancak doğrulanmış iş akışında oluşur |
-| Sipariş müşteri yaşam döngüsü | B2C | Uygun aşamada idempotent biçimde Netsis'e aktarılır |
-
-## Ölçek yaklaşımı
-
-İlk 1.000 ürün için:
-- ilişkisel veritabanı,
-- doğru indeksler,
-- sunucu tarafı pagination/filter,
-- cache,
-- queue ile senkronizasyon yeterlidir.
-
-Büyüdükçe:
-- arama relevansı/filtre gecikmesi ölçülür,
-- gerekirse Laravel Scout + Meilisearch/Typesense/Algolia benzeri motor eklenir,
-- görseller object storage + CDN'den servis edilir,
-- Netsis sync batch/delta halinde queue worker'larda çalışır.
-
-Ürün sayısı tek başına mikroservise geçiş gerekçesi değildir.
-
-## Yayına açılmayacak durumlar
-
-Aşağıdakiler tamamlanmadan gerçek satış açılmaz:
-- gerçek B2C Netsis fiyat/depo eşlemesi,
-- ödeme sağlayıcısında gerçek sandbox doğrulaması,
-- stok yarış/idempotency testleri,
-- kargo ve iade kuralları,
-- müşteri sözleşme/ön bilgilendirme içeriği,
-- migration/backup/rollback prosedürü,
-- mobil checkout ve erişim kontrolleri,
-- production secret ve log redaksiyonu.
-
-## Doğrulama kodları
-
-- **K**: PHP syntax, Pint/static kontrol ve ilgili PHPUnit testleri.
-- **DB**: migration + veri korunumu + bütünlük/eşzamanlılık kontrolü.
-- **UI**: gerçek Livewire/browser akışı, mobil ve hata durumları.
-- **EXT**: gerçek dış servis sandbox/REST doğrulaması.
-
-## Çalışma düzeni
-
-Güncel durumun tek kaynağı `ILERLEME.md` dosyasıdır. Görev kartları `GOREVLER.md` içindedir. Dış servis hesabı eksikse yapılabilen adapter/contract/test işi tamamlanır fakat EXT gerektiren görev bitmiş sayılmaz.
+[24 Eylül planı](arsiv/2026-09-24/README.md) yalnız tarihsel kayıttır. Arşivdeki Laravel talimatları ve eski görev durumları aktif geliştirme planı değildir.

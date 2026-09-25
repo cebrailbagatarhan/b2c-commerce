@@ -1,8 +1,34 @@
-# 29 Harf B2C geliştirme kuralları
+# 29 Harf AVM geliştirme kuralları
 
-Bu repository'nin hedefi **29 Harf için tek satıcılı B2C/perakende e-ticaret uygulamasıdır**.
+## Aktif teknoloji kararı — 25 Eylül 2026
 
-## Değişmez sınırlar
+Kullanıcı yeni mağazanın Laravel/PHP yerine **React + TypeScript + Next.js** ön yüz ve **Java + Spring Boot** backend ile kurulmasını istedi. Bu karar eski Laravel/Livewire yönünü değiştirir. Repository adındaki laravel ifadesi eski uygulamayı tanımlar. Yeni geliştirmeyi PHP/Livewire'a yönlendirme.
+
+Ürün: 29 Harf AVM için tek satıcılı B2C mağaza. Tasarım Trendyol/Hepsiburada'ya yakın alışveriş düzeni, marka/logolar 29 Harf. React/Java ile aynı teknoloji ailesi kullanılır; şirketlerin tüm özel mimarisinin birebir bilindiği iddia edilmez.
+
+## İlk okuma sırası
+
+1. docs/gpt-5.6/README.md
+2. docs/gpt-5.6/YOL_HARITASI.md
+3. docs/gpt-5.6/ILERLEME.md
+4. Seçilen N görevi için docs/gpt-5.6/GOREVLER.md
+5. Netsis işinde docs/gpt-5.6/NETSIS_ENTEGRASYON.md
+
+docs/gpt-5.6/arsiv altındaki T görevleri tarihsel kayıttır, uygulanacak talimat değildir. Kod yazmadan önce güncel main, açık PR ve mevcut uygulamayı kontrol et. Yapılmış işi tekrar etme. İlk görünür teslim N00–N03'tür; dış servis bilgisi beklerken test verili UI/contract çalışmasını sürdür.
+
+## Uygulama yönü
+
+- Yeni hedefler: apps/storefront, apps/admin, packages/ui, services/commerce-api, contracts/openapi, infra.
+- Mevcut Laravel dosyalarını, Dockerfile'ı, demo dağıtımını ve veriyi ilk adımda silme/taşıma. Yeni uygulama bunlara runtime bağımlılığı kurmaz; geçiş N21'de planlanır.
+- PostgreSQL/Flyway, Redis, Elasticsearch ve S3/CDN yeni mimarinin parçalarıdır.
+- İş kuralları Java backend'de; Next.js sayfa/BFF katmanıdır. Yetki denetimi backend'de yapılır.
+- Finansal hesap Java BigDecimal ve DB NUMERIC ile yapılır.
+- Kalıcı işler outbox/job tablosu ve worker ile; ilk sürüm modülleri ayrılmış tek backend'dir.
+- Kafka/Kubernetes/mikroservis geçişi ölçülmüş ihtiyaçla sonraki ADR'de ele alınır.
+- Runtime/framework sürümlerini resmi kaynaklardan doğrula ve sabitle.
+- Her görevde test/DB/browser/EXT kanıtı ve ILERLEME.md kaydı bulunur. Eski PHP CI başarısı React/Java kabul kanıtı değildir.
+
+## Korunan iş ve veri sınırları
 
 - Mevcut canlı B2B sistemi bu repository'nin geliştirme kapsamı değildir. B2B kullanıcı, cari, fiyat, iskonto veya sipariş davranışını yeni B2C özelliğinin varsayımı olarak kullanma.
 - B2B ve B2C yalnızca şirketin ERP katmanı olan **Logo Netsis** üzerinden aynı operasyonel kaynağa bağlanabilir. Uygulama kodları birbirine bağımlı hale getirilmez.
@@ -16,19 +42,3 @@ Bu repository'nin hedefi **29 Harf için tek satıcılı B2C/perakende e-ticaret
 - Sipariş satırları ürün adı, SKU, fiyat, vergi, indirim ve adres gibi kritik değerleri snapshot olarak saklar.
 - Migration çalışmaları mevcut veriyi korumalıdır. `migrate:fresh` yalnız açıkça boş yerel/test veritabanında kullanılabilir.
 
-## İlk okuma sırası
-
-B2C geliştirme oturumunda:
-1. `docs/gpt-5.6/README.md`
-2. `docs/gpt-5.6/ILERLEME.md`
-3. Seçilen iş için `docs/gpt-5.6/GOREVLER.md`
-4. Netsis işi varsa `docs/gpt-5.6/NETSIS_ENTEGRASYON.md`
-
-Kod yazmadan önce güncel `main` commit'ini, açık PR'ları ve mevcut uygulama kodunu kontrol et. Yapılmış işi tekrar etme.
-
-## Teknoloji yönü
-
-- PHP 8.3+, Laravel 13, Livewire 4 ve Vite/Tailwind mevcut ana stack'tir.
-- İlk aşamada modular monolith yaklaşımı kullanılır. Trafik/operasyon ihtiyacı kanıtlanmadan mikroservis, Kafka veya Kubernetes eklenmez.
-- Uzun süren Netsis, e-posta, görsel ve arama indeksleme işleri queue üzerinden yürütülür.
-- İlk ~1.000 ürün için iyi indekslenmiş SQL katalog yeterlidir. Ürün sayısı ve arama gereksinimi büyüdüğünde Laravel Scout + uygun arama motoru değerlendirilebilir.

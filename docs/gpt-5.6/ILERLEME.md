@@ -1,102 +1,70 @@
-# 29 Harf B2C uygulama ilerlemesi
+# 29 Harf AVM — yeni uygulama ilerlemesi
 
-Güncelleme: 24 Eylül 2026.
+Güncelleme: 25 Eylül 2026.
 
-## Durum sözlüğü
+## Doğrulanmış başlangıç
 
-- `HAZIR`: bağımlılıkları karşılanmış, başlanabilir.
-- `BEKLIYOR`: önceki görev veya dış karar eksik.
-- `CALISILIYOR`: aktif uygulama paketi.
-- `DIS_BAGIMLILIK`: gerçek servis/işletme bilgisi olmadan tamamlanamaz.
-- `INCELEMEDE`: kod ve gerekli kontroller PR'da; henüz `main` üzerinde değil.
-- `TAMAMLANDI`: gerekli kod/kanıt temel dalda mevcut.
+Planın incelendiği main: `0b9408d2e51a93a1ae7698df3d4e2edbfeaff2b6`. İnceleme anında açık PR yoktu. Repository Laravel/Livewire uygulaması, PHP storefront projection/sync çekirdeği, PHP CI ve demo Dockerfile içeriyor. Yeni React/Next.js ve Java/Spring Boot uygulaması bu plan commit'inde uygulanmadı.
 
-## Sabit kapsam
+Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kaydı tarihsel ve eskimiştir. PHP testlerinin başarılı olması yeni Java/React görevlerinin tamamlandığı anlamına gelmez. Arşivdeki T00–T19 aktif görev değildir.
 
-- Uygulama: tek satıcılı 29 Harf B2C.
-- B2B uygulaması: kapsam dışı, değiştirilmez.
-- ERP: Logo Netsis.
-- B2C katalog: Netsis'ten senkronize edilen ayrı storefront projection.
-- Başlangıç: yaklaşık 1.000 ürün; büyümeye uygun indeks/pagination/queue.
+## Durumlar
 
-## Güncel çalışma
+- HAZIR: başlanabilir.
+- BEKLIYOR: önceki görev tamamlanmalı.
+- CALISILIYOR: aktif uygulama.
+- DIS_BAGIMLILIK: yalnız gerçek dış servis/işletme bilgisi bekleyen bölüm.
+- INCELEMEDE: uygulama var, gerekli inceleme/temel dala geçiş sürüyor.
+- TAMAMLANDI: kod ve kabul kanıtı temel dalda mevcut.
 
-Çalışma dalı: `gpt-5-6/b2c-foundation`
-Base commit: `b59b62dbe970f266e7317d80aa0c4664325df2b7`
+## Görevler
 
-**T00 INCELEMEDE:** B2C sınırı, storefront projection, Netsis adapter contract'ı, idempotent sync motoru ve CI hazır. PR #1 final kod snapshot'ında CI run #4 başarılıdır.
+| ID | Öncelik | Görev | Bağımlılık | Durum |
+|---|---|---|---|---|
+| N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | HAZIR |
+| N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | BEKLIYOR |
+| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | BEKLIYOR |
+| N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | BEKLIYOR |
+| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | BEKLIYOR |
+| N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
+| N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
+| N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | BEKLIYOR |
+| N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
+| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | BEKLIYOR |
+| N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | BEKLIYOR |
+| N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
+| N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
+| N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | BEKLIYOR |
+| N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | BEKLIYOR |
+| N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | BEKLIYOR |
+| N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | BEKLIYOR |
+| N17 | P0 | Satır bazlı iade ve geri ödeme | N14, N16 | BEKLIYOR |
+| N18 | P0 | Bildirimler ve kalıcı arka plan işleri | N09, N13 | BEKLIYOR |
+| N19 | P0 | 29 Harf yönetim paneli | N02, N04, N09, N13 | BEKLIYOR |
+| N20 | P0 | SEO, performans ve erişilebilirlik | N07, N08, N12, N16 | BEKLIYOR |
+| N21 | P0 | Veri geçişi, yedekleme ve yayın operasyonu | N06, N14, N15, N17, N18, N19 | BEKLIYOR |
+| N22 | P0 | Uçtan uca satış açılışı | N06, N08, N14, N15, N16, N17, N18, N19, N20, N21 | BEKLIYOR |
+| N23 | P1 | Satış sonrası büyüme | N22 | BEKLIYOR |
 
-**T01 DIS_BAGIMLILIK:** Genel sync motoru hazır; gerçek Netsis REST/NetOpenX adapter'ının EXT kabulü için Netsis sürümü, erişim URL'si, firma/şube/depo ve B2C fiyat listesi bilgileri gerekir.
+## Öncelikli yürüyüş
 
-## Görev tablosu
+N00 → N01 → N02 → N03: ilk görünür teslim ana sayfa, kategori, ürün detay ve mobil önizlemedir. Sonra N04–N08 katalog ve entegrasyon; N09–N14 müşteri, sepet ve ödeme; N15–N22 operasyon ve yayın. Bağımsız kartlara bağımlılıkları hazır olduğunda geçilebilir. Netsis hesabı beklemek N02/N03'ü durdurmaz.
 
-| ID | Öncelik | Görev | Bağımlılık | Durum | Ana engel / kanıt |
-|---|---|---|---|---|---|
-| T00 | P0 | B2C temel sınırı ve storefront projection | — | INCELEMEDE | PR #1; migration+seed, PHPUnit ve Vite build CI run #4'te başarılı |
-| T01 | P0 | Gerçek Netsis ürün/fiyat/stok okuma adapter'ı | T00 | DIS_BAGIMLILIK | Sync/upsert çekirdeği hazır; gerçek Netsis sürümü, REST endpoint, firma/şube/depo ve B2C fiyat listesi gerekli |
-| T02 | P0 | Kategori/marka/özellik/varyant/görsel modeli | T00, T01 | BEKLIYOR | Gerçek veri örneği ve ürün eşlemesi |
-| T03 | P0 | Herkese açık B2C vitrin ve ürün detay | T02 | BEKLIYOR | B2C fiyatı güvenli projection'dan gelmeli |
-| T04 | P0 | Arama, filtre, sıralama ve pagination | T02, T03 | BEKLIYOR | İndeks ve gerçek katalog senaryosu |
-| T05 | P0 | B2C kayıt/giriş/adres | T00 | BEKLIYOR | E-posta doğrulama politikası |
-| T06 | P0 | Para, KDV ve fiyat hesaplama sözleşmesi | T01 | BEKLIYOR | Perakende fiyatın KDV dahil/haric tanımı doğrulanmalı |
-| T07 | P0 | Misafir + kullanıcı sepeti | T03, T05, T06 | BEKLIYOR | Sunucu fiyat/stok teklifi |
-| T08 | P0 | Checkout, kargo, fatura adresi ve koşullar | T07 | BEKLIYOR | Kargo tarifesi ve hukuki içerikler |
-| T09 | P0 | Ödeme/stok rezervasyon çekirdeği | T06, T07 | BEKLIYOR | Idempotency ve rezervasyon modeli |
-| T10 | P0 | Gerçek ödeme sağlayıcısı | T08, T09 | BEKLIYOR | Sağlayıcı + sandbox hesabı |
-| T11 | P0 | Sipariş yaşam döngüsü | T09, T10 | BEKLIYOR | Ödeme/sevkiyat/iade durum ayrımı |
-| T12 | P0 | Siparişi Netsis'e güvenli aktarma | T01, T11 | BEKLIYOR | Netsis belge tipi ve gerçek test ortamı |
-| T13 | P0 | Kargo ve müşteri takip | T11 | BEKLIYOR | Taşıyıcı/operasyon kararı |
-| T14 | P0 | İade ve refund | T10, T13 | BEKLIYOR | İade/refund operasyon kuralı |
-| T15 | P0 | Bildirim/outbox ve müşteri e-postaları | T05, T11 | BEKLIYOR | Gerçek e-posta servisi/test alıcısı |
-| T16 | P0 | Admin katalog/sipariş/iade operasyonu | T02, T11, T14 | BEKLIYOR | Rol matrisi |
-| T17 | P0 | SEO, performans, güvenlik ve gözlemlenebilirlik | T03-T16 | BEKLIYOR | Gerçek staging/load kanıtı |
-| T18 | P0 | Satış açılışı kabul paketi | T00-T17 | BEKLIYOR | Tüm P0 kanıtları |
-| T19 | P1 | Trendyol/Hepsiburada kanal entegrasyonları | T18 | BEKLIYOR | Kanal hesapları/API kararları |
+## Dış girdiler
 
-## Son görev kayıtları
+N06: Netsis sürümü, erişim yöntemi, test ortamı, firma/şube/depo, B2C fiyat listesi ve KDV semantiği. N14/N17: ödeme sağlayıcısı ve sandbox hesabı. N15: belge tipi, müşteri/fatura eşlemesi. N16/N22: kargo/iade operasyon kuralları. N18: e-posta sağlayıcısı ve kontrollü test alıcısı. N21/N22: barındırma/domain, production secret ve işletme metinleri. N02: repodaki logo uygun değilse yetkili marka varlığı. Gizli değerler bu belgeye yazılmaz.
 
-```text
-Görev: T00
-Durum: INCELEMEDE
-Base commit: b59b62dbe970f266e7317d80aa0c4664325df2b7
-Değişiklik commit / PR: gpt-5-6/b2c-foundation / PR #1
-Karşılanan kabul ölçütleri: Eski B2B products tablosuna dokunmadan storefront_products projection'ı kuruldu; public/sellable scope'ları test edildi; Netsis kapalıyken adapter sahte başarı vermiyor; idempotent katalog sync motoru aynı ürünü duplicate oluşturmadan güncelliyor ve B2C merchandising alanlarını koruyor.
-Çalıştırılan kontroller: GitHub Actions CI run #4 başarılı — composer install, PHP syntax, migrate:fresh --seed, PHPUnit, frontend dependency install, Vite build.
-Yapılmayan kontroller ve nedeni: Gerçek Netsis EXT testi yapılamadı; erişim/ortam bilgileri sağlanmadı.
-DB/UI/EXT kanıtı: SQLite migration+seed replay ve PHPUnit başarılı; public B2C UI bu pakette bilinçli olarak açılmadı; Netsis EXT yok.
-Migration / rollback etkisi: Yalnız yeni storefront_products tablosu eklenir; down migration tabloyu kaldırır; mevcut products tablosu değişmez.
-Kalan dış bağımlılık: Netsis sürümü, base URL/auth, firma, şube, depo ve B2C fiyat listesi.
-Sıradaki hazır görev: T01'in gerçek adapter bölümü dış bilgi bekliyor; bilgi geldiğinde full+delta Netsis sync tamamlanacak.
-```
-
-## Beklenen işletme/Netsis bilgileri
-
-Bunlar yokken değer uydurulmaz:
-
-- Logo Netsis ürün/sürüm bilgisi
-- Netsis REST API / NetOpenX erişim yöntemi
-- firma kodu
-- şube kodu
-- B2C stok için kullanılacak depo/depolar
-- B2C satış fiyatı için kullanılacak gerçek fiyat listesi / fiyat alanı
-- ürün değişiklik tarihi/version alanı
-- sipariş aktarımında kullanılacak belge/sipariş tipi
-- ödeme sağlayıcısı
-- kargo tarifesi
-- fatura/e-arşiv operasyonu
-
-## Her görev sonrası kayıt
+## Her görev sonrası kayıt şablonu
 
 ```text
-Görev: Txx
-Durum:
-Base commit:
-Değişiklik commit / PR:
+Görev / durum:
+Base commit / değişiklik commit'i / PR:
+Değişen dosyalar:
 Karşılanan kabul ölçütleri:
-Çalıştırılan kontroller:
+Çalıştırılan komutlar ve sonuç:
+UI / API / DB / EXT kanıtı:
 Yapılmayan kontroller ve nedeni:
-DB/UI/EXT kanıtı:
-Migration / rollback etkisi:
+Migration / geri dönüş etkisi:
 Kalan dış bağımlılık:
 Sıradaki hazır görev:
 ```

@@ -1,6 +1,19 @@
-# 29 Harf Avm B2B
+# 29 Harf AVM
 
-> **B2C dönüşüm çalışması:** Bu repository, ayrı yaşayan mevcut B2B sistemine dokunmadan 29 Harf'in tek satıcılı B2C mağazasına dönüştürülmektedir. Yeni geliştirmede B2B fiyat/cari akışları halka açılmaz; ortak operasyon kaynağı Logo Netsis'tir. Güncel uygulama planı için [docs/gpt-5.6/README.md](docs/gpt-5.6/README.md) dosyasından başlayın.
+**Yeni geliştirme yönü: React + TypeScript + Next.js ve Java + Spring Boot.**
+
+25 Eylül 2026 kullanıcı kararıyla 29 Harf AVM, Trendyol/Hepsiburada benzeri tasarıma sahip kendi markalı B2C mağaza olarak yeniden kurulacaktır. Repository adı korunmuştur; aşağıdaki Laravel uygulaması mevcut/eski kod tabanıdır.
+
+- [GPT-5.6 başlangıç rehberi](docs/gpt-5.6/README.md)
+- [Yeni yol haritası ve mimari](docs/gpt-5.6/YOL_HARITASI.md)
+- [N00–N23 uygulama görevleri](docs/gpt-5.6/GOREVLER.md)
+- [Güncel ilerleme](docs/gpt-5.6/ILERLEME.md)
+
+Bu değişiklik plan ve talimatları günceller; yeni uygulama kodunun tamamlandığı anlamına gelmez.
+
+## Mevcut Laravel uygulaması — geçiş referansı
+
+Aşağıdaki kurulum/test bilgileri eski uygulamaya aittir. `migrate:fresh --seed` mevcut veriyi siler; yalnız açıkça boş yerel/test veritabanında kullanılmalıdır. Yeni React/Java kurulum komutları N01'de eklenecektir.
 
 Dokümantasyona göre geliştirilmiş Laravel + Livewire B2B toptan satış platformu.
 

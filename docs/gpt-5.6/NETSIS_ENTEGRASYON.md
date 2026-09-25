@@ -4,24 +4,11 @@ Bu belge B2C uygulaması ile Logo Netsis arasındaki sınırı tanımlar.
 
 ## Temel kural
 
-Netsis ERP sistem-of-record'dur; Laravel müşteri trafiği için e-ticaret motorudur.
+Netsis ERP ana operasyon kaynağıdır; Java/Spring Boot ticaret motoru, React/Next.js müşteri arayüzüdür. Bu sözleşme 25 Eylül 2026 yeni mimarisine göre güncellenmiştir.
 
-```text
-Netsis
-  |  ürün / B2C fiyat / stok
-  v
-Queue tabanlı sync
-  v
-storefront_products + katalog tabloları
-  v
-Laravel storefront
+Ürün/fiyat/stok: Netsis → Java sync worker → PostgreSQL B2C katalog → Spring Boot API → Next.js mağaza.
 
-Laravel doğrulanmış sipariş
-  |
-Outbox / idempotent export
-  v
-Netsis satış/sipariş belgesi
-```
+Sipariş: Spring Boot doğrulanmış sipariş → PostgreSQL outbox → Netsis adapter'ı → Netsis belgesi.
 
 Mağaza listeleme/detay sayfası her HTTP isteğinde Netsis'e sorgu atmaz.
 
@@ -87,7 +74,7 @@ B2C fiyatı gerçek bir Netsis perakende fiyat listesi/alanına bağlanmadan ür
 Kurallar:
 - B2B fiyatından otomatik B2C fiyat türetme yok.
 - TRY ve KDV dahil/haric semantiği işletmeyle doğrulanır.
-- Laravel finansal hesaplarda Decimal yaklaşımı kullanır.
+- Java finansal hesaplarda BigDecimal, PostgreSQL NUMERIC kullanır.
 - checkout öncesi fiyat güncelliği doğrulanır.
 
 ## Stok
@@ -131,3 +118,18 @@ Her export:
 - test firma/veritabanı ve yetkili test kullanıcı hesabı
 
 Bu bilgiler gelmeden adapter'ın gerçek başarılı olduğu iddia edilmez.
+
+## Yeni mimaride uygulama sırası
+
+N05 Java contract/disabled adapter/sync çekirdeği; N06 gerçek katalog EXT; N15 sipariş/fatura aktarımı. [Görev kartları](GOREVLER.md) ve [ilerleme](ILERLEME.md) aktif kaynaktır.
+
+NetOpenX kurulumu Windows/COM gerektiriyorsa desteklenen bir Windows bridge tasarlanır; Java/Linux üzerinde yerel olarak çalışacağı varsayılmaz. Gerçek protokol/sürüm bilinmeden endpoint veya auth yöntemi uydurulmaz.
+
+## Eşzamanlılık ve uzlaştırma
+
+- Aynı stok koduna ait paralel sync işlemleri unique constraint ve uygun DB lock/upsert ile korunur.
+- Eski kaynak versiyonu daha yeni fiyat/stok verisini ezmez.
+- Tam sync tamamlanmadan eksik ürünleri topluca pasifleştirme; hata/yarım yanıtı silinme sayma.
+- ERP stok güncelliği eşiği aşılırsa checkout güvenli şekilde sınırlandırılır; vitrin son bilinen veriyle kalabilir.
+- Fiziksel stok, yerel rezervasyon ve dışarı aktarılmış sipariş düşümü birlikte modellenir; aynı sipariş iki kez stok düşürmez.
+- Netsis idempotency desteklemiyorsa dış sipariş anahtarıyla sorgulama ve timeout uzlaştırması kurulur; kör retry ikinci belge üretmemelidir.
