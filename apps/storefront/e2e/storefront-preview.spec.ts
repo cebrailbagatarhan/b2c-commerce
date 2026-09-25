@@ -23,7 +23,7 @@ test("mobile category filter, empty state and product sticky action", async ({ p
   await expect(filterDialog).toBeVisible();
   await filterDialog.getByLabel("Ürünlerde ara").fill("olmayan-urun");
   await filterDialog.getByRole("button", { name: "Sonuçları göster" }).click();
-  await expect(page.getByRole("heading", { name: /aramana uygun demo ürün bulunamadı/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /aramana uygun ürün bulunamadı/i })).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-category-empty-390.png", fullPage: true });
 
   await page.goto("/urun/daily-grid-defter");

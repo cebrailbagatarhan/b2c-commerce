@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.3.0
+  version: 0.4.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -16,6 +16,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServiceInfo"
+  /api/v1/catalog/categories:
+    get:
+      operationId: listPublicCatalogCategories
+      summary: Yalnız public ürünü bulunan aktif kategorileri döndürür.
+      responses:
+        "200":
+          description: Public kategori listesi.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicCatalogCategory"
+  /api/v1/catalog/categories/{slug}/products:
+    get:
+      operationId: listPublicCategoryProducts
+      summary: Bir kategorideki aktif ve yayınlanmış ürünleri sayfalı döndürür.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 60, default: 24 }
+      responses:
+        "200":
+          description: Public kategori ürün sayfası.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCatalogPage"
+        "400": { description: Geçersiz pagination. }
+        "404": { description: Public kategori bulunamadı. }
+  /api/v1/catalog/products:
+    get:
+      operationId: listPublicCatalogProducts
+      summary: Aktif ve yayınlanmış ürünleri sayfalı döndürür.
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 60, default: 24 }
+      responses:
+        "200":
+          description: Public ürün sayfası.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCatalogPage"
+        "400": { description: Geçersiz pagination. }
   /api/v1/catalog/products/{slug}:
     get:
       operationId: getPublicCatalogProduct
@@ -42,34 +98,39 @@ components:
       properties:
         service: { type: string, const: commerce-api }
         status: { type: string, const: ok }
-    CatalogMoney:
+    PublicCatalogCategory:
       type: object
-      required: [amountMinor, currency]
-      properties:
-        amountMinor: { type: integer, minimum: 0 }
-        currency: { type: string, const: TRY }
-    CatalogCategoryPreview:
-      type: object
-      required: [slug, name, description]
+      required: [slug, name, productCount]
       properties:
         slug: { type: string }
         name: { type: string }
-        description: { type: string }
-    CatalogProductPreview:
+        parentSlug: { type: [string, "null"] }
+        productCount: { type: integer, minimum: 0 }
+    PublicCatalogProductSummary:
       type: object
-      required: [id, slug, categorySlug, brand, name, shortDescription, price]
+      required: [slug, categorySlug, name, publicPrice, currency]
       properties:
-        id: { type: string }
         slug: { type: string }
         categorySlug: { type: string }
-        brand: { type: string }
+        brand: { type: [string, "null"] }
         name: { type: string }
-        shortDescription: { type: string }
-        price:
-          $ref: "#/components/schemas/CatalogMoney"
-        features:
+        description: { type: [string, "null"] }
+        publicPrice: { type: number, minimum: 0 }
+        currency: { type: string, const: TRY }
+        imageUrl: { type: [string, "null"], format: uri }
+        imageAlt: { type: [string, "null"] }
+    PublicCatalogPage:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
           type: array
-          items: { type: string }
+          items:
+            $ref: "#/components/schemas/PublicCatalogProductSummary"
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
     PublicCatalogImage:
       type: object
       required: [url, sortOrder]
@@ -91,7 +152,7 @@ components:
         variantKey: { type: string }
         skuCode: { type: string }
         barcode: { type: [string, "null"] }
-        publicPrice: { type: [number, "null"] }
+        publicPrice: { type: [number, "null"], minimum: 0 }
         currency: { type: string, const: TRY }
         stockQuantity: { type: number, minimum: 0 }
         options:
@@ -110,6 +171,7 @@ components:
         name: { type: string }
         description: { type: [string, "null"] }
         brand: { type: [string, "null"] }
+        primaryCategorySlug: { type: [string, "null"] }
         images:
           type: array
           items:

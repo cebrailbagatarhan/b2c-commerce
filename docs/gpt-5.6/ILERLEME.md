@@ -28,8 +28,8 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | TAMAMLANDI |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | TAMAMLANDI |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | DIS_BAGIMLILIK |
-| N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | HAZIR |
-| N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
+| N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | TAMAMLANDI |
+| N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | HAZIR |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
@@ -146,6 +146,19 @@ Yapılmayan kontroller ve nedeni: Ürün/fiyat/stok gerçek okuma, delta, KDV/de
 Migration / geri dönüş etkisi: Yok; runtime kodu veya DB migration değiştirilmedi.
 Kalan dış bağımlılık: Netsis ürün/sürüm; REST veya NetOpenX yöntemi; test endpoint/host; auth; firma; şube; depo/depo kümesi; B2C fiyat listesi; KDV semantiği; delta/version alanı; kontrollü test stok kodu/SKU.
 Sıradaki hazır görev: N07 storefront'u gerçek commerce katalog API'sine bağlama HAZIR ve N06 dış girdisini beklemeden test projection'ı ile ilerleyebilir. N10 ve N09 da HAZIR.
+```
+
+```text
+Görev / durum: N07 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 24dd8d1006c09582c6b3b986da2885bd89b09467 / 8b87bfa9ee6c7dfd0bb49e09524b83bf6d2b5efb / #9
+Değişen dosyalar: commerce-api public kategori, kategori ürünleri, genel ürün pagination ve ürün detay endpoint'leri; Redis public katalog cache/generation invalidation; N05 CatalogProjectionWriter cache invalidation bağlantısı; application Redis/cache config; OpenAPI 0.4 sözleşmesi; infra Redis; N07 PostgreSQL fixture; storefront SSR catalog-data adapter, kategori/ürün/ana sayfa API modu, API ürününü saklayan test sepeti; Playwright API integration spec; Platform CI catalog-integration işi.
+Karşılanan kabul ölçütleri: Storefront varsayılan olarak server-side commerce katalog API'sinden okuyor; fixture modu yalnız UI regresyon/test için açıkça seçiliyor. API yalnız is_active=true + PUBLISHED + published_at<=now() + aktif ve public_price dolu SKU ürünlerini yayınlıyor. Kategori listesi ve ürün listesi kararlı pagination kullanıyor. Redis yalnız PublicCatalogCategory/PublicCatalogPage/PublicCatalogProduct DTO'larını cache'liyor; kişisel hesap/sepet/fiyat verisi cache katmanına girmiyor. N05 projection writer CREATE/UPDATE veya full reconcile sonrası cache generation invalidate ediyor. Yayın dışı ürün public API/HTML'de görünmüyor. fiyat1/b2b_price/cost_price/purchase_price public JSON/HTML'de yok.
+Çalıştırılan komutlar ve sonuç: Platform CI run #41 (36130764070) başarılı: storefront typecheck/build + fixture Playwright, admin typecheck/build, OpenAPI generate/typecheck, commerce-api Maven verify + actuator smoke, ayrıca ayrı catalog-integration PostgreSQL 18.6 + Redis 7.4 + Spring Boot + Next.js + Playwright zinciri. Maven verify: 19 test, 0 failure/error; PublicCatalogApiCacheIntegrationTests 2/2. Legacy CI run #54 (36130764084) başarılı.
+UI / API / DB / EXT kanıtı: GitHub Actions artifact 10861403478 “n07-db-api-storefront” DB fixture'dan gelen Daily Grid Spiralli Defter ve Compact TR Klavye ürünlerinin gerçek API modu ekran görüntüsünü içeriyor. API boundary adımı iki public ürünü gördü, DRAFT ürünü ve yasak B2B fiyat alanlarını görmedi. Redis testinde ilk GET cache'lendi; CatalogProjectionWriter daha yüksek revision ile ad/fiyatı 100.00→125.50 güncelledi; invalidation sonrası ikinci GET yeni ad/fiyatı döndürdü. Kategori pagination page=0/1 ve size sınırları test edildi.
+Yapılmayan kontroller ve nedeni: Gerçek Netsis ürünü/fiyatı/stoku kullanılmadı; N06 gerçek EXT girdisi olmadığı için DIS_BAGIMLILIK. N07 kabulü ayrı PostgreSQL test projection üzerinden tamamlandı. Elasticsearch arama/filtre N08 kapsamındadır.
+Migration / geri dönüş etkisi: Yeni Flyway migration yok. Redis cache disposable ve public katalog projection'ın yeniden üretilebilir kopyasıdır; kapatıldığında API doğrudan PostgreSQL'den çalışır. Legacy Laravel DB/runtime değişmedi.
+Kalan dış bağımlılık: N07 için bloklayıcı yok. Gerçek ERP kabulü N06'da beklemektedir.
+Sıradaki hazır görev: N08 Elasticsearch arama ve filtreleri HAZIR. N09 müşteri hesabı ve N10 fiyatlama da bağımsız HAZIR.
 ```
 
 ## Her görev sonrası kayıt şablonu

@@ -99,3 +99,112 @@ jobs:
           done
           cat /tmp/commerce-api.log
           exit 1
+
+
+  catalog-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_DB: commerce
+          POSTGRES_USER: commerce
+          POSTGRES_PASSWORD: commerce
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U commerce -d commerce"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/commerce
+      DB_USERNAME: commerce
+      DB_PASSWORD: commerce
+      CATALOG_CACHE_ENABLED: "true"
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: "6379"
+      STOREFRONT_CATALOG_SOURCE: api
+      COMMERCE_API_SERVER_URL: http://127.0.0.1:8081
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with: { node-version: "24.21.0" }
+      - name: Build commerce API
+        run: ./services/commerce-api/mvnw -B -f services/commerce-api/pom.xml -DskipTests package
+      - name: Start commerce API and wait for health
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -jar services/commerce-api/target/commerce-api-0.0.1-SNAPSHOT.jar > /tmp/n07-commerce-api.log 2>&1 &
+          echo $! > /tmp/n07-commerce-api.pid
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:8081/actuator/health | grep -q '"status":"UP"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/n07-commerce-api.log
+          exit 1
+      - name: Seed N07 public catalog fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          PGPASSWORD=commerce psql -h 127.0.0.1 -U commerce -d commerce -v ON_ERROR_STOP=1 -f infra/fixtures/n07_catalog.sql
+      - name: Verify public API boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          catalog_json="$(curl --fail --silent 'http://127.0.0.1:8081/api/v1/catalog/products?page=0&size=24')"
+          echo "$catalog_json" | grep -q 'Daily Grid Spiralli Defter'
+          echo "$catalog_json" | grep -q 'Compact TR Klavye'
+          if echo "$catalog_json" | grep -qiE 'Yayın Dışı N07 Ürün|fiyat1|b2b_price|cost_price|purchase_price'; then
+            echo "Non-public catalog data leaked from API"
+            exit 1
+          fi
+      - name: Install storefront dependencies
+        working-directory: apps/storefront
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build storefront in API mode
+        working-directory: apps/storefront
+        run: npm run build
+      - name: Install Playwright Chromium
+        working-directory: apps/storefront
+        run: npx playwright install --with-deps chromium
+      - name: Verify DB to API to storefront
+        working-directory: apps/storefront
+        run: npm run test:ui -- --grep "DB to API to storefront"
+      - name: Upload N07 integration screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n07-db-api-storefront
+          path: apps/storefront/test-results/n07-db-api-storefront.png
+          if-no-files-found: warn
+      - name: Show API log on failure
+        if: failure()
+        run: cat /tmp/n07-commerce-api.log || true
+      - name: Stop commerce API
+        if: always()
+        shell: bash
+        run: |
+          if [ -f /tmp/n07-commerce-api.pid ]; then
+            kill "$(cat /tmp/n07-commerce-api.pid)" 2>/dev/null || true
+          fi

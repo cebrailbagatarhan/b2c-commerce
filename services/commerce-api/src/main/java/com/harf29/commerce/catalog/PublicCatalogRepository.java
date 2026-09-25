@@ -17,22 +17,88 @@ public class PublicCatalogRepository {
         this.jdbc = jdbc;
     }
 
+    public List<PublicCatalogCategory> categories() {
+        return jdbc.query("""
+            select c.slug,
+                   c.name,
+                   parent.slug as parent_slug,
+                   count(distinct p.id) as product_count
+            from catalog_categories c
+            left join catalog_categories parent on parent.id = c.parent_id
+            join catalog_product_categories pc on pc.category_id = c.id
+            join catalog_products p on p.id = pc.product_id
+            where c.is_active = true
+              and p.is_active = true
+              and p.publication_status = 'PUBLISHED'
+              and p.published_at <= now()
+              and exists (
+                select 1 from catalog_skus s
+                where s.product_id = p.id
+                  and s.is_active = true
+                  and s.public_price is not null
+              )
+            group by c.id, c.slug, c.name, parent.slug, c.sort_order
+            order by c.sort_order, c.name, c.id
+            """,
+            (rs, rowNum) -> new PublicCatalogCategory(
+                rs.getString("slug"),
+                rs.getString("name"),
+                rs.getString("parent_slug"),
+                rs.getLong("product_count")
+            )
+        );
+    }
+
+    public Optional<PublicCatalogCategory> category(String slug) {
+        return categories().stream().filter(category -> category.slug().equals(slug)).findFirst();
+    }
+
+    public PublicCatalogPage products(int page, int size) {
+        return page(null, page, size);
+    }
+
+    public PublicCatalogPage productsByCategory(String categorySlug, int page, int size) {
+        return page(categorySlug, page, size);
+    }
+
     public Optional<PublicCatalogProduct> findBySlug(String slug) {
         List<ProductRow> products = jdbc.query("""
-            select p.id, p.slug, p.name, p.description, b.name as brand
+            select p.id,
+                   p.slug,
+                   p.name,
+                   p.description,
+                   b.name as brand,
+                   primary_category.slug as primary_category_slug
             from catalog_products p
             left join catalog_brands b on b.id = p.brand_id
+            left join lateral (
+                select c.slug
+                from catalog_product_categories pc
+                join catalog_categories c on c.id = pc.category_id
+                where pc.product_id = p.id
+                  and pc.is_primary = true
+                  and c.is_active = true
+                order by pc.sort_order, c.id
+                limit 1
+            ) primary_category on true
             where p.slug = ?
               and p.is_active = true
               and p.publication_status = 'PUBLISHED'
               and p.published_at <= now()
+              and exists (
+                select 1 from catalog_skus s
+                where s.product_id = p.id
+                  and s.is_active = true
+                  and s.public_price is not null
+              )
             """,
             (rs, rowNum) -> new ProductRow(
                 rs.getLong("id"),
                 rs.getString("slug"),
                 rs.getString("name"),
                 rs.getString("description"),
-                rs.getString("brand")
+                rs.getString("brand"),
+                rs.getString("primary_category_slug")
             ),
             slug
         );
@@ -42,17 +108,115 @@ public class PublicCatalogRepository {
         }
 
         ProductRow product = products.getFirst();
-        List<PublicCatalogImage> images = productImages(product.id());
-        List<PublicCatalogVariant> variants = variants(product.id());
-
         return Optional.of(new PublicCatalogProduct(
             product.slug(),
             product.name(),
             product.description(),
             product.brand(),
-            images,
-            variants
+            product.primaryCategorySlug(),
+            productImages(product.id()),
+            variants(product.id())
         ));
+    }
+
+    private PublicCatalogPage page(String categorySlug, int page, int size) {
+        int offset = page * size;
+        String categoryPredicate = categorySlug == null ? "" : " and primary_category.slug = ? ";
+
+        String from = """
+            from catalog_products p
+            left join catalog_brands b on b.id = p.brand_id
+            join lateral (
+                select c.slug
+                from catalog_product_categories pc
+                join catalog_categories c on c.id = pc.category_id
+                where pc.product_id = p.id
+                  and pc.is_primary = true
+                  and c.is_active = true
+                order by pc.sort_order, c.id
+                limit 1
+            ) primary_category on true
+            join lateral (
+                select s.public_price, s.currency
+                from catalog_skus s
+                where s.product_id = p.id
+                  and s.is_active = true
+                  and s.public_price is not null
+                order by s.public_price, s.id
+                limit 1
+            ) public_variant on true
+            left join lateral (
+                select i.cdn_url, i.alt_text
+                from catalog_product_images i
+                where i.product_id = p.id
+                order by i.sort_order, i.id
+                limit 1
+            ) image on true
+            where p.is_active = true
+              and p.publication_status = 'PUBLISHED'
+              and p.published_at <= now()
+            """ + categoryPredicate;
+
+        Long total = categorySlug == null
+            ? jdbc.queryForObject("select count(*) " + from, Long.class)
+            : jdbc.queryForObject("select count(*) " + from, Long.class, categorySlug);
+
+        List<PublicCatalogProductSummary> items = categorySlug == null
+            ? jdbc.query("""
+                select p.slug,
+                       primary_category.slug as category_slug,
+                       b.name as brand,
+                       p.name,
+                       p.description,
+                       public_variant.public_price,
+                       public_variant.currency,
+                       image.cdn_url as image_url,
+                       image.alt_text as image_alt
+                """ + from + """
+                order by p.published_at desc, p.id desc
+                limit ? offset ?
+                """,
+                (rs, rowNum) -> summary(rs),
+                size,
+                offset
+            )
+            : jdbc.query("""
+                select p.slug,
+                       primary_category.slug as category_slug,
+                       b.name as brand,
+                       p.name,
+                       p.description,
+                       public_variant.public_price,
+                       public_variant.currency,
+                       image.cdn_url as image_url,
+                       image.alt_text as image_alt
+                """ + from + """
+                order by p.published_at desc, p.id desc
+                limit ? offset ?
+                """,
+                (rs, rowNum) -> summary(rs),
+                categorySlug,
+                size,
+                offset
+            );
+
+        long totalItems = total == null ? 0 : total;
+        int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
+        return new PublicCatalogPage(items, page, size, totalItems, totalPages);
+    }
+
+    private PublicCatalogProductSummary summary(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new PublicCatalogProductSummary(
+            rs.getString("slug"),
+            rs.getString("category_slug"),
+            rs.getString("brand"),
+            rs.getString("name"),
+            rs.getString("description"),
+            rs.getBigDecimal("public_price"),
+            rs.getString("currency"),
+            rs.getString("image_url"),
+            rs.getString("image_alt")
+        );
     }
 
     private List<PublicCatalogImage> productImages(long productId) {
@@ -75,8 +239,10 @@ public class PublicCatalogRepository {
         List<VariantRow> rows = jdbc.query("""
             select id, variant_key, sku_code, barcode, public_price, currency, stock_quantity
             from catalog_skus
-            where product_id = ? and is_active = true
-            order by id
+            where product_id = ?
+              and is_active = true
+              and public_price is not null
+            order by public_price, id
             """,
             (rs, rowNum) -> new VariantRow(
                 rs.getLong("id"),
@@ -136,7 +302,14 @@ public class PublicCatalogRepository {
         );
     }
 
-    private record ProductRow(long id, String slug, String name, String description, String brand) {}
+    private record ProductRow(
+        long id,
+        String slug,
+        String name,
+        String description,
+        String brand,
+        String primaryCategorySlug
+    ) {}
 
     private record VariantRow(
         long id,

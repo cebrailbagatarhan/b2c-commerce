@@ -1,5 +1,6 @@
 package com.harf29.commerce.catalog;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -8,10 +9,11 @@ public record PublicCatalogProduct(
     String name,
     String description,
     String brand,
+    String primaryCategorySlug,
     List<PublicCatalogImage> images,
     List<PublicCatalogVariant> variants
-) {
-    public record PublicCatalogImage(String url, String altText, int sortOrder) {}
+) implements Serializable {
+    public record PublicCatalogImage(String url, String altText, int sortOrder) implements Serializable {}
 
     public record PublicCatalogVariant(
         String variantKey,
@@ -22,7 +24,7 @@ public record PublicCatalogProduct(
         BigDecimal stockQuantity,
         List<PublicCatalogOption> options,
         List<PublicCatalogImage> images
-    ) {}
+    ) implements Serializable {}
 
-    public record PublicCatalogOption(String attributeCode, String optionCode, String label) {}
+    public record PublicCatalogOption(String attributeCode, String optionCode, String label) implements Serializable {}
 }
