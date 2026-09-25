@@ -1,21 +1,4 @@
-FROM eclipse-temurin:25-jdk-noble AS api-build
-
-WORKDIR /repo
-
-COPY services/commerce-api/.mvn services/commerce-api/.mvn
-COPY services/commerce-api/mvnw services/commerce-api/mvnw
-COPY services/commerce-api/pom.xml services/commerce-api/pom.xml
-
-RUN chmod +x services/commerce-api/mvnw \
-    && services/commerce-api/mvnw -B -f services/commerce-api/pom.xml -DskipTests dependency:go-offline
-
-COPY services/commerce-api/src services/commerce-api/src
-
-RUN services/commerce-api/mvnw -B -f services/commerce-api/pom.xml -DskipTests package
-
-FROM eclipse-temurin:25-jre-noble AS java-runtime
-
-FROM node:24.21.0-bookworm-slim AS storefront-build
+FROM node:24.21.0-bookworm-slim AS build
 
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /repo
@@ -36,20 +19,14 @@ FROM node:24.21.0-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
-ENV API_PORT=8081
-ENV JAVA_HOME=/opt/java/openjdk
-ENV PATH="/opt/java/openjdk/bin:${PATH}"
-ENV JAVA_TOOL_OPTIONS="-Xms64m -Xmx384m -Djava.security.egd=file:/dev/./urandom"
 
 WORKDIR /repo
 
-COPY --from=java-runtime /opt/java/openjdk /opt/java/openjdk
-COPY --from=api-build /repo/services/commerce-api/target/commerce-api-0.0.1-SNAPSHOT.jar /app/commerce-api.jar
-COPY --from=storefront-build /repo/packages/ui /repo/packages/ui
-COPY --from=storefront-build /repo/apps/storefront /repo/apps/storefront
+COPY --from=build /repo/packages/ui /repo/packages/ui
+COPY --from=build /repo/apps/storefront /repo/apps/storefront
 
 WORKDIR /repo/apps/storefront
 
-EXPOSE 3000 8081
+EXPOSE 3000
 
-CMD ["sh", "-c", "java -jar /app/commerce-api.jar & exec npm run start"]
+CMD ["npm", "run", "start"]
