@@ -31,8 +31,8 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | TAMAMLANDI |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | TAMAMLANDI |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | TAMAMLANDI |
-| N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
-| N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
+| N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | TAMAMLANDI |
+| N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | TAMAMLANDI |
 | N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
 | N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | BEKLIYOR |
 | N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | BEKLIYOR |
@@ -185,6 +185,32 @@ Yapılmayan kontroller ve nedeni: Gerçek e-posta teslimatı N18 kapsamındadır
 Migration / geri dönüş etkisi: V5 yalnız customer_* tablolarını ekler. Preview seeder varsayılan kapalıdır ve gerçek ERP projection'ı yerine geçmez. Legacy Laravel DB/runtime etkilenmez.
 Kalan dış bağımlılık: Gerçek e-posta sağlayıcısı N18; gerçek Netsis N06. Bunlar N09 güvenlik ve hesap çekirdeğini bloklamaz.
 Sıradaki hazır görev: N10 fiyatlama tamamlandığında N11 misafir/kullanıcı sepeti açılır.
+```
+
+```text
+Görev / durum: N10 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 1fccb8cd8f853db1780bd497878e09464465a399 / 38d3eefbd18ab2ac19397a5a0cd8272e4c36df9b / #14
+Değişen dosyalar: Flyway V6 pricing_coupons ve idempotent redemption; sunucu SKU fiyat okuyucusu; BigDecimal KDV/net/brüt/indirim/kargo hesaplama; yüzde/sabit kupon; transaction + row lock kullanım limiti; /api/v1/pricing/quote; OpenAPI 0.6; PostgreSQL concurrency entegrasyon testleri.
+Karşılanan kabul ölçütleri: Browser tutarı otorite değil; fiyat SKU public_price üzerinden sunucuda okunuyor. KDV yuvarlama, sabit/yüzde indirim, ücretsiz kargo eşiği, stok/adet doğrulaması ve tek kullanımlı kupon yarışı DB transaction içinde doğrulandı. Aynı redemption key tekrarında ikinci kullanım sayılmıyor.
+Çalıştırılan komutlar ve sonuç: CI run #104 ve Platform CI run #91 başarılı; pricing testleri PostgreSQL Testcontainers üzerinde geçti, storefront/admin build ve OpenAPI generate/typecheck başarılı.
+UI / API / DB / EXT kanıtı: PricingIntegrationTests; /api/v1/pricing/quote sözleşmesi; V6 migration. Gerçek kargo sağlayıcısı/tarife servisi kullanılmıyor; kargo tutarı konfigürasyonla yönetiliyor.
+Yapılmayan kontroller ve nedeni: Gerçek ödeme N14, gerçek Netsis KDV/fiyat semantiği N06 dış bağımlılıktır. Bu nedenle N10 çekirdeği provider/ERP kabulü yerine deterministik sunucu hesaplama katmanını tamamlar.
+Migration / geri dönüş etkisi: V6 yalnız pricing_* tablolarını ekler. Legacy Laravel DB/runtime etkilenmez.
+Kalan dış bağımlılık: N10 için bloklayıcı yok.
+Sıradaki hazır görev: N11 misafir ve kullanıcı sepeti HAZIR.
+```
+
+```text
+Görev / durum: N11 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 7e7022f37827d97dc77a817eaf39c724efa20aa4 / gpt-5.6/n11-server-cart-v2 / #15
+Değişen dosyalar: Flyway V7 commerce_carts/cart_items; HttpOnly guest cart cookie; customer/guest cart repository ve service; idempotent guest→customer merge; cart CSRF; server pricing quote entegrasyonu; storefront cart BFF/provider; kalıcı sepet UI; fiyat/stok değişiklik uyarıları; cart API/OpenAPI 0.7; API/browser concurrency ve merge testleri.
+Karşılanan kabul ölçütleri: Misafir sepeti HttpOnly cookie ile sunucuda kalıcı; farklı guest cookie başka sepeti okuyamaz. Girişte guest→customer merge tek seferlik ve idempotent; tekrar giriş miktarı ikiye katlamaz. Eşzamanlı sekme eklemelerinde cart-row lock kayıp güncellemeyi engeller. SKU/adet sınırları, güncel stok ve satış durumu sunucuda doğrulanır. Sepette gözlenen fiyat/stok ile güncel katalog değerleri karşılaştırılır ve değişiklik kullanıcıya açıkça işaretlenir.
+Çalıştırılan komutlar ve sonuç: Legacy CI run #116 başarılı. Platform CI run #103 başarılı: commerce-api PostgreSQL Testcontainers, storefront/admin build, OpenAPI generate/typecheck, fixture browser regresyonu ve DB→API→storefront N11 Playwright akışı.
+UI / API / DB / EXT kanıtı: CartIntegrationTests guest persistence/isolation, 20 adet sınırı, fiyat/stok değişimi, guest→customer idempotent merge ve concurrent-tab increment senaryolarını doğruladı. API-mode Playwright sepet ekleme → reload → kayıt/giriş merge → logout/login sonrası aynı miktar akışını doğruladı; n11-server-cart screenshot artifact'ı CI'da üretildi.
+Yapılmayan kontroller ve nedeni: Gerçek checkout/sipariş/ödeme N12–N14 kapsamındadır. Canlı storefront kullanıcı talebiyle bakım modunda tutulmaktadır.
+Migration / geri dönüş etkisi: V7 commerce_carts ve commerce_cart_items tablolarını ekler; katalog SKU FK'si restrict ile korunur. Guest token'ın yalnız hash'i DB'de tutulur. Legacy Laravel DB/runtime etkilenmez.
+Kalan dış bağımlılık: N11 için dış sağlayıcı bağımlılığı yok.
+Sıradaki hazır görev: N12 checkout ekranları ve N13 sipariş/rezervasyon domain modeli HAZIR.
 ```
 
 ## Her görev sonrası kayıt şablonu

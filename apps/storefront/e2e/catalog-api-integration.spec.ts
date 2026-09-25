@@ -22,6 +22,7 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText("b2b_price");
 
   await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
   await page.goto("/sepet");
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 2 })).toBeVisible();
 
@@ -76,4 +77,50 @@ test("customer account address favorite and logout integration", async ({ page }
   await expect(page).toHaveURL("/");
   await page.goto("/hesabim");
   await expect(page).toHaveURL(/\/hesap\/giris/);
+});
+
+
+test("server cart persists across reload and guest login merge is idempotent", async ({ page }) => {
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Runs only in API integration job.");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/urun/daily-grid-defter");
+  await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+  await page.goto("/sepet");
+  await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 2 })).toBeVisible();
+  await page.getByRole("button", { name: /daily grid spiralli defter adedini artır/i }).click();
+  await expect(page.locator(".cart-heading > strong")).toHaveText("2 ürün");
+
+  await page.reload();
+  await expect(page.locator(".cart-heading > strong")).toHaveText("2 ürün");
+  await expect(page.getByText(/2 ×/)).toBeVisible();
+
+  const email = "browser-n11@example.test";
+  const password = "BrowserCartPass-123";
+  await page.goto("/hesap/giris");
+  await page.getByRole("button", { name: "Üye ol", exact: true }).click();
+  await page.getByLabel("E-posta").fill(email);
+  await page.getByLabel("Parola").fill(password);
+  await page.getByRole("button", { name: "Hesap oluştur" }).click();
+
+  await expect(page).toHaveURL(/\/hesabim\?new=1/);
+  await page.goto("/sepet");
+  await expect(page.locator(".cart-heading > strong")).toHaveText("2 ürün");
+  await expect(page.getByText(/2 ×/)).toBeVisible();
+
+  await page.goto("/hesabim");
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await expect(page).toHaveURL("/");
+
+  await page.goto("/hesap/giris");
+  await page.getByLabel("E-posta").fill(email);
+  await page.getByLabel("Parola").fill(password);
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await expect(page).toHaveURL("/hesabim");
+
+  await page.goto("/sepet");
+  await expect(page.locator(".cart-heading > strong")).toHaveText("2 ürün");
+  await expect(page.getByText(/2 ×/)).toBeVisible();
+  await page.screenshot({ path: "test-results/n11-server-cart.png", fullPage: true });
 });

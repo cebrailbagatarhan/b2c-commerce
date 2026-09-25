@@ -1,9 +1,9 @@
 "use client";
 
 import { Header } from "@29harf/ui";
-import { useTestCart } from "@/app/cart/test-cart-provider";
+import { useCart } from "@/app/cart/cart-provider";
 
 export function StoreHeader() {
-  const { itemCount } = useTestCart();
+  const { itemCount } = useCart();
   return <Header cartCount={itemCount} />;
 }
