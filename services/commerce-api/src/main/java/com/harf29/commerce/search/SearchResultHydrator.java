@@ -19,9 +19,7 @@ public class SearchResultHydrator {
         if (productIds.isEmpty()) return List.of();
 
         String placeholders = String.join(",", java.util.Collections.nCopies(productIds.size(), "?"));
-        Map<Long, PublicCatalogProductSummary> rows = new LinkedHashMap<>();
-
-        jdbc.query("""
+        String sql = """
             select p.id,
                    p.slug,
                    primary_category.slug as category_slug,
@@ -58,11 +56,15 @@ public class SearchResultHydrator {
                 order by i.sort_order, i.id
                 limit 1
             ) image on true
-            where p.id in (""" + placeholders + """)
+            where p.id in (%s)
               and p.is_active = true
               and p.publication_status = 'PUBLISHED'
               and p.published_at <= now()
-            """,
+            """.formatted(placeholders);
+
+        Map<Long, PublicCatalogProductSummary> rows = new LinkedHashMap<>();
+        jdbc.query(
+            sql,
             rs -> rows.put(
                 rs.getLong("id"),
                 new PublicCatalogProductSummary(
