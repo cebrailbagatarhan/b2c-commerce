@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -361,18 +362,10 @@ public class CatalogProjectionWriter {
     }
 
     private void lock(String key) {
-        jdbc.execute(
-            connection -> {
-                PreparedStatement statement = connection.prepareStatement(
-                    "select pg_advisory_xact_lock(hashtextextended(?, 0))"
-                );
-                statement.setString(1, key);
-                return statement;
-            },
-            statement -> {
-                statement.execute();
-                return null;
-            }
+        jdbc.query(
+            "select pg_advisory_xact_lock(hashtextextended(?, 0))",
+            statement -> statement.setString(1, key),
+            (ResultSetExtractor<Void>) resultSet -> null
         );
     }
 
