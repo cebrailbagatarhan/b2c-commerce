@@ -165,6 +165,29 @@ class PricingIntegrationTests {
         )).isEqualTo(1);
     }
 
+    @Test
+    void concurrentSameRedemptionKeyIsIdempotent() throws Exception {
+        insertCoupon("SAME", "FIXED", "10.00", 1);
+
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+        var successes = new AtomicInteger();
+        Future<?> first = pool.submit(() -> consumeCodeAfter(start, "SAME", "order-same", successes));
+        Future<?> second = pool.submit(() -> consumeCodeAfter(start, "SAME", "order-same", successes));
+        start.countDown();
+        first.get();
+        second.get();
+        pool.shutdown();
+
+        assertThat(successes.get()).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'SAME'", Integer.class
+        )).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+            "select count(*) from pricing_coupon_redemptions where redemption_key = 'order-same'", Long.class
+        )).isEqualTo(1L);
+    }
+
     private void consumeAfter(CountDownLatch start, String key, AtomicInteger successes) {
         try {
             start.await();
@@ -172,6 +195,17 @@ class PricingIntegrationTests {
             successes.incrementAndGet();
         } catch (PricingException expected) {
             // One contender must lose the single-use coupon race.
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(interrupted);
+        }
+    }
+
+    private void consumeCodeAfter(CountDownLatch start, String code, String key, AtomicInteger successes) {
+        try {
+            start.await();
+            coupons.consume(code, key);
+            successes.incrementAndGet();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new RuntimeException(interrupted);
