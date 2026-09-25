@@ -37,6 +37,7 @@ class CatalogSchemaIntegrationTests {
 
     @BeforeEach
     void cleanCatalog() {
+        jdbc.update("delete from search_index_outbox");
         jdbc.update("delete from catalog_sync_records");
         jdbc.update("delete from catalog_sync_runs");
         jdbc.update("delete from catalog_product_images");
