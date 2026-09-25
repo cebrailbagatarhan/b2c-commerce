@@ -1,6 +1,7 @@
 import { ProductCard } from "@29harf/ui";
 import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
+import { FavoriteButton } from "@/app/components/favorite-button";
 
 function ProductMedia({ product }: { product: DemoProduct }) {
   if (product.imageUrl) {
@@ -19,6 +20,7 @@ export function StoreProductCard({ product }: { product: DemoProduct }) {
       href={`/urun/${product.slug}`}
       ctaLabel="Ürünü incele"
       media={<ProductMedia product={product} />}
+      favoriteControl={<FavoriteButton slug={product.slug} compact />}
     />
   );
 }

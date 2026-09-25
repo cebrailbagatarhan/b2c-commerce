@@ -65,9 +65,28 @@ search:
     connect-timeout-millis: ${SEARCH_ELASTICSEARCH_CONNECT_TIMEOUT_MILLIS:2000}
     request-timeout-millis: ${SEARCH_ELASTICSEARCH_REQUEST_TIMEOUT_MILLIS:3000}
   index:
+    rebuild-on-start: ${SEARCH_INDEX_REBUILD_ON_START:false}
     worker:
       enabled: ${SEARCH_INDEX_WORKER_ENABLED:false}
       poll-delay-ms: ${SEARCH_INDEX_POLL_DELAY_MS:3000}
       lock-timeout-seconds: ${SEARCH_INDEX_LOCK_TIMEOUT_SECONDS:120}
       base-backoff-seconds: ${SEARCH_INDEX_BASE_BACKOFF_SECONDS:5}
       max-backoff-seconds: ${SEARCH_INDEX_MAX_BACKOFF_SECONDS:300}
+
+account:
+  preview-mode: ${ACCOUNT_PREVIEW_MODE:false}
+  expose-test-tokens: ${ACCOUNT_EXPOSE_TEST_TOKENS:false}
+  session-cookie-name: ${ACCOUNT_SESSION_COOKIE_NAME:__Host-29harf_session}
+  cookie-secure: ${ACCOUNT_COOKIE_SECURE:true}
+  session-ttl-hours: ${ACCOUNT_SESSION_TTL_HOURS:168}
+  verification-ttl-minutes: ${ACCOUNT_VERIFICATION_TTL_MINUTES:30}
+  password-reset-ttl-minutes: ${ACCOUNT_PASSWORD_RESET_TTL_MINUTES:20}
+  login-max-attempts: ${ACCOUNT_LOGIN_MAX_ATTEMPTS:6}
+  reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
+  register-max-attempts: ${ACCOUNT_REGISTER_MAX_ATTEMPTS:5}
+  rate-window-minutes: ${ACCOUNT_RATE_WINDOW_MINUTES:15}
+  rate-block-minutes: ${ACCOUNT_RATE_BLOCK_MINUTES:15}
+
+preview:
+  catalog:
+    seed: ${PREVIEW_CATALOG_SEED:false}

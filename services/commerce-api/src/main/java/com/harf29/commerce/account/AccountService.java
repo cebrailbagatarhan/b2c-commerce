@@ -1,0 +1,176 @@
+package com.harf29.commerce.account;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class AccountService {
+    private final CustomerAccountRepository accounts;
+    private final CustomerSessionRepository sessions;
+    private final AccountTokenRepository accountTokens;
+    private final AccountRateLimitService rateLimits;
+    private final PasswordEncoder passwords;
+    private final TokenCodec tokens;
+    private final AccountProperties properties;
+
+    public AccountService(
+        CustomerAccountRepository accounts,
+        CustomerSessionRepository sessions,
+        AccountTokenRepository accountTokens,
+        AccountRateLimitService rateLimits,
+        PasswordEncoder passwords,
+        TokenCodec tokens,
+        AccountProperties properties
+    ) {
+        this.accounts = accounts;
+        this.sessions = sessions;
+        this.accountTokens = accountTokens;
+        this.rateLimits = rateLimits;
+        this.passwords = passwords;
+        this.tokens = tokens;
+        this.properties = properties;
+    }
+
+    @Transactional
+    public RegistrationResult register(String email, String password, String clientKey) {
+        String normalized = AccountValidation.normalizedEmail(email);
+        AccountValidation.password(password);
+        if (properties.isPreviewMode() && !normalized.endsWith("@example.test")) {
+            throw new IllegalArgumentException("Preview accounts must use @example.test.");
+        }
+
+        rateLimits.consume(
+            "register",
+            normalized + ":" + clientKey,
+            properties.getRegisterMaxAttempts()
+        );
+
+        try {
+            CustomerAccount account = accounts.create(
+                normalized,
+                normalized,
+                passwords.encode(password)
+            );
+            String verificationToken = tokens.randomToken();
+            accountTokens.create(
+                account.id(),
+                "VERIFY_EMAIL",
+                tokens.sha256(verificationToken),
+                Instant.now().plus(properties.getVerificationTtlMinutes(), ChronoUnit.MINUTES)
+            );
+            return new RegistrationResult(
+                publicAccount(account),
+                properties.isExposeTestTokens() ? verificationToken : null
+            );
+        } catch (DuplicateKeyException exception) {
+            throw new IllegalArgumentException("Account already exists.");
+        }
+    }
+
+    @Transactional
+    public PublicAccount verifyEmail(String token) {
+        Optional<Long> accountId = accountTokens.consume("VERIFY_EMAIL", tokens.sha256(requireToken(token)));
+        if (accountId.isEmpty()) {
+            throw new IllegalArgumentException("Verification token is invalid or expired.");
+        }
+        accounts.markVerified(accountId.orElseThrow());
+        return publicAccount(accounts.findById(accountId.orElseThrow()).orElseThrow());
+    }
+
+    public LoginResult login(String email, String password, String clientKey) {
+        String normalized = AccountValidation.normalizedEmail(email);
+        rateLimits.consume(
+            "login",
+            normalized + ":" + clientKey,
+            properties.getLoginMaxAttempts()
+        );
+
+        CustomerAccount account = accounts.findByNormalizedEmail(normalized)
+            .orElseThrow(() -> new AccountAuthenticationException("Invalid credentials."));
+        if (!"ACTIVE".equals(account.status()) || !passwords.matches(password, account.passwordHash())) {
+            throw new AccountAuthenticationException("Invalid credentials.");
+        }
+        if (!account.verified()) {
+            throw new AccountAuthenticationException("Email verification is required.");
+        }
+
+        rateLimits.clear("login", normalized + ":" + clientKey);
+        String sessionToken = tokens.randomToken();
+        Instant expiresAt = Instant.now().plus(properties.getSessionTtlHours(), ChronoUnit.HOURS);
+        sessions.create(account.id(), tokens.sha256(sessionToken), expiresAt);
+        return new LoginResult(publicAccount(account), sessionToken, expiresAt);
+    }
+
+    public void logout(String rawSessionToken) {
+        if (rawSessionToken != null && !rawSessionToken.isBlank()) {
+            sessions.revoke(tokens.sha256(rawSessionToken));
+        }
+    }
+
+    @Transactional
+    public PasswordResetRequestResult requestPasswordReset(String email, String clientKey) {
+        String normalized = AccountValidation.normalizedEmail(email);
+        rateLimits.consume(
+            "password-reset",
+            normalized + ":" + clientKey,
+            properties.getResetMaxAttempts()
+        );
+
+        Optional<CustomerAccount> account = accounts.findByNormalizedEmail(normalized);
+        if (account.isEmpty()) {
+            return new PasswordResetRequestResult(true, null);
+        }
+
+        String resetToken = tokens.randomToken();
+        accountTokens.create(
+            account.orElseThrow().id(),
+            "PASSWORD_RESET",
+            tokens.sha256(resetToken),
+            Instant.now().plus(properties.getPasswordResetTtlMinutes(), ChronoUnit.MINUTES)
+        );
+        return new PasswordResetRequestResult(
+            true,
+            properties.isExposeTestTokens() ? resetToken : null
+        );
+    }
+
+    @Transactional
+    public void confirmPasswordReset(String token, String newPassword) {
+        AccountValidation.password(newPassword);
+        Optional<Long> accountId = accountTokens.consume(
+            "PASSWORD_RESET",
+            tokens.sha256(requireToken(token))
+        );
+        if (accountId.isEmpty()) {
+            throw new IllegalArgumentException("Reset token is invalid or expired.");
+        }
+        long id = accountId.orElseThrow();
+        accounts.updatePassword(id, passwords.encode(newPassword));
+        sessions.revokeAll(id);
+    }
+
+    public PublicAccount me(long accountId) {
+        return publicAccount(accounts.findById(accountId).orElseThrow());
+    }
+
+    private PublicAccount publicAccount(CustomerAccount account) {
+        return new PublicAccount(account.id(), account.email(), account.verified());
+    }
+
+    private String requireToken(String token) {
+        if (token == null || token.length() < 32 || token.length() > 128) {
+            throw new IllegalArgumentException("Invalid token.");
+        }
+        return token;
+    }
+
+    public record PublicAccount(long id, String email, boolean emailVerified) {}
+    public record RegistrationResult(PublicAccount account, String testVerificationToken) {}
+    public record LoginResult(PublicAccount account, String sessionToken, Instant expiresAt) {}
+    public record PasswordResetRequestResult(boolean accepted, String testResetToken) {}
+}

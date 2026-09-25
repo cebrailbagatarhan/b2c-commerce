@@ -34,3 +34,46 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText("b2b_price");
   await page.screenshot({ path: "test-results/n08-search-sql-fallback.png", fullPage: true });
 });
+
+
+test("customer account address favorite and logout integration", async ({ page }) => {
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Runs only in API integration job.");
+
+  const email = "browser-n09@example.test";
+  const password = "BrowserPass-123";
+
+  await page.goto("/hesap/giris");
+  await expect(page.getByRole("heading", { name: /Adreslerini ve favorilerini/i })).toBeVisible();
+  await page.getByRole("button", { name: "Üye ol", exact: true }).click();
+  await page.getByLabel("E-posta").fill(email);
+  await page.getByLabel("Parola").fill(password);
+  await page.getByRole("button", { name: "Hesap oluştur" }).click();
+
+  await expect(page).toHaveURL(/\/hesabim\?new=1/);
+  await expect(page.getByText(email)).toBeVisible();
+
+  await page.getByLabel("Ad soyad").fill("N09 Browser Kullanıcı");
+  await page.getByLabel("Telefon").fill("+90 555 000 0909");
+  await page.getByLabel("Adres", { exact: true }).fill("Test Mahallesi 29");
+  await page.getByLabel("İlçe").fill("Konak");
+  await page.getByLabel("Şehir").fill("İzmir");
+  await page.getByLabel("Posta kodu").fill("35000");
+  await page.getByRole("button", { name: "Adresi kaydet" }).click();
+  await expect(page.getByText("N09 Browser Kullanıcı")).toBeVisible();
+  await expect(page.getByText("Varsayılan teslimat", { exact: true })).toBeVisible();
+
+  await page.goto("/urun/daily-grid-defter");
+  const favorite = page.getByRole("button", { name: /Favorilere ekle|Favorilerde/ }).first();
+  await favorite.click();
+  await expect(page.getByRole("button", { name: /Favorilerden çıkar|Favorilerde/ }).first()).toBeVisible();
+
+  await page.goto("/hesabim#favoriler");
+  await expect(page.getByRole("link", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
+
+  await page.screenshot({ path: "test-results/n09-customer-account.png", fullPage: true });
+
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/hesabim");
+  await expect(page).toHaveURL(/\/hesap\/giris/);
+});

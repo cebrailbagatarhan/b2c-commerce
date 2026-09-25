@@ -30,7 +30,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | DIS_BAGIMLILIK |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | TAMAMLANDI |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | TAMAMLANDI |
-| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
+| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | TAMAMLANDI |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
 | N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
@@ -172,6 +172,19 @@ Yapılmayan kontroller ve nedeni: Railway/production Elasticsearch açılmadı; 
 Migration / geri dönüş etkisi: V4 yalnız search_index_outbox tablosu/indexleri ekler. Elasticsearch indexleri disposable ve PostgreSQL'den full rebuild edilebilir; alias swap eski nesli atomik olarak değiştirir. Legacy Laravel DB değişmedi.
 Kalan dış bağımlılık: N08 için bloklayıcı yok. Production Elasticsearch kapasite/secret/backup/operasyon ayarları N21 kapsamındadır.
 Sıradaki hazır görev: N09 müşteri hesabı, adres ve favoriler HAZIR; sıralı yürüyüşte sıradaki N09.
+```
+
+```text
+Görev / durum: N09 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 38c4f7f01a22c37182047f4ed8fc4a1800656e2c / gpt-5.6/n09-customer-account / #11
+Değişen dosyalar: Flyway V5 müşteri hesap/session/token/adres/favori/rate-limit şeması; Spring Security HttpOnly session auth; CSRF double-submit koruması; BCrypt; rate limit; e-posta doğrulama ve parola reset tokenları; adres/favori sahipliği; storefront BFF, giriş/üyelik/hesabım ekranları; ürün kartı ve ürün detay favori aksiyonları; gerçek header hesap/favori/yardım/sipariş-takip rotaları; etkileşimli ürün galerisi; altı kategori ve on iki ürünlük yalnız preview amaçlı PostgreSQL katalog seeder'ı.
+Karşılanan kabul ölçütleri: İki kullanıcı verisi birbirinden izole; session cookie localStorage'a yazılmıyor; CSRF state-changing account isteklerinde zorunlu; adres CRUD API'si sahiplik kontrollü; kalıcı favoriler yalnız giriş yapan kullanıcıya bağlı; logout session'ı revoke ediyor; register/login/reset rate-limitli. Tarayıcı akışında hesap oluşturma → doğrulama → giriş → adres → favori → logout doğrulanıyor. Ürün kartlarındaki kalp kontrolü inert değil.
+Çalıştırılan komutlar ve sonuç: Legacy CI ve Platform CI; commerce-api Testcontainers, storefront typecheck/build, OpenAPI generate/typecheck, DB→API→storefront Playwright müşteri hesabı akışı.
+UI / API / DB / EXT kanıtı: PostgreSQL 18.6 üzerinde V1→V5 migration; CustomerAccountSecurityIntegrationTests; catalog-api-integration müşteri hesabı Playwright akışı; storefront browser build. Preview katalog yalnız PREVIEW-* external id'lerle ve PREVIEW_CATALOG_SEED=true olduğunda eklenir.
+Yapılmayan kontroller ve nedeni: Gerçek e-posta teslimatı N18 kapsamındadır; canlı storefront kullanıcı talebiyle bakım modunda tutulmaktadır. Gerçek Netsis ürün/fiyat/stok N06 dış girdisine bağlıdır.
+Migration / geri dönüş etkisi: V5 yalnız customer_* tablolarını ekler. Preview seeder varsayılan kapalıdır ve gerçek ERP projection'ı yerine geçmez. Legacy Laravel DB/runtime etkilenmez.
+Kalan dış bağımlılık: Gerçek e-posta sağlayıcısı N18; gerçek Netsis N06. Bunlar N09 güvenlik ve hesap çekirdeğini bloklamaz.
+Sıradaki hazır görev: N10 fiyatlama tamamlandığında N11 misafir/kullanıcı sepeti açılır.
 ```
 
 ## Her görev sonrası kayıt şablonu

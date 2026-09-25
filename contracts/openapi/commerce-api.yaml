@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.5.0
+  version: 0.6.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -167,8 +167,290 @@ paths:
                 type: array
                 items: { type: string }
         "400": { description: Geçersiz öneri sorgusu. }
+
+  /api/v1/account/csrf:
+    get:
+      operationId: getAccountCsrf
+      summary: Account mutation istekleri için CSRF token üretir.
+      responses:
+        "200":
+          description: CSRF token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CsrfTokenResponse"
+  /api/v1/account/register:
+    post:
+      operationId: registerCustomer
+      summary: Cari kod gerektirmeden müşteri hesabı oluşturur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Hesap oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistrationResponse" }
+        "400": { description: Geçersiz veya mevcut hesap. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "429": { description: Rate limit. }
+  /api/v1/account/verify-email:
+    post:
+      operationId: verifyCustomerEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+      responses:
+        "200":
+          description: E-posta doğrulandı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicAccount" }
+        "400": { description: Token geçersiz veya süresi dolmuş. }
+  /api/v1/account/login:
+    post:
+      operationId: loginCustomer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: HttpOnly session cookie oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicAccount" }
+        "401": { description: Kimlik doğrulama başarısız. }
+        "429": { description: Rate limit. }
+  /api/v1/account/logout:
+    post:
+      operationId: logoutCustomer
+      responses:
+        "204": { description: Session iptal edildi. }
+        "401": { description: Oturum yok. }
+  /api/v1/account/me:
+    get:
+      operationId: getCurrentCustomer
+      responses:
+        "200":
+          description: Oturumdaki müşteri.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicAccount" }
+        "401": { description: Oturum yok. }
+  /api/v1/account/password/reset/request:
+    post:
+      operationId: requestCustomerPasswordReset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailRequest" }
+      responses:
+        "200":
+          description: Hesap varlığı ifşa edilmeden istek kabul edildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasswordResetRequestResponse" }
+        "429": { description: Rate limit. }
+  /api/v1/account/password/reset/confirm:
+    post:
+      operationId: confirmCustomerPasswordReset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetConfirmRequest" }
+      responses:
+        "204": { description: Parola değiştirildi ve mevcut sessionlar iptal edildi. }
+        "400": { description: Token geçersiz, kullanılmış veya süresi dolmuş. }
+  /api/v1/account/addresses:
+    get:
+      operationId: listCustomerAddresses
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin adresleri.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CustomerAddress" }
+        "401": { description: Oturum yok. }
+    post:
+      operationId: createCustomerAddress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerAddressInput" }
+      responses:
+        "201":
+          description: Adres oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerAddress" }
+  /api/v1/account/addresses/{id}:
+    get:
+      operationId: getCustomerAddress
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Sahip olunan adres.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerAddress" }
+        "404": { description: Adres yok veya başka kullanıcıya ait. }
+    put:
+      operationId: updateCustomerAddress
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerAddressInput" }
+      responses:
+        "200":
+          description: Adres güncellendi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerAddress" }
+        "404": { description: Adres yok veya başka kullanıcıya ait. }
+    delete:
+      operationId: deleteCustomerAddress
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Adres silindi. }
+        "404": { description: Adres yok veya başka kullanıcıya ait. }
+  /api/v1/account/favorites:
+    get:
+      operationId: listCustomerFavorites
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin public favorileri.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PublicCatalogProductSummary" }
+  /api/v1/account/favorites/{slug}:
+    put:
+      operationId: addCustomerFavorite
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Favori idempotent olarak eklendi. }
+        "404": { description: Public ürün bulunamadı. }
+    delete:
+      operationId: removeCustomerFavorite
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Favori kaldırıldı veya zaten yoktu. }
 components:
   schemas:
+
+    CsrfTokenResponse:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+    PublicAccount:
+      type: object
+      required: [id, email, emailVerified]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        emailVerified: { type: boolean }
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        password: { type: string, minLength: 10, maxLength: 128 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    TokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+    EmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+    RegistrationResponse:
+      type: object
+      required: [account]
+      properties:
+        account: { $ref: "#/components/schemas/PublicAccount" }
+        testVerificationToken:
+          type: [string, "null"]
+          description: Yalnız açıkça etkinleştirilmiş preview/test ortamında döner.
+    PasswordResetRequestResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean }
+        testResetToken:
+          type: [string, "null"]
+          description: Yalnız açıkça etkinleştirilmiş preview/test ortamında döner.
+    PasswordResetConfirmRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token: { type: string }
+        newPassword: { type: string, minLength: 10, maxLength: 128 }
+    CustomerAddressInput:
+      type: object
+      required: [label, recipientName, phone, addressLine1, district, city, defaultShipping, defaultBilling]
+      properties:
+        label: { type: string, maxLength: 80 }
+        recipientName: { type: string, maxLength: 180 }
+        phone: { type: string, maxLength: 40 }
+        addressLine1: { type: string, maxLength: 320 }
+        addressLine2: { type: [string, "null"], maxLength: 320 }
+        district: { type: string, maxLength: 160 }
+        city: { type: string, maxLength: 160 }
+        postalCode: { type: [string, "null"], maxLength: 24 }
+        defaultShipping: { type: boolean }
+        defaultBilling: { type: boolean }
+    CustomerAddress:
+      allOf:
+        - $ref: "#/components/schemas/CustomerAddressInput"
+        - type: object
+          required: [id, countryCode]
+          properties:
+            id: { type: integer, format: int64 }
+            countryCode: { type: string, const: TR }
     ServiceInfo:
       type: object
       required: [service, status]

@@ -39,6 +39,7 @@ export type DemoProduct = {
   imageAlt?: string;
   images?: Array<{ url: string; altText?: string }>;
   stockQuantity?: number;
+  skuCode?: string;
 };
 
 export const categories: DemoCategory[] = [

@@ -31,7 +31,7 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
       <a className="h29-skip-link" href="#main-content">İçeriğe geç</a>
       <header className="h29-header">
         <div className="h29-header__utility">
-          <div><span>29 Harf AVM</span><nav aria-label="Yardımcı bağlantılar"><a href="#yardim">Yardım</a><a href="#siparis">Sipariş Takibi</a></nav></div>
+          <div><span>29 Harf AVM</span><nav aria-label="Yardımcı bağlantılar"><a href="/yardim">Yardım</a><a href="/siparis-takip">Sipariş Takibi</a></nav></div>
         </div>
         <div className="h29-header__main">
           <button className="h29-icon-button h29-header__menu" aria-label="Kategorileri aç" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
@@ -46,8 +46,8 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
             <button type="submit" aria-label="Ara"><SearchIcon /></button>
           </form>
           <nav className="h29-header__actions" aria-label="Hesap işlemleri">
-            <a href="#hesabim"><UserIcon /><span><small>Giriş yap</small>Hesabım</span></a>
-            <a href="#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
+            <a href="/hesabim"><UserIcon /><span><small>Giriş / hesap</small>Hesabım</span></a>
+            <a href="/hesabim#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
             <a className="h29-header__cart" href="/sepet"><CartIcon /><span><small>Sepetim</small>{cartCount} ürün</span>{cartCount > 0 && <b className="h29-header__cart-badge" aria-label={`Sepette ${cartCount} ürün var`}>{cartCount}</b>}</a>
           </nav>
         </div>

@@ -1,0 +1,91 @@
+package com.harf29.commerce.account;
+
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class AccountRateLimitService {
+    private final JdbcTemplate jdbc;
+    private final TokenCodec tokens;
+    private final AccountProperties properties;
+
+    public AccountRateLimitService(JdbcTemplate jdbc, TokenCodec tokens, AccountProperties properties) {
+        this.jdbc = jdbc;
+        this.tokens = tokens;
+        this.properties = properties;
+    }
+
+    @Transactional
+    public void consume(String scope, String subject, int maxAttempts) {
+        String key = tokens.sha256(scope + ":" + subject);
+        jdbc.update("""
+            insert into customer_auth_rate_limits(scope_key)
+            values (?)
+            on conflict (scope_key) do nothing
+            """,
+            key
+        );
+
+        Row row = jdbc.query("""
+            select attempts, window_started_at, blocked_until
+            from customer_auth_rate_limits
+            where scope_key = ?
+            for update
+            """,
+            (rs, rowNum) -> new Row(
+                rs.getInt("attempts"),
+                rs.getObject("window_started_at", OffsetDateTime.class),
+                rs.getObject("blocked_until", OffsetDateTime.class)
+            ),
+            key
+        ).getFirst();
+
+        OffsetDateTime now = OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        if (row.blockedUntil() != null && row.blockedUntil().isAfter(now)) {
+            throw new AccountRateLimitException();
+        }
+
+        Duration window = Duration.ofMinutes(Math.max(1, properties.getRateWindowMinutes()));
+        boolean expired = row.windowStartedAt().plus(window).isBefore(now);
+        int attempts = expired ? 1 : row.attempts() + 1;
+        OffsetDateTime windowStarted = expired ? now : row.windowStartedAt();
+
+        if (attempts > Math.max(1, maxAttempts)) {
+            OffsetDateTime blockedUntil = now.plusMinutes(Math.max(1, properties.getRateBlockMinutes()));
+            jdbc.update("""
+                update customer_auth_rate_limits
+                set attempts = ?, window_started_at = ?, blocked_until = ?, updated_at = now()
+                where scope_key = ?
+                """,
+                attempts,
+                windowStarted,
+                blockedUntil,
+                key
+            );
+            throw new AccountRateLimitException();
+        }
+
+        jdbc.update("""
+            update customer_auth_rate_limits
+            set attempts = ?, window_started_at = ?, blocked_until = null, updated_at = now()
+            where scope_key = ?
+            """,
+            attempts,
+            windowStarted,
+            key
+        );
+    }
+
+    public void clear(String scope, String subject) {
+        jdbc.update(
+            "delete from customer_auth_rate_limits where scope_key = ?",
+            tokens.sha256(scope + ":" + subject)
+        );
+    }
+
+    private record Row(int attempts, OffsetDateTime windowStartedAt, OffsetDateTime blockedUntil) {}
+}
