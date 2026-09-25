@@ -86,6 +86,7 @@ test("server cart persists across reload and guest login merge is idempotent", a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/urun/daily-grid-defter");
   await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
   await page.goto("/sepet");
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 2 })).toBeVisible();
   await page.getByRole("button", { name: /daily grid spiralli defter adedini artır/i }).click();
