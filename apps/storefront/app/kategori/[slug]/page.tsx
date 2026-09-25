@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
 import { loadCategoryCatalog } from "@/lib/catalog-data";
@@ -16,7 +16,7 @@ export default async function CategoryPage({
   const { state, page: pageValue } = await searchParams;
   const requestedPage = Math.max(0, Number.parseInt(pageValue ?? "0", 10) || 0);
   const catalog = await loadCategoryCatalog(slug, requestedPage, 24);
-  if (!catalog) notFound();
+  if (!catalog) redirect(`/arama?category=${encodeURIComponent(slug)}`);
 
   if (catalog.source === "fixture" && state === "error") throw new Error("N03 demo error state");
   const categoryProducts = catalog.source === "fixture" && state === "empty" ? [] : catalog.products;
