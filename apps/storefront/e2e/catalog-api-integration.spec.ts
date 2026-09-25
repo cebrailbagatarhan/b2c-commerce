@@ -63,9 +63,9 @@ test("customer account address favorite and logout integration", async ({ page }
   await expect(page.getByText("Varsayılan teslimat", { exact: true })).toBeVisible();
 
   await page.goto("/urun/daily-grid-defter");
-  const favorite = page.getByRole("button", { name: /Favorilere ekle|Favorilerde/ });
+  const favorite = page.getByRole("button", { name: /Favorilere ekle|Favorilerde/ }).first();
   await favorite.click();
-  await expect(page.getByRole("button", { name: "♥ Favorilerde" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Favorilerden çıkar|Favorilerde/ }).first()).toBeVisible();
 
   await page.goto("/hesabim#favoriler");
   await expect(page.getByRole("link", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
