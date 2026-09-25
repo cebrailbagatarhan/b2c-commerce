@@ -54,8 +54,8 @@ public class AccountSecurityConfiguration {
                     response.sendError(401)
                 )
             )
-            .addFilterBefore(sessionAuthentication, AuthorizationFilter.class)
-            .addFilterBefore(csrf, SessionAuthenticationFilter.class);
+            .addFilterBefore(csrf, AuthorizationFilter.class)
+            .addFilterBefore(sessionAuthentication, AuthorizationFilter.class);
 
         return http.build();
     }
