@@ -27,6 +27,10 @@ public class SqlCatalogSearchRepository {
         );
 
         List<Object> pageArgs = new ArrayList<>(parts.args());
+        if (query.sort() == CatalogSearchSort.RELEVANCE && !query.query().isBlank()) {
+            pageArgs.add(query.query());
+            pageArgs.add(query.query());
+        }
         pageArgs.add(query.size());
         pageArgs.add(query.page() * query.size());
 
