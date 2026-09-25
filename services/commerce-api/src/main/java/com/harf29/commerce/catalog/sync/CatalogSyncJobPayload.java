@@ -4,7 +4,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public record CatalogSyncJobPayload(CatalogSyncMode mode) {
-    private static final Pattern MODE = Pattern.compile("\\"mode\\"\\s*:\\s*\\"(FULL|DELTA)\\"");
+    private static final Pattern MODE = Pattern.compile("\\\"mode\\\"\\\\s*:\\\\s*\\\"(FULL|DELTA)\\\"");
 
     public CatalogSyncJobPayload {
         if (mode == null) {
