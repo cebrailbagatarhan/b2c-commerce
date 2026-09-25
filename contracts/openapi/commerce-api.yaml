@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.2.0
+  version: 0.3.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -16,6 +16,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServiceInfo"
+  /api/v1/catalog/products/{slug}:
+    get:
+      operationId: getPublicCatalogProduct
+      summary: Yalnız aktif ve yayınlanmış B2C ürünü döndürür.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Herkese açık katalog ürünü.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCatalogProduct"
+        "404":
+          description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş.
 components:
   schemas:
     ServiceInfo:
@@ -52,3 +70,51 @@ components:
         features:
           type: array
           items: { type: string }
+    PublicCatalogImage:
+      type: object
+      required: [url, sortOrder]
+      properties:
+        url: { type: string, format: uri }
+        altText: { type: [string, "null"] }
+        sortOrder: { type: integer, minimum: 0 }
+    PublicCatalogOption:
+      type: object
+      required: [attributeCode, optionCode, label]
+      properties:
+        attributeCode: { type: string }
+        optionCode: { type: string }
+        label: { type: string }
+    PublicCatalogVariant:
+      type: object
+      required: [variantKey, skuCode, currency, stockQuantity, options, images]
+      properties:
+        variantKey: { type: string }
+        skuCode: { type: string }
+        barcode: { type: [string, "null"] }
+        publicPrice: { type: [number, "null"] }
+        currency: { type: string, const: TRY }
+        stockQuantity: { type: number, minimum: 0 }
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCatalogOption"
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCatalogImage"
+    PublicCatalogProduct:
+      type: object
+      required: [slug, name, images, variants]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        description: { type: [string, "null"] }
+        brand: { type: [string, "null"] }
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCatalogImage"
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCatalogVariant"

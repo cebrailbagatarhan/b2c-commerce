@@ -25,7 +25,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | TAMAMLANDI |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | TAMAMLANDI |
-| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | HAZIR |
+| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | CALISILIYOR |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | BEKLIYOR |
@@ -107,6 +107,19 @@ Yapılmayan kontroller ve nedeni: Yetkili gerçek ürün fotoğrafları, final B
 Migration / geri dönüş etkisi: DB migration yok. Legacy Laravel runtime kaldırılmadı.
 Kalan dış bağımlılık: Final B2C marka varlığı ve gerçek katalog görselleri. N03 kabulünü engellemiyor.
 Sıradaki hazır görev: N04 katalog ve görsel veri modeli ile N09 müşteri hesabı HAZIR. N07, N04 tamamlandıktan sonra N03 ile birlikte hazır olacak.
+```
+
+```text
+Görev / durum: N04 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: c540e9fa9fda84825fe0d597507a8684565ae78a / ilk katalog model commit'i hazırlanıyor / henüz yok
+Değişen dosyalar: commerce-api PostgreSQL katalog migration'ı, public görünürlük repository/controller, S3-compatible görsel storage adapter/validation/CDN policy, OpenAPI şeması ve entegrasyon testleri.
+Karşılanan kabul ölçütleri: Çalışma sürüyor; legacy PHP StorefrontProduct/Category/Product ve sync service iş kuralı referansı olarak incelendi.
+Çalıştırılan komutlar ve sonuç: CI henüz çalışmadı.
+UI / API / DB / EXT kanıtı: PostgreSQL constraint/public API/görsel adapter testleri hazırlanıyor; EXT N04 kapsamında değil.
+Yapılmayan kontroller ve nedeni: İlk commit henüz CI görmedi.
+Migration / geri dönüş etkisi: V2 yalnız commerce PostgreSQL katalog tablolarını oluşturacak; legacy Laravel DB değişmeyecek.
+Kalan dış bağımlılık: Gerçek S3/CDN credential'ı N04 kabulünü engellemiyor; adapter varsayılan kapalı ve test double ile doğrulanacak.
+Sıradaki hazır görev: N04 tamamlanınca N05, N07 ve N10 bağımlılık açısından açılacak.
 ```
 
 ## Her görev sonrası kayıt şablonu
