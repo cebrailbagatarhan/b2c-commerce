@@ -26,7 +26,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | TAMAMLANDI |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | TAMAMLANDI |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | TAMAMLANDI |
-| N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | HAZIR |
+| N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | CALISILIYOR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | HAZIR |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
@@ -120,6 +120,19 @@ Yapılmayan kontroller ve nedeni: Gerçek S3 bucket/CDN upload smoke yapılmadı
 Migration / geri dönüş etkisi: V2 yalnız ayrı commerce PostgreSQL'de yeni catalog_* tabloları oluşturur; legacy Laravel tablolarına dokunmaz. Rollback için V2 tabloları bağımlılık sırasıyla kaldırılabilir; mevcut V1 platform_metadata etkilenmez.
 Kalan dış bağımlılık: N04 için bloklayıcı yok. Gerçek S3/CDN secret'ları ve Netsis erişimi sonraki entegrasyon aşamalarında sağlanacak.
 Sıradaki hazır görev: N05 Netsis sync çekirdeği, N07 storefront gerçek katalog API bağlantısı ve N10 merkezi fiyatlama çekirdeği HAZIR. Sıralı yürüyüşte sıradaki N05.
+```
+
+```text
+Görev / durum: N05 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: dbaa14ae116f47238958b618251e641f5d8f9382 / ilk sync çekirdeği commit'i hazırlanıyor / henüz yok
+Değişen dosyalar: Java CatalogGateway/disabled adapter, full-delta sync service, revision/checksum projection writer, PostgreSQL durable_jobs worker altyapısı, Flyway V3 ve testler.
+Karşılanan kabul ölçütleri: Çalışma sürüyor; N05 sözleşmesi NETSIS_ENTEGRASYON.md ve legacy PHP CatalogGateway/sync testleriyle karşılaştırıldı.
+Çalıştırılan komutlar ve sonuç: CI henüz çalışmadı.
+UI / API / DB / EXT kanıtı: PostgreSQL idempotency/concurrency/full-failure/worker-restart testleri hazırlanıyor. Gerçek Netsis EXT N06 kapsamındadır.
+Yapılmayan kontroller ve nedeni: İlk commit henüz CI görmedi.
+Migration / geri dönüş etkisi: V3 source_revision/sync sayaçları ve durable_jobs ekleyecek; legacy Laravel DB değişmeyecek.
+Kalan dış bağımlılık: N05 için gerçek Netsis erişimi gerekmez; gerçek adapter N06 dış girdisidir.
+Sıradaki hazır görev: N05 tamamlanınca N06 ve N08'in N05 bağımlılığı açılacak.
 ```
 
 ## Her görev sonrası kayıt şablonu
