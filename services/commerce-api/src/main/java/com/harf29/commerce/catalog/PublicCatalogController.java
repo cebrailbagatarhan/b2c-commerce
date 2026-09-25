@@ -1,24 +1,63 @@
 package com.harf29.commerce.catalog;
 
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/catalog/products")
+@RequestMapping("/api/v1/catalog")
 public class PublicCatalogController {
-    private final PublicCatalogRepository catalog;
+    private static final int MAX_PAGE_SIZE = 60;
 
-    public PublicCatalogController(PublicCatalogRepository catalog) {
+    private final PublicCatalogService catalog;
+
+    public PublicCatalogController(PublicCatalogService catalog) {
         this.catalog = catalog;
     }
 
-    @GetMapping("/{slug}")
+    @GetMapping("/categories")
+    public List<PublicCatalogCategory> categories() {
+        return catalog.categories();
+    }
+
+    @GetMapping("/categories/{slug}/products")
+    public ResponseEntity<PublicCatalogPage> categoryProducts(
+        @PathVariable String slug,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "24") int size
+    ) {
+        if (!validPage(page, size)) {
+            return ResponseEntity.badRequest().build();
+        }
+        if (catalog.category(slug).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(catalog.productsByCategory(slug, page, size));
+    }
+
+    @GetMapping("/products")
+    public ResponseEntity<PublicCatalogPage> products(
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "24") int size
+    ) {
+        if (!validPage(page, size)) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(catalog.products(page, size));
+    }
+
+    @GetMapping("/products/{slug}")
     public ResponseEntity<PublicCatalogProduct> product(@PathVariable String slug) {
-        return catalog.findBySlug(slug)
+        return catalog.product(slug)
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    private boolean validPage(int page, int size) {
+        return page >= 0 && size > 0 && size <= MAX_PAGE_SIZE;
     }
 }
