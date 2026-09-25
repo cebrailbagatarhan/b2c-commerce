@@ -133,3 +133,7 @@ NetOpenX kurulumu Windows/COM gerektiriyorsa desteklenen bir Windows bridge tasa
 - ERP stok güncelliği eşiği aşılırsa checkout güvenli şekilde sınırlandırılır; vitrin son bilinen veriyle kalabilir.
 - Fiziksel stok, yerel rezervasyon ve dışarı aktarılmış sipariş düşümü birlikte modellenir; aynı sipariş iki kez stok düşürmez.
 - Netsis idempotency desteklemiyorsa dış sipariş anahtarıyla sorgulama ve timeout uzlaştırması kurulur; kör retry ikinci belge üretmemelidir.
+
+## N06 mevcut EXT durumu
+
+25 Eylül 2026 kontrolünde repository yalnız boş Netsis konfigürasyon placeholder'ları içeriyor; Railway commerce-api runtime'ında `NETSIS_*` değişkeni yok. Bu nedenle N06 `DIS_BAGIMLILIK` durumundadır. Gerçek bağlantı için gereken girdiler ve kabul koşusu [N06-NETSIS-EXT-DOGRULAMA.md](N06-NETSIS-EXT-DOGRULAMA.md) içinde tutulur. Gerçek sürüm/protokol/auth bilgisi gelmeden endpoint veya adapter davranışı tahmin edilmez.
