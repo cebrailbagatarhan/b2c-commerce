@@ -1,19 +1,12 @@
 import { notFound } from "next/navigation";
 import { StoreHeader } from "@/app/components/store-header";
-import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { ProductPurchasePanel } from "./purchase-panel";
 import { loadProductCatalog } from "@/lib/catalog-data";
-import type { DemoProduct } from "@/lib/demo-catalog";
+import { ProductGallery } from "./product-gallery";
 
 export const dynamic = "force-dynamic";
 
-function ProductVisual({ product, imageUrl, alt }: { product: DemoProduct; imageUrl?: string; alt?: string }) {
-  if (imageUrl) {
-    return <img className="product-api-image" src={imageUrl} alt={alt ?? product.name} />;
-  }
-  return <DemoProductVisual kind={product.visual} tone={product.tone} />;
-}
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -21,7 +14,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!catalog) notFound();
 
   const { product, category, related } = catalog;
-  const gallery = product.images?.length ? product.images : [{ url: product.imageUrl, altText: product.imageAlt }];
 
   return (
     <>
@@ -38,18 +30,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </nav>
 
         <section className="product-detail">
-          <div className="product-gallery">
-            <div className="product-gallery__main">
-              <ProductVisual product={product} imageUrl={gallery[0]?.url} alt={gallery[0]?.altText} />
-            </div>
-            <div className="product-gallery__thumbs" aria-label="Ürün görsel önizlemeleri">
-              {(gallery[0]?.url ? gallery : [undefined, undefined, undefined]).slice(0, 3).map((image, index) => (
-                <button type="button" aria-label={`Görsel ${index + 1}`} key={image?.url ?? index}>
-                  <ProductVisual product={product} imageUrl={image?.url} alt={image?.altText} />
-                </button>
-              ))}
-            </div>
-          </div>
+          <ProductGallery product={product} />
           <ProductPurchasePanel product={product} />
         </section>
 
