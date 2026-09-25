@@ -23,8 +23,8 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 |---|---|---|---|---|
 | N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | TAMAMLANDI |
 | N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
-| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | HAZIR |
-| N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | BEKLIYOR |
+| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | TAMAMLANDI |
+| N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | HAZIR |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | HAZIR |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
@@ -81,6 +81,19 @@ Yapılmayan kontroller ve nedeni: N01 görünür ürün deneyimi veya gerçek Ne
 Migration / geri dönüş etkisi: Yeni V1 yalnız ayrı commerce PostgreSQL şemasında platform_metadata tablosu oluşturur; legacy Laravel/SQLite verisi ve kök Dockerfile değiştirilmedi. N01 rollback'i yeni uygulama çalışma alanlarının kaldırılmasıyla legacy runtime'ı etkilemez.
 Kalan dış bağımlılık: N01 için yok. 30 Eylül 2026 için duyurulan Next.js 16.3.7 güvenlik sürümü çıkınca aynı minor içindeki patch N02 başlamadan/merge öncesi tekrar doğrulanacak.
 Sıradaki hazır görev: N02 tasarım sistemi, N04 katalog/görsel veri modeli ve N09 müşteri hesabı paralel olarak HAZIR; öncelikli yürüyüş N02 → N03.
+```
+
+```text
+Görev / durum: N02 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: b6090616b94e43f00829b33a3acf9132ca8886da / a0903f8dc47caff7165f8c83ef79d85797ed60d3 / #4
+Değişen dosyalar: packages/ui tasarım token'ları, BrandLogo, ikonlar, Button, TextInput, ProductCard, responsive Header, Modal ve Drawer; apps/storefront /ui-kit galerisi, Playwright browser testleri ve storefront lockfile; packages/ui/REFERANSLAR.md; Platform CI tarayıcı doğrulaması.
+Karşılanan kabul ölçütleri: 29 Harf kimliğinde tutarlı bileşen galerisi oluşturuldu; mevcut public/dist/img/logo.svg “AVM B2B” taşıdığı için B2C'de kullanılmadı ve geçici 29 Harf AVM yazı logosu uygulandı; rakip logo/marka varlığı eklenmedi; masaüstü 1440 px ve mobil 390 px kanıtları üretildi; modal ve drawer klavyeyle açılıp Escape ile kapanıyor; görünür focus sistemi ve ana renk kontrast eşikleri test edildi.
+Çalıştırılan komutlar ve sonuç: Platform CI run #13 (36113014297) başarılı — storefront typecheck/build + Playwright Chromium browser testi, admin typecheck/build, OpenAPI generate/typecheck, commerce-api PostgreSQL Testcontainers + actuator health smoke. Legacy CI run #24 (36113014267) başarılı. Son deterministik doğrulamada storefront npm ci kullanılacak.
+UI / API / DB / EXT kanıtı: GitHub Actions artifact 10852999137 “n02-design-system-screenshots” içinde 1440 px galeri, 390 px mobil galeri ve açık mobil drawer ekran görüntüleri bulunuyor. Browser testinde modal/drawer klavye davranışı, focus görünürlüğü ve seçili renk çiftlerinin en az 4.5:1 kontrastı doğrulandı. API/DB/EXT N02 kapsamı değil; mevcut backend smoke regresyon olarak yeşil kaldı.
+Yapılmayan kontroller ve nedeni: Yetkili final B2C logo varlığı repo içinde yok; geçici yazı logosu kullanılıyor. Üretim katalog/checkout akışları N03 ve sonraki görevlerin kapsamıdır.
+Migration / geri dönüş etkisi: DB migration yok. Değişiklikler yeni UI paketi/storefront ve CI browser doğrulamasıyla sınırlı; legacy Laravel runtime kaldırılmadı.
+Kalan dış bağımlılık: Yalnız final yetkili B2C logo varlığı. N02 tamamlanmasını engellemiyor.
+Sıradaki hazır görev: N03 ana sayfa/kategori/ürün detay önizlemesi HAZIR; N04 ve N09 da bağımsız HAZIR.
 ```
 
 ## Her görev sonrası kayıt şablonu
