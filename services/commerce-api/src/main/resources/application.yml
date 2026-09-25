@@ -65,6 +65,7 @@ search:
     connect-timeout-millis: ${SEARCH_ELASTICSEARCH_CONNECT_TIMEOUT_MILLIS:2000}
     request-timeout-millis: ${SEARCH_ELASTICSEARCH_REQUEST_TIMEOUT_MILLIS:3000}
   index:
+    rebuild-on-start: ${SEARCH_INDEX_REBUILD_ON_START:false}
     worker:
       enabled: ${SEARCH_INDEX_WORKER_ENABLED:false}
       poll-delay-ms: ${SEARCH_INDEX_POLL_DELAY_MS:3000}
