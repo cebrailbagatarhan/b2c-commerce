@@ -76,11 +76,7 @@ public class ElasticsearchHttpClient {
 
         String payload = null;
         if (body != null) {
-            try {
-                payload = json.writeValueAsString(body);
-            } catch (IOException exception) {
-                throw new IllegalArgumentException("Cannot serialize Elasticsearch request.", exception);
-            }
+            payload = json.writeValueAsString(body);
             builder.header("Content-Type", "application/json");
         }
 
