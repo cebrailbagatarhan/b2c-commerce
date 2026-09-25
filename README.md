@@ -1,5 +1,7 @@
 # 29 Harf Avm B2B
 
+> **B2C dönüşüm çalışması:** Bu repository, ayrı yaşayan mevcut B2B sistemine dokunmadan 29 Harf'in tek satıcılı B2C mağazasına dönüştürülmektedir. Yeni geliştirmede B2B fiyat/cari akışları halka açılmaz; ortak operasyon kaynağı Logo Netsis'tir. Güncel uygulama planı için [docs/gpt-5.6/README.md](docs/gpt-5.6/README.md) dosyasından başlayın.
+
 Dokümantasyona göre geliştirilmiş Laravel + Livewire B2B toptan satış platformu.
 
 ## Kurulum
