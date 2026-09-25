@@ -60,7 +60,7 @@ test("customer account address favorite and logout integration", async ({ page }
   await page.getByLabel("Posta kodu").fill("35000");
   await page.getByRole("button", { name: "Adresi kaydet" }).click();
   await expect(page.getByText("N09 Browser Kullanıcı")).toBeVisible();
-  await expect(page.getByText("Varsayılan teslimat")).toBeVisible();
+  await expect(page.getByText("Varsayılan teslimat", { exact: true })).toBeVisible();
 
   await page.goto("/urun/daily-grid-defter");
   const favorite = page.getByRole("button", { name: /Favorilere ekle|Favorilerde/ });
