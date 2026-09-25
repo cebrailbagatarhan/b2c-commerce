@@ -40,11 +40,11 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
           <a className="h29-header__brand" href="/" aria-label="29 Harf AVM ana sayfa">
             <BrandLogo />
           </a>
-          <label className="h29-search">
-            <span className="h29-visually-hidden">Ürün, kategori veya marka ara</span>
-            <input type="search" placeholder="Ürün, kategori veya marka ara" />
-            <SearchIcon />
-          </label>
+          <form className="h29-search" action="/arama" method="get" role="search">
+            <label className="h29-visually-hidden" htmlFor="h29-global-search">Ürün, kategori veya marka ara</label>
+            <input id="h29-global-search" name="q" type="search" placeholder="Ürün, kategori veya marka ara" />
+            <button type="submit" aria-label="Ara"><SearchIcon /></button>
+          </form>
           <nav className="h29-header__actions" aria-label="Hesap işlemleri">
             <a href="#hesabim"><UserIcon /><span><small>Giriş yap</small>Hesabım</span></a>
             <a href="#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
