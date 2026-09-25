@@ -1,5 +1,6 @@
 package com.harf29.commerce.catalog.sync;
 
+import com.harf29.commerce.catalog.cache.CatalogCacheInvalidationCoordinator;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -30,16 +31,25 @@ public class CatalogProjectionWriter {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final CatalogCacheInvalidationCoordinator cacheInvalidation;
 
-    public CatalogProjectionWriter(JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
+    public CatalogProjectionWriter(
+        JdbcTemplate jdbc,
+        PlatformTransactionManager transactionManager,
+        CatalogCacheInvalidationCoordinator cacheInvalidation
+    ) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.cacheInvalidation = cacheInvalidation;
     }
 
     public ProjectionOutcome apply(long syncRunId, CatalogProductSnapshot snapshot) {
         ProjectionOutcome outcome = transaction.execute(status -> applyInTransaction(syncRunId, snapshot));
         if (outcome == null) {
             throw new CatalogSyncException("Catalog projection transaction returned no result.");
+        }
+        if (outcome.count(SyncOperation.CREATE) > 0 || outcome.count(SyncOperation.UPDATE) > 0) {
+            cacheInvalidation.invalidateAfterCommit();
         }
         return outcome;
     }
@@ -75,7 +85,11 @@ public class CatalogProjectionWriter {
                 """, syncRunId);
             return skus + products;
         });
-        return reconciled == null ? 0 : reconciled;
+        int count = reconciled == null ? 0 : reconciled;
+        if (count > 0) {
+            cacheInvalidation.invalidateAfterCommit();
+        }
+        return count;
     }
 
     private ProjectionOutcome applyInTransaction(long syncRunId, CatalogProductSnapshot snapshot) {
