@@ -11,7 +11,7 @@ test("desktop storefront home to category to product", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Kırtasiye" })).toBeVisible();
   await page.getByRole("link", { name: /daily grid spiralli defter ürününü incele/i }).click();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
-  await expect(page.getByText(/gerçek stok ve teslimat verisi/i)).toBeVisible();
+  await expect(page.getByText(/sepete ekleme yalnız API katalog modunda aktiftir/i)).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-product-1440.png", fullPage: true });
 });
 
