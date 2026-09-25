@@ -85,3 +85,7 @@ account:
   register-max-attempts: ${ACCOUNT_REGISTER_MAX_ATTEMPTS:5}
   rate-window-minutes: ${ACCOUNT_RATE_WINDOW_MINUTES:15}
   rate-block-minutes: ${ACCOUNT_RATE_BLOCK_MINUTES:15}
+
+preview:
+  catalog:
+    seed: ${PREVIEW_CATALOG_SEED:false}
