@@ -51,21 +51,23 @@ public class CouponRepository {
             throw new PricingException("Kupon kodu ve kullanım anahtarı zorunludur.");
         }
 
-        List<String> existing = jdbc.query("""
-            select c.code
-            from pricing_coupon_redemptions r
-            join pricing_coupons c on c.id = r.coupon_id
-            where r.redemption_key = ?
-            """, (rs, rowNum) -> rs.getString(1), redemptionKey);
-        if (!existing.isEmpty()) {
-            if (!existing.getFirst().equals(code)) {
+        Optional<String> existing = redemptionCouponCode(redemptionKey);
+        if (existing.isPresent()) {
+            if (!existing.get().equals(code)) {
                 throw new PricingException("Bu kullanım anahtarı başka bir kuponla işlendi.");
             }
             return findByCode(code).orElseThrow(() -> new PricingException("Kupon bulunamadı."));
         }
 
-        Coupon coupon = lockEligible(code)
-            .orElseThrow(() -> new PricingException("Kupon geçersiz, süresi dolmuş veya kullanım limiti dolmuş."));
+        Optional<Coupon> locked = lockEligible(code);
+        if (locked.isEmpty()) {
+            Optional<String> afterWait = redemptionCouponCode(redemptionKey);
+            if (afterWait.isPresent() && afterWait.get().equals(code)) {
+                return findByCode(code).orElseThrow(() -> new PricingException("Kupon bulunamadı."));
+            }
+            throw new PricingException("Kupon geçersiz, süresi dolmuş veya kullanım limiti dolmuş.");
+        }
+        Coupon coupon = locked.get();
 
         try {
             jdbc.update("""
@@ -89,6 +91,16 @@ public class CouponRepository {
             coupon.id(), coupon.code(), coupon.discountType(), coupon.discountValue(),
             coupon.startsAt(), coupon.endsAt(), coupon.maxUses(), coupon.usedCount() + 1
         );
+    }
+
+    private Optional<String> redemptionCouponCode(String redemptionKey) {
+        List<String> rows = jdbc.query("""
+            select c.code
+            from pricing_coupon_redemptions r
+            join pricing_coupons c on c.id = r.coupon_id
+            where r.redemption_key = ?
+            """, (rs, rowNum) -> rs.getString(1), redemptionKey);
+        return rows.stream().findFirst();
     }
 
     private Optional<Coupon> lockEligible(String code) {
