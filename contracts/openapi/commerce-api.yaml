@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.4.0
+  version: 0.5.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -90,6 +90,83 @@ paths:
                 $ref: "#/components/schemas/PublicCatalogProduct"
         "404":
           description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş.
+  /api/v1/search:
+    get:
+      operationId: searchPublicCatalog
+      summary: Türkçe katalog araması ve birleşik filtreleri döndürür.
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 120, default: "" }
+        - in: query
+          name: category
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string }
+        - in: query
+          name: brand
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string }
+        - in: query
+          name: minPrice
+          schema: { type: number, minimum: 0 }
+        - in: query
+          name: maxPrice
+          schema: { type: number, minimum: 0 }
+        - in: query
+          name: attribute
+          description: code:value biçiminde tekrar edilebilir özellik filtresi.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string }
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [relevance, price-asc, price-desc, newest]
+            default: relevance
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 60, default: 24 }
+      responses:
+        "200":
+          description: PostgreSQL public projection ile hydrate edilmiş arama sonucu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogSearchResponse"
+        "400": { description: Geçersiz sorgu veya filtre. }
+  /api/v1/search/suggest:
+    get:
+      operationId: suggestPublicCatalog
+      summary: Ürün adı arama önerileri döndürür.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 10, default: 5 }
+      responses:
+        "200":
+          description: Arama önerileri.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+        "400": { description: Geçersiz öneri sorgusu. }
 components:
   schemas:
     ServiceInfo:
@@ -131,6 +208,24 @@ components:
         size: { type: integer, minimum: 1 }
         totalItems: { type: integer, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
+    CatalogSearchResponse:
+      type: object
+      required: [items, page, size, totalItems, totalPages, source, suggestions]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCatalogProductSummary"
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+        source:
+          type: string
+          enum: [ELASTICSEARCH, SQL_FALLBACK]
+        suggestions:
+          type: array
+          items: { type: string }
     PublicCatalogImage:
       type: object
       required: [url, sortOrder]
