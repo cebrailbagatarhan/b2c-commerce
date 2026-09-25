@@ -42,6 +42,9 @@ catalog:
       max-backoff-seconds: ${CATALOG_SYNC_MAX_BACKOFF_SECONDS:300}
 
 management:
+  health:
+    redis:
+      enabled: ${CATALOG_CACHE_ENABLED:false}
   endpoints:
     web:
       exposure:
