@@ -1,5 +1,5 @@
 server:
-  port: ${PORT:8081}
+  port: ${API_PORT:${PORT:8081}}
 
 spring:
   application:
