@@ -19,7 +19,7 @@ public final class CatalogSyncCounters {
         stale += Math.toIntExact(outcome.count(SyncOperation.STALE));
     }
 
-    public void failed() {
+    public void markFailed() {
         failed++;
     }
 
