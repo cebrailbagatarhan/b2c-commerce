@@ -27,7 +27,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | TAMAMLANDI |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | TAMAMLANDI |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | TAMAMLANDI |
-| N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | HAZIR |
+| N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | DIS_BAGIMLILIK |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | HAZIR |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
@@ -133,6 +133,19 @@ Yapılmayan kontroller ve nedeni: Gerçek Netsis REST/NetOpenX endpoint, auth, f
 Migration / geri dönüş etkisi: V3 ayrı commerce PostgreSQL'de catalog_products/catalog_skus'a source_revision, sync tablosuna sayaç/revision ve durable_jobs tablosu ekler. Legacy Laravel DB'ye dokunmaz. V3 geri alınırken önce durable_jobs düşürülür ve ek kolon/constraint'ler kaldırılır; katalog verisi silinmez.
 Kalan dış bağımlılık: N05 için bloklayıcı yok. N06 için Netsis sürümü, erişim yöntemi, test firma/şube/depo, B2C fiyat listesi ve delta/version semantiği gerekli.
 Sıradaki hazır görev: N06 gerçek Netsis katalog bağlantısı HAZIR; N07 storefront gerçek katalog API bağlantısı ve N10 fiyatlama da HAZIR. Sıralı yürüyüşte sıradaki N06.
+```
+
+```text
+Görev / durum: N06 / DIS_BAGIMLILIK
+Base commit / değişiklik commit'i / PR: 01d28f90f899d4809dee836df2cda1d2d5ceffd4 / dış bağımlılık ve EXT kabul runbook kaydı / hazırlanıyor
+Değişen dosyalar: docs/gpt-5.6/N06-NETSIS-EXT-DOGRULAMA.md; NETSIS_ENTEGRASYON.md durum notu; ILERLEME.md.
+Karşılanan kabul ölçütleri: N06 başlamadan repository ve Railway runtime konfigürasyonu kontrol edildi. Gerçek Netsis sürümü, REST/NetOpenX erişim yöntemi, base URL/auth sözleşmesi, firma/şube/depo, B2C fiyat listesi, KDV semantiği ve delta/version alanı mevcut olmadığı doğrulandı. Görev kartındaki kural gereği endpoint/auth uydurulmadı ve N06 TAMAMLANDI sayılmadı. Yetkili ortam geldiğinde uygulanacak adapter yolu ve gerçek EXT kabul koşusu ayrıntılı runbook olarak kaydedildi.
+Çalıştırılan komutlar ve sonuç: GitHub repo aramasında NETSIS_* kullanımları yalnız .env.example/config/docs placeholder'ları olarak bulundu; gerçek değer yok. Railway commerce-api runtime variable isimleri kontrol edildi ve NETSIS_* değişkeni bulunmadı. Gerçek dış servis çağrısı yapılmadı.
+UI / API / DB / EXT kanıtı: EXT: gerçek bağlantı bilgisi olmadığı için gerçek Netsis isteği yok; bu N06'nın DIS_BAGIMLILIK kanıtıdır. N05 fake gateway/PostgreSQL sync çekirdeği main'de yeşil kalmaktadır. UI/API/DB bu kartta yeni runtime değişikliği içermiyor.
+Yapılmayan kontroller ve nedeni: Ürün/fiyat/stok gerçek okuma, delta, KDV/depo eşleme, iki tekrar sync ve hata kurtarma EXT kabulü yapılamadı; gerekli yetkili Netsis test ortamı ve sözleşme bilgileri sağlanmadı.
+Migration / geri dönüş etkisi: Yok; runtime kodu veya DB migration değiştirilmedi.
+Kalan dış bağımlılık: Netsis ürün/sürüm; REST veya NetOpenX yöntemi; test endpoint/host; auth; firma; şube; depo/depo kümesi; B2C fiyat listesi; KDV semantiği; delta/version alanı; kontrollü test stok kodu/SKU.
+Sıradaki hazır görev: N07 storefront'u gerçek commerce katalog API'sine bağlama HAZIR ve N06 dış girdisini beklemeden test projection'ı ile ilerleyebilir. N10 ve N09 da HAZIR.
 ```
 
 ## Her görev sonrası kayıt şablonu
