@@ -29,6 +29,7 @@ export function AccountDashboard() {
   const [favorites, setFavorites] = useState<FavoriteProduct[]>([]);
   const [form, setForm] = useState(emptyAddress);
   const [message, setMessage] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -58,17 +59,44 @@ export function AccountDashboard() {
   async function addAddress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await accountMutation("addresses", "POST", form);
+      if (editingId === null) {
+        await accountMutation("addresses", "POST", form);
+        setMessage("Adres kaydedildi.");
+      } else {
+        await accountMutation(`addresses/${editingId}`, "PUT", form);
+        setMessage("Adres güncellendi.");
+      }
+      setEditingId(null);
       setForm(emptyAddress);
-      setMessage("Adres kaydedildi.");
       await refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Adres kaydedilemedi.");
     }
   }
 
+  function editAddress(address: CustomerAddress) {
+    setEditingId(address.id);
+    setForm({
+      label: address.label,
+      recipientName: address.recipientName,
+      phone: address.phone,
+      addressLine1: address.addressLine1,
+      addressLine2: address.addressLine2 ?? "",
+      district: address.district,
+      city: address.city,
+      postalCode: address.postalCode ?? "",
+      defaultShipping: address.defaultShipping,
+      defaultBilling: address.defaultBilling,
+    });
+    document.getElementById("address-form-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function deleteAddress(id: number) {
     await accountMutation(`addresses/${id}`, "DELETE");
+    if (editingId === id) {
+      setEditingId(null);
+      setForm(emptyAddress);
+    }
     await refresh();
   }
 
@@ -112,20 +140,24 @@ export function AccountDashboard() {
               <div><strong>{address.label}</strong>{address.defaultShipping && <span>Varsayılan teslimat</span>}</div>
               <p>{address.recipientName}<br />{address.addressLine1}<br />{address.district} / {address.city}</p>
               <small>{address.phone}</small>
-              <button type="button" onClick={() => deleteAddress(address.id)}>Adresi sil</button>
+              <div className="address-card__actions">
+                <button type="button" onClick={() => editAddress(address)}>Düzenle</button>
+                <button type="button" onClick={() => deleteAddress(address.id)}>Adresi sil</button>
+              </div>
             </article>
           ))}
           {addresses.length === 0 && <div className="account-empty">Henüz kayıtlı adres yok.</div>}
         </div>
 
         <form className="address-form" onSubmit={addAddress}>
-          <h3>Yeni adres ekle</h3>
+          <h3 id="address-form-title">{editingId === null ? "Yeni adres ekle" : "Adresi düzenle"}</h3>
           <div className="address-form__grid">
             {[
               ["label", "Adres etiketi"],
               ["recipientName", "Ad soyad"],
               ["phone", "Telefon"],
               ["addressLine1", "Adres"],
+              ["addressLine2", "Adres 2"],
               ["district", "İlçe"],
               ["city", "Şehir"],
               ["postalCode", "Posta kodu"],
@@ -135,14 +167,19 @@ export function AccountDashboard() {
                 <input
                   value={String(form[key as keyof typeof form] ?? "")}
                   onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value }))}
-                  required={!["postalCode"].includes(key)}
+                  required={!["postalCode", "addressLine2"].includes(key)}
                 />
               </label>
             ))}
           </div>
           <label className="account-check"><input type="checkbox" checked={form.defaultShipping} onChange={(event) => setForm((current) => ({ ...current, defaultShipping: event.target.checked }))} /> Varsayılan teslimat adresi</label>
           <label className="account-check"><input type="checkbox" checked={form.defaultBilling} onChange={(event) => setForm((current) => ({ ...current, defaultBilling: event.target.checked }))} /> Varsayılan fatura adresi</label>
-          <Button type="submit">Adresi kaydet</Button>
+          <Button type="submit">{editingId === null ? "Adresi kaydet" : "Değişiklikleri kaydet"}</Button>
+          {editingId !== null && (
+            <Button type="button" variant="secondary" onClick={() => { setEditingId(null); setForm(emptyAddress); }}>
+              Düzenlemeyi iptal et
+            </Button>
+          )}
         </form>
       </section>
 
