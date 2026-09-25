@@ -54,7 +54,7 @@ test("customer account address favorite and logout integration", async ({ page }
 
   await page.getByLabel("Ad soyad").fill("N09 Browser Kullanıcı");
   await page.getByLabel("Telefon").fill("+90 555 000 0909");
-  await page.getByLabel("Adres").fill("Test Mahallesi 29");
+  await page.getByLabel("Adres", { exact: true }).fill("Test Mahallesi 29");
   await page.getByLabel("İlçe").fill("Konak");
   await page.getByLabel("Şehir").fill("İzmir");
   await page.getByLabel("Posta kodu").fill("35000");
