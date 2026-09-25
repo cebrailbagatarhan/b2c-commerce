@@ -22,7 +22,12 @@
         "name": "next"
       }
     ],
-    "preserveSymlinks": true
+    "preserveSymlinks": true,
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    }
   },
   "include": [
     "next-env.d.ts",

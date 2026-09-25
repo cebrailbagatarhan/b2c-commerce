@@ -1,0 +1,39 @@
+import { expect, test } from "@playwright/test";
+
+test("desktop storefront home to category to product", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /aradığın ürüne daha hızlı ulaş/i })).toBeVisible();
+  await expect(page.getByText("Test mağazası").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/storefront-home-1440.png", fullPage: true });
+
+  await page.getByRole("link", { name: /kırtasiye/i }).first().click();
+  await expect(page.getByRole("heading", { name: "Kırtasiye" })).toBeVisible();
+  await page.getByRole("link", { name: /daily grid spiralli defter ürününü incele/i }).click();
+  await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
+  await expect(page.getByText(/gerçek stok ve teslimat verisi/i)).toBeVisible();
+  await page.screenshot({ path: "test-results/storefront-product-1440.png", fullPage: true });
+});
+
+test("mobile category filter, empty state and product sticky action", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/kategori/kirtasiye");
+  await page.getByRole("button", { name: "Filtrele" }).click();
+  const filterDialog = page.getByRole("dialog", { name: "Filtreler" });
+  await expect(filterDialog).toBeVisible();
+  await filterDialog.getByLabel("Ürünlerde ara").fill("olmayan-urun");
+  await filterDialog.getByRole("button", { name: "Sonuçları göster" }).click();
+  await expect(page.getByRole("heading", { name: /aramana uygun demo ürün bulunamadı/i })).toBeVisible();
+  await page.screenshot({ path: "test-results/storefront-category-empty-390.png", fullPage: true });
+
+  await page.goto("/urun/daily-grid-defter");
+  await expect(page.locator(".mobile-buybar")).toBeVisible();
+  await page.locator(".mobile-buybar").getByRole("button", { name: "Sepete ekle" }).click();
+  await expect(page.getByRole("dialog", { name: /sepet henüz demo aşamasında/i })).toBeVisible();
+  await page.screenshot({ path: "test-results/storefront-product-390.png", fullPage: true });
+});
+
+test("category controlled error state", async ({ page }) => {
+  await page.goto("/kategori/kirtasiye?state=error");
+  await expect(page.getByRole("heading", { name: /kategori şu anda görüntülenemiyor/i })).toBeVisible();
+});

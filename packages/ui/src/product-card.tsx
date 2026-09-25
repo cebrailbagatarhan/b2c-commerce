@@ -11,13 +11,17 @@ export type ProductCardProps = {
   rating?: string;
   media?: ReactNode;
   onAdd?: () => void;
+  href?: string;
+  ctaLabel?: string;
 };
 
-export function ProductCard({ brand, title, price, previousPrice, badge, rating, media, onAdd }: ProductCardProps) {
+export function ProductCard({ brand, title, price, previousPrice, badge, rating, media, onAdd, href, ctaLabel = "Sepete ekle" }: ProductCardProps) {
+  const titleNode = href ? <a className="h29-product-card__title-link" href={href}>{title}</a> : title;
+
   return (
     <article className="h29-product-card">
       <div className="h29-product-card__media">
-        {media ?? <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">29H</span>}
+        {href ? <a className="h29-product-card__media-link" href={href} aria-label={`${title} ürününü incele`}>{media ?? <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">29H</span>}</a> : (media ?? <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">29H</span>)}
         {badge && <span className="h29-badge">{badge}</span>}
         <button className="h29-icon-button h29-product-card__favorite" type="button" aria-label="Favorilere ekle">
           <HeartIcon />
@@ -25,13 +29,13 @@ export function ProductCard({ brand, title, price, previousPrice, badge, rating,
       </div>
       <div className="h29-product-card__content">
         {brand && <span className="h29-product-card__brand">{brand}</span>}
-        <h3>{title}</h3>
+        <h3>{titleNode}</h3>
         {rating && <span className="h29-product-card__rating" aria-label={`Puan ${rating}`}>★ {rating}</span>}
         <div className="h29-product-card__price">
           <strong>{price}</strong>
           {previousPrice && <del>{previousPrice}</del>}
         </div>
-        <Button size="sm" onClick={onAdd}>Sepete ekle</Button>
+        {href ? <a className="h29-button h29-button--secondary h29-button--sm h29-product-card__cta" href={href}>{ctaLabel}</a> : <Button size="sm" onClick={onAdd}>{ctaLabel}</Button>}
       </div>
     </article>
   );

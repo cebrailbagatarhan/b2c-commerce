@@ -30,7 +30,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: n02-design-system-screenshots
+          name: storefront-browser-screenshots
           path: apps/storefront/test-results/*.png
           if-no-files-found: warn
 

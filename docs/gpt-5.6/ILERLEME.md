@@ -24,7 +24,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | TAMAMLANDI |
 | N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | TAMAMLANDI |
-| N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | HAZIR |
+| N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | TAMAMLANDI |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | HAZIR |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
@@ -94,6 +94,19 @@ Yapılmayan kontroller ve nedeni: Yetkili final B2C logo varlığı repo içinde
 Migration / geri dönüş etkisi: DB migration yok. Değişiklikler yeni UI paketi/storefront ve CI browser doğrulamasıyla sınırlı; legacy Laravel runtime kaldırılmadı.
 Kalan dış bağımlılık: Yalnız final yetkili B2C logo varlığı. N02 tamamlanmasını engellemiyor.
 Sıradaki hazır görev: N03 ana sayfa/kategori/ürün detay önizlemesi HAZIR; N04 ve N09 da bağımsız HAZIR.
+```
+
+```text
+Görev / durum: N03 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 81f1523fa272c66afd1dde32ac6bb2635e06613f / 6ed5473ac92f2356e11b1eda24a754109f7d7cc6 / #5
+Değişen dosyalar: apps/storefront ana sayfa, kategori/liste, ürün detay, sentetik demo katalog, SVG demo ürün görselleri, loading/empty/error durumları ve Playwright akışları; packages/ui header/product card; contracts/openapi katalog preview şemaları.
+Karşılanan kabul ölçütleri: Üst arama, masaüstü mega menü, kategori kısayolları, kampanya alanları ve ürün grupları olan gerçek mağaza ana sayfası oluşturuldu; kategori sayfasında breadcrumb, sıralama, masaüstü filtre sütunu ve mobil filter drawer var; ürün detayında galeri, ürün bilgisi, demo fiyat, satın alma paneli ve mobil sabit CTA var. Üç sayfa masaüstü/mobil gezilebilir. Loading, empty ve error durumları mevcut. Tüm ürün/fiyat/stok verisi sentetik demo olarak açıkça işaretli; gerçek değerlendirme/indirim/stok/satış iddiası yok.
+Çalıştırılan komutlar ve sonuç: Platform CI run #20 (36116628517) başarılı — storefront npm ci/typecheck/build + Chromium Playwright, admin build/typecheck, OpenAPI generate/typecheck, commerce-api PostgreSQL Testcontainers + actuator health smoke. Legacy CI run #31 (36116628494) başarılı.
+UI / API / DB / EXT kanıtı: GitHub Actions artifact 10855034885 “storefront-browser-screenshots” içinde 1440 px ana sayfa ve ürün detay, 390 px kategori boş durum ve ürün detay görüntüleri bulunuyor. Playwright ana sayfa → kategori → ürün detay, mobil filtre drawer, empty state, mobil satın alma CTA/modal ve kontrollü error state akışlarını doğruladı. API/DB gerçek katalog bağlantısı N07 kapsamındadır.
+Yapılmayan kontroller ve nedeni: Yetkili gerçek ürün fotoğrafları, final B2C logo, gerçek stok/fiyat ve ödeme/kargo verileri dış girdilere/sonraki görevlere bağlı; N03 yalnız test/staging storefront önizlemesidir.
+Migration / geri dönüş etkisi: DB migration yok. Legacy Laravel runtime kaldırılmadı.
+Kalan dış bağımlılık: Final B2C marka varlığı ve gerçek katalog görselleri. N03 kabulünü engellemiyor.
+Sıradaki hazır görev: N04 katalog ve görsel veri modeli ile N09 müşteri hesabı HAZIR. N07, N04 tamamlandıktan sonra N03 ile birlikte hazır olacak.
 ```
 
 ## Her görev sonrası kayıt şablonu
