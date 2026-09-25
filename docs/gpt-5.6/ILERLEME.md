@@ -25,13 +25,13 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | TAMAMLANDI |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | TAMAMLANDI |
-| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | CALISILIYOR |
-| N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
+| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | TAMAMLANDI |
+| N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | HAZIR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
-| N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | BEKLIYOR |
+| N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | HAZIR |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
-| N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | BEKLIYOR |
+| N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | HAZIR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
 | N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
 | N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | BEKLIYOR |
@@ -110,16 +110,16 @@ Sıradaki hazır görev: N04 katalog ve görsel veri modeli ile N09 müşteri he
 ```
 
 ```text
-Görev / durum: N04 / CALISILIYOR
-Base commit / değişiklik commit'i / PR: c540e9fa9fda84825fe0d597507a8684565ae78a / ilk katalog model commit'i hazırlanıyor / henüz yok
-Değişen dosyalar: commerce-api PostgreSQL katalog migration'ı, public görünürlük repository/controller, S3-compatible görsel storage adapter/validation/CDN policy, OpenAPI şeması ve entegrasyon testleri.
-Karşılanan kabul ölçütleri: Çalışma sürüyor; legacy PHP StorefrontProduct/Category/Product ve sync service iş kuralı referansı olarak incelendi.
-Çalıştırılan komutlar ve sonuç: CI henüz çalışmadı.
-UI / API / DB / EXT kanıtı: PostgreSQL constraint/public API/görsel adapter testleri hazırlanıyor; EXT N04 kapsamında değil.
-Yapılmayan kontroller ve nedeni: İlk commit henüz CI görmedi.
-Migration / geri dönüş etkisi: V2 yalnız commerce PostgreSQL katalog tablolarını oluşturacak; legacy Laravel DB değişmeyecek.
-Kalan dış bağımlılık: Gerçek S3/CDN credential'ı N04 kabulünü engellemiyor; adapter varsayılan kapalı ve test double ile doğrulanacak.
-Sıradaki hazır görev: N04 tamamlanınca N05, N07 ve N10 bağımlılık açısından açılacak.
+Görev / durum: N04 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: c540e9fa9fda84825fe0d597507a8684565ae78a / bb6942fa949e85be338bbf2498f36bc5cd77b316 / #6
+Değişen dosyalar: commerce-api Flyway V2 katalog şeması; Product/SKU, marka, kategori ağacı, özellik/opsiyon, varyant, sıralı görsel ve sync kayıtları; public katalog repository/controller; S3-compatible image storage adapter, boyut/tür doğrulaması ve HTTPS CDN policy; application media config; OpenAPI katalog sözleşmesi; Testcontainers ve media unit testleri; N04 tasarım notu.
+Karşılanan kabul ölçütleri: PostgreSQL migration temiz DB'de V1→V2 tekrar kurulabiliyor; ERP product/SKU kimliği ve product slug benzersiz constraint ile korunuyor; ERP aktivitesi ile B2C yayın statüsü ayrıldı; yalnız aktif + PUBLISHED + published_at zamanı gelmiş ürün public API'de görünüyor; draft/pasif/gelecek ürün 404; ürün görsel sort_order sırası ve SKU variant_key/attribute option seçimi repository'de korunuyor; image/jpeg/png/webp dışında tipler, limit üstü dosyalar ve geçersiz dimension reddediliyor; object storage public URL'si yalnız HTTPS CDN tabanından üretiliyor.
+Çalıştırılan komutlar ve sonuç: Platform CI run #31 (36126461750) başarılı. Commerce API Maven verify: 7 test, 0 failure/error; PostgreSQL 18.6 Testcontainers üzerinde Flyway V2 uygulandı. CatalogSchemaIntegrationTests 3/3, CatalogImageStorageTests 3/3 ve temel application testi başarılı; actuator smoke başarılı. Storefront/admin build+typecheck ve browser regresyonu başarılı. Legacy CI run #42 (36126461752) başarılı.
+UI / API / DB / EXT kanıtı: DB: Flyway logu schema'yı v2'ye taşıdı; duplicate ERP identity/slug constraint testleri beklenen DataAccessException ile doğrulandı. API: /api/v1/catalog/products/{slug} görünür üründe 200, draft/pasif/gelecek üründe 404. Görsel/varyant: sort_order 0→1 ve color-black/color-white varyant seçimi test edildi. EXT: gerçek S3/CDN credential'ı kullanılmadı; adapter mock S3Client ile request üretimi, validation ve CDN URL policy üzerinden doğrulandı.
+Yapılmayan kontroller ve nedeni: Gerçek S3 bucket/CDN upload smoke yapılmadı çünkü credential dış girdisi verilmedi; adapter varsayılan kapalıdır ve secret repository'ye yazılmaz. Gerçek Netsis katalog/fiyat/stok semantiği N06 kapsamındadır.
+Migration / geri dönüş etkisi: V2 yalnız ayrı commerce PostgreSQL'de yeni catalog_* tabloları oluşturur; legacy Laravel tablolarına dokunmaz. Rollback için V2 tabloları bağımlılık sırasıyla kaldırılabilir; mevcut V1 platform_metadata etkilenmez.
+Kalan dış bağımlılık: N04 için bloklayıcı yok. Gerçek S3/CDN secret'ları ve Netsis erişimi sonraki entegrasyon aşamalarında sağlanacak.
+Sıradaki hazır görev: N05 Netsis sync çekirdeği, N07 storefront gerçek katalog API bağlantısı ve N10 merkezi fiyatlama çekirdeği HAZIR. Sıralı yürüyüşte sıradaki N05.
 ```
 
 ## Her görev sonrası kayıt şablonu
