@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.5.0
+  version: 0.6.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -146,6 +146,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/CatalogSearchResponse"
         "400": { description: Geçersiz sorgu veya filtre. }
+  /api/v1/pricing/quote:
+    post:
+      operationId: quoteCart
+      summary: SKU, adet ve kupon için sunucu otoritatif TRY fiyat teklifini döndürür.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PricingQuoteRequest"
+      responses:
+        "200":
+          description: Sunucu fiyat, KDV, indirim ve kargo teklifi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PricingQuote"
+        "400": { description: Ürün, stok, adet veya kupon doğrulaması başarısız. }
   /api/v1/search/suggest:
     get:
       operationId: suggestPublicCatalog
@@ -169,6 +187,54 @@ paths:
         "400": { description: Geçersiz öneri sorgusu. }
 components:
   schemas:
+    PricingQuoteLineInput:
+      type: object
+      required: [skuCode, quantity]
+      properties:
+        skuCode: { type: string, minLength: 1 }
+        quantity: { type: number, exclusiveMinimum: 0, maximum: 9999 }
+    PricingQuoteRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/PricingQuoteLineInput"
+        couponCode: { type: [string, "null"], maxLength: 64 }
+    PricingQuoteLine:
+      type: object
+      required: [skuCode, productSlug, productName, quantity, unitGross, vatRate, originalGross, discount, net, vat, gross]
+      properties:
+        skuCode: { type: string }
+        productSlug: { type: string }
+        productName: { type: string }
+        quantity: { type: number }
+        unitGross: { type: number, minimum: 0 }
+        vatRate: { type: number, minimum: 0, maximum: 100 }
+        originalGross: { type: number, minimum: 0 }
+        discount: { type: number, minimum: 0 }
+        net: { type: number, minimum: 0 }
+        vat: { type: number, minimum: 0 }
+        gross: { type: number, minimum: 0 }
+    PricingQuote:
+      type: object
+      required: [currency, lines, merchandiseGross, discount, shippingGross, netTotal, vatTotal, grandTotal]
+      properties:
+        currency: { type: string, const: TRY }
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricingQuoteLine"
+        merchandiseGross: { type: number, minimum: 0 }
+        discount: { type: number, minimum: 0 }
+        shippingGross: { type: number, minimum: 0 }
+        netTotal: { type: number, minimum: 0 }
+        vatTotal: { type: number, minimum: 0 }
+        grandTotal: { type: number, minimum: 0 }
+        couponCode: { type: [string, "null"] }
     ServiceInfo:
       type: object
       required: [service, status]
