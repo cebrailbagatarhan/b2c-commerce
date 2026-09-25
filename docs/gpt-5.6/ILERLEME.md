@@ -21,16 +21,16 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 
 | ID | Öncelik | Görev | Bağımlılık | Durum |
 |---|---|---|---|---|
-| N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | INCELEMEDE |
-| N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | BEKLIYOR |
-| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | BEKLIYOR |
+| N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | TAMAMLANDI |
+| N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
+| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | HAZIR |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | BEKLIYOR |
-| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | BEKLIYOR |
+| N04 | P0 | Katalog ve görsel veri modelini kur | N01 | HAZIR |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
 | N06 | P0 | Gerçek Netsis katalog bağlantısını doğrula | N05 | BEKLIYOR |
 | N07 | P0 | Mağazayı gerçek katalog API'sine bağla | N03, N04 | BEKLIYOR |
 | N08 | P0 | Elasticsearch arama ve filtreleri | N05, N07 | BEKLIYOR |
-| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | BEKLIYOR |
+| N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | HAZIR |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | BEKLIYOR |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | BEKLIYOR |
 | N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
@@ -57,16 +57,30 @@ N06: Netsis sürümü, erişim yöntemi, test ortamı, firma/şube/depo, B2C fiy
 ## Son görev kayıtları
 
 ```text
-Görev / durum: N00 / INCELEMEDE
-Base commit / değişiklik commit'i / PR: ed606a148135554bb738df63f8e7359ebd1bb3fb / 1dc2d44a3133a8635201d599828c25f3be38fc08 / #2
+Görev / durum: N00 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: ed606a148135554bb738df63f8e7359ebd1bb3fb / e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / #2
 Değişen dosyalar: docs/gpt-5.6/ADR-0001-YENI-UYGULAMA-CALISMA-ALANI.md; apps/storefront/README.md; apps/admin/README.md; packages/ui/README.md; services/commerce-api/README.md; contracts/openapi/README.md; infra/README.md; bu ilerleme kaydı.
 Karşılanan kabul ölçütleri: Güncel main, açık PR, legacy Dockerfile/CI/package.json ve mevcut logo incelendi; yeni dizin sorumlulukları, sürüm tabanı ve geliştirme komut planı ADR ile kaydedildi; mevcut Laravel uygulaması ve demo dağıtım dosyaları değiştirilmedi.
-Çalıştırılan komutlar ve sonuç: GitHub main..branch karşılaştırması ilk uygulama commit'inde 1 commit / 7 yeni dosya / 0 silme gösterdi. Runtime build/test komutları N00'da çalıştırılmadı çünkü uygulama scaffold'u henüz N01 kapsamındadır.
+Çalıştırılan komutlar ve sonuç: GitHub main..branch karşılaştırması yalnız yeni çalışma alanı ve ilerleme dosyalarını gösterdi; legacy CI run #10 başarıyla tamamlandı. Runtime build/test komutları N00'da çalıştırılmadı çünkü uygulama scaffold'u N01 kapsamındadır.
 UI / API / DB / EXT kanıtı: N00 runtime değiştirmedi; bu nedenle UI/API/DB/EXT kabul testi yok. Repository/diff ve konfigürasyon incelemesi kanıttır.
 Yapılmayan kontroller ve nedeni: Next.js/Spring Boot build, health endpoint, migration ve Testcontainers kontrolleri N01'de gerçek scaffold oluşturulduktan sonra çalıştırılacak.
 Migration / geri dönüş etkisi: Yok; migration veya mevcut runtime dosyası değişmedi. Branch kaldırılırsa yalnız yeni çalışma alanı belgeleri kalkar.
 Kalan dış bağımlılık: N00 için yok. public/dist/img/logo.svg “AVM B2B” metni taşıdığı için B2C marka uygunluğu N02'de görsel olarak doğrulanacak.
-Sıradaki hazır görev: PR #2 main'e alındığında N01 HAZIR olur.
+Sıradaki hazır görev: N01 CALISILIYOR.
+```
+
+
+```text
+Görev / durum: N01 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / 495a440270174e89685809f8a2b755478a69f97b / #3
+Değişen dosyalar: apps/storefront ve apps/admin Next.js App Router temeli ve lockfile'ları; services/commerce-api Spring Boot API, Flyway migration, Testcontainers testi ve Maven Wrapper; contracts/openapi OpenAPI 3.1 sözleşmesi, tip üretimi ve lockfile; infra/compose.dev.yml; .github/workflows/platform-ci.yml; çalışma alanı README'leri.
+Karşılanan kabul ölçütleri: Node.js 24.21.0, Next.js 16.3.6, React 19.3.0, JDK 25 ve Spring Boot 4.1.1 sabitlendi; üç Node çalışma alanı package-lock ile deterministik npm ci kullanıyor; Maven Wrapper 3.3.4 / Maven 3.9.16 sabitlendi; storefront ve admin temiz CI ortamında build/typecheck oluyor; PostgreSQL 18.6 + Flyway ayrı B2C veri temeli kuruldu; commerce API health endpoint'i gerçek proses üzerinde doğrulandı; OpenAPI tip üretimi ve typed client temeli çalışıyor; legacy PHP CI yeni platform CI'dan ayrı kaldı.
+Çalıştırılan komutlar ve sonuç: Platform CI run #7 (36106203130) başarılı — storefront npm ci/typecheck/build, admin npm ci/typecheck/build, contract npm ci/generate/typecheck, commerce-api Maven Wrapper verify + PostgreSQL Testcontainers + actuator health smoke. Legacy CI run #18 (36106203142) de başarılı.
+UI / API / DB / EXT kanıtı: Storefront ve admin production build'i başarılı. Spring Boot /actuator/health gerçek proses smoke testinde UP döndü. Testcontainers PostgreSQL üzerinde Flyway V1 uygulanıp platform_metadata/schema_generation satırı doğrulandı. OpenAPI şemasından TypeScript tipleri üretilip istemci typecheck edildi. N01 dış servis EXT gerektirmiyor.
+Yapılmayan kontroller ve nedeni: N01 görünür ürün deneyimi veya gerçek Netsis/ödeme entegrasyonu içermez; bunlar sonraki görevlerin kabul kapsamındadır.
+Migration / geri dönüş etkisi: Yeni V1 yalnız ayrı commerce PostgreSQL şemasında platform_metadata tablosu oluşturur; legacy Laravel/SQLite verisi ve kök Dockerfile değiştirilmedi. N01 rollback'i yeni uygulama çalışma alanlarının kaldırılmasıyla legacy runtime'ı etkilemez.
+Kalan dış bağımlılık: N01 için yok. 30 Eylül 2026 için duyurulan Next.js 16.3.7 güvenlik sürümü çıkınca aynı minor içindeki patch N02 başlamadan/merge öncesi tekrar doğrulanacak.
+Sıradaki hazır görev: N02 tasarım sistemi, N04 katalog/görsel veri modeli ve N09 müşteri hesabı paralel olarak HAZIR; öncelikli yürüyüş N02 → N03.
 ```
 
 ## Her görev sonrası kayıt şablonu
