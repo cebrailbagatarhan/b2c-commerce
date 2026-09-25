@@ -4,7 +4,7 @@ Güncelleme: 25 Eylül 2026.
 
 ## Doğrulanmış başlangıç
 
-Planın incelendiği main: `0b9408d2e51a93a1ae7698df3d4e2edbfeaff2b6`. İnceleme anında açık PR yoktu. Repository Laravel/Livewire uygulaması, PHP storefront projection/sync çekirdeği, PHP CI ve demo Dockerfile içeriyor. Yeni React/Next.js ve Java/Spring Boot uygulaması bu plan commit'inde uygulanmadı.
+N00 başlamadan doğrulanan main: `ed606a148135554bb738df63f8e7359ebd1bb3fb`. İnceleme anında açık PR yoktu. Repository Laravel/Livewire uygulaması, PHP storefront projection/sync çekirdeği, PHP CI ve demo Dockerfile içeriyor. Yeni React/Next.js ve Java/Spring Boot uygulaması bu plan commit'inde uygulanmadı.
 
 Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kaydı tarihsel ve eskimiştir. PHP testlerinin başarılı olması yeni Java/React görevlerinin tamamlandığı anlamına gelmez. Arşivdeki T00–T19 aktif görev değildir.
 
@@ -21,7 +21,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 
 | ID | Öncelik | Görev | Bağımlılık | Durum |
 |---|---|---|---|---|
-| N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | HAZIR |
+| N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | INCELEMEDE |
 | N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | BEKLIYOR |
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | BEKLIYOR |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | BEKLIYOR |
@@ -53,6 +53,21 @@ N00 → N01 → N02 → N03: ilk görünür teslim ana sayfa, kategori, ürün d
 ## Dış girdiler
 
 N06: Netsis sürümü, erişim yöntemi, test ortamı, firma/şube/depo, B2C fiyat listesi ve KDV semantiği. N14/N17: ödeme sağlayıcısı ve sandbox hesabı. N15: belge tipi, müşteri/fatura eşlemesi. N16/N22: kargo/iade operasyon kuralları. N18: e-posta sağlayıcısı ve kontrollü test alıcısı. N21/N22: barındırma/domain, production secret ve işletme metinleri. N02: repodaki logo uygun değilse yetkili marka varlığı. Gizli değerler bu belgeye yazılmaz.
+
+## Son görev kayıtları
+
+```text
+Görev / durum: N00 / INCELEMEDE
+Base commit / değişiklik commit'i / PR: ed606a148135554bb738df63f8e7359ebd1bb3fb / 1dc2d44a3133a8635201d599828c25f3be38fc08 / #2
+Değişen dosyalar: docs/gpt-5.6/ADR-0001-YENI-UYGULAMA-CALISMA-ALANI.md; apps/storefront/README.md; apps/admin/README.md; packages/ui/README.md; services/commerce-api/README.md; contracts/openapi/README.md; infra/README.md; bu ilerleme kaydı.
+Karşılanan kabul ölçütleri: Güncel main, açık PR, legacy Dockerfile/CI/package.json ve mevcut logo incelendi; yeni dizin sorumlulukları, sürüm tabanı ve geliştirme komut planı ADR ile kaydedildi; mevcut Laravel uygulaması ve demo dağıtım dosyaları değiştirilmedi.
+Çalıştırılan komutlar ve sonuç: GitHub main..branch karşılaştırması ilk uygulama commit'inde 1 commit / 7 yeni dosya / 0 silme gösterdi. Runtime build/test komutları N00'da çalıştırılmadı çünkü uygulama scaffold'u henüz N01 kapsamındadır.
+UI / API / DB / EXT kanıtı: N00 runtime değiştirmedi; bu nedenle UI/API/DB/EXT kabul testi yok. Repository/diff ve konfigürasyon incelemesi kanıttır.
+Yapılmayan kontroller ve nedeni: Next.js/Spring Boot build, health endpoint, migration ve Testcontainers kontrolleri N01'de gerçek scaffold oluşturulduktan sonra çalıştırılacak.
+Migration / geri dönüş etkisi: Yok; migration veya mevcut runtime dosyası değişmedi. Branch kaldırılırsa yalnız yeni çalışma alanı belgeleri kalkar.
+Kalan dış bağımlılık: N00 için yok. public/dist/img/logo.svg “AVM B2B” metni taşıdığı için B2C marka uygunluğu N02'de görsel olarak doğrulanacak.
+Sıradaki hazır görev: PR #2 main'e alındığında N01 HAZIR olur.
+```
 
 ## Her görev sonrası kayıt şablonu
 
