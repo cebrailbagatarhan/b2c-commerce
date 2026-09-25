@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type PropsWithChildren } from "react";
+import { useEffect, useId, useRef, type PropsWithChildren } from "react";
 import { Button } from "./button";
 import { CloseIcon } from "./icons";
 
@@ -14,6 +14,8 @@ type DialogProps = PropsWithChildren<{
 
 export function Dialog({ open, onClose, title, description, kind = "modal", children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -26,8 +28,8 @@ export function Dialog({ open, onClose, title, description, kind = "modal", chil
     <dialog
       ref={ref}
       className={`h29-dialog h29-dialog--${kind}`}
-      aria-labelledby="h29-dialog-title"
-      aria-describedby={description ? "h29-dialog-description" : undefined}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -36,8 +38,8 @@ export function Dialog({ open, onClose, title, description, kind = "modal", chil
     >
       <div className="h29-dialog__header">
         <div>
-          <h2 id="h29-dialog-title">{title}</h2>
-          {description && <p id="h29-dialog-description">{description}</p>}
+          <h2 id={titleId}>{title}</h2>
+          {description && <p id={descriptionId}>{description}</p>}
         </div>
         <Button variant="ghost" size="sm" aria-label="Kapat" onClick={onClose} autoFocus>
           <CloseIcon />
