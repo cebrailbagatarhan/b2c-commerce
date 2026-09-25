@@ -136,6 +136,10 @@ jobs:
       REDIS_PORT: "6379"
       STOREFRONT_CATALOG_SOURCE: api
       COMMERCE_API_SERVER_URL: http://127.0.0.1:8081
+      ACCOUNT_PREVIEW_MODE: "true"
+      ACCOUNT_EXPOSE_TEST_TOKENS: "true"
+      ACCOUNT_COOKIE_SECURE: "false"
+      ACCOUNT_SESSION_COOKIE_NAME: 29harf_session
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -188,15 +192,17 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: apps/storefront
         run: npx playwright install --with-deps chromium
-      - name: Verify DB to API to storefront
+      - name: Verify DB to API to storefront and customer account
         working-directory: apps/storefront
-        run: npm run test:ui -- --grep "DB to API to storefront"
+        run: npm run test:ui -- --grep "DB to API to storefront|customer account"
       - name: Upload N07 integration screenshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: n07-db-api-storefront
-          path: apps/storefront/test-results/n07-db-api-storefront.png
+          name: n07-n09-db-api-storefront
+          path: |
+            apps/storefront/test-results/n07-db-api-storefront.png
+            apps/storefront/test-results/n09-customer-account.png
           if-no-files-found: warn
       - name: Show API log on failure
         if: failure()
