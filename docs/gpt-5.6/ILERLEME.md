@@ -21,8 +21,8 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 
 | ID | Öncelik | Görev | Bağımlılık | Durum |
 |---|---|---|---|---|
-| N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | INCELEMEDE |
-| N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | BEKLIYOR |
+| N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | TAMAMLANDI |
+| N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | CALISILIYOR |
 | N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | BEKLIYOR |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | BEKLIYOR |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | BEKLIYOR |
@@ -57,16 +57,30 @@ N06: Netsis sürümü, erişim yöntemi, test ortamı, firma/şube/depo, B2C fiy
 ## Son görev kayıtları
 
 ```text
-Görev / durum: N00 / INCELEMEDE
-Base commit / değişiklik commit'i / PR: ed606a148135554bb738df63f8e7359ebd1bb3fb / 1dc2d44a3133a8635201d599828c25f3be38fc08 / #2
+Görev / durum: N00 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: ed606a148135554bb738df63f8e7359ebd1bb3fb / e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / #2
 Değişen dosyalar: docs/gpt-5.6/ADR-0001-YENI-UYGULAMA-CALISMA-ALANI.md; apps/storefront/README.md; apps/admin/README.md; packages/ui/README.md; services/commerce-api/README.md; contracts/openapi/README.md; infra/README.md; bu ilerleme kaydı.
 Karşılanan kabul ölçütleri: Güncel main, açık PR, legacy Dockerfile/CI/package.json ve mevcut logo incelendi; yeni dizin sorumlulukları, sürüm tabanı ve geliştirme komut planı ADR ile kaydedildi; mevcut Laravel uygulaması ve demo dağıtım dosyaları değiştirilmedi.
-Çalıştırılan komutlar ve sonuç: GitHub main..branch karşılaştırması ilk uygulama commit'inde 1 commit / 7 yeni dosya / 0 silme gösterdi. Runtime build/test komutları N00'da çalıştırılmadı çünkü uygulama scaffold'u henüz N01 kapsamındadır.
+Çalıştırılan komutlar ve sonuç: GitHub main..branch karşılaştırması yalnız yeni çalışma alanı ve ilerleme dosyalarını gösterdi; legacy CI run #10 başarıyla tamamlandı. Runtime build/test komutları N00'da çalıştırılmadı çünkü uygulama scaffold'u N01 kapsamındadır.
 UI / API / DB / EXT kanıtı: N00 runtime değiştirmedi; bu nedenle UI/API/DB/EXT kabul testi yok. Repository/diff ve konfigürasyon incelemesi kanıttır.
 Yapılmayan kontroller ve nedeni: Next.js/Spring Boot build, health endpoint, migration ve Testcontainers kontrolleri N01'de gerçek scaffold oluşturulduktan sonra çalıştırılacak.
 Migration / geri dönüş etkisi: Yok; migration veya mevcut runtime dosyası değişmedi. Branch kaldırılırsa yalnız yeni çalışma alanı belgeleri kalkar.
 Kalan dış bağımlılık: N00 için yok. public/dist/img/logo.svg “AVM B2B” metni taşıdığı için B2C marka uygunluğu N02'de görsel olarak doğrulanacak.
-Sıradaki hazır görev: PR #2 main'e alındığında N01 HAZIR olur.
+Sıradaki hazır görev: N01 CALISILIYOR.
+```
+
+
+```text
+Görev / durum: N01 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: e1aaaafd333c4b1097831e1899f1f4d691ec1c00 / ilk scaffold commit'i hazırlanıyor / henüz yok
+Değişen dosyalar: apps/storefront ve apps/admin Next.js temeli; services/commerce-api Spring Boot temeli; contracts/openapi sözleşmesi; infra/compose.dev.yml; ayrı platform CI.
+Karşılanan kabul ölçütleri: Uygulama iskeleti ve doğrulama işleri kuruluyor; tamamlanmış sayılmaz.
+Çalıştırılan komutlar ve sonuç: Henüz yok; PR CI'sında frontend build/typecheck, OpenAPI üretimi ve Maven/Testcontainers verify çalıştırılacak.
+UI / API / DB / EXT kanıtı: Bekleniyor.
+Yapılmayan kontroller ve nedeni: İlk scaffold commit'i ve CI henüz oluşmadı.
+Migration / geri dönüş etkisi: Yeni PostgreSQL B2C şeması ayrı compose veritabanında başlayacak; legacy Laravel DB değişmeyecek.
+Kalan dış bağımlılık: N01 için gerçek dış servis bağımlılığı yok.
+Sıradaki hazır görev: N01 kabul kanıtı tamamlandıktan sonra N02 ve N04 hazır olacak.
 ```
 
 ## Her görev sonrası kayıt şablonu

@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+  title: 29 Harf Commerce API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8081
+paths:
+  /api/v1/system/info:
+    get:
+      operationId: getSystemInfo
+      summary: Commerce API platform bilgisini döndürür.
+      responses:
+        "200":
+          description: API çalışıyor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceInfo"
+components:
+  schemas:
+    ServiceInfo:
+      type: object
+      required: [service, status]
+      properties:
+        service: { type: string, const: commerce-api }
+        status: { type: string, const: ok }

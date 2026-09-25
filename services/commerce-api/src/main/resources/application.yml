@@ -1,0 +1,22 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: commerce-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/commerce}
+    username: ${DB_USERNAME:commerce}
+    password: ${DB_PASSWORD:commerce}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
