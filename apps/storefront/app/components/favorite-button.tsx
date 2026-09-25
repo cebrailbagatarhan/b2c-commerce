@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { accountGet, accountMutation, type FavoriteProduct } from "@/lib/account-client";
 
-export function FavoriteButton({ slug }: { slug: string }) {
+export function FavoriteButton({ slug, compact = false }: { slug: string; compact?: boolean }) {
   const [favorite, setFavorite] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export function FavoriteButton({ slug }: { slug: string }) {
   }
 
   return (
-    <button className="product-buy__favorite" type="button" onClick={toggle} disabled={busy}>
+    <button className={compact ? "h29-icon-button h29-product-card__favorite" : "product-buy__favorite"} type="button" onClick={toggle} disabled={busy} aria-label={favorite ? "Favorilerden çıkar" : "Favorilere ekle"}>
       {favorite ? "♥ Favorilerde" : "♡ Favorilere ekle"}
     </button>
   );
