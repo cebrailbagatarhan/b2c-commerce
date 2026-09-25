@@ -52,7 +52,7 @@ public class CatalogSyncService {
                             projectionWriter.apply(runId, snapshot);
                         counters.add(outcome);
                     } catch (RuntimeException exception) {
-                        counters.failed();
+                        counters.markFailed();
                         runs.recordError(runId, "PRODUCT", snapshot.erpProductId(), exception);
                         throw exception;
                     }
