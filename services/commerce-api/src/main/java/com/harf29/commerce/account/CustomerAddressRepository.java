@@ -107,24 +107,34 @@ public class CustomerAddressRepository {
 
     private void prepareDefaults(long accountId, boolean shipping, boolean billing, Long exceptId) {
         if (shipping) {
-            jdbc.update("""
-                update customer_addresses
-                set is_default_shipping = false, updated_at = now()
-                where account_id = ? and is_default_shipping = true
-                  and (? is null or id <> ?)
-                """,
-                accountId, exceptId, exceptId
-            );
+            if (exceptId == null) {
+                jdbc.update("""
+                    update customer_addresses
+                    set is_default_shipping = false, updated_at = now()
+                    where account_id = ? and is_default_shipping = true
+                    """, accountId);
+            } else {
+                jdbc.update("""
+                    update customer_addresses
+                    set is_default_shipping = false, updated_at = now()
+                    where account_id = ? and is_default_shipping = true and id <> ?
+                    """, accountId, exceptId);
+            }
         }
         if (billing) {
-            jdbc.update("""
-                update customer_addresses
-                set is_default_billing = false, updated_at = now()
-                where account_id = ? and is_default_billing = true
-                  and (? is null or id <> ?)
-                """,
-                accountId, exceptId, exceptId
-            );
+            if (exceptId == null) {
+                jdbc.update("""
+                    update customer_addresses
+                    set is_default_billing = false, updated_at = now()
+                    where account_id = ? and is_default_billing = true
+                    """, accountId);
+            } else {
+                jdbc.update("""
+                    update customer_addresses
+                    set is_default_billing = false, updated_at = now()
+                    where account_id = ? and is_default_billing = true and id <> ?
+                    """, accountId, exceptId);
+            }
         }
     }
 
