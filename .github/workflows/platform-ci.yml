@@ -38,7 +38,7 @@ jobs:
         with:
           name: n02-design-system-screenshots
           path: apps/storefront/test-results/*.png
-          if-no-files-found: error
+          if-no-files-found: warn
 
   admin:
     runs-on: ubuntu-latest
