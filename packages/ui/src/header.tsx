@@ -31,7 +31,7 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
       <a className="h29-skip-link" href="#main-content">İçeriğe geç</a>
       <header className="h29-header">
         <div className="h29-header__utility">
-          <div><span>29 Harf AVM</span><nav aria-label="Yardımcı bağlantılar"><a href="#yardim">Yardım</a><a href="#siparis">Sipariş Takibi</a></nav></div>
+          <div><span>29 Harf AVM</span><nav aria-label="Yardımcı bağlantılar"><a href="/yardim">Yardım</a><a href="/siparis-takip">Sipariş Takibi</a></nav></div>
         </div>
         <div className="h29-header__main">
           <button className="h29-icon-button h29-header__menu" aria-label="Kategorileri aç" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
