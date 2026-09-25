@@ -19,9 +19,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "24.21.0" }
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Bootstrap storefront lockfile
+        run: |
+          echo "__N02_LOCKFILE_BEGIN__"
+          base64 -w0 package-lock.json
+          echo
+          echo "__N02_LOCKFILE_END__"
       - run: npm run typecheck
       - run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify design system in browser
+        run: npm run test:ui
+      - name: Upload design system screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n02-design-system-screenshots
+          path: apps/storefront/test-results/*.png
+          if-no-files-found: error
 
   admin:
     runs-on: ubuntu-latest

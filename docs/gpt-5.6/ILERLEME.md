@@ -23,7 +23,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 |---|---|---|---|---|
 | N00 | P0 | Mevcut durumu kaydet ve yeni çalışma alanını hazırla | — | TAMAMLANDI |
 | N01 | P0 | React/Next.js ön yüz ve Java/Spring Boot temelini kur | N00 | TAMAMLANDI |
-| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | HAZIR |
+| N02 | P0 | 29 Harf tasarım sistemini oluştur | N01 | CALISILIYOR |
 | N03 | P0 | Ana sayfa, kategori ve ürün detay önizlemesini bitir | N02 | BEKLIYOR |
 | N04 | P0 | Katalog ve görsel veri modelini kur | N01 | HAZIR |
 | N05 | P0 | Netsis sözleşmesi ve dayanıklı senkronizasyon çekirdeği | N04 | BEKLIYOR |
@@ -81,6 +81,19 @@ Yapılmayan kontroller ve nedeni: N01 görünür ürün deneyimi veya gerçek Ne
 Migration / geri dönüş etkisi: Yeni V1 yalnız ayrı commerce PostgreSQL şemasında platform_metadata tablosu oluşturur; legacy Laravel/SQLite verisi ve kök Dockerfile değiştirilmedi. N01 rollback'i yeni uygulama çalışma alanlarının kaldırılmasıyla legacy runtime'ı etkilemez.
 Kalan dış bağımlılık: N01 için yok. 30 Eylül 2026 için duyurulan Next.js 16.3.7 güvenlik sürümü çıkınca aynı minor içindeki patch N02 başlamadan/merge öncesi tekrar doğrulanacak.
 Sıradaki hazır görev: N02 tasarım sistemi, N04 katalog/görsel veri modeli ve N09 müşteri hesabı paralel olarak HAZIR; öncelikli yürüyüş N02 → N03.
+```
+
+```text
+Görev / durum: N02 / CALISILIYOR
+Base commit / değişiklik commit'i / PR: b6090616b94e43f00829b33a3acf9132ca8886da / ilk tasarım sistemi commit'i hazırlanıyor / henüz yok
+Değişen dosyalar: packages/ui tasarım token'ları ve bileşenleri; storefront /ui-kit galerisi; Playwright tarayıcı doğrulaması; tasarım referans kaydı.
+Karşılanan kabul ölçütleri: Çalışma sürüyor; 29 Harf B2B SVG'sinin B2C için doğrudan uygun olmadığı doğrulandı ve geçici 29 Harf AVM yazı logosu seçildi.
+Çalıştırılan komutlar ve sonuç: Henüz yok; CI'da build/typecheck, 390 px ve 1440 px Playwright görüntüsü, drawer/modal klavye testi ve kontrast/focus kontrolleri çalıştırılacak.
+UI / API / DB / EXT kanıtı: UI kanıtı hazırlanıyor; API/DB/EXT N02 kapsamında değil.
+Yapılmayan kontroller ve nedeni: İlk UI commit'i ve tarayıcı CI henüz oluşmadı.
+Migration / geri dönüş etkisi: Yok.
+Kalan dış bağımlılık: Yetkili B2C logo dosyası sağlanırsa geçici yazı logosu değiştirilecek; bu durum N02 uygulamasını durdurmuyor.
+Sıradaki hazır görev: N02 tamamlanınca N03 HAZIR olacak.
 ```
 
 ## Her görev sonrası kayıt şablonu
