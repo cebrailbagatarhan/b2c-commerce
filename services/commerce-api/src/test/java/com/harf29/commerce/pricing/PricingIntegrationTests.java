@@ -155,7 +155,10 @@ class PricingIntegrationTests {
             "select count(*) from pricing_coupon_redemptions", Long.class
         )).isEqualTo(1L);
 
-        var same = coupons.consume("ONCE", "order-a");
+        String winningKey = jdbc.queryForObject(
+            "select redemption_key from pricing_coupon_redemptions", String.class
+        );
+        var same = coupons.consume("ONCE", winningKey);
         assertThat(same.code()).isEqualTo("ONCE");
         assertThat(jdbc.queryForObject(
             "select used_count from pricing_coupons where code = 'ONCE'", Integer.class
