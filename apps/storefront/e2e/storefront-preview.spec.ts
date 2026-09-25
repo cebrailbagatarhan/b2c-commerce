@@ -35,7 +35,7 @@ test("mobile category filter, empty state and product sticky action", async ({ p
   await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
   await page.getByRole("button", { name: /daily grid spiralli defter adedini artır/i }).click();
   await page.reload();
-  await expect(page.getByText("2 ürün")).toBeVisible();
+  await expect(page.locator(".cart-heading > strong")).toHaveText("2 ürün");
   await expect(page.getByText(/2 ×/)).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-cart-390.png", fullPage: true });
 });
