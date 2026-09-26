@@ -1,6 +1,7 @@
 package com.harf29.commerce.staff;
 
 import com.harf29.commerce.account.TokenCodec;
+import com.harf29.commerce.account.AccountRateLimitService;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Set;
@@ -15,6 +16,7 @@ public class StaffService {
     private final StaffProperties properties;
     private final PasswordEncoder passwords;
     private final TokenCodec tokens;
+    private final AccountRateLimitService rateLimits;
 
     public StaffService(
         StaffRepository staff,
@@ -22,7 +24,8 @@ public class StaffService {
         StaffAuditRepository audit,
         StaffProperties properties,
         PasswordEncoder passwords,
-        TokenCodec tokens
+        TokenCodec tokens,
+        AccountRateLimitService rateLimits
     ) {
         this.staff = staff;
         this.sessions = sessions;
@@ -30,10 +33,16 @@ public class StaffService {
         this.properties = properties;
         this.passwords = passwords;
         this.tokens = tokens;
+        this.rateLimits = rateLimits;
     }
 
-    public LoginResult login(String email, String password) {
+    public LoginResult login(String email, String password, String clientKey) {
         String normalized = StaffRepository.normalize(email);
+        rateLimits.consume(
+            "staff-login",
+            normalized + ":" + (clientKey == null ? "unknown" : clientKey),
+            properties.getLoginMaxAttempts()
+        );
         StaffRepository.StaffAccount account = staff.findByNormalizedEmail(normalized)
             .orElseThrow(() -> new StaffAuthenticationException("Geçersiz personel bilgileri."));
 
@@ -47,6 +56,10 @@ public class StaffService {
         OffsetDateTime expiresAt = OffsetDateTime.now(ZoneOffset.UTC)
             .plusHours(Math.max(1, properties.getSessionTtlHours()));
         sessions.create(account.id(), tokens.sha256(rawToken), expiresAt);
+        rateLimits.clear(
+            "staff-login",
+            normalized + ":" + (clientKey == null ? "unknown" : clientKey)
+        );
         Set<String> roles = staff.roles(account.id());
         audit.record(account.id(), "STAFF_LOGIN", "STAFF_ACCOUNT", Long.toString(account.id()), java.util.Map.of());
 
