@@ -13,6 +13,8 @@ import {
   type SalesForecast,
   type Staff,
 } from "../lib/admin-client";
+import { CatalogAdminPanel } from "./catalog-admin-panel";
+import { CampaignAdminPanel } from "./campaign-admin-panel";
 
 function money(value: number | null | undefined) {
   return new Intl.NumberFormat("tr-TR", {
@@ -52,6 +54,7 @@ export function AdminDashboard() {
   const canSupport = roles.has("ADMIN") || roles.has("MANAGEMENT") || roles.has("SUPPORT");
   const canSales = roles.has("ADMIN") || roles.has("MANAGEMENT");
   const canDemand = roles.has("ADMIN") || roles.has("MANAGEMENT") || roles.has("WAREHOUSE");
+  const canContent = roles.has("ADMIN") || roles.has("MANAGEMENT") || roles.has("CONTENT");
 
   const loadData = useCallback(async (current: Staff) => {
     const currentRoles = new Set(current.roles);
@@ -196,6 +199,9 @@ export function AdminDashboard() {
       </header>
 
       {message && <div className="admin-alert" role="alert">{message}</div>}
+
+      {canContent && <CatalogAdminPanel onMessage={setMessage} />}
+      {canContent && <CampaignAdminPanel onMessage={setMessage} />}
 
       {canSupport && overview && (
         <section className="admin-section">
