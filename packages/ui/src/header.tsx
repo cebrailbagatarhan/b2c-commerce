@@ -15,11 +15,19 @@ export type HeaderProps = {
 
 const defaults: HeaderLink[] = [
   { label: "Elektronik", href: "/kategori/elektronik" },
+  { label: "Bilgisayar & Aksesuar", href: "/kategori/bilgisayar-aksesuar" },
+  { label: "Telefon & Aksesuar", href: "/kategori/telefon-aksesuar" },
   { label: "Ev & Yaşam", href: "/kategori/ev-yasam" },
+  { label: "Mutfak", href: "/kategori/mutfak" },
   { label: "Kırtasiye", href: "/kategori/kirtasiye" },
+  { label: "Ofis", href: "/kategori/ofis" },
   { label: "Kişisel Bakım", href: "/kategori/kisisel-bakim" },
   { label: "Anne & Çocuk", href: "/kategori/anne-cocuk" },
   { label: "Spor & Outdoor", href: "/kategori/spor-outdoor" },
+  { label: "Çanta & Seyahat", href: "/kategori/canta-seyahat" },
+  { label: "Hobi & Oyun", href: "/kategori/hobi-oyun" },
+  { label: "Kitap", href: "/kategori/kitap" },
+  { label: "Pet Shop", href: "/kategori/pet-shop" },
 ];
 
 export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
@@ -56,7 +64,7 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
             <button type="button" className="h29-header__all" aria-expanded={megaOpen} aria-controls="desktop-mega-menu" onClick={() => setMegaOpen((value) => !value)}>
               <MenuIcon /> Tüm Kategoriler
             </button>
-            {categories.map((item) => <a href={item.href} key={item.label}>{item.label}</a>)}
+            {categories.slice(0, 7).map((item) => <a href={item.href} key={item.label}>{item.label}</a>)}
           </nav>
           {megaOpen && (
             <div className="h29-mega" id="desktop-mega-menu">

@@ -14,10 +14,15 @@ type ResetResult = {
   testResetToken?: string | null;
 };
 
+type VerificationResendResult = {
+  accepted: boolean;
+  testVerificationToken?: string | null;
+};
+
 export function AccountAccess({ nextHref = null }: { nextHref?: string | null }) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
-  const [email, setEmail] = useState("demo@example.test");
-  const [password, setPassword] = useState("DemoPassword-123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [resetToken, setResetToken] = useState("");
@@ -43,7 +48,7 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
           window.location.href = nextHref ?? "/hesabim?new=1";
           return;
         }
-        setMessage("Hesap oluşturuldu. E-posta doğrulama bağlantısı bekleniyor.");
+        setMessage("Hesap oluşturuldu. Doğrulama bağlantısını e-posta adresine gönderdik.");
         return;
       }
 
@@ -52,10 +57,43 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
         setResetToken(requested.testResetToken);
         setMessage("Preview reset token üretildi. Yeni parolayı girip sıfırlamayı tamamlayabilirsin.");
       } else {
-        setMessage("Hesap varsa parola sıfırlama isteği oluşturuldu.");
+        setMessage("Hesabın varsa parola yenileme bağlantısını e-posta adresine gönderdik.");
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "İşlem başarısız.");
+      const text = error instanceof Error ? error.message : "İşlem başarısız.";
+      setMessage(
+        text === "Email verification is required."
+          ? "E-posta doğrulaması gerekli. Doğrulama bağlantısını yeniden gönderebilirsin."
+          : text
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendVerification() {
+    if (!email) {
+      setMessage("Önce e-posta adresini gir.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const resent = await accountMutation<VerificationResendResult>(
+        "verification/resend",
+        "POST",
+        { email },
+      );
+      if (resent?.testVerificationToken) {
+        await accountMutation<PublicAccount>("verify-email", "POST", {
+          token: resent.testVerificationToken,
+        });
+        setMessage("Test hesabı doğrulandı. Şimdi giriş yapabilirsin.");
+      } else {
+        setMessage("Hesabın doğrulanmamışsa yeni doğrulama bağlantısı e-posta adresine gönderildi.");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Doğrulama e-postası gönderilemedi.");
     } finally {
       setBusy(false);
     }
@@ -84,7 +122,7 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
       <div className="account-access__intro">
         <span>29 Harf hesabı</span>
         <h1>Adreslerini ve favorilerini tek yerde tut.</h1>
-        <p>Bu canlı önizleme yalnız <strong>@example.test</strong> adreslerini kabul eder; gerçek e-posta veya kişisel veri girme.</p>
+        <p>Gerçek e-posta adresinle hesap oluşturabilirsin. Üyelik ve parola işlemlerinde tek kullanımlık doğrulama bağlantısı gönderilir.</p>
         <div className="account-security-note">
           <strong>Güvenlik modeli</strong>
           <span>HttpOnly session cookie · CSRF koruması · BCrypt · rate limit · nesne sahipliği</span>
@@ -126,6 +164,11 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
         </form>
 
         {message && <p className="account-message" role="status">{message}</p>}
+        {mode === "login" && message.includes("E-posta doğrulaması") && (
+          <Button type="button" variant="secondary" onClick={resendVerification} disabled={busy}>
+            Doğrulama e-postasını yeniden gönder
+          </Button>
+        )}
       </div>
     </section>
   );

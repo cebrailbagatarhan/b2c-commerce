@@ -16,6 +16,21 @@ spring:
       timeout: 2s
   flyway:
     enabled: true
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_STARTTLS_ENABLE:true}
+            required: ${MAIL_STARTTLS_REQUIRED:true}
+          connectiontimeout: ${MAIL_CONNECTION_TIMEOUT_MS:5000}
+          timeout: ${MAIL_READ_TIMEOUT_MS:5000}
+          writetimeout: ${MAIL_WRITE_TIMEOUT_MS:5000}
 
 netsis:
   driver: ${NETSIS_DRIVER:disabled}
@@ -45,6 +60,8 @@ management:
   health:
     redis:
       enabled: ${CATALOG_CACHE_ENABLED:false}
+    mail:
+      enabled: ${ACCOUNT_MAIL_ENABLED:false}
   endpoints:
     web:
       exposure:
@@ -86,6 +103,10 @@ account:
   register-max-attempts: ${ACCOUNT_REGISTER_MAX_ATTEMPTS:5}
   rate-window-minutes: ${ACCOUNT_RATE_WINDOW_MINUTES:15}
   rate-block-minutes: ${ACCOUNT_RATE_BLOCK_MINUTES:15}
+  mail:
+    enabled: ${ACCOUNT_MAIL_ENABLED:false}
+    from: ${ACCOUNT_MAIL_FROM:}
+    storefront-base-url: ${ACCOUNT_MAIL_STOREFRONT_BASE_URL:}
 
 preview:
   catalog:

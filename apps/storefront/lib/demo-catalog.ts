@@ -49,6 +49,14 @@ export const categories: DemoCategory[] = [
   { slug: "kisisel-bakim", name: "Kişisel Bakım", shortName: "Kişisel Bakım", kicker: "Bakım", description: "Kişisel bakım cihazları ve günlük bakım ürünleri için demo kategori.", visual: "dryer" },
   { slug: "anne-cocuk", name: "Anne & Çocuk", shortName: "Anne & Çocuk", kicker: "Aile", description: "Çocukların günlük yaşamı ve okul ihtiyaçları için demo kategori.", visual: "backpack" },
   { slug: "spor-outdoor", name: "Spor & Outdoor", shortName: "Spor", kicker: "Aktif Yaşam", description: "Spor ve günlük hareket için demo kategori.", visual: "bottle" },
+  { slug: "bilgisayar-aksesuar", name: "Bilgisayar & Aksesuar", shortName: "Bilgisayar", kicker: "Teknoloji", description: "Bilgisayar çevre birimleri ve masaüstü aksesuarları.", visual: "keyboard" },
+  { slug: "telefon-aksesuar", name: "Telefon & Aksesuar", shortName: "Telefon", kicker: "Mobil", description: "Şarj, güç ve günlük mobil aksesuarlar.", visual: "headphones" },
+  { slug: "mutfak", name: "Mutfak", shortName: "Mutfak", kicker: "Ev", description: "Mutfak düzeni ve günlük kullanım ürünleri.", visual: "bottle" },
+  { slug: "ofis", name: "Ofis", shortName: "Ofis", kicker: "Çalışma", description: "Masaüstü ve evrak düzeni için ofis ürünleri.", visual: "organizer" },
+  { slug: "canta-seyahat", name: "Çanta & Seyahat", shortName: "Çanta", kicker: "Seyahat", description: "Günlük taşıma ve seyahat düzenleme ürünleri.", visual: "backpack" },
+  { slug: "hobi-oyun", name: "Hobi & Oyun", shortName: "Hobi", kicker: "Keyif", description: "Hobi, üretim ve oyun zamanı için ürünler.", visual: "blocks" },
+  { slug: "kitap", name: "Kitap", shortName: "Kitap", kicker: "Okuma", description: "Okuma, planlama ve çocuk kitapları seçkisi.", visual: "notebook" },
+  { slug: "pet-shop", name: "Pet Shop", shortName: "Pet Shop", kicker: "Dostlarımız", description: "Evcil hayvanların günlük ihtiyaçları için ürünler.", visual: "blocks" },
 ];
 
 export const products: DemoProduct[] = [

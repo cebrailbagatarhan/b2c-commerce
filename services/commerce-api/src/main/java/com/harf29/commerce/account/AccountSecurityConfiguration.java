@@ -48,6 +48,7 @@ public class AccountSecurityConfiguration {
                     "/api/v1/account/register",
                     "/api/v1/account/login",
                     "/api/v1/account/verify-email",
+                    "/api/v1/account/verification/resend",
                     "/api/v1/account/password/reset/request",
                     "/api/v1/account/password/reset/confirm"
                 ).permitAll()

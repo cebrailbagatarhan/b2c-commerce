@@ -4,6 +4,7 @@ import com.harf29.commerce.account.AccountService.LoginResult;
 import com.harf29.commerce.account.AccountService.PasswordResetRequestResult;
 import com.harf29.commerce.account.AccountService.PublicAccount;
 import com.harf29.commerce.account.AccountService.RegistrationResult;
+import com.harf29.commerce.account.AccountService.VerificationResendResult;
 import com.harf29.commerce.account.CustomerAddressRepository.AddressInput;
 import com.harf29.commerce.catalog.PublicCatalogProductSummary;
 import jakarta.servlet.http.HttpServletRequest;
@@ -72,6 +73,14 @@ public class AccountController {
     @PostMapping("/verify-email")
     public PublicAccount verify(@RequestBody TokenRequest request) {
         return accounts.verifyEmail(request.token());
+    }
+
+    @PostMapping("/verification/resend")
+    public VerificationResendResult resendVerification(
+        @RequestBody EmailRequest request,
+        HttpServletRequest http
+    ) {
+        return accounts.resendVerification(request.email(), clientKey(http));
     }
 
     @PostMapping("/login")
@@ -223,6 +232,12 @@ public class AccountController {
     @ExceptionHandler(AccountAuthenticationException.class)
     ResponseEntity<Map<String, String>> unauthorized(AccountAuthenticationException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(AccountDeliveryException.class)
+    ResponseEntity<Map<String, String>> deliveryUnavailable(AccountDeliveryException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(Map.of("error", exception.getMessage()));
     }
 
