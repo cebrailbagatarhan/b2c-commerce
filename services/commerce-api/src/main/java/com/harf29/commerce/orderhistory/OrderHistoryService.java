@@ -2,6 +2,9 @@ package com.harf29.commerce.orderhistory;
 
 import com.harf29.commerce.orderhistory.OrderHistoryRepository.OrderSummaryRow;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository.ShipmentRow;
+import com.harf29.commerce.checkout.CheckoutDraftRepository;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -16,15 +19,18 @@ public class OrderHistoryService {
     private final OrderHistoryRepository repository;
     private final OrderHistoryProperties properties;
     private final ObjectMapper json;
+    private final CheckoutDraftRepository drafts;
 
     public OrderHistoryService(
         OrderHistoryRepository repository,
         OrderHistoryProperties properties,
-        ObjectMapper json
+        ObjectMapper json,
+        CheckoutDraftRepository drafts
     ) {
         this.repository = repository;
         this.properties = properties;
         this.json = json;
+        this.drafts = drafts;
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +65,7 @@ public class OrderHistoryService {
         }
 
         repository.cancelUnpaid(order.id());
+        drafts.close(repository.checkoutDraftId(order.id()), OffsetDateTime.now(ZoneOffset.UTC));
         repository.addEvent(
             order.id(),
             "ORDER_CANCELLED",
