@@ -104,10 +104,18 @@ async function apiGet<T>(path: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
+function publicApiBaseUrl() {
+  return (
+    process.env.COMMERCE_API_BASE_URL ??
+    process.env.COMMERCE_API_SERVER_URL ??
+    "http://127.0.0.1:8081"
+  ).replace(/\/$/, "");
+}
+
 function mediaUrl(value: string | null | undefined) {
   if (!value) return undefined;
   if (/^https?:\/\//i.test(value)) return value;
-  return apiBaseUrl() + (value.startsWith("/") ? value : "/" + value);
+  return publicApiBaseUrl() + (value.startsWith("/") ? value : "/" + value);
 }
 
 function fallbackFor(categorySlug: string) {
