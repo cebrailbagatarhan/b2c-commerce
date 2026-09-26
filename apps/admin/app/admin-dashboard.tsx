@@ -130,6 +130,19 @@ export function AdminDashboard() {
     }
   }
 
+  async function retryNotification(id: number) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await adminMutation<NotificationRow>(`notifications/${id}/retry`);
+      setNotifications(await adminGet<NotificationRow[]>("notifications?limit=100"));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Bildirim yeniden kuyruğa alınamadı.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function inspectMember(accountId: number) {
     setBusy(true);
     setMessage("");
@@ -334,7 +347,7 @@ export function AdminDashboard() {
           </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Şablon</th><th>Alıcı</th><th>Durum</th><th>Deneme</th><th>Gönderim</th><th>Hata</th></tr></thead>
+              <thead><tr><th>Şablon</th><th>Alıcı</th><th>Durum</th><th>Deneme</th><th>Gönderim</th><th>Hata</th><th></th></tr></thead>
               <tbody>
                 {notifications.map((row) => (
                   <tr key={row.id}>
@@ -344,9 +357,14 @@ export function AdminDashboard() {
                     <td>{row.attempts}</td>
                     <td>{date(row.sentAt)}</td>
                     <td>{row.lastError ?? "—"}</td>
+                    <td>{(row.status === "DEAD" || row.status === "RETRY") && (
+                      <button className="table-action" type="button" disabled={busy} onClick={() => void retryNotification(row.id)}>
+                        Yeniden dene
+                      </button>
+                    )}</td>
                   </tr>
                 ))}
-                {notifications.length === 0 && <tr><td colSpan={6}>Bildirim kaydı yok.</td></tr>}
+                {notifications.length === 0 && <tr><td colSpan={7}>Bildirim kaydı yok.</td></tr>}
               </tbody>
             </table>
           </div>
