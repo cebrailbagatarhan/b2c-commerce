@@ -13,6 +13,7 @@ import com.harf29.commerce.order.OrderRepository.OrderRow;
 import com.harf29.commerce.order.PaymentAttemptRepository.PaymentAttempt;
 import com.harf29.commerce.pricing.PricingService.Quote;
 import com.harf29.commerce.pricing.PricingService.QuoteLine;
+import com.harf29.commerce.orderhistory.OrderHistoryRepository;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
@@ -37,6 +38,7 @@ public class OrderService {
     private final CartRepository carts;
     private final OrderProperties properties;
     private final ObjectMapper json;
+    private final OrderHistoryRepository history;
 
     public OrderService(
         OrderRepository orders,
@@ -47,7 +49,8 @@ public class OrderService {
         CustomerAddressRepository addresses,
         CartRepository carts,
         OrderProperties properties,
-        ObjectMapper json
+        ObjectMapper json,
+        OrderHistoryRepository history
     ) {
         this.orders = orders;
         this.reservations = reservations;
@@ -58,6 +61,7 @@ public class OrderService {
         this.carts = carts;
         this.properties = properties;
         this.json = json;
+        this.history = history;
     }
 
     @Transactional
@@ -176,6 +180,13 @@ public class OrderService {
             order.id(),
             quote.grandTotal(),
             quote.currency()
+        );
+        history.addEvent(
+            order.id(),
+            "ORDER_CREATED",
+            "SYSTEM",
+            "Sipariş oluşturuldu, ödeme bekleniyor.",
+            "{}"
         );
 
         return prepared(order, false);
