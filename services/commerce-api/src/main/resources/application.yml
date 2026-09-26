@@ -163,3 +163,4 @@ staff:
   login-max-attempts: ${STAFF_LOGIN_MAX_ATTEMPTS:8}
   bootstrap-email: ${STAFF_BOOTSTRAP_EMAIL:}
   bootstrap-password: ${STAFF_BOOTSTRAP_PASSWORD:}
+  bootstrap-reset-existing-password: ${STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD:false}
