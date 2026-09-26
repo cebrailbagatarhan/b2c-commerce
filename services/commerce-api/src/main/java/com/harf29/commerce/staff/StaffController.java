@@ -1,6 +1,7 @@
 package com.harf29.commerce.staff;
 
 import com.harf29.commerce.account.AccountCsrfFilter;
+import com.harf29.commerce.account.AccountRateLimitException;
 import com.harf29.commerce.account.SessionAuthenticationFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -74,6 +75,12 @@ public class StaffController {
             cookie(properties.getSessionCookieName(), "", Duration.ZERO).toString()
         );
         return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(AccountRateLimitException.class)
+    ResponseEntity<Map<String, String>> rateLimited(AccountRateLimitException exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .body(Map.of("error", "Çok fazla giriş denemesi. Daha sonra tekrar deneyin."));
     }
 
     @ExceptionHandler(StaffAuthenticationException.class)
