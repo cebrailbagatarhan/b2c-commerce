@@ -1,6 +1,7 @@
 package com.harf29.commerce.order;
 
 import com.harf29.commerce.order.PaymentAttemptRepository.PaymentAttempt;
+import com.harf29.commerce.orderhistory.OrderHistoryRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -16,17 +17,20 @@ public class PaymentDomainService {
     private final OrderRepository orders;
     private final InventoryReservationRepository reservations;
     private final ReconciliationRepository reconciliation;
+    private final OrderHistoryRepository history;
 
     public PaymentDomainService(
         PaymentAttemptRepository payments,
         OrderRepository orders,
         InventoryReservationRepository reservations,
-        ReconciliationRepository reconciliation
+        ReconciliationRepository reconciliation,
+        OrderHistoryRepository history
     ) {
         this.payments = payments;
         this.orders = orders;
         this.reservations = reservations;
         this.reconciliation = reconciliation;
+        this.history = history;
     }
 
     @Transactional
@@ -75,6 +79,13 @@ public class PaymentDomainService {
             );
             reservations.consume(order.id(), now);
             orders.markPaid(order.id(), now);
+            history.addEvent(
+                order.id(),
+                "PAYMENT_CAPTURED",
+                "PROVIDER",
+                "Ödeme doğrulandı.",
+                "{}"
+            );
         } else {
             reservations.expireAllHeld(order.id(), now);
             payments.markLateCaptured(
@@ -85,6 +96,13 @@ public class PaymentDomainService {
             );
             orders.markPaymentReview(order.id(), now);
             reconciliation.enqueue(order.id(), attempt.id(), LATE_PAYMENT_REASON);
+            history.addEvent(
+                order.id(),
+                "PAYMENT_REVIEW",
+                "SYSTEM",
+                "Ödeme rezervasyon süresi sonrasında geldi; operasyon kontrolüne alındı.",
+                "{}"
+            );
         }
 
         var updatedOrder = orders.lock(order.id());
