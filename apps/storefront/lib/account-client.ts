@@ -31,6 +31,59 @@ export type FavoriteProduct = {
   imageAlt: string | null;
 };
 
+export type OrderSummary = {
+  orderKey: string;
+  status: "AWAITING_PAYMENT" | "PAID" | "EXPIRED" | "CANCELLED" | "PAYMENT_REVIEW";
+  fulfilmentStatus: "UNFULFILLED" | "PREPARING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+  currency: "TRY";
+  grandTotal: number;
+  paidAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type OrderLine = {
+  lineNo: number;
+  skuCode: string;
+  productSlug: string;
+  productName: string;
+  quantity: number;
+  unitGross: number;
+  vatRate: number;
+  discount: number;
+  vat: number;
+  gross: number;
+};
+
+export type OrderEvent = {
+  eventType: string;
+  actorType: "SYSTEM" | "CUSTOMER" | "STAFF" | "PROVIDER";
+  message: string;
+  metadataJson: string | null;
+  createdAt: string;
+};
+
+export type OrderShipment = {
+  id: number;
+  packageKey: string;
+  carrierName: string;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+  status: "PREPARING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type OrderDetail = {
+  order: OrderSummary;
+  lines: OrderLine[];
+  events: OrderEvent[];
+  shipments: OrderShipment[];
+  cancellationAllowed: boolean;
+};
+
 async function csrf() {
   const response = await fetch("/api/account/csrf", {
     credentials: "include",
