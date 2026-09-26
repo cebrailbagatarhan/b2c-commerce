@@ -11,17 +11,24 @@ import org.springframework.stereotype.Service;
 public class AccountMailService {
     private final ObjectProvider<JavaMailSender> mailSenders;
     private final AccountMailProperties properties;
+    private final org.springframework.core.env.Environment environment;
 
     public AccountMailService(
         ObjectProvider<JavaMailSender> mailSenders,
-        AccountMailProperties properties
+        AccountMailProperties properties,
+        org.springframework.core.env.Environment environment
     ) {
         this.mailSenders = mailSenders;
         this.properties = properties;
+        this.environment = environment;
     }
 
     public void requireReady() {
-        if (!properties.configured() || mailSenders.getIfAvailable() == null) {
+        String smtpHost = environment.getProperty("spring.mail.host", "");
+        if (!properties.configured()
+            || smtpHost == null
+            || smtpHost.isBlank()
+            || mailSenders.getIfAvailable() == null) {
             throw new AccountDeliveryException(
                 "E-posta gönderimi henüz yapılandırılmadı. Lütfen daha sonra tekrar dene."
             );
