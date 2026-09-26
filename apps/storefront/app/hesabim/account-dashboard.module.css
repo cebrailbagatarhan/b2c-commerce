@@ -1,0 +1,135 @@
+.quickNav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 22px;
+}
+
+.quickNav a {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--h29-color-line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--h29-color-ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.quickNav a:hover,
+.quickNav a:focus-visible {
+  border-color: var(--h29-color-brand-400);
+  box-shadow: var(--h29-shadow-sm);
+  outline: none;
+}
+
+.quickNav span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quickNav strong {
+  min-width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--h29-color-brand-100);
+  color: var(--h29-color-brand-900);
+  font-size: 12px;
+}
+
+.phoneField {
+  display: grid;
+  gap: 7px;
+}
+
+.phoneField > span {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.phoneField > small {
+  color: var(--h29-color-muted);
+  font-size: 11px;
+}
+
+.phoneControl {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.phoneControl select,
+.phoneControl input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--h29-color-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--h29-color-ink);
+  font: inherit;
+}
+
+:global(.account-section) {
+  scroll-margin-top: 96px;
+}
+
+@media (max-width: 700px) {
+  .quickNav {
+    position: sticky;
+    top: 8px;
+    z-index: 20;
+    display: flex;
+    gap: 8px;
+    margin: 12px -4px 18px;
+    padding: 4px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+
+  .quickNav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quickNav a {
+    flex: 0 0 auto;
+    min-width: 132px;
+    padding: 11px 12px;
+    box-shadow: 0 8px 22px rgba(20, 45, 39, .08);
+  }
+
+  .phoneControl {
+    grid-template-columns: 118px minmax(0, 1fr);
+  }
+
+  :global(.account-dashboard__hero) {
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  :global(.account-dashboard__hero .h29-button) {
+    width: 100%;
+  }
+
+  :global(.account-section__heading) {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  :global(.address-form__grid) {
+    grid-template-columns: 1fr;
+  }
+
+  :global(.order-history-card) {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
