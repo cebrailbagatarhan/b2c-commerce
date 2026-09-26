@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.7.0
+  version: 0.8.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -271,6 +271,74 @@ paths:
         "401": { description: Müşteri oturumu yok. }
         "403": { description: CSRF doğrulaması başarısız. }
 
+  /api/v1/checkout:
+    get:
+      operationId: getCheckoutDraft
+      summary: Oturumdaki müşterinin sunucu doğrulamalı checkout taslağını döndürür.
+      responses:
+        "200":
+          description: Checkout taslağı, güncel teklif ve ilerleme durumu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutView" }
+        "401": { description: Müşteri oturumu yok. }
+        "409": { description: Sepet boş veya fiyat/stok doğrulanamadı. }
+  /api/v1/checkout/addresses:
+    put:
+      operationId: selectCheckoutAddresses
+      summary: Teslimat ve fatura adreslerini hesap sahipliği doğrulamasıyla seçer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutAddressSelectionRequest" }
+      responses:
+        "200":
+          description: Teslimat adımına ilerleyen checkout taslağı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutView" }
+        "400": { description: Adres eksik veya başka hesaba ait. }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/checkout/delivery:
+    put:
+      operationId: selectCheckoutDelivery
+      summary: Teslimat yöntemi ve opsiyonel kuponu sunucuda doğrular.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutDeliverySelectionRequest" }
+      responses:
+        "200":
+          description: Ödeme öncesi adıma ilerleyen checkout taslağı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutView" }
+        "400": { description: Teslimat yöntemi geçersiz. }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "409": { description: Adres, kupon, fiyat veya stok doğrulaması başarısız. }
+  /api/v1/checkout/terms:
+    post:
+      operationId: acceptCheckoutTerms
+      summary: Güncel quote fingerprint ile satış koşulu sürümünü kabul eder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutTermsAcceptanceRequest" }
+      responses:
+        "200":
+          description: Koşul kabulü kaydedildi veya güncel teklif kullanıcıya döndürüldü.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutView" }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "409": { description: Koşul sürümü veya quote değişti. }
+
   /api/v1/account/csrf:
     get:
       operationId: getAccountCsrf
@@ -476,6 +544,64 @@ paths:
 components:
   schemas:
 
+    CheckoutAddressSelectionRequest:
+      type: object
+      required: [shippingAddressId, billingAddressId]
+      properties:
+        shippingAddressId: { type: integer, format: int64 }
+        billingAddressId: { type: integer, format: int64 }
+    CheckoutDeliverySelectionRequest:
+      type: object
+      required: [shippingMethod]
+      properties:
+        shippingMethod:
+          type: string
+          enum: [STANDARD]
+        couponCode: { type: [string, "null"], maxLength: 64 }
+    CheckoutTermsAcceptanceRequest:
+      type: object
+      required: [termsVersion, accepted]
+      properties:
+        termsVersion: { type: string, minLength: 1, maxLength: 96 }
+        accepted: { type: boolean }
+    CheckoutShippingOption:
+      type: object
+      required: [code, label]
+      properties:
+        code: { type: string, enum: [STANDARD] }
+        label: { type: string }
+        feeGross: { type: [number, "null"], minimum: 0 }
+        estimatedDeliveryText: { type: [string, "null"] }
+    CheckoutView:
+      type: object
+      required:
+        [step, shippingOptions, quoteChanged, termsConfigured, termsAccepted, readyForPayment, paymentProviderReady, expiresAt]
+      properties:
+        step:
+          type: string
+          enum: [ADDRESS, DELIVERY, PAYMENT]
+        shippingAddressId: { type: [integer, "null"], format: int64 }
+        billingAddressId: { type: [integer, "null"], format: int64 }
+        shippingMethod: { type: [string, "null"] }
+        couponCode: { type: [string, "null"] }
+        shippingOptions:
+          type: array
+          items: { $ref: "#/components/schemas/CheckoutShippingOption" }
+        quote:
+          oneOf:
+            - { $ref: "#/components/schemas/PricingQuote" }
+            - { type: "null" }
+        quoteChanged: { type: boolean }
+        previousQuotedGrandTotal: { type: [number, "null"], minimum: 0 }
+        message: { type: [string, "null"] }
+        termsConfigured: { type: boolean }
+        termsVersion: { type: [string, "null"] }
+        termsAccepted: { type: boolean }
+        readyForPayment: { type: boolean }
+        paymentProviderReady:
+          type: boolean
+          description: N14 gerçek ödeme sağlayıcısı bağlanana kadar false.
+        expiresAt: { type: string, format: date-time }
     CartAddItemRequest:
       type: object
       required: [skuCode]
