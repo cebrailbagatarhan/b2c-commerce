@@ -17,6 +17,7 @@ public class AccountService {
     private final PasswordEncoder passwords;
     private final TokenCodec tokens;
     private final AccountProperties properties;
+    private final AccountMailService mail;
 
     public AccountService(
         CustomerAccountRepository accounts,
@@ -25,7 +26,8 @@ public class AccountService {
         AccountRateLimitService rateLimits,
         PasswordEncoder passwords,
         TokenCodec tokens,
-        AccountProperties properties
+        AccountProperties properties,
+        AccountMailService mail
     ) {
         this.accounts = accounts;
         this.sessions = sessions;
@@ -34,6 +36,7 @@ public class AccountService {
         this.passwords = passwords;
         this.tokens = tokens;
         this.properties = properties;
+        this.mail = mail;
     }
 
     @Transactional
@@ -42,6 +45,10 @@ public class AccountService {
         AccountValidation.password(password);
         if (properties.isPreviewMode() && !normalized.endsWith("@example.test")) {
             throw new IllegalArgumentException("Preview accounts must use @example.test.");
+        }
+
+        if (!properties.isExposeTestTokens()) {
+            mail.requireReady();
         }
 
         rateLimits.consume(
@@ -63,6 +70,9 @@ public class AccountService {
                 tokens.sha256(verificationToken),
                 Instant.now().plus(properties.getVerificationTtlMinutes(), ChronoUnit.MINUTES)
             );
+            if (!properties.isExposeTestTokens()) {
+                mail.sendVerification(normalized, verificationToken);
+            }
             return new RegistrationResult(
                 publicAccount(account),
                 properties.isExposeTestTokens() ? verificationToken : null
@@ -121,6 +131,10 @@ public class AccountService {
             properties.getResetMaxAttempts()
         );
 
+        if (!properties.isExposeTestTokens()) {
+            mail.requireReady();
+        }
+
         Optional<CustomerAccount> account = accounts.findByNormalizedEmail(normalized);
         if (account.isEmpty()) {
             return new PasswordResetRequestResult(true, null);
@@ -133,9 +147,49 @@ public class AccountService {
             tokens.sha256(resetToken),
             Instant.now().plus(properties.getPasswordResetTtlMinutes(), ChronoUnit.MINUTES)
         );
+        if (!properties.isExposeTestTokens()) {
+            mail.sendPasswordReset(normalized, resetToken);
+        }
         return new PasswordResetRequestResult(
             true,
             properties.isExposeTestTokens() ? resetToken : null
+        );
+    }
+
+    @Transactional
+    public VerificationResendResult resendVerification(String email, String clientKey) {
+        String normalized = AccountValidation.normalizedEmail(email);
+
+        if (!properties.isExposeTestTokens()) {
+            mail.requireReady();
+        }
+
+        rateLimits.consume(
+            "verification-resend",
+            normalized + ":" + clientKey,
+            properties.getResetMaxAttempts()
+        );
+
+        Optional<CustomerAccount> account = accounts.findByNormalizedEmail(normalized);
+        if (account.isEmpty() || account.orElseThrow().verified()) {
+            return new VerificationResendResult(true, null);
+        }
+
+        String verificationToken = tokens.randomToken();
+        accountTokens.create(
+            account.orElseThrow().id(),
+            "VERIFY_EMAIL",
+            tokens.sha256(verificationToken),
+            Instant.now().plus(properties.getVerificationTtlMinutes(), ChronoUnit.MINUTES)
+        );
+
+        if (!properties.isExposeTestTokens()) {
+            mail.sendVerification(normalized, verificationToken);
+        }
+
+        return new VerificationResendResult(
+            true,
+            properties.isExposeTestTokens() ? verificationToken : null
         );
     }
 
@@ -173,4 +227,5 @@ public class AccountService {
     public record RegistrationResult(PublicAccount account, String testVerificationToken) {}
     public record LoginResult(PublicAccount account, String sessionToken, Instant expiresAt) {}
     public record PasswordResetRequestResult(boolean accepted, String testResetToken) {}
+    public record VerificationResendResult(boolean accepted, String testVerificationToken) {}
 }
