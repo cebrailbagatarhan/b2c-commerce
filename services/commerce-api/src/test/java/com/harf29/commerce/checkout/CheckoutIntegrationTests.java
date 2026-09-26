@@ -93,7 +93,7 @@ class CheckoutIntegrationTests {
                 .cookie(sessionCookie(session), csrfCookie())
                 .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{"skuCode":"CHECKOUT-SKU-1","quantity":1}")
+                .content(json.writeValueAsString(new CartItem("CHECKOUT-SKU-1", 1)))
         ).andExpect(status().isOk());
 
         MvcResult initial = mvc.perform(
@@ -106,8 +106,7 @@ class CheckoutIntegrationTests {
             put("/api/v1/checkout/addresses")
                 .cookie(sessionCookie(session))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{"shippingAddressId":" + addressId
-                    + ","billingAddressId":" + addressId + "}")
+                .content(json.writeValueAsString(new AddressSelection(addressId, addressId)))
         ).andExpect(status().isForbidden());
 
         MvcResult addressed = mvc.perform(
@@ -126,7 +125,7 @@ class CheckoutIntegrationTests {
                 .cookie(sessionCookie(session), csrfCookie())
                 .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{"shippingMethod":"STANDARD","couponCode":null}")
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", null)))
         ).andExpect(status().isOk()).andReturn();
 
         JsonNode delivery = json.readTree(delivered.getResponse().getContentAsString());
@@ -141,7 +140,7 @@ class CheckoutIntegrationTests {
                 .cookie(sessionCookie(session), csrfCookie())
                 .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{"termsVersion":"terms-test-v1","accepted":true}")
+                .content(json.writeValueAsString(new TermsAcceptance("terms-test-v1", true)))
         ).andExpect(status().isOk()).andReturn();
 
         JsonNode acceptedJson = json.readTree(accepted.getResponse().getContentAsString());
@@ -204,8 +203,7 @@ class CheckoutIntegrationTests {
                 .cookie(sessionCookie(attacker), csrfCookie())
                 .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{"shippingAddressId":" + ownerAddressId
-                    + ","billingAddressId":" + ownerAddressId + "}")
+                .content(json.writeValueAsString(new AddressSelection(ownerAddressId, ownerAddressId)))
         ).andExpect(status().isBadRequest());
     }
 
@@ -323,6 +321,10 @@ class CheckoutIntegrationTests {
             """, product);
     }
 
+    private record CartItem(String skuCode, int quantity) {}
+    private record AddressSelection(long shippingAddressId, long billingAddressId) {}
+    private record DeliverySelection(String shippingMethod, String couponCode) {}
+    private record TermsAcceptance(String termsVersion, boolean accepted) {}
     private record Credentials(String email, String password) {}
     private record TokenPayload(String token) {}
     private record Session(String token) {}
