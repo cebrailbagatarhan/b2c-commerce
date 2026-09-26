@@ -141,3 +141,12 @@ order:
 
 order-history:
   operations-token: ${ORDER_HISTORY_OPERATIONS_TOKEN:}
+
+
+notification:
+  worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}
+  worker-delay-ms: ${NOTIFICATION_WORKER_DELAY_MS:5000}
+  batch-size: ${NOTIFICATION_BATCH_SIZE:20}
+  max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:8}
+  base-backoff-seconds: ${NOTIFICATION_BASE_BACKOFF_SECONDS:30}
+  max-backoff-seconds: ${NOTIFICATION_MAX_BACKOFF_SECONDS:3600}
