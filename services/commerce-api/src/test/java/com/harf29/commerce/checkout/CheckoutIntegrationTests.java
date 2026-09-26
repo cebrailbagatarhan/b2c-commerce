@@ -114,8 +114,7 @@ class CheckoutIntegrationTests {
                 .cookie(sessionCookie(session), csrfCookie())
                 .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{"shippingAddressId":" + addressId
-                    + ","billingAddressId":" + addressId + "}")
+                .content(json.writeValueAsString(new AddressSelection(addressId, addressId)))
         ).andExpect(status().isOk()).andReturn();
         assertThat(json.readTree(addressed.getResponse().getContentAsString())
             .path("step").asText()).isEqualTo("DELIVERY");
@@ -195,7 +194,7 @@ class CheckoutIntegrationTests {
                 .cookie(sessionCookie(attacker), csrfCookie())
                 .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{"skuCode":"CHECKOUT-SKU-1","quantity":1}")
+                .content(json.writeValueAsString(new CartItem("CHECKOUT-SKU-1", 1)))
         ).andExpect(status().isOk());
 
         mvc.perform(
