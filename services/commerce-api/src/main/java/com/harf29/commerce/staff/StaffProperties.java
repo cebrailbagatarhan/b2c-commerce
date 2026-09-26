@@ -12,6 +12,7 @@ public class StaffProperties {
     private int loginMaxAttempts = 8;
     private String bootstrapEmail = "";
     private String bootstrapPassword = "";
+    private boolean bootstrapResetExistingPassword;
 
     public String getSessionCookieName() { return sessionCookieName; }
     public void setSessionCookieName(String value) { this.sessionCookieName = value; }
@@ -25,6 +26,8 @@ public class StaffProperties {
     public void setBootstrapEmail(String value) { this.bootstrapEmail = value == null ? "" : value.trim(); }
     public String getBootstrapPassword() { return bootstrapPassword; }
     public void setBootstrapPassword(String value) { this.bootstrapPassword = value == null ? "" : value; }
+    public boolean isBootstrapResetExistingPassword() { return bootstrapResetExistingPassword; }
+    public void setBootstrapResetExistingPassword(boolean value) { this.bootstrapResetExistingPassword = value; }
 
     public boolean bootstrapConfigured() {
         return bootstrapEmail.contains("@") && bootstrapPassword.length() >= 12;
