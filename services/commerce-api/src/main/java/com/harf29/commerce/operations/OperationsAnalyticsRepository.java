@@ -116,7 +116,7 @@ public class OperationsAnalyticsRepository {
         );
     }
 
-    public List<OrderOpsRow> orders(Integer accountId, int limit) {
+    public List<OrderOpsRow> orders(Long accountId, int limit) {
         if (accountId == null) {
             return jdbc.query("""
                 select o.order_key, o.account_id, a.email, o.status,
