@@ -24,7 +24,8 @@ public class AccountCsrfFilter extends OncePerRequestFilter {
         boolean protectedApi = uri.startsWith("/api/v1/account/")
             || uri.startsWith("/api/v1/cart")
             || uri.startsWith("/api/v1/checkout")
-            || uri.startsWith("/api/v1/orders");
+            || uri.startsWith("/api/v1/orders")
+            || uri.startsWith("/api/v1/admin");
         return !protectedApi || SAFE.contains(request.getMethod());
     }
 
