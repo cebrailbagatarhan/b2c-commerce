@@ -2,6 +2,8 @@ package com.harf29.commerce.order;
 
 import com.harf29.commerce.order.PaymentAttemptRepository.PaymentAttempt;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository;
+import com.harf29.commerce.checkout.CheckoutDraftRepository;
+import com.harf29.commerce.cart.CartRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -18,19 +20,25 @@ public class PaymentDomainService {
     private final InventoryReservationRepository reservations;
     private final ReconciliationRepository reconciliation;
     private final OrderHistoryRepository history;
+    private final CheckoutDraftRepository drafts;
+    private final CartRepository carts;
 
     public PaymentDomainService(
         PaymentAttemptRepository payments,
         OrderRepository orders,
         InventoryReservationRepository reservations,
         ReconciliationRepository reconciliation,
-        OrderHistoryRepository history
+        OrderHistoryRepository history,
+        CheckoutDraftRepository drafts,
+        CartRepository carts
     ) {
         this.payments = payments;
         this.orders = orders;
         this.reservations = reservations;
         this.reconciliation = reconciliation;
         this.history = history;
+        this.drafts = drafts;
+        this.carts = carts;
     }
 
     @Transactional
@@ -86,6 +94,7 @@ public class PaymentDomainService {
                 "Ödeme doğrulandı.",
                 "{}"
             );
+            closeCheckoutAndClearCart(order.checkoutDraftId(), now);
         } else {
             reservations.expireAllHeld(order.id(), now);
             payments.markLateCaptured(
@@ -103,11 +112,19 @@ public class PaymentDomainService {
                 "Ödeme rezervasyon süresi sonrasında geldi; operasyon kontrolüne alındı.",
                 "{}"
             );
+            closeCheckoutAndClearCart(order.checkoutDraftId(), now);
         }
 
         var updatedOrder = orders.lock(order.id());
         var updatedAttempt = payments.lock(attempt.id());
         return outcome(updatedOrder, updatedAttempt, false);
+    }
+
+    private void closeCheckoutAndClearCart(long checkoutDraftId, OffsetDateTime now) {
+        drafts.findById(checkoutDraftId).ifPresent(draft -> {
+            carts.clear(draft.cartId());
+            drafts.close(checkoutDraftId, now);
+        });
     }
 
     private CaptureOutcome outcome(
