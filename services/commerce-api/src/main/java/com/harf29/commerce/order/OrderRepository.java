@@ -190,6 +190,18 @@ public class OrderRepository {
         );
     }
 
+    public List<Long> claimExpiredAwaitingPayment(OffsetDateTime now, int limit) {
+        return jdbc.query("""
+            select id
+            from commerce_orders
+            where status = 'AWAITING_PAYMENT'
+              and reservation_expires_at <= ?
+            order by reservation_expires_at, id
+            for update skip locked
+            limit ?
+            """, (rs, rowNum) -> rs.getLong(1), now, Math.max(1, limit));
+    }
+
     public void markPaid(long orderId, OffsetDateTime paidAt) {
         jdbc.update("""
             update commerce_orders
