@@ -104,3 +104,8 @@ cart:
   guest-ttl-days: ${CART_GUEST_TTL_DAYS:30}
   max-line-quantity: ${CART_MAX_LINE_QUANTITY:20}
   max-distinct-items: ${CART_MAX_DISTINCT_ITEMS:100}
+
+
+checkout:
+  terms-version: ${CHECKOUT_TERMS_VERSION:UNCONFIGURED}
+  draft-ttl-hours: ${CHECKOUT_DRAFT_TTL_HOURS:24}
