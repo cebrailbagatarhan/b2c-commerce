@@ -60,6 +60,8 @@ management:
   health:
     redis:
       enabled: ${CATALOG_CACHE_ENABLED:false}
+    mail:
+      enabled: ${ACCOUNT_MAIL_ENABLED:false}
   endpoints:
     web:
       exposure:
