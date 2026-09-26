@@ -158,6 +158,21 @@ public class OrderHistoryRepository {
             ), orderId);
     }
 
+    public long checkoutDraftId(long orderId) {
+        Long draftId = jdbc.queryForObject(
+            "select checkout_draft_id from commerce_orders where id = ?",
+            Long.class,
+            orderId
+        );
+        if (draftId == null) {
+            throw new OrderHistoryException(
+                org.springframework.http.HttpStatus.NOT_FOUND,
+                "Sipariş checkout kaydı bulunamadı."
+            );
+        }
+        return draftId;
+    }
+
     public boolean hasShippedPackage(long orderId) {
         Boolean value = jdbc.queryForObject("""
             select exists(
