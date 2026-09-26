@@ -22,7 +22,7 @@ public class CheckoutDraftRepository {
                    quote_fingerprint, quoted_grand_total, step, expires_at,
                    created_at, updated_at
             from checkout_drafts
-            where account_id = ?
+            where account_id = ? and closed_at is null
             for update
             """, this::map, accountId);
         return rows.stream().findFirst();
@@ -35,9 +35,29 @@ public class CheckoutDraftRepository {
                    quote_fingerprint, quoted_grand_total, step, expires_at,
                    created_at, updated_at
             from checkout_drafts
-            where account_id = ?
+            where account_id = ? and closed_at is null
             """, this::map, accountId);
         return rows.stream().findFirst();
+    }
+
+    public Optional<Draft> findById(long draftId) {
+        List<Draft> rows = jdbc.query("""
+            select id, account_id, cart_id, shipping_address_id, billing_address_id,
+                   shipping_method, coupon_code, terms_version, terms_accepted_at,
+                   quote_fingerprint, quoted_grand_total, step, expires_at,
+                   created_at, updated_at
+            from checkout_drafts
+            where id = ?
+            """, this::map, draftId);
+        return rows.stream().findFirst();
+    }
+
+    public void close(long draftId, OffsetDateTime closedAt) {
+        jdbc.update("""
+            update checkout_drafts
+            set closed_at = coalesce(closed_at, ?), updated_at = now()
+            where id = ?
+            """, closedAt, draftId);
     }
 
     public Draft create(long accountId, long cartId, OffsetDateTime expiresAt) {
@@ -66,7 +86,7 @@ public class CheckoutDraftRepository {
                 step = 'ADDRESS',
                 expires_at = ?,
                 updated_at = now()
-            where account_id = ?
+            where account_id = ? and closed_at is null
             returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                       shipping_method, coupon_code, terms_version, terms_accepted_at,
                       quote_fingerprint, quoted_grand_total, step, expires_at,
@@ -78,7 +98,7 @@ public class CheckoutDraftRepository {
         return jdbc.queryForObject("""
             update checkout_drafts
             set expires_at = ?, updated_at = now()
-            where account_id = ?
+            where account_id = ? and closed_at is null
             returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                       shipping_method, coupon_code, terms_version, terms_accepted_at,
                       quote_fingerprint, quoted_grand_total, step, expires_at,
@@ -105,7 +125,7 @@ public class CheckoutDraftRepository {
                 step = 'DELIVERY',
                 expires_at = ?,
                 updated_at = now()
-            where account_id = ?
+            where account_id = ? and closed_at is null
             returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                       shipping_method, coupon_code, terms_version, terms_accepted_at,
                       quote_fingerprint, quoted_grand_total, step, expires_at,
@@ -132,7 +152,7 @@ public class CheckoutDraftRepository {
                 step = 'PAYMENT',
                 expires_at = ?,
                 updated_at = now()
-            where account_id = ?
+            where account_id = ? and closed_at is null
             returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                       shipping_method, coupon_code, terms_version, terms_accepted_at,
                       quote_fingerprint, quoted_grand_total, step, expires_at,
@@ -164,7 +184,7 @@ public class CheckoutDraftRepository {
                     terms_accepted_at = null,
                     expires_at = ?,
                     updated_at = now()
-                where account_id = ?
+                where account_id = ? and closed_at is null
                 returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                           shipping_method, coupon_code, terms_version, terms_accepted_at,
                           quote_fingerprint, quoted_grand_total, step, expires_at,
@@ -177,7 +197,7 @@ public class CheckoutDraftRepository {
                 quoted_grand_total = ?,
                 expires_at = ?,
                 updated_at = now()
-            where account_id = ?
+            where account_id = ? and closed_at is null
             returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                       shipping_method, coupon_code, terms_version, terms_accepted_at,
                       quote_fingerprint, quoted_grand_total, step, expires_at,
@@ -197,7 +217,7 @@ public class CheckoutDraftRepository {
                 terms_accepted_at = ?,
                 expires_at = ?,
                 updated_at = now()
-            where account_id = ?
+            where account_id = ? and closed_at is null
             returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                       shipping_method, coupon_code, terms_version, terms_accepted_at,
                       quote_fingerprint, quoted_grand_total, step, expires_at,

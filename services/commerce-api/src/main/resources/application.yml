@@ -137,3 +137,7 @@ order:
   reconciliation-base-backoff-seconds: ${ORDER_RECONCILIATION_BASE_BACKOFF_SECONDS:30}
   reconciliation-max-backoff-seconds: ${ORDER_RECONCILIATION_MAX_BACKOFF_SECONDS:3600}
   reconciliation-max-attempts: ${ORDER_RECONCILIATION_MAX_ATTEMPTS:12}
+
+
+order-history:
+  operations-token: ${ORDER_HISTORY_OPERATIONS_TOKEN:}
