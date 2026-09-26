@@ -46,7 +46,7 @@ public class AccountMailService {
     }
 
     public void sendPasswordReset(String recipient, String token) {
-        send(
+        sendRaw(
             recipient,
             "29 Harf AVM parola yenileme",
             "Parolanı yenilemek için bağlantıyı aç:\n\n"
