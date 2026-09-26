@@ -109,3 +109,10 @@ cart:
 checkout:
   terms-version: ${CHECKOUT_TERMS_VERSION:UNCONFIGURED}
   draft-ttl-hours: ${CHECKOUT_DRAFT_TTL_HOURS:24}
+
+
+order:
+  reservation-ttl-minutes: ${ORDER_RESERVATION_TTL_MINUTES:15}
+  reconciliation-base-backoff-seconds: ${ORDER_RECONCILIATION_BASE_BACKOFF_SECONDS:30}
+  reconciliation-max-backoff-seconds: ${ORDER_RECONCILIATION_MAX_BACKOFF_SECONDS:3600}
+  reconciliation-max-attempts: ${ORDER_RECONCILIATION_MAX_ATTEMPTS:12}
