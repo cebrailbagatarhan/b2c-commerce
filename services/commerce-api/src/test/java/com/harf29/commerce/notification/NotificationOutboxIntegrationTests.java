@@ -47,14 +47,18 @@ class NotificationOutboxIntegrationTests {
             null,
             "customer@example.test",
             "ORDER_PAID",
-            "{"orderKey":"ord-1","secret":"temporary"}"
+            """
+            {"orderKey":"ord-1","secret":"temporary"}
+            """
         );
         outbox.enqueue(
             "event-1",
             null,
             "customer@example.test",
             "ORDER_PAID",
-            "{"orderKey":"ord-1","secret":"duplicate"}"
+            """
+            {"orderKey":"ord-1","secret":"duplicate"}
+            """
         );
 
         assertThat(jdbc.queryForObject(
@@ -106,7 +110,9 @@ class NotificationOutboxIntegrationTests {
             null,
             "customer@example.test",
             "ORDER_PAID",
-            "{"orderKey":"ord-dead"}"
+            """
+            {"orderKey":"ord-dead"}
+            """
         );
 
         for (int attempt = 1; attempt <= 3; attempt++) {
