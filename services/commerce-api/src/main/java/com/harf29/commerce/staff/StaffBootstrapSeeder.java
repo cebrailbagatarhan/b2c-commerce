@@ -23,10 +23,12 @@ public class StaffBootstrapSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         if (!properties.bootstrapConfigured()) return;
-        if (staff.count() > 0) return;
+
+        String email = properties.getBootstrapEmail();
+        if (staff.findByNormalizedEmail(StaffRepository.normalize(email)).isPresent()) return;
 
         staff.createAdmin(
-            properties.getBootstrapEmail(),
+            email,
             passwords.encode(properties.getBootstrapPassword())
         );
     }
