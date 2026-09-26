@@ -85,11 +85,51 @@ public class InventoryReservationRepository {
     }
 
     public void consume(long orderId, OffsetDateTime now) {
-        jdbc.update("""
+        List<ReservationRow> held = jdbc.query("""
+            select id, order_id, sku_id, quantity, status, expires_at,
+                   consumed_at, released_at, created_at, updated_at
+            from inventory_reservations
+            where order_id = ? and status = 'HELD' and expires_at > ?
+            order by sku_id
+            for update
+            """, this::map, orderId, now);
+
+        if (held.isEmpty()) {
+            throw new OrderException(
+                org.springframework.http.HttpStatus.CONFLICT,
+                "Geçerli stok rezervasyonu bulunamadı."
+            );
+        }
+
+        for (ReservationRow reservation : held) {
+            int stockChanged = jdbc.update("""
+                update catalog_skus
+                set stock_quantity = stock_quantity - ?, updated_at = now()
+                where id = ? and stock_quantity >= ?
+                """,
+                reservation.quantity(),
+                reservation.skuId(),
+                reservation.quantity()
+            );
+            if (stockChanged != 1) {
+                throw new OrderException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Rezervasyon tüketilirken stok değişti."
+                );
+            }
+        }
+
+        int changed = jdbc.update("""
             update inventory_reservations
             set status = 'CONSUMED', consumed_at = ?, updated_at = now()
             where order_id = ? and status = 'HELD' and expires_at > ?
             """, now, orderId, now);
+        if (changed != held.size()) {
+            throw new OrderException(
+                org.springframework.http.HttpStatus.CONFLICT,
+                "Rezervasyon tüketimi tamamlanamadı."
+            );
+        }
     }
 
     public boolean expireOrderIfDue(long orderId, OffsetDateTime now) {
