@@ -1,3 +1,5 @@
+import { csrfToken } from "@/lib/csrf";
+
 export type CartQuoteLine = {
   skuCode: string;
   productSlug: string;
@@ -48,16 +50,9 @@ export type ServerCart = {
   quote: CartQuote | null;
   hasChanges: boolean;
   pricingError: string | null;
+  mergePending: boolean;
 };
 
-async function csrf() {
-  const response = await fetch("/api/account/csrf", {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Sepet güvenlik anahtarı alınamadı.");
-  return (await response.json() as { token: string }).token;
-}
 
 async function decode(response: Response): Promise<ServerCart> {
   if (!response.ok) {
@@ -83,7 +78,7 @@ export async function cartMutation(
   method: "POST" | "PUT" | "DELETE",
   body?: unknown,
 ): Promise<ServerCart> {
-  const token = await csrf();
+  const token = await csrfToken();
   const response = await fetch(`/api/cart${path}`, {
     method,
     credentials: "include",

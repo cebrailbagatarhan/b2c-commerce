@@ -2,10 +2,10 @@ name: Platform CI
 
 on:
   pull_request:
-    paths: ["apps/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
+    paths: ["apps/**", "packages/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
   push:
     branches: [main]
-    paths: ["apps/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
+    paths: ["apps/**", "packages/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
 
 permissions:
   contents: read

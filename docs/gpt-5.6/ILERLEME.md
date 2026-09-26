@@ -253,3 +253,17 @@ Migration / geri dönüş etkisi:
 Kalan dış bağımlılık:
 Sıradaki hazır görev:
 ```
+
+## 26 Eylül 2026 — kod incelemesi düzeltmeleri
+
+- Güncel temel: `d692f2a525878df534f389ce06351957a417a175`. N13 artık main'dedir; önceki PR #17 test hatası upstream'de giderilmiştir. N18/N19 için açık PR #22 korunmuştur.
+- İndirim dağıtımı kuruş tabanlı en büyük kalan yöntemiyle değiştirildi; negatif satır indirimi engellendi. Aynı SKU'nun tekrarlı teklif satırları reddedilerek toplam stok kontrolünün aşılması kapatıldı.
+- Kupon tüketimi `ON CONFLICT DO NOTHING` ile aynı anahtarlı paralel istekte PostgreSQL transaction'ını bozmadan idempotent kalır; farklı kupon/aynı anahtar eşleşmesi reddedilir.
+- Rate-limit denemesi ve blok süresi ayrı transaction'da commit edilir; iş işlemi rollback olsa da sayaç kaybolmaz.
+- CSRF cookie'si tekrar kullanılır; storefront hesap/sepet/checkout aynı bootstrap helper'ını paylaşır. Web Locks ilk cookie oluşturmayı sekmeler arasında sıralar.
+- Kapasiteyi aşan misafir sepeti birleştirmesinde her iki sepet ve guest cookie korunur. Kullanıcı sepeti kullanılabilir kalır ve kapasite açılması gerektiği gösterilir.
+- Checkout onayı teslimat/fatura adresi içeriğine ve KDV/net/vergi dağılımına bağlandı; bu veriler değişirse tekrar onay gerekir.
+- Platform CI path filtresine `packages/**` eklendi.
+- Regresyonlar: indirim kuruşları ve karma KDV; kilitte bekletilen iki kupon isteği; rollback/window sonrası rate-limit; tekrarlanan CSRF isteği; 100 SKU sınırı ve kayıpsız tekrar merge; iki tarayıcı sekmesinden eşzamanlı sepet mutasyonu; adres/KDV değişikliğinde checkout onayının sıfırlanması.
+- Yerel kontrol: `git diff --check` başarılı. Bu ortamda çalışır JDK/Docker bulunmadığından Java/PostgreSQL ve browser doğrulaması GitHub Platform CI üzerinden yapılacaktır; sonuç ayrıca kaydedilecektir.
+- Migration yok; legacy Laravel uygulaması veya canlı dağıtım değiştirilmedi. Netsis/ödeme/kargo sağlayıcısı bilgileri ve gerçek EXT kabulü bu düzeltmelerle tamamlanmış sayılmaz. E-posta ve operasyon geliştirmesi güncel main / PR #22 ile koordine edilmelidir.

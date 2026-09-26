@@ -48,6 +48,8 @@ class CustomerAccountSecurityIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired AccountRateLimitService rateLimits;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void clean() {
@@ -282,6 +284,47 @@ class CustomerAccountSecurityIntegrationTests {
                     {"email":"rate-limit@example.test","password":"WrongPassword-123"}
                     """)
         ).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void csrfRefreshReusesCookieSoOtherTabsRemainValid() throws Exception {
+        MvcResult first = mvc.perform(get("/api/v1/account/csrf"))
+            .andExpect(status().isOk()).andReturn();
+        String token = json.readTree(first.getResponse().getContentAsString()).path("token").asText();
+        MvcResult second = mvc.perform(get("/api/v1/account/csrf")
+            .cookie(new Cookie(AccountCsrfFilter.COOKIE_NAME, token)))
+            .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(second.getResponse().getContentAsString()).path("token").asText())
+            .isEqualTo(token);
+        mvc.perform(post("/api/v1/account/password/reset/request")
+            .cookie(new Cookie(AccountCsrfFilter.COOKIE_NAME, token))
+            .header(AccountCsrfFilter.HEADER_NAME, token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"missing@example.test\"}"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void attemptAndBlockSurviveCallerRollbackAndWindowRollover() {
+        var outer = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> outer.executeWithoutResult(status -> {
+            rateLimits.consume("regression", "subject", 1);
+            throw new IllegalArgumentException("business validation failed");
+        })).isInstanceOf(IllegalArgumentException.class);
+        String key = new TokenCodec().sha256("regression:subject");
+        assertThat(jdbc.queryForObject("select attempts from customer_auth_rate_limits where scope_key = ?",
+            Integer.class, key)).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> rateLimits.consume("regression", "subject", 1))
+            .isInstanceOf(AccountRateLimitException.class);
+        assertThat(jdbc.queryForObject("select blocked_until > now() from customer_auth_rate_limits where scope_key = ?",
+            Boolean.class, key)).isTrue();
+        jdbc.update("update customer_auth_rate_limits set window_started_at = now() - interval '1 hour' where scope_key = ?", key);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> rateLimits.consume("regression", "subject", 1))
+            .isInstanceOf(AccountRateLimitException.class);
+        jdbc.update("update customer_auth_rate_limits set blocked_until = now() - interval '1 second' where scope_key = ?", key);
+        rateLimits.consume("regression", "subject", 1);
+        assertThat(jdbc.queryForObject("select attempts from customer_auth_rate_limits where scope_key = ?",
+            Integer.class, key)).isEqualTo(1);
     }
 
     private Session registerVerifyAndLogin(String email, String password) throws Exception {

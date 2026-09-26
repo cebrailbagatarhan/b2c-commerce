@@ -172,3 +172,29 @@ test("checkout flow validates address delivery terms and keeps real payment clos
 
   await page.screenshot({ path: "test-results/n12-checkout-mobile.png", fullPage: true });
 });
+
+
+test("server cart concurrent tabs bootstrap one CSRF token and preserve both additions", async ({ page, context }) => {
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Runs only in API integration job.");
+  await page.goto("/urun/daily-grid-defter");
+  await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/urun/daily-grid-defter");
+  await page.reload();
+  await context.clearCookies({ name: "29harf_csrf" });
+  let csrfRequests = 0;
+  context.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/account/csrf") csrfRequests++;
+  });
+  await Promise.all([
+    page.getByRole("button", { name: "Sepete ekle" }).first().click(),
+    other.getByRole("button", { name: "Sepete ekle" }).first().click(),
+  ]);
+  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+  await expect(other.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+  expect(csrfRequests).toBe(1);
+  await page.goto("/sepet");
+  await expect(page.locator(".cart-heading > strong")).toHaveText("3 ürün");
+  await other.close();
+});

@@ -51,8 +51,11 @@ public class AccountController {
     }
 
     @GetMapping("/csrf")
-    public Map<String, String> csrf(HttpServletResponse response) {
-        String token = tokens.randomToken();
+    public Map<String, String> csrf(HttpServletRequest request, HttpServletResponse response) {
+        String token = SessionAuthenticationFilter.cookie(request, AccountCsrfFilter.COOKIE_NAME);
+        if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) {
+            token = tokens.randomToken();
+        }
         response.addHeader(
             HttpHeaders.SET_COOKIE,
             cookie(AccountCsrfFilter.COOKIE_NAME, token, false, Duration.ofHours(8)).toString()

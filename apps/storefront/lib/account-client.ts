@@ -1,3 +1,5 @@
+import { csrfToken } from "@/lib/csrf";
+
 export type PublicAccount = {
   id: number;
   email: string;
@@ -84,14 +86,6 @@ export type OrderDetail = {
   cancellationAllowed: boolean;
 };
 
-async function csrf() {
-  const response = await fetch("/api/account/csrf", {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("CSRF token alınamadı.");
-  return (await response.json() as { token: string }).token;
-}
 
 export async function accountGet<T>(path: string): Promise<T> {
   const response = await fetch(`/api/account/${path}`, {
@@ -111,7 +105,7 @@ export async function accountMutation<T>(
   method: "POST" | "PUT" | "DELETE",
   body?: unknown,
 ): Promise<T | null> {
-  const token = await csrf();
+  const token = await csrfToken();
   const response = await fetch(`/api/account/${path}`, {
     method,
     credentials: "include",

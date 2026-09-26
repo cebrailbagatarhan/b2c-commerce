@@ -5,22 +5,35 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class AccountRateLimitService {
     private final JdbcTemplate jdbc;
     private final TokenCodec tokens;
     private final AccountProperties properties;
+    private final TransactionTemplate attemptsTransaction;
 
-    public AccountRateLimitService(JdbcTemplate jdbc, TokenCodec tokens, AccountProperties properties) {
+    public AccountRateLimitService(JdbcTemplate jdbc, TokenCodec tokens, AccountProperties properties,
+                                   PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.tokens = tokens;
         this.properties = properties;
+        this.attemptsTransaction = new TransactionTemplate(transactionManager);
+        this.attemptsTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Transactional
     public void consume(String scope, String subject, int maxAttempts) {
+        // Commit the attempt even if registration/reset rolls back afterwards.
+        boolean blocked = Boolean.TRUE.equals(attemptsTransaction.execute(status ->
+            recordAttempt(scope, subject, maxAttempts)
+        ));
+        if (blocked) throw new AccountRateLimitException();
+    }
+
+    private boolean recordAttempt(String scope, String subject, int maxAttempts) {
         String key = tokens.sha256(scope + ":" + subject);
         jdbc.update("""
             insert into customer_auth_rate_limits(scope_key)
@@ -46,7 +59,7 @@ public class AccountRateLimitService {
 
         OffsetDateTime now = OffsetDateTime.now(java.time.ZoneOffset.UTC);
         if (row.blockedUntil() != null && row.blockedUntil().isAfter(now)) {
-            throw new AccountRateLimitException();
+            return true;
         }
 
         Duration window = Duration.ofMinutes(Math.max(1, properties.getRateWindowMinutes()));
@@ -66,7 +79,7 @@ public class AccountRateLimitService {
                 blockedUntil,
                 key
             );
-            throw new AccountRateLimitException();
+            return true;
         }
 
         jdbc.update("""
@@ -78,6 +91,7 @@ public class AccountRateLimitService {
             windowStarted,
             key
         );
+        return false;
     }
 
     public void clear(String scope, String subject) {
