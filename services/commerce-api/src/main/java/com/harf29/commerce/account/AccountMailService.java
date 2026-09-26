@@ -36,7 +36,7 @@ public class AccountMailService {
     }
 
     public void sendVerification(String recipient, String token) {
-        send(
+        sendRaw(
             recipient,
             "29 Harf AVM e-posta doğrulama",
             "29 Harf AVM hesabını doğrulamak için bağlantıyı aç:\n\n"
@@ -55,7 +55,7 @@ public class AccountMailService {
         );
     }
 
-    private void send(String recipient, String subject, String text) {
+    public void sendRaw(String recipient, String subject, String text) {
         requireReady();
         JavaMailSender sender = mailSenders.getIfAvailable();
         if (sender == null) {
