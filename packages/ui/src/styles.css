@@ -344,12 +344,20 @@
   .h29-header__menu { display: inline-grid; }
   .h29-header__brand .h29-brand__word { display: none; }
   .h29-search { grid-column: 1 / -1; grid-row: 2; min-height: 44px; }
-  .h29-header__actions a:not(:last-child) { display: none; }
-  .h29-header__actions a { min-width: 42px; }
+  .h29-header__actions {
+    gap: 2px;
+  }
+  .h29-header__actions a:nth-child(2) { display: none; }
+  .h29-header__actions a {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .h29-header__actions a span { display: none; }
+  .h29-header__actions svg {
+    width: 24px;
+    height: 24px;
+  }
   .h29-header__nav-row, .h29-header__categories { display: none; }
-  .h29-header__actions a { min-width: 42px; }
-  .h29-header__actions a span { display: none; }
 }
 
 .h29-header__cart{position:relative}.h29-header__cart-badge{min-width:18px;height:18px;display:inline-grid;place-items:center;padding:0 5px;border-radius:999px;background:var(--h29-color-accent-700);color:#fff;font-size:9px;line-height:1}
