@@ -34,9 +34,14 @@ public class StaffController {
     @PostMapping("/login")
     public StaffService.PublicStaff login(
         @RequestBody LoginRequest request,
+        HttpServletRequest http,
         HttpServletResponse response
     ) {
-        StaffService.LoginResult login = service.login(request.email(), request.password());
+        StaffService.LoginResult login = service.login(
+            request.email(),
+            request.password(),
+            clientKey(http)
+        );
         Duration maxAge = Duration.between(
             OffsetDateTime.now(ZoneOffset.UTC),
             login.expiresAt()
@@ -75,6 +80,14 @@ public class StaffController {
     ResponseEntity<Map<String, String>> unauthorized(StaffAuthenticationException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(Map.of("error", exception.getMessage()));
+    }
+
+    private String clientKey(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        String ip = forwarded == null || forwarded.isBlank()
+            ? request.getRemoteAddr()
+            : forwarded.split(",")[0].trim();
+        return ip == null || ip.isBlank() ? "unknown" : ip;
     }
 
     private ResponseCookie cookie(String name, String value, Duration maxAge) {
