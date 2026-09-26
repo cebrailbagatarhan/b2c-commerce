@@ -1,0 +1,62 @@
+package com.harf29.commerce.staff;
+
+import com.harf29.commerce.account.SessionAuthenticationFilter;
+import com.harf29.commerce.account.TokenCodec;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.ArrayList;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Component
+public class StaffAuthenticationFilter extends OncePerRequestFilter {
+    private final StaffSessionRepository sessions;
+    private final StaffProperties properties;
+    private final TokenCodec tokens;
+
+    public StaffAuthenticationFilter(
+        StaffSessionRepository sessions,
+        StaffProperties properties,
+        TokenCodec tokens
+    ) {
+        this.sessions = sessions;
+        this.properties = properties;
+        this.tokens = tokens;
+    }
+
+    @Override
+    protected void doFilterInternal(
+        HttpServletRequest request,
+        HttpServletResponse response,
+        FilterChain filterChain
+    ) throws ServletException, IOException {
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            String raw = SessionAuthenticationFilter.cookie(
+                request,
+                properties.getSessionCookieName()
+            );
+            if (raw != null && !raw.isBlank()) {
+                sessions.authenticate(tokens.sha256(raw)).ifPresent(principal -> {
+                    var authorities = new ArrayList<SimpleGrantedAuthority>();
+                    authorities.add(new SimpleGrantedAuthority("ROLE_STAFF"));
+                    principal.roles().forEach(role ->
+                        authorities.add(new SimpleGrantedAuthority("ROLE_" + role))
+                    );
+                    var authentication = UsernamePasswordAuthenticationToken.authenticated(
+                        principal,
+                        null,
+                        authorities
+                    );
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                });
+            }
+        }
+        filterChain.doFilter(request, response);
+    }
+}

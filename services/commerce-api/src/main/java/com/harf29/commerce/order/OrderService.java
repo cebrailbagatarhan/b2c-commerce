@@ -14,6 +14,7 @@ import com.harf29.commerce.order.PaymentAttemptRepository.PaymentAttempt;
 import com.harf29.commerce.pricing.PricingService.Quote;
 import com.harf29.commerce.pricing.PricingService.QuoteLine;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository;
+import com.harf29.commerce.notification.NotificationService;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
@@ -39,6 +40,7 @@ public class OrderService {
     private final OrderProperties properties;
     private final ObjectMapper json;
     private final OrderHistoryRepository history;
+    private final NotificationService notifications;
 
     public OrderService(
         OrderRepository orders,
@@ -50,7 +52,8 @@ public class OrderService {
         CartRepository carts,
         OrderProperties properties,
         ObjectMapper json,
-        OrderHistoryRepository history
+        OrderHistoryRepository history,
+        NotificationService notifications
     ) {
         this.orders = orders;
         this.reservations = reservations;
@@ -62,6 +65,7 @@ public class OrderService {
         this.properties = properties;
         this.json = json;
         this.history = history;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -187,6 +191,15 @@ public class OrderService {
             "SYSTEM",
             "Sipariş oluşturuldu, ödeme bekleniyor.",
             "{}"
+        );
+        notifications.enqueueOrderEvent(
+            order.id(),
+            "ORDER_CREATED",
+            "CREATED",
+            Map.of(
+                "grandTotal", quote.grandTotal(),
+                "currency", quote.currency()
+            )
         );
 
         return prepared(order, false);

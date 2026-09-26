@@ -1,9 +1,11 @@
 package com.harf29.commerce.account;
 
+import com.harf29.commerce.staff.StaffAuthenticationFilter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -13,6 +15,7 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 @Configuration
+@EnableMethodSecurity
 @EnableConfigurationProperties(AccountProperties.class)
 public class AccountSecurityConfiguration {
     @Bean
@@ -24,6 +27,7 @@ public class AccountSecurityConfiguration {
     SecurityFilterChain securityFilterChain(
         HttpSecurity http,
         SessionAuthenticationFilter sessionAuthentication,
+        StaffAuthenticationFilter staffAuthentication,
         AccountCsrfFilter csrf
     ) throws Exception {
         http
@@ -44,6 +48,8 @@ public class AccountSecurityConfiguration {
                 .requestMatchers("/api/v1/checkout/**", "/api/v1/checkout").hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/orders/**", "/api/v1/orders").hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.GET, "/api/v1/account/csrf").permitAll()
+                .requestMatchers("/api/v1/admin/auth/login").permitAll()
+                .requestMatchers("/api/v1/admin/**").hasRole("STAFF")
                 .requestMatchers(
                     "/api/v1/account/register",
                     "/api/v1/account/login",
@@ -61,6 +67,7 @@ public class AccountSecurityConfiguration {
                 )
             )
             .addFilterBefore(csrf, AuthorizationFilter.class)
+            .addFilterBefore(staffAuthentication, AnonymousAuthenticationFilter.class)
             .addFilterBefore(sessionAuthentication, AnonymousAuthenticationFilter.class);
 
         return http.build();

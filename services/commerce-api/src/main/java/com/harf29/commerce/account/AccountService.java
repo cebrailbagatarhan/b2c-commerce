@@ -1,5 +1,7 @@
 package com.harf29.commerce.account;
 
+import com.harf29.commerce.notification.NotificationService;
+import com.harf29.commerce.operations.CustomerAccessEventRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -17,7 +19,8 @@ public class AccountService {
     private final PasswordEncoder passwords;
     private final TokenCodec tokens;
     private final AccountProperties properties;
-    private final AccountMailService mail;
+    private final NotificationService notifications;
+    private final CustomerAccessEventRepository accessEvents;
 
     public AccountService(
         CustomerAccountRepository accounts,
@@ -27,7 +30,8 @@ public class AccountService {
         PasswordEncoder passwords,
         TokenCodec tokens,
         AccountProperties properties,
-        AccountMailService mail
+        NotificationService notifications,
+        CustomerAccessEventRepository accessEvents
     ) {
         this.accounts = accounts;
         this.sessions = sessions;
@@ -36,7 +40,8 @@ public class AccountService {
         this.passwords = passwords;
         this.tokens = tokens;
         this.properties = properties;
-        this.mail = mail;
+        this.notifications = notifications;
+        this.accessEvents = accessEvents;
     }
 
     @Transactional
@@ -45,10 +50,6 @@ public class AccountService {
         AccountValidation.password(password);
         if (properties.isPreviewMode() && !normalized.endsWith("@example.test")) {
             throw new IllegalArgumentException("Preview accounts must use @example.test.");
-        }
-
-        if (!properties.isExposeTestTokens()) {
-            mail.requireReady();
         }
 
         rateLimits.consume(
@@ -71,8 +72,14 @@ public class AccountService {
                 Instant.now().plus(properties.getVerificationTtlMinutes(), ChronoUnit.MINUTES)
             );
             if (!properties.isExposeTestTokens()) {
-                mail.sendVerification(normalized, verificationToken);
+                notifications.enqueueVerification(account.id(), normalized, verificationToken);
             }
+            accessEvents.record(
+                account.id(),
+                tokens.sha256(normalized),
+                "REGISTERED",
+                clientHash(clientKey)
+            );
             return new RegistrationResult(
                 publicAccount(account),
                 properties.isExposeTestTokens() ? verificationToken : null
@@ -88,8 +95,16 @@ public class AccountService {
         if (accountId.isEmpty()) {
             throw new IllegalArgumentException("Verification token is invalid or expired.");
         }
-        accounts.markVerified(accountId.orElseThrow());
-        return publicAccount(accounts.findById(accountId.orElseThrow()).orElseThrow());
+        long id = accountId.orElseThrow();
+        accounts.markVerified(id);
+        CustomerAccount account = accounts.findById(id).orElseThrow();
+        accessEvents.record(
+            id,
+            tokens.sha256(account.email()),
+            "EMAIL_VERIFIED",
+            null
+        );
+        return publicAccount(account);
     }
 
     public LoginResult login(String email, String password, String clientKey) {
@@ -100,12 +115,34 @@ public class AccountService {
             properties.getLoginMaxAttempts()
         );
 
-        CustomerAccount account = accounts.findByNormalizedEmail(normalized)
-            .orElseThrow(() -> new AccountAuthenticationException("Invalid credentials."));
+        Optional<CustomerAccount> found = accounts.findByNormalizedEmail(normalized);
+        if (found.isEmpty()) {
+            accessEvents.record(
+                null,
+                tokens.sha256(normalized),
+                "LOGIN_FAILED",
+                clientHash(clientKey)
+            );
+            throw new AccountAuthenticationException("Invalid credentials.");
+        }
+
+        CustomerAccount account = found.orElseThrow();
         if (!"ACTIVE".equals(account.status()) || !passwords.matches(password, account.passwordHash())) {
+            accessEvents.record(
+                account.id(),
+                tokens.sha256(normalized),
+                "LOGIN_FAILED",
+                clientHash(clientKey)
+            );
             throw new AccountAuthenticationException("Invalid credentials.");
         }
         if (!account.verified()) {
+            accessEvents.record(
+                account.id(),
+                tokens.sha256(normalized),
+                "LOGIN_FAILED",
+                clientHash(clientKey)
+            );
             throw new AccountAuthenticationException("Email verification is required.");
         }
 
@@ -113,6 +150,12 @@ public class AccountService {
         String sessionToken = tokens.randomToken();
         Instant expiresAt = Instant.now().plus(properties.getSessionTtlHours(), ChronoUnit.HOURS);
         sessions.create(account.id(), tokens.sha256(sessionToken), expiresAt);
+        accessEvents.record(
+            account.id(),
+            tokens.sha256(normalized),
+            "LOGIN_SUCCEEDED",
+            clientHash(clientKey)
+        );
         return new LoginResult(publicAccount(account), sessionToken, expiresAt);
     }
 
@@ -131,10 +174,6 @@ public class AccountService {
             properties.getResetMaxAttempts()
         );
 
-        if (!properties.isExposeTestTokens()) {
-            mail.requireReady();
-        }
-
         Optional<CustomerAccount> account = accounts.findByNormalizedEmail(normalized);
         if (account.isEmpty()) {
             return new PasswordResetRequestResult(true, null);
@@ -148,8 +187,14 @@ public class AccountService {
             Instant.now().plus(properties.getPasswordResetTtlMinutes(), ChronoUnit.MINUTES)
         );
         if (!properties.isExposeTestTokens()) {
-            mail.sendPasswordReset(normalized, resetToken);
+            notifications.enqueuePasswordReset(account.orElseThrow().id(), normalized, resetToken);
         }
+        accessEvents.record(
+            account.orElseThrow().id(),
+            tokens.sha256(normalized),
+            "PASSWORD_RESET_REQUESTED",
+            clientHash(clientKey)
+        );
         return new PasswordResetRequestResult(
             true,
             properties.isExposeTestTokens() ? resetToken : null
@@ -159,10 +204,6 @@ public class AccountService {
     @Transactional
     public VerificationResendResult resendVerification(String email, String clientKey) {
         String normalized = AccountValidation.normalizedEmail(email);
-
-        if (!properties.isExposeTestTokens()) {
-            mail.requireReady();
-        }
 
         rateLimits.consume(
             "verification-resend",
@@ -184,7 +225,7 @@ public class AccountService {
         );
 
         if (!properties.isExposeTestTokens()) {
-            mail.sendVerification(normalized, verificationToken);
+            notifications.enqueueVerification(account.orElseThrow().id(), normalized, verificationToken);
         }
 
         return new VerificationResendResult(
@@ -206,6 +247,13 @@ public class AccountService {
         long id = accountId.orElseThrow();
         accounts.updatePassword(id, passwords.encode(newPassword));
         sessions.revokeAll(id);
+        CustomerAccount account = accounts.findById(id).orElseThrow();
+        accessEvents.record(
+            id,
+            tokens.sha256(account.email()),
+            "PASSWORD_RESET_COMPLETED",
+            null
+        );
     }
 
     public PublicAccount me(long accountId) {
@@ -214,6 +262,11 @@ public class AccountService {
 
     private PublicAccount publicAccount(CustomerAccount account) {
         return new PublicAccount(account.id(), account.email(), account.verified());
+    }
+
+    private String clientHash(String clientKey) {
+        String value = clientKey == null || clientKey.isBlank() ? "unknown" : clientKey;
+        return tokens.sha256(value);
     }
 
     private String requireToken(String token) {

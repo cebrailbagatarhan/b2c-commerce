@@ -1,0 +1,123 @@
+package com.harf29.commerce.notification;
+
+import com.harf29.commerce.account.AccountMailProperties;
+import com.harf29.commerce.notification.NotificationOutboxRepository.OutboxItem;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+public class NotificationTemplateService {
+    private final ObjectMapper json;
+    private final AccountMailProperties mail;
+
+    public NotificationTemplateService(ObjectMapper json, AccountMailProperties mail) {
+        this.json = json;
+        this.mail = mail;
+    }
+
+    public RenderedNotification render(OutboxItem item) {
+        Map<String, Object> payload = json.readValue(
+            item.payloadJson(),
+            new TypeReference<Map<String, Object>>() {}
+        );
+
+        return switch (item.templateKey()) {
+            case "VERIFY_EMAIL" -> new RenderedNotification(
+                "29 Harf AVM e-posta doğrulama",
+                "29 Harf AVM hesabını doğrulamak için bağlantıyı aç:\n\n"
+                    + link("/hesap/dogrula", string(payload, "token"))
+                    + "\n\nBu bağlantı süreli ve tek kullanımlıktır."
+            );
+            case "PASSWORD_RESET" -> new RenderedNotification(
+                "29 Harf AVM parola yenileme",
+                "Parolanı yenilemek için bağlantıyı aç:\n\n"
+                    + link("/hesap/parola-yenile", string(payload, "token"))
+                    + "\n\nBu isteği sen yapmadıysan e-postayı yok sayabilirsin."
+            );
+            case "ORDER_CREATED" -> order(
+                payload,
+                "Siparişin oluşturuldu",
+                "Siparişin oluşturuldu ve ödeme bekleniyor."
+            );
+            case "ORDER_PAID" -> order(
+                payload,
+                "Ödemen alındı",
+                "Ödemen doğrulandı. Siparişin hazırlanma sürecine geçebilir."
+            );
+            case "ORDER_PAYMENT_REVIEW" -> order(
+                payload,
+                "Ödemen kontrol ediliyor",
+                "Ödemen alındı ancak stok rezervasyon süresi dolduğu için siparişin operasyon kontrolüne alındı."
+            );
+            case "ORDER_CANCELLED" -> order(
+                payload,
+                "Sipariş iptal edildi",
+                "Siparişin iptal edildi."
+            );
+            case "ORDER_EXPIRED" -> order(
+                payload,
+                "Sipariş ödeme süresi doldu",
+                "Ödeme süresi dolduğu için stok rezervasyonu serbest bırakıldı."
+            );
+            case "SHIPMENT_PREPARING" -> order(
+                payload,
+                "Siparişin hazırlanıyor",
+                "Siparişindeki paket hazırlanıyor."
+            );
+            case "SHIPMENT_SHIPPED" -> order(
+                payload,
+                "Siparişin kargoya verildi",
+                shipmentText(payload, "Paket taşıyıcıya teslim edildi.")
+            );
+            case "SHIPMENT_DELIVERED" -> order(
+                payload,
+                "Siparişin teslim edildi",
+                "Paket teslim edildi."
+            );
+            default -> throw new IllegalArgumentException(
+                "Bilinmeyen bildirim şablonu: " + item.templateKey()
+            );
+        };
+    }
+
+    private RenderedNotification order(
+        Map<String, Object> payload,
+        String subject,
+        String message
+    ) {
+        String orderKey = string(payload, "orderKey");
+        return new RenderedNotification(
+            subject + " · " + orderKey,
+            message + "\n\nSipariş: " + orderKey
+        );
+    }
+
+    private String shipmentText(Map<String, Object> payload, String prefix) {
+        Object tracking = payload.get("trackingNumber");
+        if (tracking == null || tracking.toString().isBlank()) return prefix;
+        return prefix + "\nTakip numarası: " + tracking;
+    }
+
+    private String link(String path, String token) {
+        if (!mail.getStorefrontBaseUrl().startsWith("https://")) {
+            throw new IllegalStateException("Storefront base URL yapılandırılmadı.");
+        }
+        String base = mail.getStorefrontBaseUrl().replaceAll("/+$", "");
+        return base + path + "?token="
+            + URLEncoder.encode(token, StandardCharsets.UTF_8);
+    }
+
+    private String string(Map<String, Object> payload, String key) {
+        Object value = payload.get(key);
+        if (value == null || value.toString().isBlank()) {
+            throw new IllegalArgumentException("Bildirim payload alanı eksik: " + key);
+        }
+        return value.toString();
+    }
+
+    public record RenderedNotification(String subject, String text) {}
+}

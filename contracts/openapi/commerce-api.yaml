@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.10.0
+  version: 0.12.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -378,6 +378,152 @@ paths:
         "401": { description: Müşteri oturumu yok. }
         "403": { description: CSRF doğrulaması başarısız. }
         "409": { description: Koşul sürümü veya quote değişti. }
+
+  /api/v1/admin/auth/login:
+    post:
+      operationId: staffLogin
+      summary: Yetkili personel oturumu açar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffLoginRequest" }
+      responses:
+        "200":
+          description: Personel oturumu açıldı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffView" }
+        "401": { description: Personel bilgileri geçersiz. }
+        "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/admin/auth/me:
+    get:
+      operationId: getStaffSession
+      summary: Aktif personel oturumunu ve backend rollerini döndürür.
+      responses:
+        "200":
+          description: Personel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffView" }
+        "401": { description: Personel oturumu yok. }
+  /api/v1/admin/auth/logout:
+    post:
+      operationId: staffLogout
+      summary: Personel oturumunu sonlandırır.
+      responses:
+        "204": { description: Oturum kapatıldı. }
+        "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/admin/overview:
+    get:
+      operationId: getOperationsOverview
+      summary: Üye, giriş ve ödenmiş sipariş operasyon özetini döndürür.
+      responses:
+        "200":
+          description: Operasyon özeti.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationsOverview" }
+        "403": { description: Personel rolü yetersiz. }
+  /api/v1/admin/members:
+    get:
+      operationId: listAdminMembers
+      summary: Parola/session göstermeden üyelik operasyon listesini döndürür.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Üyeler.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminMember" }
+  /api/v1/admin/members/{accountId}:
+    get:
+      operationId: getAdminMember
+      summary: Üye, giriş olayları ve siparişlerini birlikte döndürür.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Üye detayı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminMemberDetail" }
+        "404": { description: Üye bulunamadı. }
+  /api/v1/admin/orders:
+    get:
+      operationId: listAdminOrders
+      summary: Son siparişleri üye ve fulfilment durumuyla döndürür.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Siparişler.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminOrder" }
+  /api/v1/admin/notifications:
+    get:
+      operationId: listNotificationOutbox
+      summary: Hassas payload göstermeden bildirim kuyruğu durumunu döndürür.
+      responses:
+        "200":
+          description: Bildirim kuyruğu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminNotification" }
+  /api/v1/admin/notifications/{id}/retry:
+    post:
+      operationId: retryNotification
+      summary: DEAD veya RETRY bildirimini audit kaydıyla yeniden kuyruğa alır.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Bildirim yeniden kuyruğa alındı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminNotification" }
+        "403": { description: Personel rolü veya CSRF doğrulaması yetersiz. }
+        "404": { description: Yeniden denenebilir bildirim bulunamadı. }
+  /api/v1/admin/analytics/sales-forecast:
+    get:
+      operationId: getSalesForecast
+      summary: Yalnız PAID siparişlerden şeffaf ağırlıklı hareketli ortalama satış tahmini üretir.
+      responses:
+        "200":
+          description: Satış tahmini veya yetersiz veri durumu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesForecast" }
+  /api/v1/admin/analytics/demand-forecast:
+    get:
+      operationId: getDemandForecast
+      summary: SKU bazında PAID sipariş talebi ve stok kapsama tahmini üretir.
+      responses:
+        "200":
+          description: SKU talep tahminleri.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DemandForecast" }
 
   /api/v1/account/csrf:
     get:
@@ -788,6 +934,122 @@ components:
         vatTotal: { type: number, minimum: 0 }
         grandTotal: { type: number, minimum: 0 }
         couponCode: { type: [string, "null"] }
+    StaffLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    StaffView:
+      type: object
+      required: [id, email, roles]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [ADMIN, MANAGEMENT, SUPPORT, WAREHOUSE, CONTENT]
+    OperationsOverview:
+      type: object
+      required: [membersTotal, membersVerified, activeMembers7d, logins7d, paidOrders7d, revenue7d, paidOrders30d, revenue30d]
+      properties:
+        membersTotal: { type: integer, format: int64, minimum: 0 }
+        membersVerified: { type: integer, format: int64, minimum: 0 }
+        activeMembers7d: { type: integer, format: int64, minimum: 0 }
+        logins7d: { type: integer, format: int64, minimum: 0 }
+        paidOrders7d: { type: integer, format: int64, minimum: 0 }
+        revenue7d: { type: number, minimum: 0 }
+        paidOrders30d: { type: integer, format: int64, minimum: 0 }
+        revenue30d: { type: number, minimum: 0 }
+    AdminMember:
+      type: object
+      required: [accountId, email, status, createdAt, failedLogin30d, paidOrders, paidRevenue]
+      properties:
+        accountId: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        status: { type: string }
+        emailVerifiedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        lastLoginAt: { type: [string, "null"], format: date-time }
+        failedLogin30d: { type: integer, format: int64, minimum: 0 }
+        paidOrders: { type: integer, format: int64, minimum: 0 }
+        paidRevenue: { type: number, minimum: 0 }
+    AdminAccessEvent:
+      type: object
+      required: [eventType, createdAt]
+      properties:
+        eventType: { type: string }
+        createdAt: { type: string, format: date-time }
+    AdminOrder:
+      type: object
+      required: [orderKey, accountId, email, status, fulfilmentStatus, currency, grandTotal, createdAt]
+      properties:
+        orderKey: { type: string }
+        accountId: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        status: { type: string }
+        fulfilmentStatus: { type: string }
+        currency: { type: string, const: TRY }
+        grandTotal: { type: number, minimum: 0 }
+        paidAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    AdminMemberDetail:
+      type: object
+      required: [member, accessEvents, orders]
+      properties:
+        member: { $ref: "#/components/schemas/AdminMember" }
+        accessEvents:
+          type: array
+          items: { $ref: "#/components/schemas/AdminAccessEvent" }
+        orders:
+          type: array
+          items: { $ref: "#/components/schemas/AdminOrder" }
+    AdminNotification:
+      type: object
+      required: [id, eventKey, recipientEmail, templateKey, status, attempts, availableAt, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        eventKey: { type: string }
+        accountId: { type: [integer, "null"], format: int64 }
+        recipientEmail: { type: string, format: email }
+        templateKey: { type: string }
+        status: { type: string, enum: [PENDING, PROCESSING, SENT, RETRY, DEAD] }
+        attempts: { type: integer, minimum: 0 }
+        availableAt: { type: string, format: date-time }
+        sentAt: { type: [string, "null"], format: date-time }
+        lastError: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+    SalesForecast:
+      type: object
+      required: [dataQuality, method, sampleDays, paidOrdersInSample, actualRevenue7d, actualRevenueSample, note]
+      properties:
+        dataQuality: { type: string, enum: [INSUFFICIENT, LOW, MEDIUM, HIGH] }
+        method: { type: string, const: weighted_moving_average_7_30 }
+        sampleDays: { type: integer, minimum: 0 }
+        paidOrdersInSample: { type: integer, format: int64, minimum: 0 }
+        actualRevenue7d: { type: number, minimum: 0 }
+        actualRevenueSample: { type: number, minimum: 0 }
+        forecastRevenue7d: { type: [number, "null"], minimum: 0 }
+        forecastRevenue30d: { type: [number, "null"], minimum: 0 }
+        forecastOrders7d: { type: [number, "null"], minimum: 0 }
+        note: { type: string }
+    DemandForecast:
+      type: object
+      required: [skuCode, productName, dataQuality, sampleDays, units7d, units30d, stockQuantity, stockRisk]
+      properties:
+        skuCode: { type: string }
+        productName: { type: string }
+        dataQuality: { type: string, enum: [INSUFFICIENT, LOW, MEDIUM, HIGH] }
+        sampleDays: { type: integer, minimum: 0 }
+        units7d: { type: number, minimum: 0 }
+        units30d: { type: number, minimum: 0 }
+        stockQuantity: { type: number, minimum: 0 }
+        forecastUnits7d: { type: [number, "null"], minimum: 0 }
+        expectedDailyUnits: { type: [number, "null"], minimum: 0 }
+        stockCoverDays: { type: [number, "null"], minimum: 0 }
+        stockRisk: { type: string, enum: [UNKNOWN, LOW, MEDIUM, HIGH] }
     CsrfTokenResponse:
       type: object
       required: [token]
