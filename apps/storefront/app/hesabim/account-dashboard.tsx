@@ -7,6 +7,7 @@ import {
   accountMutation,
   type CustomerAddress,
   type FavoriteProduct,
+  type OrderSummary,
   type PublicAccount,
 } from "@/lib/account-client";
 
@@ -27,6 +28,7 @@ export function AccountDashboard() {
   const [account, setAccount] = useState<PublicAccount | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [favorites, setFavorites] = useState<FavoriteProduct[]>([]);
+  const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [form, setForm] = useState(emptyAddress);
   const [message, setMessage] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -34,14 +36,16 @@ export function AccountDashboard() {
 
   const refresh = useCallback(async () => {
     try {
-      const [me, addressList, favoriteList] = await Promise.all([
+      const [me, addressList, favoriteList, orderList] = await Promise.all([
         accountGet<PublicAccount>("me"),
         accountGet<CustomerAddress[]>("addresses"),
         accountGet<FavoriteProduct[]>("favorites"),
+        accountGet<OrderSummary[]>("orders"),
       ]);
       setAccount(me);
       setAddresses(addressList);
       setFavorites(favoriteList);
+      setOrders(orderList);
     } catch (error) {
       const status = (error as Error & { status?: number }).status;
       if (status === 401) {
@@ -181,6 +185,30 @@ export function AccountDashboard() {
             </Button>
           )}
         </form>
+      </section>
+
+
+      <section className="account-section" id="siparisler">
+        <div className="account-section__heading">
+          <div><span>Siparişlerim</span><h2>Sipariş geçmişi ve kargo</h2></div>
+          <strong>{orders.length}</strong>
+        </div>
+        <div className="order-history-list">
+          {orders.map((order) => (
+            <article className="order-history-card" key={order.orderKey}>
+              <div>
+                <span>{new Date(order.createdAt).toLocaleDateString("tr-TR")}</span>
+                <strong>{order.orderKey}</strong>
+                <small>{order.status} · {order.fulfilmentStatus}</small>
+              </div>
+              <div>
+                <strong>{new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(order.grandTotal)}</strong>
+                <a href={`/hesabim/siparis/${order.orderKey}`}>Siparişi ve kargoyu görüntüle →</a>
+              </div>
+            </article>
+          ))}
+          {orders.length === 0 && <div className="account-empty">Henüz sipariş yok.</div>}
+        </div>
       </section>
 
       <section className="account-section" id="favoriler">
