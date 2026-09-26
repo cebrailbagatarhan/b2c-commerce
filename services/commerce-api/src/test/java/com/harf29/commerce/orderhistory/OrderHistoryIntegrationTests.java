@@ -185,14 +185,15 @@ class OrderHistoryIntegrationTests {
             insert into checkout_drafts(
                 account_id, cart_id, shipping_method, terms_version,
                 terms_accepted_at, quote_fingerprint, quoted_grand_total,
-                step, expires_at
+                step, expires_at, closed_at
             )
             values (
                 ?, ?, 'STANDARD', 'terms-n16-v1', now(),
-                repeat('a', 64), ?, 'PAYMENT', now() + interval '1 day'
+                repeat('a', 64), ?, 'PAYMENT', now() + interval '1 day',
+                case when ? = 'AWAITING_PAYMENT' then null else now() end
             )
             returning id
-            """, Long.class, accountId, cartId, new BigDecimal(total));
+            """, Long.class, accountId, cartId, new BigDecimal(total), status);
 
         jdbc.update("""
             insert into commerce_orders(
