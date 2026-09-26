@@ -68,6 +68,14 @@ const visualFallbacks: Record<string, { visual: DemoVisualKind; tone: string }> 
   "kisisel-bakim": { visual: "dryer", tone: "rose" },
   "anne-cocuk": { visual: "backpack", tone: "sky" },
   "spor-outdoor": { visual: "bottle", tone: "aqua" },
+  "bilgisayar-aksesuar": { visual: "keyboard", tone: "ice" },
+  "telefon-aksesuar": { visual: "headphones", tone: "mint" },
+  mutfak: { visual: "bottle", tone: "sand" },
+  ofis: { visual: "organizer", tone: "sage" },
+  "canta-seyahat": { visual: "backpack", tone: "sky" },
+  "hobi-oyun": { visual: "blocks", tone: "play" },
+  kitap: { visual: "notebook", tone: "peach" },
+  "pet-shop": { visual: "blocks", tone: "aqua" },
 };
 
 function source(): CatalogSource {
