@@ -14,6 +14,11 @@ type ResetResult = {
   testResetToken?: string | null;
 };
 
+type VerificationResendResult = {
+  accepted: boolean;
+  testVerificationToken?: string | null;
+};
+
 export function AccountAccess({ nextHref = null }: { nextHref?: string | null }) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
@@ -74,7 +79,7 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
     setBusy(true);
     setMessage("");
     try {
-      const resent = await accountMutation<RegisterResult>(
+      const resent = await accountMutation<VerificationResendResult>(
         "verification/resend",
         "POST",
         { email },
