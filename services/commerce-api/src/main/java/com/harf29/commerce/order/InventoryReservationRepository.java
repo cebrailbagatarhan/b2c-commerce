@@ -101,6 +101,14 @@ public class InventoryReservationRepository {
         return changed > 0;
     }
 
+    public void expireAllHeld(long orderId, OffsetDateTime now) {
+        jdbc.update("""
+            update inventory_reservations
+            set status = 'EXPIRED', released_at = ?, updated_at = now()
+            where order_id = ? and status = 'HELD'
+            """, now, orderId);
+    }
+
     public List<Long> expireDue(OffsetDateTime now, int limit) {
         return jdbc.query("""
             with due as (
