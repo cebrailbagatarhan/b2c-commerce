@@ -570,3 +570,23 @@ button, input { font: inherit; }
   .checkout-address-summary{grid-template-columns:1fr}
   .checkout-summary{position:static}
 }
+
+
+/* N16 order history */
+.order-history-list,.order-line-list,.shipment-list{display:grid;gap:10px}
+.order-history-card,.order-line-list article,.shipment-list article{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px;border:1px solid #dfe4e2;border-radius:11px;background:#fff}
+.order-history-card>div,.order-line-list article>div,.shipment-list article>div{display:grid;gap:4px}
+.order-history-card span,.shipment-list span{color:#17614f;font-size:10px;font-weight:850;text-transform:uppercase}
+.order-history-card small,.order-line-list small,.shipment-list small{color:#667085;font-size:11px}
+.order-history-card a,.order-line-list a,.shipment-list a,.order-detail a{color:#17614f;font-weight:800;text-decoration:none}
+.order-detail{display:grid;gap:24px}
+.order-detail .account-dashboard__hero>strong{font-size:24px}
+.order-timeline{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.order-timeline li{position:relative;display:grid;gap:4px;padding:0 0 20px 24px;border-left:2px solid #d9e5e1}
+.order-timeline li::before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:#17614f}
+.order-timeline li:last-child{padding-bottom:0;border-left-color:transparent}
+.order-timeline span,.order-timeline small{color:#667085;font-size:10px}
+@media(max-width:780px){
+  .order-history-card,.order-line-list article,.shipment-list article{align-items:flex-start;flex-direction:column}
+  .order-detail .account-dashboard__hero>strong{font-size:20px}
+}
