@@ -175,11 +175,18 @@ class OrderHistoryIntegrationTests {
     }
 
     private void order(long accountId, String orderKey, String status, String total) {
-        Long cartId = jdbc.queryForObject("""
-            insert into commerce_carts(customer_account_id, status)
-            values (?, 'OPEN')
-            returning id
-            """, Long.class, accountId);
+        Long cartId = jdbc.query("""
+            select id
+            from commerce_carts
+            where customer_account_id = ? and status = 'OPEN'
+            """, (rs, rowNum) -> rs.getLong("id"), accountId)
+            .stream()
+            .findFirst()
+            .orElseGet(() -> jdbc.queryForObject("""
+                insert into commerce_carts(customer_account_id, status)
+                values (?, 'OPEN')
+                returning id
+                """, Long.class, accountId));
 
         Long checkoutId = jdbc.queryForObject("""
             insert into checkout_drafts(
