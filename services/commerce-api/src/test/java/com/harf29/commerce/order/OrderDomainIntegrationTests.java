@@ -243,6 +243,10 @@ class OrderDomainIntegrationTests {
             where order_id = (select id from commerce_orders where order_key = ?)
               and status = 'CONSUMED'
             """, Long.class, prepared.orderKey())).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+            "select stock_quantity from catalog_skus where sku_code = 'ORDER-SKU-1'",
+            BigDecimal.class
+        )).isEqualByComparingTo("9.000");
 
         CaptureOutcome replay = paymentDomain.recordCapture(
             prepared.paymentAttemptKey(),
