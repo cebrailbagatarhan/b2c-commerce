@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.8.0
+  version: 0.9.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -270,6 +270,46 @@ paths:
               schema: { $ref: "#/components/schemas/CartView" }
         "401": { description: Müşteri oturumu yok. }
         "403": { description: CSRF doğrulaması başarısız. }
+
+  /api/v1/orders:
+    post:
+      operationId: prepareOrder
+      summary: Doğrulanmış checkout'tan idempotent sipariş snapshot'ı ve stok rezervasyonu oluşturur.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 160
+      responses:
+        "200":
+          description: Hazırlanan veya aynı idempotency key ile daha önce hazırlanmış sipariş.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PreparedOrder" }
+        "400": { description: Idempotency key geçersiz. }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "409": { description: Checkout doğrulanmadı, stok rezerve edilemedi veya aktif sipariş zaten var. }
+  /api/v1/orders/{orderKey}:
+    get:
+      operationId: getPreparedOrder
+      summary: Yalnız oturum sahibine ait sipariş snapshot'ını döndürür.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sipariş snapshot'ı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PreparedOrder" }
+        "401": { description: Müşteri oturumu yok. }
+        "404": { description: Sipariş yok veya başka kullanıcıya ait. }
 
   /api/v1/checkout:
     get:
@@ -544,6 +584,37 @@ paths:
 components:
   schemas:
 
+    PreparedOrderLine:
+      type: object
+      required: [skuCode, productSlug, productName, quantity, unitGross, gross]
+      properties:
+        skuCode: { type: string }
+        productSlug: { type: string }
+        productName: { type: string }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitGross: { type: number, minimum: 0 }
+        gross: { type: number, minimum: 0 }
+    PreparedOrder:
+      type: object
+      required:
+        [orderKey, status, currency, grandTotal, shippingMethod, reservationExpiresAt, lines, idempotentReplay]
+      properties:
+        orderKey: { type: string }
+        status:
+          type: string
+          enum: [AWAITING_PAYMENT, PAID, EXPIRED, CANCELLED, PAYMENT_REVIEW]
+        currency: { type: string, const: TRY }
+        grandTotal: { type: number, minimum: 0 }
+        shippingMethod: { type: string }
+        reservationExpiresAt: { type: string, format: date-time }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/PreparedOrderLine" }
+        paymentAttemptKey: { type: [string, "null"] }
+        paymentStatus:
+          type: [string, "null"]
+          enum: [CREATED, PENDING_PROVIDER, AUTHORIZED, CAPTURED, FAILED, CANCELLED, LATE_CAPTURED, null]
+        idempotentReplay: { type: boolean }
     CheckoutAddressSelectionRequest:
       type: object
       required: [shippingAddressId, billingAddressId]

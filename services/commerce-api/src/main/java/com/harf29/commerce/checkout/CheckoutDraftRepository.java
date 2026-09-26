@@ -15,6 +15,19 @@ public class CheckoutDraftRepository {
         this.jdbc = jdbc;
     }
 
+    public Optional<Draft> lock(long accountId) {
+        List<Draft> rows = jdbc.query("""
+            select id, account_id, cart_id, shipping_address_id, billing_address_id,
+                   shipping_method, coupon_code, terms_version, terms_accepted_at,
+                   quote_fingerprint, quoted_grand_total, step, expires_at,
+                   created_at, updated_at
+            from checkout_drafts
+            where account_id = ?
+            for update
+            """, this::map, accountId);
+        return rows.stream().findFirst();
+    }
+
     public Optional<Draft> find(long accountId) {
         List<Draft> rows = jdbc.query("""
             select id, account_id, cart_id, shipping_address_id, billing_address_id,

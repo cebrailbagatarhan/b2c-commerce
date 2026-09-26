@@ -34,7 +34,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | TAMAMLANDI |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | TAMAMLANDI |
 | N12 | P0 | Checkout ekranları | N11 | TAMAMLANDI |
-| N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | BEKLIYOR |
+| N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | TAMAMLANDI |
 | N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | BEKLIYOR |
 | N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | BEKLIYOR |
 | N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | BEKLIYOR |
@@ -224,6 +224,19 @@ Yapılmayan kontroller ve nedeni: Gerçek ödeme sağlayıcısı ve 3D Secure N1
 Migration / geri dönüş etkisi: V8 yalnız checkout_drafts tablosunu/indexlerini ekler. Sipariş veya ödeme kaydı oluşturmaz; legacy Laravel DB/runtime etkilenmez.
 Kalan dış bağımlılık: N12 çekirdeği için bloklayıcı yok. Production hukuki metin sürümü ve gerçek ödeme/kargo sağlayıcı girdileri sonraki görevlerdedir.
 Sıradaki hazır görev: N13 sipariş, stok rezervasyonu ve ödeme domain modeli HAZIR. N14 provider entegrasyonu N13 sonrası açılır.
+```
+
+```text
+Görev / durum: N13 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 7403f86f39d1c1a5e0db5a1917b3c0c1aa3a5fd8 / gpt-5.6/n13-order-reservation / #17
+Değişen dosyalar: Flyway V9 commerce_orders/order_lines, inventory_reservations, payment_attempts ve durable reconciliation queue; immutable sipariş/adres/fiyat snapshot'ları; Idempotency-Key koruması; order-first row locking; stok rezervasyon expiry; başarılı capture'da atomik stok tüketimi; geç capture'da PAYMENT_REVIEW ve reconciliation; SKIP LOCKED worker claim + exponential retry; OpenAPI 0.9; PostgreSQL concurrency/timeout/late-payment testleri.
+Karşılanan kabul ölçütleri: Aynı checkout/idempotency key tekrarında ikinci sipariş oluşmaz. Son stok için paralel iki müşteri yarışında yalnız bir rezervasyon kazanır. Sipariş oluşturulduktan sonra katalog fiyatı/adres kaynağı değişse de OrderLine ve adres snapshot değişmez. Zamanında capture rezervasyonu CONSUMED yapar, yerel stock_quantity projection'ını transaction içinde düşürür ve siparişi PAID yapar. Rezervasyon süresi dolduktan sonra gelen capture PAYMENT_REVIEW + LATE_CAPTURED olur ve durable reconciliation job üretir. Tutar/para birimi uyuşmazlığı reddedilir; duplicate capture idempotent ele alınır. Expiry/payment lock sırası order→reservation olacak şekilde eşitlendi.
+Çalıştırılan komutlar ve sonuç: CI run #128 başarılı. Platform CI run #115 başarılı: commerce-api PostgreSQL Testcontainers, storefront/admin build, OpenAPI generate/typecheck ve catalog integration regresyonu geçti.
+UI / API / DB / EXT kanıtı: OrderDomainIntegrationTests idempotency, immutable snapshot, son-stok concurrency yarışı, başarılı capture+stok düşümü, timeout, late capture, reconciliation retry/backoff ve amount/currency mismatch senaryolarını doğruladı. Gerçek provider/webhook çağrısı N14'e bırakıldı.
+Yapılmayan kontroller ve nedeni: Gerçek ödeme sağlayıcısı sandbox, 3D Secure ve signed webhook N14 dış bağımlılığıdır. Gerçek Netsis sipariş aktarımı N15 kapsamındadır. Canlı storefront kullanıcı talebiyle bakım modunda tutulmaktadır.
+Migration / geri dönüş etkisi: V9 yalnız yeni order/reservation/payment/reconciliation tablolarını ekler; mevcut katalog, sepet ve checkout verisini dönüştürmez. Sipariş snapshot'ları kaynak tablolardaki sonradan değişikliklerden etkilenmez. Legacy Laravel DB/runtime etkilenmez.
+Kalan dış bağımlılık: N13 için bloklayıcı yok. N14 için seçilecek ödeme sağlayıcısı hesabı/sandbox secret/webhook sözleşmesi gerekir.
+Sıradaki hazır görev: N14 gerçek ödeme sağlayıcısı ve 3D Secure HAZIR; N15 Netsis sipariş aktarımı ve N16 hesap sipariş geçmişi de N13 sonrası açıldı.
 ```
 
 ## Her görev sonrası kayıt şablonu
