@@ -25,7 +25,19 @@ public class StaffBootstrapSeeder implements CommandLineRunner {
         if (!properties.bootstrapConfigured()) return;
 
         String email = properties.getBootstrapEmail();
-        if (staff.findByNormalizedEmail(StaffRepository.normalize(email)).isPresent()) return;
+        String normalized = StaffRepository.normalize(email);
+        var existing = staff.findByNormalizedEmail(normalized);
+        if (existing.isPresent()) {
+            StaffRepository.StaffAccount account = existing.orElseThrow();
+            staff.ensureAdminRoles(account.id());
+            if (properties.isBootstrapResetExistingPassword()) {
+                staff.updatePassword(
+                    account.id(),
+                    passwords.encode(properties.getBootstrapPassword())
+                );
+            }
+            return;
+        }
 
         staff.createAdmin(
             email,
