@@ -1,3 +1,13 @@
+alter table checkout_drafts
+    add column if not exists closed_at timestamptz;
+
+alter table checkout_drafts
+    drop constraint if exists checkout_drafts_account_id_key;
+
+create unique index if not exists ux_checkout_drafts_active_account
+    on checkout_drafts(account_id)
+    where closed_at is null;
+
 alter table commerce_orders
     add column if not exists fulfilment_status varchar(24) not null default 'UNFULFILLED'
         check (fulfilment_status in ('UNFULFILLED','PREPARING','SHIPPED','DELIVERED','CANCELLED'));
