@@ -51,7 +51,7 @@ public class AdminOperationsController {
         return new MemberDetail(
             member,
             analytics.accessEvents(accountId, 100),
-            analytics.orders((int) accountId, 100)
+            analytics.orders(accountId, 100)
         );
     }
 
