@@ -75,6 +75,8 @@ class OrderDomainIntegrationTests {
         jdbc.update("delete from payment_reconciliation_jobs");
         jdbc.update("delete from payment_attempts");
         jdbc.update("delete from inventory_reservations");
+        jdbc.update("delete from commerce_order_events");
+        jdbc.update("delete from commerce_shipments");
         jdbc.update("delete from commerce_order_lines");
         jdbc.update("delete from commerce_orders");
         jdbc.update("delete from checkout_drafts");
