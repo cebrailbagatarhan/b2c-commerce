@@ -16,6 +16,10 @@ spring:
       timeout: 2s
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${CATALOG_MEDIA_UPLOAD_MAX_FILE_SIZE:25MB}
+      max-request-size: ${CATALOG_MEDIA_UPLOAD_MAX_REQUEST_SIZE:26MB}
   mail:
     host: ${MAIL_HOST:}
     port: ${MAIL_PORT:587}

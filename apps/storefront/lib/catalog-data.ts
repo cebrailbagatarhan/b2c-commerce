@@ -58,6 +58,7 @@ type ApiProduct = {
   brand: string | null;
   primaryCategorySlug: string | null;
   images: ApiImage[];
+  video: { url: string; durationMs: number; width: number; height: number } | null;
   variants: ApiVariant[];
 };
 
@@ -103,6 +104,20 @@ async function apiGet<T>(path: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
+function publicApiBaseUrl() {
+  return (
+    process.env.COMMERCE_API_BASE_URL ??
+    process.env.COMMERCE_API_SERVER_URL ??
+    "http://127.0.0.1:8081"
+  ).replace(/\/$/, "");
+}
+
+function mediaUrl(value: string | null | undefined) {
+  if (!value) return undefined;
+  if (/^https?:\/\//i.test(value)) return value;
+  return publicApiBaseUrl() + (value.startsWith("/") ? value : "/" + value);
+}
+
 function fallbackFor(categorySlug: string) {
   return visualFallbacks[categorySlug] ?? { visual: "notebook" as DemoVisualKind, tone: "mint" };
 }
@@ -139,7 +154,7 @@ function summaryToProduct(product: ApiProductSummary): DemoProduct {
     tone: fallback.tone,
     features: [],
     source: "api",
-    imageUrl: product.imageUrl ?? undefined,
+    imageUrl: mediaUrl(product.imageUrl),
     imageAlt: product.imageAlt ?? product.name,
   };
 }
@@ -165,12 +180,14 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     tone: fallback.tone,
     features: features.length ? features : ["Commerce API katalog projection"],
     source: "api",
-    imageUrl: product.images[0]?.url,
+    imageUrl: mediaUrl(product.images[0]?.url),
     imageAlt: product.images[0]?.altText ?? product.name,
     images: product.images.map((image) => ({
-      url: image.url,
+      url: mediaUrl(image.url) as string,
       altText: image.altText ?? product.name,
     })),
+    videoUrl: mediaUrl(product.video?.url),
+    videoDurationMs: product.video?.durationMs,
     stockQuantity: pricedVariant?.stockQuantity,
     skuCode: pricedVariant?.skuCode,
   };

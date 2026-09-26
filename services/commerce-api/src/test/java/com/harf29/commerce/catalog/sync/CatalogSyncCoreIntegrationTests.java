@@ -268,6 +268,44 @@ class CatalogSyncCoreIntegrationTests {
     }
 
     @Test
+    void fullErpSyncNeverDeactivatesAdminManagedProducts() {
+        Long adminProductId = jdbc.queryForObject("""
+            insert into catalog_products(
+                erp_product_id, slug, name, is_active, publication_status,
+                published_at, source_kind, source_revision
+            )
+            values (
+                'ADMIN-PRODUCT-1', 'admin-product-1', 'Admin Product',
+                true, 'PUBLISHED', now(), 'ADMIN', 0
+            )
+            returning id
+            """, Long.class);
+        jdbc.update("""
+            insert into catalog_skus(
+                product_id, erp_sku_id, sku_code, variant_key, unit, currency,
+                vat_rate, public_price, stock_quantity, is_active, source_revision
+            )
+            values (?, 'ADMIN-SKU-1', 'ADMIN-SKU-1', 'default', 'AD', 'TRY',
+                    20.00, 199.90, 5.000, true, 0)
+            """, adminProductId);
+
+        FakeCatalogGateway gateway = FakeCatalogGateway.single(
+            "fake-netsis",
+            List.of(product("ERP-ONLY-1", "ERP Ürün", 1, "50.00", "2.000")),
+            "W-ADMIN-PRESERVE"
+        );
+
+        service(gateway).sync(CatalogSyncMode.FULL);
+
+        assertThat(jdbc.queryForObject(
+            "select is_active from catalog_products where id = ?", Boolean.class, adminProductId
+        )).isTrue();
+        assertThat(jdbc.queryForObject(
+            "select is_active from catalog_skus where erp_sku_id = 'ADMIN-SKU-1'", Boolean.class
+        )).isTrue();
+    }
+
+    @Test
     void disabledGatewayCreatesAFailedRunAndNeverReturnsFakeSuccess() {
         CatalogSyncService service = service(new DisabledCatalogGateway(
             "netsis",

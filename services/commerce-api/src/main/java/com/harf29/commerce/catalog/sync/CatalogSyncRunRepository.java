@@ -46,6 +46,36 @@ public class CatalogSyncRunRepository {
         return rows.stream().findFirst();
     }
 
+    public List<SyncRunRow> recent(int limit) {
+        int safe = Math.max(1, Math.min(limit, 100));
+        return jdbc.query("""
+            select id, source, mode, status, watermark, seen_count, created_count,
+                   updated_count, unchanged_count, stale_count, failed_count,
+                   started_at, finished_at, error_message
+            from catalog_sync_runs
+            order by id desc
+            limit ?
+            """,
+            (rs, rowNum) -> new SyncRunRow(
+                rs.getLong("id"),
+                rs.getString("source"),
+                rs.getString("mode"),
+                rs.getString("status"),
+                rs.getString("watermark"),
+                rs.getInt("seen_count"),
+                rs.getInt("created_count"),
+                rs.getInt("updated_count"),
+                rs.getInt("unchanged_count"),
+                rs.getInt("stale_count"),
+                rs.getInt("failed_count"),
+                rs.getObject("started_at", java.time.OffsetDateTime.class),
+                rs.getObject("finished_at", java.time.OffsetDateTime.class),
+                rs.getString("error_message")
+            ),
+            safe
+        );
+    }
+
     public void succeed(long runId, CatalogSyncCounters counters, String watermark) {
         jdbc.update("""
             update catalog_sync_runs
@@ -112,6 +142,23 @@ public class CatalogSyncRunRepository {
             truncate(error.getMessage())
         );
     }
+
+    public record SyncRunRow(
+        long id,
+        String source,
+        String mode,
+        String status,
+        String watermark,
+        int seenCount,
+        int createdCount,
+        int updatedCount,
+        int unchangedCount,
+        int staleCount,
+        int failedCount,
+        java.time.OffsetDateTime startedAt,
+        java.time.OffsetDateTime finishedAt,
+        String errorMessage
+    ) {}
 
     private static String truncate(String message) {
         String value = message == null || message.isBlank() ? "Unknown catalog sync error" : message;

@@ -11,9 +11,11 @@ public record PublicCatalogProduct(
     String brand,
     String primaryCategorySlug,
     List<PublicCatalogImage> images,
+    PublicCatalogVideo video,
     List<PublicCatalogVariant> variants
 ) implements Serializable {
     public record PublicCatalogImage(String url, String altText, int sortOrder) implements Serializable {}
+    public record PublicCatalogVideo(String url, long durationMs, int width, int height) implements Serializable {}
 
     public record PublicCatalogVariant(
         String variantKey,

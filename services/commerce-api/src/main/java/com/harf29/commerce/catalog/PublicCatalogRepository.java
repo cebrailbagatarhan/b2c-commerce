@@ -2,6 +2,7 @@ package com.harf29.commerce.catalog;
 
 import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogImage;
 import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogOption;
+import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogVideo;
 import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogVariant;
 import java.math.BigDecimal;
 import java.util.List;
@@ -115,6 +116,7 @@ public class PublicCatalogRepository {
             product.brand(),
             product.primaryCategorySlug(),
             productImages(product.id()),
+            productVideo(product.id()),
             variants(product.id())
         ));
     }
@@ -233,6 +235,24 @@ public class PublicCatalogRepository {
             ),
             productId
         );
+    }
+
+    private PublicCatalogVideo productVideo(long productId) {
+        return jdbc.query("""
+            select id, duration_ms, width, height
+            from catalog_media_assets
+            where product_id = ? and media_kind = 'VIDEO'
+            order by sort_order, id
+            limit 1
+            """,
+            (rs, rowNum) -> new PublicCatalogVideo(
+                "/api/v1/catalog/media/" + rs.getLong("id"),
+                rs.getLong("duration_ms"),
+                rs.getInt("width"),
+                rs.getInt("height")
+            ),
+            productId
+        ).stream().findFirst().orElse(null);
     }
 
     private List<PublicCatalogVariant> variants(long productId) {

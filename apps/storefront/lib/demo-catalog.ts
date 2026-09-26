@@ -38,6 +38,8 @@ export type DemoProduct = {
   imageUrl?: string;
   imageAlt?: string;
   images?: Array<{ url: string; altText?: string }>;
+  videoUrl?: string;
+  videoDurationMs?: number;
   stockQuantity?: number;
   skuCode?: string;
 };
