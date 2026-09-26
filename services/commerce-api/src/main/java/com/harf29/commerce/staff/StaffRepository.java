@@ -65,6 +65,19 @@ public class StaffRepository {
             """, staffId, staffId);
     }
 
+    public void ensureFullAccessRoles(long staffId) {
+        jdbc.update("""
+            insert into staff_account_roles(staff_account_id, role)
+            values
+              (?, 'ADMIN'),
+              (?, 'MANAGEMENT'),
+              (?, 'SUPPORT'),
+              (?, 'WAREHOUSE'),
+              (?, 'CONTENT')
+            on conflict do nothing
+            """, staffId, staffId, staffId, staffId, staffId);
+    }
+
     public Set<String> roles(long staffId) {
         List<String> rows = jdbc.queryForList("""
             select role
