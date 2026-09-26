@@ -210,7 +210,6 @@ export function AccountDashboard() {
                 autoComplete="tel-national"
                 placeholder="5XXXXXXXXX"
                 value={form.phone}
-                maxLength={10}
                 pattern="5[0-9]{9}"
                 required
                 onChange={(event) => setForm((current) => ({
