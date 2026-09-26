@@ -163,6 +163,60 @@ class CustomerAccountSecurityIntegrationTests {
     }
 
     @Test
+    void verificationCanBeResentAndOldTokenIsInvalidated() throws Exception {
+        String email = "resend@example.test";
+        String password = "StrongPass-789";
+
+        MvcResult registered = mvc.perform(
+            post("/api/v1/account/register")
+                .cookie(csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new Credentials(email, password)))
+        ).andExpect(status().isCreated()).andReturn();
+
+        String originalToken = json.readTree(registered.getResponse().getContentAsString())
+            .path("testVerificationToken").asText();
+        assertThat(originalToken).isNotBlank();
+
+        mvc.perform(
+            post("/api/v1/account/verification/resend")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new EmailPayload(email)))
+        ).andExpect(status().isForbidden());
+
+        MvcResult resent = mvc.perform(
+            post("/api/v1/account/verification/resend")
+                .cookie(csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new EmailPayload(email)))
+        ).andExpect(status().isOk()).andReturn();
+
+        String replacementToken = json.readTree(resent.getResponse().getContentAsString())
+            .path("testVerificationToken").asText();
+        assertThat(replacementToken).isNotBlank().isNotEqualTo(originalToken);
+
+        mvc.perform(
+            post("/api/v1/account/verify-email")
+                .cookie(csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new TokenPayload(originalToken)))
+        ).andExpect(status().isBadRequest());
+
+        mvc.perform(
+            post("/api/v1/account/verify-email")
+                .cookie(csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new TokenPayload(replacementToken)))
+        ).andExpect(status().isOk());
+
+        assertThat(login(email, password).token()).isNotBlank();
+    }
+
+    @Test
     void resetTokenIsSingleUseAndExpiringAndLoginIsRateLimited() throws Exception {
         Session session = registerVerifyAndLogin("reset@example.test", "StrongPass-123");
 
