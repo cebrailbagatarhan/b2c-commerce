@@ -14,7 +14,7 @@ type ResetResult = {
   testResetToken?: string | null;
 };
 
-export function AccountAccess() {
+export function AccountAccess({ nextHref = null }: { nextHref?: string | null }) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("demo@example.test");
   const [password, setPassword] = useState("DemoPassword-123");
@@ -29,7 +29,7 @@ export function AccountAccess() {
     try {
       if (mode === "login") {
         await accountMutation<PublicAccount>("login", "POST", { email, password });
-        window.location.href = "/hesabim";
+        window.location.href = nextHref ?? "/hesabim";
         return;
       }
 
@@ -40,7 +40,7 @@ export function AccountAccess() {
             token: registered.testVerificationToken,
           });
           await accountMutation<PublicAccount>("login", "POST", { email, password });
-          window.location.href = "/hesabim?new=1";
+          window.location.href = nextHref ?? "/hesabim?new=1";
           return;
         }
         setMessage("Hesap oluşturuldu. E-posta doğrulama bağlantısı bekleniyor.");

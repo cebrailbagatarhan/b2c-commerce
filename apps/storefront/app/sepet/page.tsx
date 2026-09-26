@@ -121,8 +121,12 @@ export default function CartPage() {
                 </div>
               )}
               {cart?.pricingError && <p className="account-message" role="alert">{cart.pricingError}</p>}
-              <Button size="lg" disabled>Checkout N12’de açılacak</Button>
-              <p>Ödeme başlamadan önce fiyat, stok, adres ve teslimat kuralları sunucuda tekrar doğrulanacak.</p>
+              {quote && !cart?.pricingError ? (
+                <a className="h29-button h29-button--primary h29-button--lg cart-checkout-link" href="/odeme">Checkout'a geç</a>
+              ) : (
+                <Button size="lg" disabled>Checkout kullanılamıyor</Button>
+              )}
+              <p>Checkout'ta fiyat, stok, adres, teslimat ve koşul sürümü sunucuda yeniden doğrulanır. Gerçek ödeme N14'e kadar kapalıdır.</p>
             </aside>
           </div>
         )}

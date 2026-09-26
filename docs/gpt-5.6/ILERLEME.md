@@ -33,7 +33,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N09 | P0 | Müşteri hesabı, adres ve favoriler | N01 | TAMAMLANDI |
 | N10 | P0 | Para, KDV, indirim ve kargo hesaplama çekirdeği | N04 | TAMAMLANDI |
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | TAMAMLANDI |
-| N12 | P0 | Checkout ekranları | N11 | BEKLIYOR |
+| N12 | P0 | Checkout ekranları | N11 | TAMAMLANDI |
 | N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | BEKLIYOR |
 | N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | BEKLIYOR |
 | N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | BEKLIYOR |
@@ -211,6 +211,19 @@ Yapılmayan kontroller ve nedeni: Gerçek checkout/sipariş/ödeme N12–N14 kap
 Migration / geri dönüş etkisi: V7 commerce_carts ve commerce_cart_items tablolarını ekler; katalog SKU FK'si restrict ile korunur. Guest token'ın yalnız hash'i DB'de tutulur. Legacy Laravel DB/runtime etkilenmez.
 Kalan dış bağımlılık: N11 için dış sağlayıcı bağımlılığı yok.
 Sıradaki hazır görev: N12 checkout ekranları ve N13 sipariş/rezervasyon domain modeli HAZIR.
+```
+
+```text
+Görev / durum: N12 / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 67be68c3abea15caac4a8ad77e64ee83bc22b935 / gpt-5.6/n12-checkout / #16
+Değişen dosyalar: Flyway V8 checkout_drafts; CheckoutProperties/Repository/Service/Controller; session+CSRF korumalı checkout API; adres/fatura sahiplik doğrulaması; STANDARD teslimat ve opsiyonel kupon; quote fingerprint ve stale quote yenileme; koşul sürümü/expiry; OpenAPI 0.8; storefront checkout BFF/client; mobil adres→teslimat→ödeme wizard; güvenli login return path; sepetten checkout girişi.
+Karşılanan kabul ölçütleri: Checkout yalnız müşteri session'ı ile açılır; mutasyonlarda CSRF zorunlu. Teslimat/fatura adresleri hesap sahipliği ile doğrulanır. Fiyat/stok/kupon sunucu N10 quote'u ile yeniden hesaplanır. Sepet veya fiyat değişirse quote fingerprint değişir, koşul kabulü sıfırlanır ve eski toplam kullanıcıya gösterilir. Draft süresi dolunca checkout ADDRESS adımına güvenli şekilde resetlenir. Mobil Playwright akışı adres → teslimat → ödeme sınırını tamamlar. Gerçek ödeme düğmesi provider bağlanana kadar kapalıdır.
+Çalıştırılan komutlar ve sonuç: Legacy CI run #121 başarılı. Platform CI run #108 başarılı: commerce-api PostgreSQL Testcontainers, storefront/admin typecheck+build, OpenAPI generate/typecheck ve DB→API→storefront mobil checkout Playwright akışı geçti.
+UI / API / DB / EXT kanıtı: CheckoutIntegrationTests session/CSRF, adres sahipliği, quote refresh, koşul sürümü ve expiry senaryolarını doğruladı. API-mode Playwright N12 Browser hesabı ile adres oluşturdu, ürünü kalıcı sepete ekledi, checkout adres ve teslimat adımlarını geçti, koşulu sunucuda onayladı ve gerçek ödeme düğmesinin disabled kaldığını doğruladı; n12-checkout-mobile.png artifact'ı üretildi.
+Yapılmayan kontroller ve nedeni: Gerçek ödeme sağlayıcısı ve 3D Secure N14 kapsamındadır. Gerçek kargo sağlayıcısı/ETA olmadığı için teslim tarihi uydurulmadı; yalnız konfigüre kargo ücreti gösterilir. Production satış koşulu sürümü yetkili içerik sağlanana kadar UNCONFIGURED kalabilir. Canlı storefront kullanıcı talebiyle bakım modunda tutulmaktadır.
+Migration / geri dönüş etkisi: V8 yalnız checkout_drafts tablosunu/indexlerini ekler. Sipariş veya ödeme kaydı oluşturmaz; legacy Laravel DB/runtime etkilenmez.
+Kalan dış bağımlılık: N12 çekirdeği için bloklayıcı yok. Production hukuki metin sürümü ve gerçek ödeme/kargo sağlayıcı girdileri sonraki görevlerdedir.
+Sıradaki hazır görev: N13 sipariş, stok rezervasyonu ve ödeme domain modeli HAZIR. N14 provider entegrasyonu N13 sonrası açılır.
 ```
 
 ## Her görev sonrası kayıt şablonu
