@@ -12,7 +12,7 @@ import {
   type Overview,
   type SalesForecast,
   type Staff,
-} from "@/lib/admin-client";
+} from "../lib/admin-client";
 
 function money(value: number | null | undefined) {
   return new Intl.NumberFormat("tr-TR", {
