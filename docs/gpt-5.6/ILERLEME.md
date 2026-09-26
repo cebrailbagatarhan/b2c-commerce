@@ -1,6 +1,30 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
-Güncelleme: 25 Eylül 2026.
+Güncelleme: 26 Eylül 2026.
+
+## 26 Eylül 2026 — güncel durum uzlaştırması
+
+Kullanıcı yönlendirmesi: analiz raporlarına bağımlı kalmadan, 29 Harf AVM'nin mevcut B2B yapısını koruyan ve ikas/Trendyol/Hepsiburada seviyesinde satış deneyimi ile operasyon yönetimini hedefleyen ayrıntılı plan.
+
+- İncelenen main: `71b22ed7f91a7a947867269f515fe4c2e7b80a49`.
+- [PR #23](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/pull/23) incelemede açık; başı `692e26f3ae93680a7bb51215115c8ef1cdf3ef10`. Henüz main'e alındığı iddia edilmez. [Platform CI](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36249089448) ve [legacy CI](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36249089433) başarılı.
+- N16: orderhistory API/repository/service ve müşteri ekranları mevcut; tam paket/sevkiyat/iptal ve personel kabulü R10/R12'de. Durum CALISILIYOR.
+- N18: bildirim outbox/worker/şablon/retry temeli mevcut; dış teslimat, crash ve provider kabulü R13'te. Durum CALISILIYOR.
+- N19: staff güvenliği, üye/sipariş görünümleri, bildirim retry ve tahminler mevcut; katalog/medya/kampanya/sevkiyat/iade/entegrasyon paneli ve rol E2E kabulü R12'de. Durum CALISILIYOR.
+- TAMAMLANDI durumları tarihsel kart teslimini gösterir; yeni bulunan regresyonların veya gerçek satış açılışının tamamlandığını göstermez. Açık P0 riskler UYGULAMA_PLANI.md B01–B12 ve R01–R05'te izlenir.
+- N06 gerçek Netsis, N14 sağlayıcı, N15 belge ve N17 refund kabulü dış bilgi/uygulama gerektirir. Fixture sonuçları EXT yerine geçmez.
+- Site: B2B ana adresi bu tarayıcıda 502, perakende sayfası servis dışı mesajı verdi. İndekslenmiş içerik canlı browser kabulü sayılmadı; giriş sonrası ekranlar incelenemedi.
+
+### Bu plan güncellemesinin teslim kaydı
+
+Görev: ürün yol haritası ve GPT-5.6 Sol devir planı / DOKUMANTASYON.
+Değişen dosyalar: YOL_HARITASI.md, UYGULAMA_PLANI.md, README.md, GOREVLER.md ve bu ilerleme dosyası.
+Kapsam: müşteri mağazası, birim/varyant/katalog, panel, ödeme/Netsis, kargo/iade, güvenlik, worker, SEO/ölçüm, geçiş ve R00–R16 kabul paketleri.
+Kanıt: GitHub main/açık PR/CI okuması, güncel kod ve sözleşme incelemesi, sınırlı canlı site gözlemi ve resmi referanslar. Yeni riskler statik inceleme olarak etiketlendi; runtime'da yeniden üretilmiş sayılmadı.
+Doğrulama: yerel belge bağlantıları, dosya yolu referansları ve diff/boşluk kontrolleri; sonuç devir PR'ında kaydedilir.
+Runtime/test/DB/EXT: bu turda yeni uygulama kodu veya migration değişmedi; yeni Java/browser/EXT test koşusu yapılmadı. Önceden başarılı CI linkleri tarihsel kanıttır.
+Geri dönüş etkisi: yalnız belgeler; canlı dağıtım ve veri değişikliği yok.
+Sıradaki hazır iş: R00 ile güncel PR uzlaştırması; R01 ortam kalıcılığı, ardından bağımlılığı hazır R02–R06. R07/R08 dış bilgileri beklerken bağımsız işler sürer.
 
 ## Doğrulanmış başlangıç
 
@@ -37,10 +61,10 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | TAMAMLANDI |
 | N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | BEKLIYOR |
 | N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | BEKLIYOR |
-| N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | BEKLIYOR |
+| N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | CALISILIYOR |
 | N17 | P0 | Satır bazlı iade ve geri ödeme | N14, N16 | BEKLIYOR |
-| N18 | P0 | Bildirimler ve kalıcı arka plan işleri | N09, N13 | BEKLIYOR |
-| N19 | P0 | 29 Harf yönetim paneli | N02, N04, N09, N13 | BEKLIYOR |
+| N18 | P0 | Bildirimler ve kalıcı arka plan işleri | N09, N13 | CALISILIYOR |
+| N19 | P0 | 29 Harf yönetim paneli | N02, N04, N09, N13 | CALISILIYOR |
 | N20 | P0 | SEO, performans ve erişilebilirlik | N07, N08, N12, N16 | BEKLIYOR |
 | N21 | P0 | Veri geçişi, yedekleme ve yayın operasyonu | N06, N14, N15, N17, N18, N19 | BEKLIYOR |
 | N22 | P0 | Uçtan uca satış açılışı | N06, N08, N14, N15, N16, N17, N18, N19, N20, N21 | BEKLIYOR |

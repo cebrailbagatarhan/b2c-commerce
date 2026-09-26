@@ -1,24 +1,26 @@
 # GPT-5.6 başlangıç — 29 Harf AVM
 
-**Aktif karar: React + TypeScript + Next.js ön yüz; Java + Spring Boot backend.** 25 Eylül 2026 tarihli kullanıcı kararı eski Laravel/Livewire geliştirme yönünü değiştirmiştir. Repository adı değişmedi. Yeni özellikleri PHP/Livewire üzerinde geliştirmeyin.
+Güncelleme: 26 Eylül 2026. Hedef, 29 Harf AVM için ikas düzeyinde işletilebilir mağaza yönetimi ve Trendyol/Hepsiburada alışveriş deneyiminden yararlanan tek satıcılı B2C satış sistemidir. **React + TypeScript + Next.js; Java + Spring Boot** kararı geçerlidir. Mevcut B2B ve eski Laravel uygulaması korunur.
 
 ## Okuma sırası
 
-1. [YOL_HARITASI.md](YOL_HARITASI.md) — ürün, tasarım, mimari ve yayın kararı.
-2. [ILERLEME.md](ILERLEME.md) — mevcut kanıt ve N00–N23 durumları.
-3. [GOREVLER.md](GOREVLER.md) — bağımlılık, kapsam, kabul ve doğrulama.
-4. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
+1. Repo kökündeki AGENTS.md.
+2. [YOL_HARITASI.md](YOL_HARITASI.md): şirketin mevcut yapısı, dönüşüm, müşteri ekranları, panel ve satış kapıları.
+3. [ILERLEME.md](ILERLEME.md): gerçekleşen teslimler, açık PR ve dış bağımlılıklar.
+4. [UYGULAMA_PLANI.md](UYGULAMA_PLANI.md): R00–R16 güncel iş paketleri, dosyalar, regresyonlar ve model devir talimatı.
+5. Seçilen N kapsamı için [GOREVLER.md](GOREVLER.md).
+6. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md) ve [N06 kabul dosyası](N06-NETSIS-EXT-DOGRULAMA.md).
 
-## İlk teslim
+## Şimdi nereden başlanacak?
 
-N00–N03: yeni uygulama temeli; 29 Harf logosuyla Trendyol/Hepsiburada benzeri ana sayfa, kategori ve ürün detayı; mobil/masaüstü gezilebilir önizleme. Netsis bilgileri eksikse sözleşmeye uygun sentetik test verileriyle ilerleyin.
+Yeni uygulama temeli, katalog, arama, hesap, sepet, checkout ve sipariş domain'i vardır. N00–N03'ü yeniden başlatma. Önce R00 ile güncel main ve açık PR'ları kontrol et; PR #23'te hazırlanmış düzeltmeleri tekrar yazma. Ardından bağımlılığı hazır en yüksek öncelikli paketi uygula. N16/N18/N19'da kod bulunan fakat tam kabulü bitmemiş alanlar vardır; bir dosyanın bulunması üretim kabulü değildir.
 
-Bu commit dokümantasyondur. Yeni React/Java uygulamasının yazıldığı veya testlerinin geçtiği anlamına gelmez. Mevcut Laravel kodu ve eski demo ortamı yeni uygulama doğrulanana kadar korunur.
+## GPT-5.6 Sol'a devir
 
-## GPT-5.6'ya başlangıç talimatı
+> AGENTS.md ve yukarıdaki okuma sırasını izle. Amacımız yalnız görünüş değil; doğru ürün/varyant/birim, güvenilir tahsilat ve stok, Netsis belgesi, kargo, iade/refund ve personelin günlük operasyonudur. Mevcut React/Java kodunu geliştir; yeni PHP modülü yazma. Analiz ZIP'ini yardımcı kaynak say, iddiaları güncel kod ve testle doğrula. UYGULAMA_PLANI.md R00'dan başla. Her paketi küçük PR, regresyon ve gerçek kanıtla tamamla. Dış servis bilgisi yoksa o alt kabulü DIS_BAGIMLILIK kaydet, bağımsız işe devam et. Canlı satış kapısını fixture/mock ile geçmiş sayma. ILERLEME.md'yi güncelle.
 
-> Bu repository'de AGENTS.md ve docs/gpt-5.6 belgelerini oku. 25 Eylül 2026 kararını uygula: 29 Harf AVM için React/TypeScript/Next.js ve Java/Spring Boot tabanlı yeni B2C mağaza kur. Tasarım Trendyol/Hepsiburada alışveriş düzenine yakın, marka 29 Harf olacak. Güncel main ve açık PR'ları kontrol et. ILERLEME.md'deki ilk hazır N görevinden başla; ilk görünür teslim N00–N03'tür. Mevcut Laravel uygulamasını silmeden yeni dizinlerde ilerle. Eksik Netsis/ödeme hesabı için sahte başarı üretme; bağımsız tasarım/contract işlerini sürdür. Her kartın kabul ölçütlerini doğrula, durum ve kanıtı güncelle. Önceki T görevlerini yeni mimaride yapılmış sayma.
+Bu belge güncellemesi uygulama veya canlı site onarımı değildir. Site erişim sınırı ve mevcut kod kanıtı yol haritasında belirtilmiştir.
 
 ## Arşiv
 
-[24 Eylül planı](arsiv/2026-09-24/README.md) yalnız tarihsel kayıttır. Arşivdeki Laravel talimatları ve eski görev durumları aktif geliştirme planı değildir.
+[24 Eylül planı](arsiv/2026-09-24/README.md) tarihsel kayıttır; Laravel talimatları aktif geliştirme yönü değildir. N00–N23 ana kartları korunur; R00–R16 bu kartların güncel kalan iş paketleridir.
