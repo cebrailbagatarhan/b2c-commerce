@@ -2,11 +2,15 @@ package com.harf29.commerce.operations;
 
 import com.harf29.commerce.notification.NotificationOutboxRepository;
 import com.harf29.commerce.notification.NotificationOutboxRepository.OutboxItem;
+import com.harf29.commerce.staff.StaffAuditRepository;
+import com.harf29.commerce.staff.StaffPrincipal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -18,15 +22,18 @@ public class AdminOperationsController {
     private final OperationsAnalyticsRepository analytics;
     private final ForecastService forecasts;
     private final NotificationOutboxRepository notifications;
+    private final StaffAuditRepository audit;
 
     public AdminOperationsController(
         OperationsAnalyticsRepository analytics,
         ForecastService forecasts,
-        NotificationOutboxRepository notifications
+        NotificationOutboxRepository notifications,
+        StaffAuditRepository audit
     ) {
         this.analytics = analytics;
         this.forecasts = forecasts;
         this.notifications = notifications;
+        this.audit = audit;
     }
 
     @GetMapping("/overview")
@@ -71,6 +78,28 @@ public class AdminOperationsController {
         return notifications.recent(limit).stream()
             .map(NotificationRow::from)
             .toList();
+    }
+
+    @PostMapping("/notifications/{id}/retry")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','SUPPORT')")
+    public NotificationRow retryNotification(
+        @AuthenticationPrincipal StaffPrincipal principal,
+        @PathVariable long id
+    ) {
+        boolean changed = notifications.manualRetry(id);
+        if (!changed) throw new AdminOperationsNotFoundException();
+        audit.record(
+            principal.staffId(),
+            "NOTIFICATION_RETRY",
+            "NOTIFICATION",
+            Long.toString(id),
+            java.util.Map.of()
+        );
+        return notifications.recent(200).stream()
+            .filter(item -> item.id() == id)
+            .findFirst()
+            .map(NotificationRow::from)
+            .orElseThrow(AdminOperationsNotFoundException::new);
     }
 
     @GetMapping("/analytics/sales-forecast")
