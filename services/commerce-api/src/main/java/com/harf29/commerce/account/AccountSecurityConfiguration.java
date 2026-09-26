@@ -67,7 +67,7 @@ public class AccountSecurityConfiguration {
                 )
             )
             .addFilterBefore(csrf, AuthorizationFilter.class)
-            .addFilterBefore(staffAuthentication, SessionAuthenticationFilter.class)
+            .addFilterBefore(staffAuthentication, AnonymousAuthenticationFilter.class)
             .addFilterBefore(sessionAuthentication, AnonymousAuthenticationFilter.class);
 
         return http.build();
