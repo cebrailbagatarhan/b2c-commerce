@@ -48,9 +48,22 @@ class OperationsAnalyticsIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void seed() {
+        jdbc.update("delete from staff_sessions");
+        jdbc.update("""
+            delete from staff_account_roles
+            where staff_account_id in (
+                select id from staff_accounts
+                where normalized_email <> 'ops-admin@example.test'
+            )
+            """);
+        jdbc.update("""
+            delete from staff_accounts
+            where normalized_email <> 'ops-admin@example.test'
+            """);
         jdbc.update("delete from payment_reconciliation_jobs");
         jdbc.update("delete from payment_attempts");
         jdbc.update("delete from inventory_reservations");
@@ -154,6 +167,25 @@ class OperationsAnalyticsIntegrationTests {
     }
 
     @Test
+    void backendRolesSeparateSupportAndWarehouseData() throws Exception {
+        createStaff("support@example.test", "SupportStrongPass-123", "SUPPORT");
+        Cookie support = login("support@example.test", "SupportStrongPass-123");
+
+        mvc.perform(get("/api/v1/admin/members").cookie(support))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/analytics/sales-forecast").cookie(support))
+            .andExpect(status().isForbidden());
+
+        createStaff("warehouse@example.test", "WarehouseStrongPass-123", "WAREHOUSE");
+        Cookie warehouse = login("warehouse@example.test", "WarehouseStrongPass-123");
+
+        mvc.perform(get("/api/v1/admin/analytics/demand-forecast").cookie(warehouse))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/members").cookie(warehouse))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
     void forecastUsesOnlyPaidOrderHistoryAndReturnsDemandWhenSampleIsSufficient() throws Exception {
         Cookie staffCookie = login();
 
@@ -179,16 +211,30 @@ class OperationsAnalyticsIntegrationTests {
     }
 
     private Cookie login() throws Exception {
+        return login("ops-admin@example.test", "OpsAdminStrongPass-123");
+    }
+
+    private Cookie login(String email, String password) throws Exception {
         MvcResult result = mvc.perform(
             post("/api/v1/admin/auth/login")
                 .cookie(csrfCookie())
                 .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(
-                    new Login("ops-admin@example.test", "OpsAdminStrongPass-123")
-                ))
+                .content(json.writeValueAsString(new Login(email, password)))
         ).andExpect(status().isOk()).andReturn();
         return new Cookie("29harf_staff", cookieValue(result, "29harf_staff"));
+    }
+
+    private void createStaff(String email, String password, String role) {
+        Long id = jdbc.queryForObject("""
+            insert into staff_accounts(email, normalized_email, password_hash, status)
+            values (?, ?, ?, 'ACTIVE')
+            returning id
+            """, Long.class, email, email, passwordEncoder.encode(password));
+        jdbc.update("""
+            insert into staff_account_roles(staff_account_id, role)
+            values (?, ?)
+            """, id, role);
     }
 
     private long account(String email) {
