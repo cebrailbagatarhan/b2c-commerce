@@ -5,7 +5,6 @@ import java.util.regex.Pattern;
 
 public final class AccountValidation {
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
-    private static final Pattern PHONE = Pattern.compile("^[0-9+() .-]{7,40}$");
 
     private AccountValidation() {}
 
@@ -33,15 +32,13 @@ public final class AccountValidation {
         required(input.addressLine1(), 320, "addressLine1");
         required(input.district(), 160, "district");
         required(input.city(), 160, "city");
-        if (input.phone() == null || !PHONE.matcher(input.phone().trim()).matches()) {
-            throw new IllegalArgumentException("Invalid phone.");
-        }
+        String phone = normalizedTurkishMobile(input.phone());
         optional(input.addressLine2(), 320, "addressLine2");
         optional(input.postalCode(), 24, "postalCode");
         return new CustomerAddressRepository.AddressInput(
             input.label().trim(),
             input.recipientName().trim(),
-            input.phone().trim(),
+            phone,
             input.addressLine1().trim(),
             input.addressLine2(),
             input.district().trim(),
@@ -50,6 +47,26 @@ public final class AccountValidation {
             input.defaultShipping(),
             input.defaultBilling()
         );
+    }
+
+    private static String normalizedTurkishMobile(String value) {
+        if (value == null || value.isBlank() || !value.matches("[0-9+() .-]+")) {
+            throw new IllegalArgumentException("Invalid phone.");
+        }
+
+        String digits = value.replaceAll("\\D", "");
+        if (digits.startsWith("0090")) {
+            digits = digits.substring(4);
+        } else if (digits.startsWith("90") && digits.length() == 12) {
+            digits = digits.substring(2);
+        } else if (digits.startsWith("0") && digits.length() == 11) {
+            digits = digits.substring(1);
+        }
+
+        if (!digits.matches("5\\d{9}")) {
+            throw new IllegalArgumentException("Invalid phone.");
+        }
+        return "+90" + digits;
     }
 
     private static void required(String value, int max, String field) {

@@ -58,3 +58,27 @@ test("global search keeps filters in URL", async ({ page }) => {
   await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
   await page.screenshot({ path: "test-results/n08-search-filters-1440.png", fullPage: true });
 });
+
+
+test("category price filters and sorting change visible results", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/kategori/kirtasiye");
+
+  const cards = page.locator(".catalog-grid > *");
+  await expect(cards).toHaveCount(2);
+
+  await page.getByRole("combobox", { name: "Ürün sıralaması" }).selectOption("price-desc");
+  await expect(cards.first()).toContainText("Daily Grid Spiralli Defter");
+
+  await page.getByRole("combobox", { name: "Ürün sıralaması" }).selectOption("price-asc");
+  await expect(cards.first()).toContainText("Soft Tip 6'lı Marker Seti");
+
+  await page.getByRole("button", { name: "Filtrele" }).click();
+  const dialog = page.getByRole("dialog", { name: "Filtreler" });
+  await dialog.getByLabel("1.000 TL ve üzeri").check();
+  await dialog.getByRole("button", { name: "Sonuçları göster" }).click();
+  await expect(page.getByRole("heading", { name: /aramana uygun ürün bulunamadı/i })).toBeVisible();
+
+  await page.getByRole("button", { name: "Filtreleri temizle" }).click();
+  await expect(page.locator(".catalog-grid > *")).toHaveCount(2);
+});
