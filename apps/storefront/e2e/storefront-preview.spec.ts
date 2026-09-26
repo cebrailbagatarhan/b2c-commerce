@@ -82,3 +82,24 @@ test("category price filters and sorting change visible results", async ({ page 
   await page.getByRole("button", { name: "Filtreleri temizle" }).click();
   await expect(page.locator(".catalog-grid > *")).toHaveCount(2);
 });
+
+
+test("mobile header keeps account and cart actions visible", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+
+  const account = page.getByRole("link", { name: "Hesabım" });
+  const cart = page.getByRole("link", { name: /Sepetim/ });
+
+  await expect(account).toBeVisible();
+  await expect(cart).toBeVisible();
+
+  const accountBox = await account.boundingBox();
+  const cartBox = await cart.boundingBox();
+  expect(accountBox).not.toBeNull();
+  expect(cartBox).not.toBeNull();
+  expect(accountBox!.x).toBeLessThan(cartBox!.x);
+
+  await account.click();
+  await expect(page).toHaveURL(/\/hesabim/);
+});
