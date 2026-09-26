@@ -97,6 +97,19 @@ public class NotificationOutboxRepository {
         );
     }
 
+    public boolean manualRetry(long id) {
+        return jdbc.update("""
+            update notification_outbox
+            set status = 'RETRY',
+                available_at = now(),
+                locked_at = null,
+                last_error = null,
+                updated_at = now()
+            where id = ?
+              and status in ('DEAD','RETRY')
+            """, id) == 1;
+    }
+
     public List<OutboxItem> recent(int limit) {
         return jdbc.query("""
             select id, event_key, account_id, recipient_email,
