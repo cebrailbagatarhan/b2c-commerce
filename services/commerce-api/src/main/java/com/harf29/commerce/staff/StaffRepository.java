@@ -45,12 +45,24 @@ public class StaffRepository {
             values (?, ?, ?)
             returning id
             """, Long.class, email, normalize(email), passwordHash);
+        ensureAdminRoles(id);
+        return findById(id).orElseThrow();
+    }
+
+    public void updatePassword(long staffId, String passwordHash) {
+        jdbc.update("""
+            update staff_accounts
+            set password_hash = ?, status = 'ACTIVE', updated_at = now()
+            where id = ?
+            """, passwordHash, staffId);
+    }
+
+    public void ensureAdminRoles(long staffId) {
         jdbc.update("""
             insert into staff_account_roles(staff_account_id, role)
             values (?, 'ADMIN'), (?, 'MANAGEMENT')
             on conflict do nothing
-            """, id, id);
-        return findById(id).orElseThrow();
+            """, staffId, staffId);
     }
 
     public Set<String> roles(long staffId) {
