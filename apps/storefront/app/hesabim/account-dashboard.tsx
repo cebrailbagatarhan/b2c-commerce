@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "@29harf/ui";
+import styles from "./account-dashboard.module.css";
 import {
   accountGet,
   accountMutation,
@@ -23,6 +24,14 @@ const emptyAddress = {
   defaultShipping: true,
   defaultBilling: true,
 };
+
+function localPhoneDigits(value: string) {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0090")) digits = digits.slice(4);
+  else if (digits.startsWith("90") && digits.length >= 12) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return digits.slice(0, 10);
+}
 
 export function AccountDashboard() {
   const [account, setAccount] = useState<PublicAccount | null>(null);
@@ -62,12 +71,19 @@ export function AccountDashboard() {
 
   async function addAddress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const phone = localPhoneDigits(form.phone);
+    if (!/^5\d{9}$/.test(phone)) {
+      setMessage("Telefon numarası +90 sonrası 10 hane olmalı ve 5 ile başlamalı.");
+      return;
+    }
+
+    const payload = { ...form, phone: `+90${phone}` };
     try {
       if (editingId === null) {
-        await accountMutation("addresses", "POST", form);
+        await accountMutation("addresses", "POST", payload);
         setMessage("Adres kaydedildi.");
       } else {
-        await accountMutation(`addresses/${editingId}`, "PUT", form);
+        await accountMutation(`addresses/${editingId}`, "PUT", payload);
         setMessage("Adres güncellendi.");
       }
       setEditingId(null);
@@ -83,7 +99,7 @@ export function AccountDashboard() {
     setForm({
       label: address.label,
       recipientName: address.recipientName,
-      phone: address.phone,
+      phone: localPhoneDigits(address.phone),
       addressLine1: address.addressLine1,
       addressLine2: address.addressLine2 ?? "",
       district: address.district,
@@ -133,6 +149,12 @@ export function AccountDashboard() {
 
       {message && <p className="account-message" role="status">{message}</p>}
 
+      <nav className={styles.quickNav} aria-label="Hesabım bölümleri">
+        <a href="#siparisler"><span>Siparişler</span><strong>{orders.length}</strong></a>
+        <a href="#favoriler"><span>Favoriler</span><strong>{favorites.length}</strong></a>
+        <a href="#adresler"><span>Adresler</span><strong>{addresses.length}</strong></a>
+      </nav>
+
       <section className="account-section" id="adresler">
         <div className="account-section__heading">
           <div><span>Adres defteri</span><h2>Kayıtlı adresler</h2></div>
@@ -159,7 +181,6 @@ export function AccountDashboard() {
             {[
               ["label", "Adres etiketi"],
               ["recipientName", "Ad soyad"],
-              ["phone", "Telefon"],
               ["addressLine1", "Adres"],
               ["addressLine2", "Adres 2"],
               ["district", "İlçe"],
@@ -176,6 +197,30 @@ export function AccountDashboard() {
               </label>
             ))}
           </div>
+          <label className={styles.phoneField}>
+            <span>Telefon</span>
+            <div className={styles.phoneControl}>
+              <select aria-label="Ülke kodu" value="+90" onChange={() => undefined}>
+                <option value="+90">Türkiye +90</option>
+              </select>
+              <input
+                aria-label="Telefon numarası"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                placeholder="5XXXXXXXXX"
+                value={form.phone}
+                maxLength={10}
+                pattern="5[0-9]{9}"
+                required
+                onChange={(event) => setForm((current) => ({
+                  ...current,
+                  phone: localPhoneDigits(event.target.value),
+                }))}
+              />
+            </div>
+            <small>+90 sonrası 10 hane; cep telefonu 5 ile başlamalı.</small>
+          </label>
           <label className="account-check"><input type="checkbox" checked={form.defaultShipping} onChange={(event) => setForm((current) => ({ ...current, defaultShipping: event.target.checked }))} /> Varsayılan teslimat adresi</label>
           <label className="account-check"><input type="checkbox" checked={form.defaultBilling} onChange={(event) => setForm((current) => ({ ...current, defaultBilling: event.target.checked }))} /> Varsayılan fatura adresi</label>
           <Button type="submit">{editingId === null ? "Adresi kaydet" : "Değişiklikleri kaydet"}</Button>
