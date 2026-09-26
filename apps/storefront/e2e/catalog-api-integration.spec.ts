@@ -124,3 +124,51 @@ test("server cart persists across reload and guest login merge is idempotent", a
   await expect(page.getByText(/2 ×/)).toBeVisible();
   await page.screenshot({ path: "test-results/n11-server-cart.png", fullPage: true });
 });
+
+
+test("checkout flow validates address delivery terms and keeps real payment closed", async ({ page }) => {
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Runs only in API integration job.");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const email = "browser-n12@example.test";
+  const password = "BrowserCheckoutPass-123";
+  await page.goto("/hesap/giris");
+  await page.getByRole("button", { name: "Üye ol", exact: true }).click();
+  await page.getByLabel("E-posta").fill(email);
+  await page.getByLabel("Parola").fill(password);
+  await page.getByRole("button", { name: "Hesap oluştur" }).click();
+  await expect(page).toHaveURL(/\/hesabim\?new=1/);
+
+  await page.getByLabel("Ad soyad").fill("N12 Browser Kullanıcı");
+  await page.getByLabel("Telefon").fill("+90 555 000 1212");
+  await page.getByLabel("Adres", { exact: true }).fill("Checkout Mahallesi 12");
+  await page.getByLabel("İlçe").fill("Konak");
+  await page.getByLabel("Şehir").fill("İzmir");
+  await page.getByLabel("Posta kodu").fill("35000");
+  await page.getByRole("button", { name: "Adresi kaydet" }).click();
+  await expect(page.getByText("N12 Browser Kullanıcı")).toBeVisible();
+
+  await page.goto("/urun/daily-grid-defter");
+  await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+
+  await page.goto("/sepet");
+  await page.getByRole("link", { name: "Checkout'a geç" }).click();
+  await expect(page).toHaveURL("/odeme");
+  await expect(page.getByRole("heading", { name: /Siparişini tamamlamadan önce/i })).toBeVisible();
+
+  await page.getByRole("button", { name: "Teslimata devam et" }).click();
+  await expect(page.getByRole("heading", { name: "Teslimat ve kupon" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Ödeme adımına geç" }).click();
+  await expect(page.getByRole("heading", { name: "Ödeme öncesi son kontrol" })).toBeVisible();
+  await expect(page.getByText("Teslim tarihi henüz sağlayıcıdan alınmıyor.")).toHaveCount(0);
+
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Koşulları sunucuda onayla" }).click();
+  await expect(page.getByText("Checkout doğrulaması tamamlandı.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gerçek ödeme henüz kapalı" })).toBeDisabled();
+
+  await page.screenshot({ path: "test-results/n12-checkout-mobile.png", fullPage: true });
+});
