@@ -184,7 +184,7 @@ public class CheckoutDraftRepository {
                     terms_accepted_at = null,
                     expires_at = ?,
                     updated_at = now()
-                where account_id = ?
+                where account_id = ? and closed_at is null
                 returning id, account_id, cart_id, shipping_address_id, billing_address_id,
                           shipping_method, coupon_code, terms_version, terms_accepted_at,
                           quote_fingerprint, quoted_grand_total, step, expires_at,
