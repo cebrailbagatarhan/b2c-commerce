@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.9.0
+  version: 0.10.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -408,6 +408,7 @@ paths:
         "400": { description: Geçersiz veya mevcut hesap. }
         "403": { description: CSRF doğrulaması başarısız. }
         "429": { description: Rate limit. }
+        "503": { description: Production e-posta sağlayıcısı yapılandırılmamış veya ulaşılamıyor. }
   /api/v1/account/verify-email:
     post:
       operationId: verifyCustomerEmail
@@ -423,6 +424,25 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PublicAccount" }
         "400": { description: Token geçersiz veya süresi dolmuş. }
+  /api/v1/account/verification/resend:
+    post:
+      operationId: resendCustomerVerificationEmail
+      summary: Hesap varlığını ifşa etmeden yeni e-posta doğrulama bağlantısı ister.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailRequest" }
+      responses:
+        "200":
+          description: İstek kabul edildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VerificationResendResponse" }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "429": { description: Rate limit. }
+        "503": { description: Production e-posta sağlayıcısı yapılandırılmamış veya ulaşılamıyor. }
+
   /api/v1/account/login:
     post:
       operationId: loginCustomer
@@ -470,6 +490,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PasswordResetRequestResponse" }
         "429": { description: Rate limit. }
+        "503": { description: Production e-posta sağlayıcısı yapılandırılmamış veya ulaşılamıyor. }
   /api/v1/account/password/reset/confirm:
     post:
       operationId: confirmCustomerPasswordReset
@@ -806,6 +827,14 @@ components:
       required: [account]
       properties:
         account: { $ref: "#/components/schemas/PublicAccount" }
+        testVerificationToken:
+          type: [string, "null"]
+          description: Yalnız açıkça etkinleştirilmiş preview/test ortamında döner.
+    VerificationResendResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean }
         testVerificationToken:
           type: [string, "null"]
           description: Yalnız açıkça etkinleştirilmiş preview/test ortamında döner.
