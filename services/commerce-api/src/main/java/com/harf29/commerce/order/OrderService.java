@@ -69,14 +69,6 @@ public class OrderService {
             return prepared(existing, true);
         }
 
-        CheckoutView checkoutView = checkout.get(accountId);
-        if (!checkoutView.readyForPayment() || checkoutView.quote() == null) {
-            throw new OrderException(
-                HttpStatus.CONFLICT,
-                "Checkout fiyat, adres ve koşul doğrulaması tamamlanmadı."
-            );
-        }
-
         Draft draft = drafts.lock(accountId)
             .orElseThrow(() -> new OrderException(HttpStatus.CONFLICT, "Checkout taslağı bulunamadı."));
 
@@ -90,6 +82,14 @@ public class OrderService {
             throw new OrderException(
                 HttpStatus.CONFLICT,
                 "Bu checkout için zaten aktif bir sipariş hazırlandı."
+            );
+        }
+
+        CheckoutView checkoutView = checkout.get(accountId);
+        if (!checkoutView.readyForPayment() || checkoutView.quote() == null) {
+            throw new OrderException(
+                HttpStatus.CONFLICT,
+                "Checkout fiyat, adres ve koşul doğrulaması tamamlanmadı."
             );
         }
 
