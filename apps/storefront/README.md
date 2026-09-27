@@ -18,4 +18,4 @@ npm run dev
 
 Geliştirme adresi: http://localhost:3000
 
-İş kuralları `services/commerce-api` içinde kalır. Legacy Laravel runtime'ına bağımlılık kurulmaz. N02 tasarım sistemini, N03 gerçek mağaza önizlemesini ekler.
+İş kuralları `services/commerce-api` içinde kalır. Ortam ayarları ve üç servisin dağıtımı için [kök rehberi](../../README.md) okuyun.

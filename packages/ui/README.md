@@ -4,7 +4,7 @@ Storefront ve admin tarafından paylaşılacak 29 Harf React tasarım sistemi.
 
 ## Marka kararı
 
-Mevcut `public/dist/img/logo.svg` incelendi: 29 Harf işaretini taşıyor ancak alt metni **“AVM B2B”**. Yeni B2C storefront için doğrudan kullanılmıyor. Yetkili B2C logo varlığı sağlanana kadar `BrandLogo` bileşenindeki geçici **29 Harf AVM** yazı markası kullanılacak.
+29 Harf markası `BrandLogo` bileşenindedir. Onaylı kurumsal B2C logo sağlanana kadar geçici 29 Harf AVM yazı markası kullanılır.
 
 ## İçerik
 

@@ -11,7 +11,7 @@ Bağımlılıklar başlama önkoşullarıdır; kartta belirtilen ek nihai kabul 
 **Öncelik:** P0  
 **Bağımlılık:** Yok
 
-**Uygulama:** Güncel main, açık PR, Dockerfile, CI ve mevcut logo dosyasını incele. apps/storefront, apps/admin, services/commerce-api, packages/ui, contracts/openapi ve infra dizin sınırlarını ADR ile kaydet. Mevcut Laravel dosyalarını ilk adımda taşıma veya silme.
+**Uygulama:** Güncel main, açık PR, Dockerfile, CI ve mevcut logo dosyasını incele. apps/storefront, apps/admin, services/commerce-api, packages/ui, contracts/openapi ve infra dizin sınırlarını ADR ile kaydet. 27 Eylül 2026 kararıyla eski B2B dosyaları kaldırılmıştır; yeni uygulama sınırlarını koru.
 
 **Kabul ölçütleri:** Mevcut uygulama ve demo dağıtımı bozulmaz; yeni dizinlerin sorumlulukları, sürüm seçimi ve geliştirme komutlarının planı belgelenir.
 
@@ -37,7 +37,7 @@ Bağımlılıklar başlama önkoşullarıdır; kartta belirtilen ek nihai kabul 
 **Öncelik:** P0  
 **Bağımlılık:** N01
 
-**Uygulama:** Mevcut public/dist/img/logo.svg varlığını görüntüle ve 29 Harf logosu olduğunu doğrula. Uygunsa yeni pakete taşı/kopyala; değilse geçici 29 Harf AVM yazı logosuyla ilerle ve varlık ihtiyacını kaydet. Güncel rakip masaüstü/mobil referanslarını incele. Renk, tipografi, boşluk, ikon, buton, input, ürün kartı, drawer ve header bileşenlerini packages/ui içinde kur.
+**Uygulama:** packages/ui içindeki BrandLogo bileşenini ve yetkili 29 Harf B2C marka varlıklarını kullan; onaylı logo yoksa geçici yazı logosunu koru ve varlık ihtiyacını kaydet. Güncel rakip masaüstü/mobil referanslarını incele. Renk, tipografi, boşluk, ikon, buton, input, ürün kartı, drawer ve header bileşenlerini packages/ui içinde kur.
 
 **Kabul ölçütleri:** 29 Harf kimliğinde tutarlı bileşen galerisi; 390 px ve 1440 px görüntü kanıtı; klavyeyle kullanılabilir menü ve modal; rakip logo/marka varlığı bulunmaz.
 

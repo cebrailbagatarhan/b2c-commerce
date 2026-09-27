@@ -6,7 +6,7 @@ Tarih: 25 Eylül 2026. Bu belge kullanıcının yeni teknoloji ve tasarım karar
 
 29 Harf AVM, Trendyol ve Hepsiburada'ya yerleşim ve alışveriş deneyimi bakımından yakın, 29 Harf'in logosu, renkleri, ürünleri ve içerikleriyle çalışan tek satıcılı B2C mağazadır. Kullanıcı yeni geliştirmede Laravel/PHP yaklaşımının bırakılmasını ve bu şirketlerin kullandığı teknolojiler esas alınarak yeniden kurulmasını istedi.
 
-Bu karar önceki Laravel/Livewire geliştirme planını değiştirir. Mevcut uygulama ve canlı B2B güvenle korunur; yeni özellikler React/Java uygulamasına yazılır. Eski sistemin cari/bayi/fiyat davranışları yeni tüketici hesabına taşınmaz. Yaklaşık 1.000 ürünle başlayıp daha büyük katalogları destekleyecek model kurulur. Para birimi TRY, satıcı 29 Harf AVM'dir.
+Bu karar önceki Laravel/Livewire geliştirme planını değiştirir. 27 Eylül 2026 talimatıyla eski B2B kodu bu repodan kaldırılmıştır; geliştirme React/Java uygulamasında sürer. Şirketin ayrı canlı B2B ortamında işlem yapılmaz. Eski sistemin cari/bayi/fiyat davranışları yeni tüketici hesabına taşınmaz. Yaklaşık 1.000 ürünle başlayıp daha büyük katalogları destekleyecek model kurulur. Para birimi TRY, satıcı 29 Harf AVM'dir.
 
 ## 2. Teknoloji kararı ve kanıt sınırı
 
@@ -47,7 +47,7 @@ Bu kaynaklar farklı ekiplerin farklı tarihlerdeki paylaşımlarıdır; içleri
 | infra | Docker Compose ve ortama özgü dağıtım tanımları |
 | docs/gpt-5.6 | Aktif görevler, kararlar, kanıt ve ilerleme |
 
-Bu dizinler hedeftir; plan eklenmesi kodlarının mevcut olduğu anlamına gelmez. Laravel kök dosyaları ilk aşamada yerinde kalır. Yeni uygulama bunları runtime bağımlılığı olarak kullanmaz. Eski demo Dockerfile ve CI yeni uygulamanın yayınıymış gibi sunulmaz; yeni build işleri ayrı eklenir.
+Bu çalışma alanları repoda mevcuttur. Eski PHP uygulaması ve dağıtımı kaldırılmıştır. Üç uygulama servisi kendi Dockerfile.railway dosyasıyla dağıtılır; doğrulama Platform CI üzerinden yapılır. Tamamlanma durumu ilerleme kaydı ve gerçek test kanıtıyla belirlenir.
 
 İş kuralları Spring Boot'tadır. Next.js sunucu katmanı sayfa hazırlama ve gerektiğinde BFF/session aracılığı yapar; stok, sipariş veya fiyat hesabının ikinci kopyasını üretmez. Tarayıcı PostgreSQL/Redis/Netsis'e doğrudan erişmez. Admin ve müşteri yetkileri API'de denetlenir.
 
@@ -109,4 +109,4 @@ N22 satış kabulü aynı commit/release üzerinde gerçek sandbox ödeme, Netsi
 
 Önce [README.md](README.md), sonra [ILERLEME.md](ILERLEME.md) ve seçilen [görev kartını](GOREVLER.md) oku. Gerekli işte [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md) geçerlidir. Güncel main ve açık PR'ları tekrar kontrol et. Yapılmış işi yineleme.
 
-İlk iş N00, ardından N01–N03'tür. Yeni bir teknoloji anketi açma; bu belgedeki seçimlerle ilerle. Rutin tasarım/uygulama kararlarını al ve kaydet. Eksik dış hesabı uydurma; o bölümün engelini yazıp bağımsız işe devam et. Her teslimde değişen dosyalar, komutlar, test/browser kanıtı, kalan engel ve sonraki görevi kaydet. Çalıştırılmamış test “geçti” sayılmaz.
+Yapılmış N00–N13 işlerini tekrar kurma; güncel kod ve kabul kanıtına göre eksik işe devam et. Yeni bir teknoloji anketi açma; bu belgedeki seçimlerle ilerle. Rutin tasarım/uygulama kararlarını al ve kaydet. Eksik dış hesabı uydurma; o bölümün engelini yazıp bağımsız işe devam et. Her teslimde değişen dosyalar, komutlar, test/browser kanıtı, kalan engel ve sonraki görevi kaydet. Çalıştırılmamış test “geçti” sayılmaz.

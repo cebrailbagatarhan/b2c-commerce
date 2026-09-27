@@ -1,6 +1,6 @@
 # N04 — katalog ve görsel veri modeli
 
-Yeni Java/PostgreSQL modeli, legacy PHP modelini **iş kuralı referansı** olarak inceler; tablo yapısını birebir kopyalamaz.
+Java/PostgreSQL katalog modeli, tek satıcılı B2C mağazanın ürün, varyant, yayın ve kamuya açık fiyat ihtiyaçlarını karşılar. Veri kaynağı doğrulanmış Netsis sözleşmesidir.
 
 Korunan kurallar:
 - ERP ürün/SKU kimliği benzersiz ve senkronizasyonun sabit anahtarıdır.
