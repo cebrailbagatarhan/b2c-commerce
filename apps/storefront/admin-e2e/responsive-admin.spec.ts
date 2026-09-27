@@ -18,7 +18,7 @@ for (const width of [320, 390, 1440]) {
     await expect(page.getByRole("heading", { name: "Üye ve satış görünümü" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByRole("button", { name: "Çıkış", exact: true }).click();
-    await expect(page.getByRole("alert")).toContainText("Çıkış geçici olarak kullanılamıyor.");
+    await expect(page.locator(".admin-alert")).toContainText("Çıkış geçici olarak kullanılamıyor.");
     await expect(page.getByRole("button", { name: "Çıkış", exact: true })).toBeEnabled();
     await expect(page.getByRole("heading", { name: "Üye ve satış görünümü" })).toBeVisible();
     expect(errors).toEqual([]);
