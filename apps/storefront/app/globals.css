@@ -426,7 +426,7 @@ button, input { font: inherit; }
   .market-section { padding-top: 36px; }
   .market-section--white { margin-inline: -12px; padding: 20px 12px; border-radius: 0; border-left: 0; border-right: 0; }
   .market-section__title h2 { font-size: 23px; }
-  .market-section__title > a { display: none; }
+  .market-section__title > a { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 7px 9px; border: 1px solid var(--h29-color-line); border-radius: 999px; background: #fff; font-size: 11px; }
   .category-shortcuts { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .category-shortcut { padding: 8px; }
   .category-shortcut__visual { aspect-ratio: 1.1; }
