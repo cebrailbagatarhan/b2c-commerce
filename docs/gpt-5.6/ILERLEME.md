@@ -8,7 +8,11 @@ Başlangıç main: `f4afd495dcdf2ef4357b6e10722e672b41d0e3a0`. Kullanıcının v
 
 PostgreSQL 18 yerel mount hatası düzeltildi; yeni volume adı mevcut veriyi otomatik taşımaz. Dev portları localhost'a sınırlandı. Mevcut volume'lar için güvenli geçiş açıklaması ve [N21 production kabul runbook'u](N21_CANLI_VERITABANI.md) eklendi. CI'ya izole PostgreSQL kalıcılık/restore provası eklendi. Flyway migration'ları değiştirilmedi.
 
-Doğrulama: yerel diff/JSON/bash sözdizimi kontrolü; PR Platform CI ve görsel kanıtlar sonuçlandığında bu kayda eklenir. Bu çalışma alanında Docker bulunmadığından container provası CI'da çalışır. Canlı DB/provider ayarlarına erişim veya gerçek veri restore'u yapılmadı. N21/N22 tamamlandı sayılmaz; sonraki kapı gerçek staging restore + migration + Netsis/ödeme kabulüdür.
+Doğrulama: [PR #34](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/pull/34), kod SHA `a52988cf6bec49b40350eba4ad8109e253146bac`, [Platform CI 36352664576](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36352664576) altı işin tamamı başarılı: storefront, admin, contract, commerce-api, catalog-integration ve postgres-persistence. İlk turda bulunan admin React peer/type çözümleme hatası storefront ile aynı preserveSymlinks ayarıyla düzeltildi. Görsel incelemede görülen teknik sepet hata kodu kullanıcıya anlaşılır genel metne dönüştürüldü.
+
+UI kanıtı: storefront ve panel için 320/390/1440 px Playwright; desktop ana sayfa, mobil ürün ve arama ile panel ekran görüntüleri incelendi. Yatay taşma kontrolleri geçti. Panel senaryoları izole SUPPORT test yanıtlarıyla çalışır; gerçek personel girişi kanıtı değildir. Storefront fixture önizlemesinde backend olmadığı için sepet uyarısı beklenir; DB→API→storefront sepet/checkout akışı ayrı catalog-integration işinde başarılıdır. Kontrast beyaz üzerinde brand-900 12,14:1; brand-700 7,57:1; accent-700 7,19:1; muted 4,97:1. Kaynak logo bayt eşitliği, JSON, bash sözdizimi ve git diff kontrolleri geçti.
+
+DB kanıtı: disposable CI projesinde kayıt/tutar container replacement sonrası korundu; custom-format pg_dump ayrı DB'ye pg_restore ile yüklendi ve kayıt/tutar eşleşti. Bu çalışma alanında Docker bulunmadığından prova CI'da çalıştı. Canlı DB/provider ayarlarına erişim veya gerçek veri restore'u yapılmadı. N21/N22 tamamlandı sayılmaz; sonraki kapı gerçek staging restore + migration + Netsis/ödeme kabulüdür. Main ve yayın ayarları değiştirilmedi; PR bilinçli olarak draft ve birleştirilmemiş bırakıldı.
 
 ## 27 Eylül 2026 — B2C repo temizliği
 
