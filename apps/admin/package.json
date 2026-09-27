@@ -14,7 +14,8 @@
   "dependencies": {
     "next": "16.3.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "@29harf/ui": "file:../../packages/ui"
   },
   "devDependencies": {
     "@types/node": "24.13.6",

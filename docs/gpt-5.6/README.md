@@ -10,7 +10,8 @@ Hedef: 29 Harf'in kendi ürünlerini sattığı tek satıcılı B2C mağaza ve y
 2. [YOL_HARITASI.md](YOL_HARITASI.md) — ürün ve mimari.
 3. [ILERLEME.md](ILERLEME.md) — teslim ve doğrulama kayıtları.
 4. [GOREVLER.md](GOREVLER.md) — görevlerin kabul ölçütleri.
-5. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
+5. Canlıya geçişte [N21_CANLI_VERITABANI.md](N21_CANLI_VERITABANI.md) — yedek, restore, migration ve satış açılışı kapıları.
+6. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
 
 ## Uygulayıcı talimatı
 

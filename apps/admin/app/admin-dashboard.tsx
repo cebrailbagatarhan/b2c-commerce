@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@29harf/ui";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   adminGet,
@@ -169,6 +170,7 @@ export function AdminDashboard() {
     return (
       <main className="admin-shell admin-login-shell">
         <section className="admin-login-card">
+          <BrandLogo />
           <p className="eyebrow">29 HARF AVM · PERSONEL</p>
           <h1>Operasyon merkezi</h1>
           <p>Üye, giriş, sipariş, bildirim ve tahmin verileri yalnız yetkili personel oturumuyla açılır.</p>
@@ -194,7 +196,7 @@ export function AdminDashboard() {
     <main className="admin-shell">
       <header className="admin-topbar">
         <div className="admin-identity">
-          <span className="admin-brandmark" aria-hidden="true">29</span>
+          <BrandLogo compact />
           <div>
             <p className="eyebrow">29 HARF AVM · YÖNETİM</p>
             <strong>{staff.email}</strong>

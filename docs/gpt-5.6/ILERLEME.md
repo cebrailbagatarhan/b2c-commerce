@@ -1,5 +1,15 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Eylül 2026 — şirket markası ve veritabanı kalıcılığı incelemesi
+
+Kullanıcının 28 Eylül talimatı: canlı kapalı kalacak; bu teslim ayrı PR olarak bırakılacak, main birleştirme ve deployment yapılmayacak.
+
+Başlangıç main: `f4afd495dcdf2ef4357b6e10722e672b41d0e3a0`. Kullanıcının verdiği logo orijinal baytlarıyla ortak BrandLogo'ya alındı. Storefront, hesap/checkout ve admin mavi–mor token'lara geçirildi; başarı/hata durum renkleri korunur. Admin aynı UI paketini tüketir; Docker build/runtime kopyaları buna göre düzenlendi. Kontrast testi artık uygulanan CSS değerlerini okur.
+
+PostgreSQL 18 yerel mount hatası düzeltildi; yeni volume adı mevcut veriyi otomatik taşımaz. Dev portları localhost'a sınırlandı. Mevcut volume'lar için güvenli geçiş açıklaması ve [N21 production kabul runbook'u](N21_CANLI_VERITABANI.md) eklendi. CI'ya izole PostgreSQL kalıcılık/restore provası eklendi. Flyway migration'ları değiştirilmedi.
+
+Doğrulama: yerel diff/JSON/bash sözdizimi kontrolü; PR Platform CI ve görsel kanıtlar sonuçlandığında bu kayda eklenir. Bu çalışma alanında Docker bulunmadığından container provası CI'da çalışır. Canlı DB/provider ayarlarına erişim veya gerçek veri restore'u yapılmadı. N21/N22 tamamlandı sayılmaz; sonraki kapı gerçek staging restore + migration + Netsis/ödeme kabulüdür.
+
 ## 27 Eylül 2026 — B2C repo temizliği
 
 Kullanıcı talimatı: eski B2B/cari özelliklerini kaldır ve main'i mevcut tek satıcılı mağaza hedefine uygun hale getir. Laravel/Livewire uygulaması, cari modeller/ekranlar, eski migration/seed/testler, PHP Dockerfile/CI, Vite bağımlılıkları, eski statik dosyalar ve T görev arşivi kaldırıldı. Kullanılmayan eski URL yönlendirmeleri kaldırıldı. Kök komutlar, ortam örnekleri, kurulum/dağıtım rehberi ve aktif geliştirme talimatları güncellendi.
