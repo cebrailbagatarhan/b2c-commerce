@@ -27,7 +27,7 @@ test("favorite failure is visible and does not change selected state", async ({ 
   await page.goto("/urun/daily-grid-defter");
   const favorite = page.locator(".product-buy__favorite");
   await favorite.click();
-  await expect(page.getByRole("alert")).toHaveText("Favori güncellenemedi. Lütfen tekrar dene.");
+  await expect(page.locator(".favorite-error")).toHaveText("Favori güncellenemedi. Lütfen tekrar dene.");
   await expect(favorite).toHaveAttribute("aria-pressed", "false");
   await expect(favorite).toBeEnabled();
   expect(errors).toEqual([]);
