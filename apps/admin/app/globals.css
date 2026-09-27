@@ -204,3 +204,11 @@ tbody tr:hover td{background:#fbfcfb}
   .admin-nav{top:5px;margin-left:-1px;margin-right:-1px}
   .admin-nav a{padding:9px 10px}
 }
+
+.admin-list-tools{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--admin-line);border-radius:11px;background:#f8faf9}
+.admin-list-tools label{display:grid;gap:5px;min-width:170px;flex:1}
+.admin-list-tools label:first-child{min-width:min(320px,100%)}
+.admin-list-tools span{font-size:9px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:var(--admin-muted)}
+.admin-list-tools input,.admin-list-tools select{min-height:40px;padding:8px 10px;border:1px solid #cfdad5;border-radius:8px;background:#fff;color:var(--admin-ink);font:inherit}
+.admin-list-tools small{margin-left:auto;padding-bottom:10px;color:var(--admin-muted);font-size:10px;font-weight:800}
+@media(max-width:640px){.admin-list-tools{align-items:stretch}.admin-list-tools label{min-width:100%}.admin-list-tools small{margin-left:0;padding:0}}
