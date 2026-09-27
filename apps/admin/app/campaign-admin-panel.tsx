@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   adminGet,
   adminMutation,
@@ -64,6 +64,12 @@ export function CampaignAdminPanel({ onMessage }: Props) {
   const [form, setForm] = useState<CampaignForm>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"ALL" | Campaign["status"]>("ALL");
+
+  const visibleCampaigns = useMemo(
+    () => statusFilter === "ALL" ? campaigns : campaigns.filter((row) => row.status === statusFilter),
+    [campaigns, statusFilter],
+  );
 
   const load = useCallback(async () => {
     const [campaignRows, categoryRows, productRows] = await Promise.all([
@@ -233,11 +239,25 @@ export function CampaignAdminPanel({ onMessage }: Props) {
         </div>
       </div>
 
+      <div className="admin-list-tools">
+        <label>
+          <span>Durum filtresi</span>
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as "ALL" | Campaign["status"])}>
+            <option value="ALL">Tüm kampanyalar</option>
+            <option value="ACTIVE">Aktif</option>
+            <option value="DRAFT">Taslak</option>
+            <option value="PAUSED">Duraklatıldı</option>
+            <option value="ENDED">Bitti</option>
+          </select>
+        </label>
+        <small>{visibleCampaigns.length} / {campaigns.length} kampanya</small>
+      </div>
+
       <div className="table-wrap">
         <table>
           <thead><tr><th>Kampanya</th><th>Durum</th><th>Hedef</th><th>Tarih</th><th>Kupon</th><th>İndirim</th><th>Kullanım</th><th></th></tr></thead>
           <tbody>
-            {campaigns.map((row) => (
+            {visibleCampaigns.map((row) => (
               <tr key={row.id}>
                 <td><strong>{row.name}</strong><small>{row.bannerText ?? row.slug}</small></td>
                 <td>{row.status}</td>
@@ -249,7 +269,7 @@ export function CampaignAdminPanel({ onMessage }: Props) {
                 <td><button className="table-action" type="button" onClick={() => edit(row)}>Düzenle</button></td>
               </tr>
             ))}
-            {campaigns.length === 0 && <tr><td colSpan={8}>Henüz kampanya yok.</td></tr>}
+            {visibleCampaigns.length === 0 && <tr><td colSpan={8}>Bu filtrede kampanya yok.</td></tr>}
           </tbody>
         </table>
       </div>
