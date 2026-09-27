@@ -171,6 +171,57 @@ class OrderDomainIntegrationTests {
     }
 
     @Test
+    void preparingOrderConsumesCouponOnceAndReplayDoesNotDoubleCount() throws Exception {
+        jdbc.update("""
+            insert into pricing_coupons(
+                code, discount_type, discount_value, starts_at, ends_at,
+                max_uses, used_count, is_active
+            )
+            values ('ORDER10', 'PERCENT', 10.00, now() - interval '5 minutes',
+                    now() + interval '1 hour', 1, 0, true)
+            """);
+
+        ReadyCustomer customer = readyCustomer(
+            "coupon-order@example.test",
+            "CouponPass-123",
+            "Coupon Mahallesi 13"
+        );
+
+        mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", "ORDER10")))
+        ).andExpect(status().isOk());
+
+        mvc.perform(
+            post("/api/v1/checkout/terms")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new TermsAcceptance(
+                    "terms-order-test-v1",
+                    true
+                )))
+        ).andExpect(status().isOk());
+
+        var prepared = orders.prepare(customer.accountId(), "coupon-order-key-0001");
+        assertThat(prepared.grandTotal()).isEqualByComparingTo("169.90");
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'ORDER10'",
+            Integer.class
+        )).isEqualTo(1);
+
+        var replay = orders.prepare(customer.accountId(), "coupon-order-key-0001");
+        assertThat(replay.idempotentReplay()).isTrue();
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'ORDER10'",
+            Integer.class
+        )).isEqualTo(1);
+    }
+
+    @Test
     void lastUnitCannotBeReservedByTwoConcurrentBuyers() throws Exception {
         jdbc.update("""
             update catalog_skus
