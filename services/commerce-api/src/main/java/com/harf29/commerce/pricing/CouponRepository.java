@@ -43,7 +43,7 @@ public class CouponRepository {
                 )
               )
             """,
-            (rs, rowNum) -> map(rs),
+            (rs, rowNum) -> map(rs, rowNum),
             code
         );
         return rows.stream().findFirst();
@@ -141,7 +141,7 @@ public class CouponRepository {
               )
             for update of c
             """,
-            (rs, rowNum) -> map(rs),
+            (rs, rowNum) -> map(rs, rowNum),
             code
         );
         return rows.stream().findFirst();
@@ -158,7 +158,7 @@ public class CouponRepository {
             left join marketing_campaigns mc on mc.coupon_id = c.id
             where c.code = ?
             """,
-            (rs, rowNum) -> map(rs),
+            (rs, rowNum) -> map(rs, rowNum),
             code
         );
         return rows.stream().findFirst();
