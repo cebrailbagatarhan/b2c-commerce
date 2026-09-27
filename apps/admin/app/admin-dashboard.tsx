@@ -193,13 +193,27 @@ export function AdminDashboard() {
   return (
     <main className="admin-shell">
       <header className="admin-topbar">
-        <div>
-          <p className="eyebrow">29 HARF AVM · OPERASYON</p>
-          <strong>{staff.email}</strong>
-          <small>{staff.roles.join(" · ")}</small>
+        <div className="admin-identity">
+          <span className="admin-brandmark" aria-hidden="true">29</span>
+          <div>
+            <p className="eyebrow">29 HARF AVM · YÖNETİM</p>
+            <strong>{staff.email}</strong>
+            <small>{staff.roles.join(" · ")}</small>
+          </div>
         </div>
         <button type="button" onClick={() => void logout()} disabled={busy}>Çıkış</button>
       </header>
+
+      <nav className="admin-nav" aria-label="Yönetim bölümleri">
+        {canContent && <a href="#catalog-management">Ürünler</a>}
+        {canContent && <a href="#campaign-management">Kampanyalar</a>}
+        {canSupport && <a href="#admin-overview">Özet</a>}
+        {canSales && <a href="#admin-sales">Satış tahmini</a>}
+        {canDemand && <a href="#admin-demand">Stok / talep</a>}
+        {canSupport && <a href="#admin-members">Üyeler</a>}
+        {canSupport && <a href="#admin-orders">Siparişler</a>}
+        {canSupport && <a href="#admin-notifications">Bildirimler</a>}
+      </nav>
 
       {message && <div className="admin-alert" role="alert">{message}</div>}
 
@@ -207,7 +221,7 @@ export function AdminDashboard() {
       {canContent && <CampaignAdminPanel onMessage={setMessage} />}
 
       {canSupport && overview && (
-        <section className="admin-section">
+        <section className="admin-section" id="admin-overview">
           <div className="admin-section-heading">
             <div><span>Canlı operasyon</span><h1>Üye ve satış görünümü</h1></div>
             <small>Ham parola veya kart verisi gösterilmez.</small>
@@ -222,7 +236,7 @@ export function AdminDashboard() {
       )}
 
       {canSales && sales && (
-        <section className="admin-section">
+        <section className="admin-section" id="admin-sales">
           <div className="admin-section-heading">
             <div><span>Satış tahmini</span><h2>Ödenmiş siparişlerden ağırlıklı hareketli ortalama</h2></div>
             <strong className="data-quality">{quality(sales.dataQuality)}</strong>
@@ -238,7 +252,7 @@ export function AdminDashboard() {
       )}
 
       {canDemand && (
-        <section className="admin-section">
+        <section className="admin-section" id="admin-demand">
           <div className="admin-section-heading">
             <div><span>Ürün talep tahmini</span><h2>SKU bazında talep ve stok kapsama süresi</h2></div>
             <small>Yalnız PAID siparişler kullanılır.</small>
@@ -267,7 +281,7 @@ export function AdminDashboard() {
       )}
 
       {canSupport && (
-        <section className="admin-section">
+        <section className="admin-section" id="admin-members">
           <div className="admin-section-heading">
             <div><span>Üyelik veritabanı</span><h2>Üyeler ve giriş durumu</h2></div>
             <small>{members.length} kayıt gösteriliyor</small>
@@ -323,7 +337,7 @@ export function AdminDashboard() {
       )}
 
       {canSupport && (
-        <section className="admin-section">
+        <section className="admin-section" id="admin-orders">
           <div className="admin-section-heading">
             <div><span>Sipariş operasyonu</span><h2>Son siparişler</h2></div>
             <small>{orders.length} kayıt</small>
@@ -349,7 +363,7 @@ export function AdminDashboard() {
       )}
 
       {canSupport && (
-        <section className="admin-section">
+        <section className="admin-section" id="admin-notifications">
           <div className="admin-section-heading">
             <div><span>Bildirim kuyruğu</span><h2>E-posta teslimat durumu</h2></div>
             <small>Token/payload gösterilmez.</small>
