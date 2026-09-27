@@ -114,3 +114,93 @@ select,textarea{font:inherit}
 /* Long staff addresses and grid children must not widen the mobile page. */
 .admin-topbar > div, .admin-section > *, .admin-split > * { min-width: 0; }
 .admin-topbar strong, .member-detail h2, .admin-alert { overflow-wrap: anywhere; }
+
+
+/* 29 Harf B2B-inspired admin palette and navigation */
+:root{
+  --admin-forest:#123f36;
+  --admin-forest-2:#17614f;
+  --admin-forest-soft:#eaf3ef;
+  --admin-copper:#9a633f;
+  --admin-copper-soft:#f3e9df;
+  --admin-ink:#17221f;
+  --admin-muted:#68736f;
+  --admin-line:#d8e0dc;
+  --admin-canvas:#f2f4f2;
+  --admin-surface:#ffffff;
+}
+html{scroll-behavior:smooth}
+body{background:var(--admin-canvas);color:var(--admin-ink)}
+.admin-shell{width:min(1500px,calc(100% - 32px))}
+.admin-topbar{
+  position:relative;
+  border-color:#cfd9d4;
+  background:linear-gradient(135deg,var(--admin-forest),#0d302a);
+  color:#fff;
+  box-shadow:0 14px 35px rgba(18,63,54,.12)
+}
+.admin-identity{display:flex!important;align-items:center;gap:13px;min-width:0}
+.admin-identity>div{display:grid;gap:3px;min-width:0}
+.admin-brandmark{
+  flex:0 0 auto;width:48px;height:48px;display:grid;place-items:center;
+  border-radius:13px;background:#fff;color:var(--admin-forest);
+  font-size:22px;font-weight:950;letter-spacing:-.05em
+}
+.admin-topbar .eyebrow{color:#d9eee7}
+.admin-topbar small{color:#c3d8d1}
+.admin-topbar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-topbar button{background:#fff;color:var(--admin-forest);border:1px solid rgba(255,255,255,.35)}
+.admin-nav{
+  position:sticky;top:8px;z-index:50;
+  display:flex;align-items:center;gap:7px;
+  margin:0 0 18px;padding:7px;
+  overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none;
+  border:1px solid var(--admin-line);border-radius:14px;
+  background:rgba(255,255,255,.94);box-shadow:0 10px 28px rgba(18,63,54,.08);
+  backdrop-filter:blur(10px)
+}
+.admin-nav::-webkit-scrollbar{display:none}
+.admin-nav a{
+  flex:0 0 auto;padding:9px 12px;border-radius:9px;
+  color:#36514a;text-decoration:none;font-size:11px;font-weight:850
+}
+.admin-nav a:hover,.admin-nav a:focus-visible{
+  background:var(--admin-forest-soft);color:var(--admin-forest-2);outline:none
+}
+.admin-section{
+  scroll-margin-top:82px;border-color:var(--admin-line);
+  box-shadow:0 6px 24px rgba(18,63,54,.035)
+}
+.admin-section-heading span,.eyebrow,.data-quality,.status-ok{color:var(--admin-forest-2)}
+.admin-section-heading h1,.admin-section-heading h2{color:var(--admin-ink)}
+.metric-grid article,.forecast-grid article{background:linear-gradient(145deg,#f5f8f6,#edf4f1)}
+.metric-grid strong,.forecast-grid strong{color:var(--admin-forest)}
+.table-wrap{border-color:var(--admin-line);background:#fff}
+th{background:#eef3f0;color:#53645f}
+tbody tr:hover td{background:#fbfcfb}
+.table-action,.file-action{
+  border-color:#b7cec4;color:var(--admin-forest-2);background:#fff
+}
+.table-action:hover,.file-action:hover{background:var(--admin-forest-soft)}
+.primary-action,.admin-login-card button{background:var(--admin-forest-2)}
+.primary-action:hover,.admin-login-card button:hover{background:var(--admin-forest)}
+.source-badge{background:var(--admin-forest-soft);color:var(--admin-forest-2)}
+.admin-form{border-color:var(--admin-line);background:#f8faf9}
+.form-grid input,.form-grid select,.form-grid textarea{border-color:#cfdad5;color:var(--admin-ink)}
+.form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus{
+  outline:2px solid rgba(23,97,79,.16);border-color:var(--admin-forest-2)
+}
+.subform{border-top-color:#d7e1dc}
+.campaign-guide article strong{background:var(--admin-copper-soft);color:var(--admin-copper)}
+.admin-alert{border-color:#dbc3ad;background:#fff9f1;color:#714b31}
+.admin-login-card{border-color:var(--admin-line);box-shadow:0 22px 60px rgba(18,63,54,.10)}
+.admin-login-card h1{color:var(--admin-forest)}
+.danger-action{border-color:#e1baba}
+
+@media(max-width:640px){
+  .admin-shell{width:min(100% - 16px,640px)}
+  .admin-topbar{padding:14px}
+  .admin-brandmark{width:42px;height:42px;border-radius:11px;font-size:20px}
+  .admin-nav{top:5px;margin-left:-1px;margin-right:-1px}
+  .admin-nav a{padding:9px 10px}
+}
