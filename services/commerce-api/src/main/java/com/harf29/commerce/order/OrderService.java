@@ -11,6 +11,7 @@ import com.harf29.commerce.checkout.CheckoutService.CheckoutView;
 import com.harf29.commerce.order.OrderRepository.OrderLineRow;
 import com.harf29.commerce.order.OrderRepository.OrderRow;
 import com.harf29.commerce.order.PaymentAttemptRepository.PaymentAttempt;
+import com.harf29.commerce.pricing.PricingService;
 import com.harf29.commerce.pricing.PricingService.Quote;
 import com.harf29.commerce.pricing.PricingService.QuoteLine;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository;
@@ -39,6 +40,7 @@ public class OrderService {
     private final CartRepository carts;
     private final OrderProperties properties;
     private final ObjectMapper json;
+    private final PricingService pricing;
     private final OrderHistoryRepository history;
     private final NotificationService notifications;
 
@@ -52,6 +54,7 @@ public class OrderService {
         CartRepository carts,
         OrderProperties properties,
         ObjectMapper json,
+        PricingService pricing,
         OrderHistoryRepository history,
         NotificationService notifications
     ) {
@@ -64,6 +67,7 @@ public class OrderService {
         this.carts = carts;
         this.properties = properties;
         this.json = json;
+        this.pricing = pricing;
         this.history = history;
         this.notifications = notifications;
     }
@@ -177,6 +181,10 @@ public class OrderService {
         for (QuoteLine line : quote.lines()) {
             ItemRow item = itemBySku.get(line.skuCode());
             orders.insertLine(order.id(), lineNo++, item.skuId(), line);
+        }
+
+        if (draft.couponCode() != null && !draft.couponCode().isBlank()) {
+            pricing.consumeCoupon(draft.couponCode(), "order:" + order.orderKey());
         }
 
         payments.create(
