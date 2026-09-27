@@ -539,7 +539,7 @@ paths:
   /api/v1/account/register:
     post:
       operationId: registerCustomer
-      summary: Cari kod gerektirmeden müşteri hesabı oluşturur.
+      summary: E-posta ile tüketici hesabı oluşturur.
       requestBody:
         required: true
         content:

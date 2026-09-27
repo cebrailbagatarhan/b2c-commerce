@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 27 Eylül 2026 — B2C repo temizliği
+
+Kullanıcı talimatı: eski B2B/cari özelliklerini kaldır ve main'i mevcut tek satıcılı mağaza hedefine uygun hale getir. Laravel/Livewire uygulaması, cari modeller/ekranlar, eski migration/seed/testler, PHP Dockerfile/CI, Vite bağımlılıkları, eski statik dosyalar ve T görev arşivi kaldırıldı. Kullanılmayan eski URL yönlendirmeleri kaldırıldı. Kök komutlar, ortam örnekleri, kurulum/dağıtım rehberi ve aktif geliştirme talimatları güncellendi.
+
+Java Flyway migration'ları, yeni müşteri hesabı, ürün, sepet, sipariş, ödeme, personel paneli ve Netsis sınırları korunur. Kamuya açık API'de özel fiyat alanı sızıntısını önleyen testler korunur. Canlı veritabanı/sunucu işlemi yoktur; eski kod Git geçmişindedir.
+
+Doğrulama: bu temizliğin PR'ındaki Platform CI sonucu esas alınır. Aşağıdaki eski tarihli kayıtlar teslim tarihçesidir; kaldırılmış dosyaları koruma veya geri getirme talimatı değildir.
+
 Güncelleme: 25 Eylül 2026.
 
 ## Doğrulanmış başlangıç

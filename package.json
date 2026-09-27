@@ -1,16 +1,15 @@
 {
-    "$schema": "https://www.schemastore.org/package.json",
-    "private": true,
-    "type": "module",
-    "scripts": {
-        "build": "vite build",
-        "dev": "vite"
-    },
-    "devDependencies": {
-        "@tailwindcss/vite": "^4.0.0",
-        "concurrently": "^9.0.1",
-        "laravel-vite-plugin": "^3.1",
-        "tailwindcss": "^4.0.0",
-        "vite": "^8.0.0"
-    }
+  "name": "29harf-avm",
+  "private": true,
+  "scripts": {
+    "setup": "npm ci --prefix apps/storefront && npm ci --prefix apps/admin && npm ci --prefix contracts/openapi",
+    "dev": "npm run dev:storefront",
+    "dev:storefront": "npm run dev --prefix apps/storefront",
+    "dev:admin": "npm run dev --prefix apps/admin",
+    "dev:api": "./services/commerce-api/mvnw -f services/commerce-api/pom.xml spring-boot:run",
+    "typecheck": "npm run typecheck --prefix apps/storefront && npm run typecheck --prefix apps/admin && npm run typecheck --prefix contracts/openapi",
+    "build": "npm run build --prefix apps/storefront && npm run build --prefix apps/admin",
+    "verify:api": "./services/commerce-api/mvnw -B -f services/commerce-api/pom.xml verify",
+    "test:ui": "npm run test:ui --prefix apps/storefront"
+  }
 }
