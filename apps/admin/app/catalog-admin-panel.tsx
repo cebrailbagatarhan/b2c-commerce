@@ -261,7 +261,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
         <div className="media-slot__preview">
           {asset ? (
             kind === "VIDEO" ? (
-              <video src={`/api/media/${asset.id}`} controls muted playsInline preload="metadata" />
+              <video src={`/api/media/${asset.id}`} controls playsInline preload="metadata" />
             ) : (
               <img src={`/api/media/${asset.id}`} alt={asset.altText ?? title} />
             )
