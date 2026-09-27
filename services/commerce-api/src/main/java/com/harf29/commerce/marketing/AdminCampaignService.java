@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -61,9 +62,10 @@ public class AdminCampaignService {
     @Transactional
     public CampaignRow create(long staffId, CampaignInput input) {
         CampaignInput value = validate(input);
-        Long couponId = createCoupon(value);
+        try {
+            Long couponId = createCoupon(value);
 
-        Long campaignId = jdbc.queryForObject("""
+            Long campaignId = jdbc.queryForObject("""
             insert into marketing_campaigns(
                 name, slug, status, coupon_id, banner_text, target_scope, target_key,
                 starts_at, ends_at, created_by_staff_id
@@ -91,7 +93,10 @@ public class AdminCampaignService {
             String.valueOf(campaignId),
             java.util.Map.of("slug", value.slug(), "status", value.status())
         );
-        return find(campaignId);
+            return find(campaignId);
+        } catch (DuplicateKeyException duplicate) {
+            throw conflict("Kampanya slug veya kupon kodu zaten kullanılıyor.");
+        }
     }
 
     @Transactional
@@ -99,7 +104,8 @@ public class AdminCampaignService {
         CampaignState state = state(campaignId);
         CampaignInput value = validate(input);
 
-        Long couponId = state.couponId();
+        try {
+            Long couponId = state.couponId();
         if (value.couponCode() == null) {
             if (couponId != null) {
                 jdbc.update("update pricing_coupons set is_active = false, updated_at = now() where id = ?", couponId);
@@ -149,7 +155,10 @@ public class AdminCampaignService {
             String.valueOf(campaignId),
             java.util.Map.of("status", value.status())
         );
-        return find(campaignId);
+            return find(campaignId);
+        } catch (DuplicateKeyException duplicate) {
+            throw conflict("Kampanya slug veya kupon kodu başka bir kayıtta kullanılıyor.");
+        }
     }
 
     private Long createCoupon(CampaignInput value) {
@@ -188,6 +197,7 @@ public class AdminCampaignService {
         }
         String targetKey = empty(input.targetKey());
         if (!"ALL".equals(scope) && targetKey == null) throw bad("Hedef kategori/ürün anahtarı zorunludur.");
+        validateTarget(scope, targetKey);
 
         if (input.startsAt() == null || input.endsAt() == null || !input.endsAt().isAfter(input.startsAt())) {
             throw bad("Kampanya tarih aralığı geçersiz.");
@@ -230,6 +240,32 @@ public class AdminCampaignService {
         );
     }
 
+    private void validateTarget(String scope, String targetKey) {
+        if ("ALL".equals(scope)) return;
+
+        Integer count;
+        if ("CATEGORY".equals(scope)) {
+            count = jdbc.queryForObject(
+                "select count(*) from catalog_categories where slug = ? and is_active = true",
+                Integer.class,
+                targetKey
+            );
+            if (count == null || count == 0) {
+                throw bad("Hedef kategori bulunamadı.");
+            }
+            return;
+        }
+
+        count = jdbc.queryForObject(
+            "select count(*) from catalog_products where slug = ?",
+            Integer.class,
+            targetKey
+        );
+        if (count == null || count == 0) {
+            throw bad("Hedef ürün bulunamadı.");
+        }
+    }
+
     private CampaignRow find(long id) {
         return list().stream().filter(row -> row.id() == id).findFirst().orElseThrow(
             () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kampanya bulunamadı.")
@@ -256,6 +292,10 @@ public class AdminCampaignService {
 
     private static ResponseStatusException bad(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 
     private static String required(String value, int max, String field) {
