@@ -5,7 +5,7 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  await expect(page.getByText("Backend test kataloğu")).toBeVisible();
+  await expect(page.getByText("Test mağazası")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 3 }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Compact TR Klavye", level: 3 }).first()).toBeVisible();
   await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
@@ -29,7 +29,7 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
   await page.screenshot({ path: "test-results/n07-db-api-storefront.png", fullPage: true });
 
   await page.goto("/arama?q=Daily&category=kirtasiye&maxPrice=500&sort=relevance");
-  await expect(page.getByText(/Kaynak: SQL fallback/i)).toBeVisible();
+  await expect(page.getByText(/Ürün adı, kategori ve fiyat aralığıyla/i)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 3 })).toBeVisible();
   await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("b2b_price");
@@ -154,7 +154,7 @@ test("checkout flow validates address delivery terms and keeps real payment clos
   await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
 
   await page.goto("/sepet");
-  await page.getByRole("link", { name: "Checkout'a geç" }).click();
+  await page.getByRole("link", { name: "Teslimat ve ödemeye geç" }).click();
   await expect(page).toHaveURL("/odeme");
   await expect(page.getByRole("heading", { name: /Siparişini tamamlamadan önce/i })).toBeVisible();
 

@@ -16,7 +16,7 @@ export function StoreProductCard({ product }: { product: DemoProduct }) {
       brand={product.brand}
       title={product.name}
       price={formatDemoPrice(product.priceMinor)}
-      badge={product.source === "api" ? "Katalog fiyatı" : "Demo fiyat"}
+      badge={product.source === "api" ? undefined : "Demo"}
       href={`/urun/${product.slug}`}
       ctaLabel="Ürünü incele"
       media={<ProductMedia product={product} />}

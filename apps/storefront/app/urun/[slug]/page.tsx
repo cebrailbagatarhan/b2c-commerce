@@ -20,8 +20,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <StoreHeader />
       <main id="main-content" className="product-page">
         <div className="storefront__notice">
-          <strong>{catalog.source === "api" ? "Backend katalog API" : "Test mağazası"}</strong>
-          <span>{catalog.source === "api" ? "Bu ürün PostgreSQL catalog projection üzerinden sunuluyor; gerçek ERP kabulü N06 bekliyor." : "Bu ürün, fiyat ve özellikler sentetik demo veridir."}</span>
+          <strong>{"Test mağazası"}</strong>
+          <span>{catalog.source === "api" ? "Bu ortamda alışveriş akışını deneyebilirsiniz; gerçek ödeme alınmaz." : "Bu ürün, fiyat ve özellikler sentetik demo veridir."}</span>
         </div>
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           <a href="/">Ana sayfa</a><span>/</span>
@@ -38,12 +38,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <div>
             <span>Ürün detayları</span>
             <h2>Karar vermeyi kolaylaştıran net bilgi.</h2>
-            <p>{catalog.source === "api" ? "Açıklama, fiyat ve varyant bilgileri public commerce API'den sunuluyor." : "Gerçek katalog bağlantısında açıklama, teknik özellik, varyant ve teslimat bilgileri API'den gelecek."}</p>
+            <p>{product.shortDescription}</p>
           </div>
           <dl>
             {product.features.map((feature, index) => <div key={feature}><dt>Özellik {String(index + 1).padStart(2, "0")}</dt><dd>{feature}</dd></div>)}
             <div><dt>Satıcı</dt><dd>29 Harf AVM</dd></div>
-            <div><dt>Veri durumu</dt><dd>{catalog.source === "api" ? "PostgreSQL catalog projection" : "Sentetik demo fixture"}</dd></div>
+            <div><dt>Ürün kodu</dt><dd>{product.skuCode ?? product.slug}</dd></div>
           </dl>
         </section>
 

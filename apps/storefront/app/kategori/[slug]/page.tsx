@@ -26,8 +26,8 @@ export default async function CategoryPage({
       <StoreHeader />
       <main id="main-content" className="catalog-page">
         <div className="storefront__notice">
-          <strong>{catalog.source === "api" ? "Backend katalog API" : "Test mağazası"}</strong>
-          <span>{catalog.source === "api" ? "Yalnız aktif ve yayınlanmış B2C katalog projection kayıtları gösteriliyor." : "Bu sayfadaki fiyat ve ürünler sentetik demo veridir."}</span>
+          <strong>{"Test mağazası"}</strong>
+          <span>{catalog.source === "api" ? "Ürünleri inceleyip sepetinizi hazırlayabilirsiniz; bu ortamda gerçek ödeme alınmaz." : "Bu sayfadaki fiyat ve ürünler sentetik demo veridir."}</span>
         </div>
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>{catalog.category.name}</span></nav>
         <header className="catalog-heading">
