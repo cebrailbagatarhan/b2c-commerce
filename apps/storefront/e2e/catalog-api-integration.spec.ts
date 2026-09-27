@@ -5,7 +5,7 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  await expect(page.getByText("Backend test kataloğu")).toBeVisible();
+  await expect(page.getByText("Test mağazası")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 3 }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Compact TR Klavye", level: 3 }).first()).toBeVisible();
   await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
@@ -17,19 +17,19 @@ test("DB to API to storefront catalog integration", async ({ page }) => {
 
   await page.getByRole("link", { name: /daily grid spiralli defter ürününü incele/i }).first().click();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
-  await expect(page.getByText("PostgreSQL catalog projection", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bu ortamda alışveriş akışını deneyebilirsiniz; gerçek ödeme alınmaz.", { exact: true })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("fiyat1");
   await expect(page.locator("body")).not.toContainText("b2b_price");
 
   await page.getByRole("button", { name: "Sepete ekle" }).first().click();
-  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+  await expect(page.getByText("Ürün sepetine eklendi.")).toBeVisible();
   await page.goto("/sepet");
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 2 })).toBeVisible();
 
   await page.screenshot({ path: "test-results/n07-db-api-storefront.png", fullPage: true });
 
   await page.goto("/arama?q=Daily&category=kirtasiye&maxPrice=500&sort=relevance");
-  await expect(page.getByText(/Kaynak: SQL fallback/i)).toBeVisible();
+  await expect(page.getByText(/Ürün adı, kategori ve fiyat aralığıyla/i)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 3 })).toBeVisible();
   await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("b2b_price");
@@ -86,7 +86,7 @@ test("server cart persists across reload and guest login merge is idempotent", a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/urun/daily-grid-defter");
   await page.getByRole("button", { name: "Sepete ekle" }).first().click();
-  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+  await expect(page.getByText("Ürün sepetine eklendi.")).toBeVisible();
   await page.goto("/sepet");
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter", level: 2 })).toBeVisible();
   await page.getByRole("button", { name: /daily grid spiralli defter adedini artır/i }).click();
@@ -151,10 +151,10 @@ test("checkout flow validates address delivery terms and keeps real payment clos
 
   await page.goto("/urun/daily-grid-defter");
   await page.getByRole("button", { name: "Sepete ekle" }).first().click();
-  await expect(page.getByText("Ürün kalıcı sepete eklendi.")).toBeVisible();
+  await expect(page.getByText("Ürün sepetine eklendi.")).toBeVisible();
 
   await page.goto("/sepet");
-  await page.getByRole("link", { name: "Checkout'a geç" }).click();
+  await page.getByRole("link", { name: "Teslimat ve ödemeye geç" }).click();
   await expect(page).toHaveURL("/odeme");
   await expect(page.getByRole("heading", { name: /Siparişini tamamlamadan önce/i })).toBeVisible();
 

@@ -118,6 +118,7 @@ export function AdminDashboard() {
 
   async function logout() {
     setBusy(true);
+    setMessage("");
     try {
       await adminMutation<void>("auth/logout");
       setStaff(null);
@@ -128,6 +129,8 @@ export function AdminDashboard() {
       setSales(null);
       setDemand([]);
       setMemberDetail(null);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Çıkış yapılamadı. Lütfen tekrar dene.");
     } finally {
       setBusy(false);
     }
@@ -173,15 +176,15 @@ export function AdminDashboard() {
           <form onSubmit={login}>
             <label>
               <span>Personel e-posta</span>
-              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+              <input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
             </label>
             <label>
               <span>Parola</span>
-              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             </label>
             <button type="submit" disabled={busy}>{busy ? "Giriş yapılıyor…" : "Personel girişi"}</button>
           </form>
-          <small>İlk yönetici hesabı yalnız Railway secret'ları ile bootstrap edilir; varsayılan parola yoktur.</small>
+          <small>Bu alan yetkili 29 Harf personeli içindir. Erişim için yöneticinizle görüşün.</small>
         </section>
       </main>
     );

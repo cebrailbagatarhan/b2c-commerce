@@ -11,7 +11,7 @@ test("desktop storefront home to category to product", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Kırtasiye" })).toBeVisible();
   await page.getByRole("link", { name: /daily grid spiralli defter ürününü incele/i }).click();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
-  await expect(page.getByText(/sepete ekleme yalnız API katalog modunda aktiftir/i)).toBeVisible();
+  await expect(page.getByText(/bu görsel önizlemede sepete ekleme kapalıdır/i)).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-product-1440.png", fullPage: true });
 });
 
@@ -29,7 +29,7 @@ test("mobile category filter, empty state and product sticky action", async ({ p
   await page.goto("/urun/daily-grid-defter");
   await expect(page.locator(".mobile-buybar")).toBeVisible();
   await expect(page.locator(".mobile-buybar").getByRole("button", { name: "Kapalı" })).toBeDisabled();
-  await expect(page.getByText(/sepete ekleme yalnız API katalog modunda aktiftir/i)).toBeVisible();
+  await expect(page.getByText(/bu görsel önizlemede sepete ekleme kapalıdır/i)).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-product-mobile-390.png", fullPage: true });
 });
 

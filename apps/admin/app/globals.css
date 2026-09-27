@@ -110,3 +110,7 @@ select,textarea{font:inherit}
   .media-slot{grid-template-columns:64px 1fr}
   .media-slot__preview{width:64px;height:64px}
 }
+
+/* Long staff addresses and grid children must not widen the mobile page. */
+.admin-topbar > div, .admin-section > *, .admin-split > * { min-width: 0; }
+.admin-topbar strong, .member-detail h2, .admin-alert { overflow-wrap: anywhere; }

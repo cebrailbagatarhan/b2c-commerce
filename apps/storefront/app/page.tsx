@@ -16,16 +16,16 @@ export default async function HomePage() {
       <StoreHeader />
       <main id="main-content" className="storefront">
         <div className="storefront__notice" role="status">
-          <strong>{apiMode ? "Backend test kataloğu" : "Test mağazası"}</strong>
+          <strong>{"Test mağazası"}</strong>
           <span>
             {apiMode
-              ? "Ürünler PostgreSQL → Spring Boot katalog API zincirinden geliyor; gerçek Netsis kabulü N06 bekliyor."
+              ? "Alışveriş akışını deneyebilirsiniz. Bu test ortamında gerçek ödeme alınmaz."
               : "Ürünler, fiyatlar, stok ve kampanya metinleri yalnız arayüz önizlemesidir."}
           </span>
         </div>
 
         <section className="market-hero" aria-labelledby="market-hero-title">
-          <a className="market-hero__main" href="/kategori/kirtasiye">
+          <a className="market-hero__main" href="#category-title">
             <div className="market-hero__copy">
               <span className="market-kicker">29 Harf AVM · Mağaza</span>
               <h1 id="market-hero-title">Aradığın ürüne daha hızlı ulaş.</h1>
@@ -64,7 +64,7 @@ export default async function HomePage() {
         <section className="market-section market-section--white" aria-labelledby="featured-title">
           <div className="market-section__title">
             <div><span>{apiMode ? "Katalog ürünleri" : "Demo ürünler"}</span><h2 id="featured-title">Öne çıkanlar</h2></div>
-            {catalog.categories[0] && <a href={`/kategori/${catalog.categories[0].slug}`}>Tümünü gör <span aria-hidden="true">→</span></a>}
+            <a href="/arama">Tümünü gör <span aria-hidden="true">→</span></a>
           </div>
           <div className="product-rail">
             {featured.map((product) => <StoreProductCard product={product} key={product.id} />)}
@@ -75,7 +75,7 @@ export default async function HomePage() {
           <div>
             <span className="market-kicker">Okul, ofis, ev</span>
             <h2>Günün her anı için daha düzenli bir alışveriş deneyimi.</h2>
-            <p>Kampanya motoru bağlanana kadar bu alan kategori ve marka anlatımı için kullanılıyor.</p>
+            <p>Okul ve ofis ihtiyaçlarını keşfet, çalışma alanına uygun ürünleri bir arada bul.</p>
             <a href="/kategori/kirtasiye">Kırtasiyeyi keşfet <span aria-hidden="true">→</span></a>
           </div>
           <div className="editorial-banner__art"><DemoProductVisual kind="markers" tone="lilac" /><DemoProductVisual kind="lamp" tone="amber" /></div>
@@ -90,14 +90,14 @@ export default async function HomePage() {
 
         <section className="service-strip" aria-label="Mağaza özellikleri">
           <div><span>01</span><strong>Tek satıcılı yapı</strong><small>29 Harf AVM mağaza deneyimi</small></div>
-          <div><span>02</span><strong>API katalog sınırı</strong><small>Yalnız yayınlanmış B2C ürünleri</small></div>
-          <div><span>03</span><strong>Mobil öncelikli</strong><small>390 px ve üzeri akış için tasarlandı</small></div>
-          <div><span>04</span><strong>ERP ayrımı</strong><small>Gerçek Netsis kabulü N06 ile ayrı</small></div>
+          <div><span>02</span><strong>Kolay keşif</strong><small>Kategori ve fiyatla ürün ara</small></div>
+          <div><span>03</span><strong>Her ekranda yanında</strong><small>Telefondan ve bilgisayardan alışveriş</small></div>
+          <div><span>04</span><strong>Sipariş takibi</strong><small>Siparişlerini hesabından takip et</small></div>
         </section>
       </main>
       <footer className="store-footer">
         <div><strong>29 Harf AVM</strong><span>Yeni B2C mağaza test ortamı</span></div>
-        <nav aria-label="Alt menü"><a href="/ui-kit">Tasarım sistemi</a><a href="/kategori/kirtasiye">Kategoriler</a></nav>
+        <nav aria-label="Alt menü"><a href="/yardim">Yardım</a><a href="#category-title">Kategoriler</a></nav>
       </footer>
     </>
   );

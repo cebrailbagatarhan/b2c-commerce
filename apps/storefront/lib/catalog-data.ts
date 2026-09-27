@@ -178,7 +178,7 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     currency: "TRY",
     visual: fallback.visual,
     tone: fallback.tone,
-    features: features.length ? features : ["Commerce API katalog projection"],
+    features,
     source: "api",
     imageUrl: mediaUrl(product.images[0]?.url),
     imageAlt: product.images[0]?.altText ?? product.name,

@@ -21,6 +21,7 @@ jobs:
         with: { node-version: "24.21.0" }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run build
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -45,6 +46,21 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
+
+      - name: Install admin browser test dependencies
+        working-directory: apps/storefront
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium for admin review
+        working-directory: apps/storefront
+        run: npx playwright install --with-deps chromium
+      - name: Verify admin mobile layout and failure handling
+        working-directory: apps/storefront
+        run: npx playwright test --config playwright.admin.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-browser-review
+          path: apps/storefront/test-results/
 
   contract:
     runs-on: ubuntu-latest

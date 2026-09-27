@@ -354,7 +354,7 @@ export function CheckoutFlow() {
             {checkout.termsAccepted && (
               <div className="checkout-success" role="status">
                 <strong>Checkout doğrulaması tamamlandı.</strong>
-                <span>Ödeme sağlayıcısı N14 kapsamında bağlanacak; gerçek ödeme şu anda kapalıdır.</span>
+                <span>Bu test ortamında gerçek ödeme alınmaz.</span>
               </div>
             )}
 
