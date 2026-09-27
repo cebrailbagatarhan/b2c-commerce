@@ -34,6 +34,7 @@ class PricingIntegrationTests {
     @BeforeEach
     void cleanAndSeed() {
         jdbc.update("delete from pricing_coupon_redemptions");
+        jdbc.update("delete from marketing_campaigns");
         jdbc.update("delete from pricing_coupons");
         jdbc.update("delete from search_index_outbox");
         jdbc.update("delete from catalog_product_images");
@@ -118,6 +119,42 @@ class PricingIntegrationTests {
         );
         assertThat(capped.discount()).isEqualByComparingTo("100.00");
         assertThat(capped.grandTotal()).isEqualByComparingTo("79.90");
+    }
+
+
+    @Test
+    void campaignCouponTargetsOnlyMatchingCategoryAndRequiresActiveCampaign() {
+        insertSecondaryProduct();
+
+        long couponId = insertCouponReturningId("CAT10", "PERCENT", "10.00", 20);
+        insertCampaign(couponId, "category-campaign", "ACTIVE", "CATEGORY", "pricing");
+
+        var quote = pricing.quote(
+            List.of(
+                new PricingService.QuoteLineInput("PRICE-100", BigDecimal.ONE),
+                new PricingService.QuoteLineInput("OTHER-100", BigDecimal.ONE)
+            ),
+            "CAT10"
+        );
+
+        assertThat(quote.merchandiseGross()).isEqualByComparingTo("200.00");
+        assertThat(quote.discount()).isEqualByComparingTo("10.00");
+        assertThat(quote.lines().get(0).discount()).isEqualByComparingTo("10.00");
+        assertThat(quote.lines().get(1).discount()).isEqualByComparingTo("0.00");
+
+        assertThatThrownBy(() -> pricing.quote(
+            List.of(new PricingService.QuoteLineInput("OTHER-100", BigDecimal.ONE)),
+            "CAT10"
+        )).isInstanceOf(PricingException.class)
+            .hasMessageContaining("geçerli değil");
+
+        long pausedCoupon = insertCouponReturningId("PAUSED10", "PERCENT", "10.00", 20);
+        insertCampaign(pausedCoupon, "paused-campaign", "PAUSED", "ALL", null);
+        assertThatThrownBy(() -> pricing.quote(
+            List.of(new PricingService.QuoteLineInput("PRICE-100", BigDecimal.ONE)),
+            "PAUSED10"
+        )).isInstanceOf(PricingException.class)
+            .hasMessageContaining("Kupon geçersiz");
     }
 
     @Test
@@ -210,6 +247,82 @@ class PricingIntegrationTests {
             Thread.currentThread().interrupt();
             throw new RuntimeException(interrupted);
         }
+    }
+
+
+    private long insertCouponReturningId(String code, String type, String value, int maxUses) {
+        Long id = jdbc.queryForObject("""
+            insert into pricing_coupons(
+                code, discount_type, discount_value, starts_at, ends_at, max_uses, is_active
+            )
+            values (?, ?, ?, ?, ?, ?, true)
+            returning id
+            """,
+            Long.class,
+            code,
+            type,
+            new BigDecimal(value),
+            OffsetDateTime.now().minusMinutes(5),
+            OffsetDateTime.now().plusHours(1),
+            maxUses
+        );
+        return id == null ? 0L : id;
+    }
+
+    private void insertCampaign(
+        long couponId,
+        String slug,
+        String status,
+        String targetScope,
+        String targetKey
+    ) {
+        jdbc.update("""
+            insert into marketing_campaigns(
+                name, slug, status, coupon_id, banner_text,
+                target_scope, target_key, starts_at, ends_at
+            )
+            values (?, ?, ?, ?, 'Test kampanya', ?, ?, now() - interval '5 minutes', now() + interval '1 hour')
+            """,
+            slug,
+            slug,
+            status,
+            couponId,
+            targetScope,
+            targetKey
+        );
+    }
+
+    private void insertSecondaryProduct() {
+        Long brandId = jdbc.queryForObject(
+            "select id from catalog_brands where slug = 'pricing-brand'",
+            Long.class
+        );
+        Long categoryId = jdbc.queryForObject("""
+            insert into catalog_categories(slug, name, sort_order, is_active)
+            values ('other', 'Other', 2, true)
+            returning id
+            """, Long.class);
+        Long productId = jdbc.queryForObject("""
+            insert into catalog_products(
+                erp_product_id, slug, brand_id, name, description,
+                is_active, publication_status, published_at
+            )
+            values ('PRICING-P2', 'other-product', ?, 'Other Product', 'other test',
+                    true, 'PUBLISHED', now() - interval '1 minute')
+            returning id
+            """, Long.class, brandId);
+        jdbc.update("""
+            insert into catalog_product_categories(product_id, category_id, sort_order, is_primary)
+            values (?, ?, 0, true)
+            """, productId, categoryId);
+        jdbc.update("""
+            insert into catalog_skus(
+                product_id, erp_sku_id, sku_code, variant_key, unit,
+                currency, vat_rate, public_price, stock_quantity, is_active
+            )
+            values (?, 'PRICING-S2', 'OTHER-100', 'default', 'AD',
+                    'TRY', 20.00, 100.00, 100.000, true)
+            """, productId);
     }
 
     private void insertCoupon(String code, String type, String value, int maxUses) {
