@@ -284,7 +284,7 @@ Bağımlılıklar başlama önkoşullarıdır; kartta belirtilen ek nihai kabul 
 **Öncelik:** P0  
 **Bağımlılık:** N06, N14, N15, N17, N18, N19
 
-**Uygulama:** Staging/production ayrımı, secret yönetimi, sağlık kontrolleri, log/metric/alarmlar, backup/restore ve cutover/rollback runbook'u hazırla. Eski Laravel şemasıyla yeni PostgreSQL arasında yalnız gerekli ve yetkili veriyi açık mapping ile taşı. Eski hesapların parola uyumunu kontrol et; uyumsuzsa güvenli reset süreci.
+**Uygulama:** Staging/production ayrımı, secret yönetimi, sağlık kontrolleri, log/metric/alarmlar, backup/restore ve cutover/rollback runbook'u hazırla. B2C PostgreSQL için sürüm geçişi, dry-run ve sayım/tutar uzlaştırmasını doğrula. Ürün aktarımını doğrulanmış Netsis sözleşmesine göre yap; eski cari hesap veya parola aktarımını bu görevin varsayımı yapma.
 
 **Kabul ölçütleri:** Dry-run migration sayım/tutar/kimlik uzlaştırması geçer; yedekten geri yükleme denenir; çift sipariş/senkronizasyon yazımı engellenir. Canlı B2B ve Netsis tarihi bozulmaz.
 

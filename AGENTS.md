@@ -14,7 +14,7 @@ Kullanıcı yeni mağazanın Laravel/PHP yerine **React + TypeScript + Next.js**
 4. Seçilen N görevi için docs/gpt-5.6/GOREVLER.md
 5. Netsis işinde docs/gpt-5.6/NETSIS_ENTEGRASYON.md
 
-Eski B2B uygulaması ve T görev arşivi 27 Eylül 2026 kullanıcı talimatıyla kaldırılmıştır; geçmiş sürümler Git geçmişindedir. Kod yazmadan önce güncel main, açık PR ve mevcut uygulamayı kontrol et. Yapılmış işi tekrar etme. İlk görünür teslim N00–N03'tür; dış servis bilgisi beklerken test verili UI/contract çalışmasını sürdür.
+Eski B2B uygulaması ve T görev arşivi 27 Eylül 2026 kullanıcı talimatıyla kaldırılmıştır; geçmiş sürümler Git geçmişindedir. Kod yazmadan önce güncel main, açık PR ve mevcut uygulamayı kontrol et. Yapılmış işi tekrar etme. N00–N13'te yapılmış işleri tekrar kurma; dış servis bilgisi beklerken eksik UI/contract kabul ölçütlerini tamamla.
 
 ## Uygulama yönü
 

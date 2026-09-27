@@ -99,7 +99,7 @@ Aşamalar teslim grubudur; gerçek teknik bağımlılıklar [GOREVLER.md](GOREVL
 
 ## 7. Geçiş ve yayına çıkış
 
-Önce yeni uygulama staging'de ve ayrı PostgreSQL üzerinde çalışır. Eski veriden ne taşınacağı mapping, dry-run ve sayım/tutar uzlaştırmasıyla belirlenir. B2B cari hesapları kendiliğinden perakende müşteriye dönüşmez. Eski şifre hash'i uyumsuzsa güvenli parola yenileme uygulanır.
+Uygulama staging'de ayrı PostgreSQL üzerinde doğrulanır. Ürün ve stok verisi doğrulanmış Netsis sözleşmesiyle alınır; sürüm geçişleri dry-run ve sayım/tutar uzlaştırmasıyla test edilir. Eski cari hesap, bakiye veya parola aktarımı planın parçası değildir; tüketici kendi e-posta hesabını oluşturur.
 
 Canlı geçişte yönlendirme, yazıcı sistemin kim olduğu, kuyrukların durumu, geri dönüş koşulu ve geçiş sonrası yeni siparişlerin nasıl korunacağı belgelenir. Geri dönüş yalnız eski container'ı çalıştırmak olarak kabul edilmez. Migration veri korur; veri silen komutlar yalnız açıkça boş yerel/test ortamı içindir.
 
