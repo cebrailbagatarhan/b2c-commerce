@@ -59,13 +59,27 @@ public class PricingService {
             : coupons.findEligible(couponCode)
                 .orElseThrow(() -> new PricingException("Kupon geçersiz veya süresi dolmuş."));
 
-        BigDecimal discount = couponDiscount(coupon, merchandiseGross);
+        List<Boolean> eligibleLines = new ArrayList<>();
+        BigDecimal eligibleGross = money(BigDecimal.ZERO);
+        for (RawLine raw : rawLines) {
+            boolean eligible = coupon == null
+                || catalog.matchesTarget(raw.sku(), coupon.targetScope(), coupon.targetKey());
+            eligibleLines.add(eligible);
+            if (eligible) {
+                eligibleGross = money(eligibleGross.add(raw.gross()));
+            }
+        }
+        if (coupon != null && eligibleGross.signum() == 0) {
+            throw new PricingException("Kupon bu sepetteki ürünlerde geçerli değil.");
+        }
+
+        BigDecimal discount = couponDiscount(coupon, eligibleGross);
         BigDecimal merchandiseAfterDiscount = money(merchandiseGross.subtract(discount));
         BigDecimal shippingGross = merchandiseAfterDiscount.compareTo(properties.getFreeShippingThreshold()) >= 0
             ? money(BigDecimal.ZERO)
             : money(properties.getShippingGross());
 
-        List<QuoteLine> lines = allocate(rawLines, merchandiseGross, discount);
+        List<QuoteLine> lines = allocate(rawLines, eligibleLines, eligibleGross, discount);
         TaxPart shippingTax = splitTax(shippingGross, properties.getShippingVatRate());
 
         BigDecimal merchandiseNet = money(lines.stream()
@@ -98,23 +112,29 @@ public class PricingService {
 
     private List<QuoteLine> allocate(
         List<RawLine> rawLines,
-        BigDecimal merchandiseGross,
+        List<Boolean> eligibleLines,
+        BigDecimal eligibleGross,
         BigDecimal discount
     ) {
         List<QuoteLine> result = new ArrayList<>();
         BigDecimal allocated = money(BigDecimal.ZERO);
+        int lastEligible = -1;
+        for (int index = 0; index < eligibleLines.size(); index++) {
+            if (eligibleLines.get(index)) lastEligible = index;
+        }
 
         for (int index = 0; index < rawLines.size(); index++) {
             RawLine raw = rawLines.get(index);
+            boolean eligible = eligibleLines.get(index);
             BigDecimal lineDiscount;
-            if (discount.signum() == 0) {
+            if (discount.signum() == 0 || !eligible) {
                 lineDiscount = money(BigDecimal.ZERO);
-            } else if (index == rawLines.size() - 1) {
+            } else if (index == lastEligible) {
                 lineDiscount = money(discount.subtract(allocated));
             } else {
                 lineDiscount = money(discount
                     .multiply(raw.gross())
-                    .divide(merchandiseGross, 8, RoundingMode.HALF_UP));
+                    .divide(eligibleGross, 8, RoundingMode.HALF_UP));
                 allocated = money(allocated.add(lineDiscount));
             }
 
