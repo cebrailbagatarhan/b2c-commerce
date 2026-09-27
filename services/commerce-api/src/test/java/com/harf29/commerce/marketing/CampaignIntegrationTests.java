@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,12 +52,16 @@ class CampaignIntegrationTests {
         assertThat(home.get(0).path("slug").asText()).isEqualTo("all-live");
 
         JsonNode category = response("/api/v1/marketing/campaigns/active?category=kirtasiye");
-        assertThat(category).extracting(node -> node.path("slug").asText())
-            .containsExactly("cat-live", "all-live");
+        assertThat(slugs(category)).containsExactly("cat-live", "all-live");
 
         JsonNode product = response("/api/v1/marketing/campaigns/active?category=kirtasiye&product=defter");
-        assertThat(product).extracting(node -> node.path("slug").asText())
-            .containsExactly("product-live", "cat-live", "all-live");
+        assertThat(slugs(product)).containsExactly("product-live", "cat-live", "all-live");
+    }
+
+    private List<String> slugs(JsonNode array) {
+        List<String> values = new ArrayList<>();
+        array.forEach(node -> values.add(node.path("slug").asText()));
+        return values;
     }
 
     private JsonNode response(String path) throws Exception {
