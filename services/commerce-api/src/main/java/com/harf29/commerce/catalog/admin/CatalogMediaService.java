@@ -289,10 +289,14 @@ public class CatalogMediaService {
                 "-i", input.toString(),
                 "-t", "15",
                 "-vf", "scale=min(1280\\,iw):-2",
+                "-map", "0:v:0",
+                "-map", "0:a:0?",
                 "-c:v", "libx264",
                 "-preset", "veryfast",
                 "-crf", "28",
-                "-an",
+                "-c:a", "aac",
+                "-b:a", "96k",
+                "-ac", "2",
                 "-movflags", "+faststart",
                 output.toString()
             ), "Video optimize edilemedi.");

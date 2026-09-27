@@ -1,10 +1,12 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   adminGet,
   adminMutation,
   adminRequest,
+  type AdminCategory,
+  type AdminProduct,
   type Campaign,
 } from "../lib/admin-client";
 
@@ -57,12 +59,27 @@ function toInput(value: string) {
 
 export function CampaignAdminPanel({ onMessage }: Props) {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [products, setProducts] = useState<AdminProduct[]>([]);
   const [form, setForm] = useState<CampaignForm>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"ALL" | Campaign["status"]>("ALL");
+
+  const visibleCampaigns = useMemo(
+    () => statusFilter === "ALL" ? campaigns : campaigns.filter((row) => row.status === statusFilter),
+    [campaigns, statusFilter],
+  );
 
   const load = useCallback(async () => {
-    setCampaigns(await adminGet<Campaign[]>("campaigns"));
+    const [campaignRows, categoryRows, productRows] = await Promise.all([
+      adminGet<Campaign[]>("campaigns"),
+      adminGet<AdminCategory[]>("catalog/categories"),
+      adminGet<AdminProduct[]>("catalog/products?limit=500"),
+    ]);
+    setCampaigns(campaignRows);
+    setCategories(categoryRows);
+    setProducts(productRows);
   }, []);
 
   useEffect(() => {
@@ -162,8 +179,27 @@ export function CampaignAdminPanel({ onMessage }: Props) {
                 <option value="PRODUCT">Ürün</option>
               </select>
             </label>
-            {form.targetScope !== "ALL" && (
-              <label className="form-grid__wide"><span>{form.targetScope === "CATEGORY" ? "Kategori slug" : "Ürün slug"}</span><input value={form.targetKey} onChange={(e) => setForm({ ...form, targetKey: e.target.value })} required /></label>
+            {form.targetScope === "CATEGORY" && (
+              <label className="form-grid__wide">
+                <span>Hedef kategori</span>
+                <select value={form.targetKey} onChange={(e) => setForm({ ...form, targetKey: e.target.value })} required>
+                  <option value="">Kategori seç</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.slug}>{category.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {form.targetScope === "PRODUCT" && (
+              <label className="form-grid__wide">
+                <span>Hedef ürün</span>
+                <select value={form.targetKey} onChange={(e) => setForm({ ...form, targetKey: e.target.value })} required>
+                  <option value="">Ürün seç</option>
+                  {products.map((product) => (
+                    <option key={product.id} value={product.slug}>{product.name} · {product.skuCode ?? product.slug}</option>
+                  ))}
+                </select>
+              </label>
             )}
             <label className="form-grid__wide"><span>Banner metni</span><input value={form.bannerText} onChange={(e) => setForm({ ...form, bannerText: e.target.value })} placeholder="Hafta sonuna özel fırsatlar" /></label>
             <label><span>Başlangıç</span><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></label>
@@ -196,18 +232,32 @@ export function CampaignAdminPanel({ onMessage }: Props) {
           </div>
           <div className="campaign-guide">
             <article><strong>1</strong><span>Taslakta hazırlayıp tarih/indirim/mesajı kontrol et.</span></article>
-            <article><strong>2</strong><span>ACTIVE olduğunda kupon, tarih aralığında checkout fiyatlamasında kullanılabilir.</span></article>
-            <article><strong>3</strong><span>Kategori veya ürün hedefi admin operasyon bilgisidir; storefront banner hedeflemesi genişletilmeye hazırdır.</span></article>
-            <article><strong>4</strong><span>Kullanım sayısı gerçek kupon redemption kaydından gelir.</span></article>
+            <article><strong>2</strong><span>ACTIVE olduğunda banner yalnız seçtiğin mağaza/kategori/ürün bağlamında gösterilir.</span></article>
+            <article><strong>3</strong><span>Kategori veya ürün kuponu yalnız hedef ürünlerin tutarına indirim uygular; hedef dışı sepette reddedilir.</span></article>
+            <article><strong>4</strong><span>Kullanım limiti ve kullanım sayısı gerçek kupon redemption kaydından gelir.</span></article>
           </div>
         </div>
+      </div>
+
+      <div className="admin-list-tools">
+        <label>
+          <span>Durum filtresi</span>
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as "ALL" | Campaign["status"])}>
+            <option value="ALL">Tüm kampanyalar</option>
+            <option value="ACTIVE">Aktif</option>
+            <option value="DRAFT">Taslak</option>
+            <option value="PAUSED">Duraklatıldı</option>
+            <option value="ENDED">Bitti</option>
+          </select>
+        </label>
+        <small>{visibleCampaigns.length} / {campaigns.length} kampanya</small>
       </div>
 
       <div className="table-wrap">
         <table>
           <thead><tr><th>Kampanya</th><th>Durum</th><th>Hedef</th><th>Tarih</th><th>Kupon</th><th>İndirim</th><th>Kullanım</th><th></th></tr></thead>
           <tbody>
-            {campaigns.map((row) => (
+            {visibleCampaigns.map((row) => (
               <tr key={row.id}>
                 <td><strong>{row.name}</strong><small>{row.bannerText ?? row.slug}</small></td>
                 <td>{row.status}</td>
@@ -219,7 +269,7 @@ export function CampaignAdminPanel({ onMessage }: Props) {
                 <td><button className="table-action" type="button" onClick={() => edit(row)}>Düzenle</button></td>
               </tr>
             ))}
-            {campaigns.length === 0 && <tr><td colSpan={8}>Henüz kampanya yok.</td></tr>}
+            {visibleCampaigns.length === 0 && <tr><td colSpan={8}>Bu filtrede kampanya yok.</td></tr>}
           </tbody>
         </table>
       </div>

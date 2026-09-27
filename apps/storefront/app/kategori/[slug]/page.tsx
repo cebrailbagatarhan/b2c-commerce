@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
-import { loadCategoryCatalog } from "@/lib/catalog-data";
+import { CampaignStrip } from "@/app/components/campaign-strip";
+import { loadActiveCampaigns, loadCategoryCatalog } from "@/lib/catalog-data";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,10 @@ export default async function CategoryPage({
   const { slug } = await params;
   const { state, page: pageValue } = await searchParams;
   const requestedPage = Math.max(0, Number.parseInt(pageValue ?? "0", 10) || 0);
-  const catalog = await loadCategoryCatalog(slug, requestedPage, 24);
+  const [catalog, campaigns] = await Promise.all([
+    loadCategoryCatalog(slug, requestedPage, 24),
+    loadActiveCampaigns({ category: slug }),
+  ]);
   if (!catalog) redirect(`/arama?category=${encodeURIComponent(slug)}`);
 
   if (catalog.source === "fixture" && state === "error") throw new Error("N03 demo error state");
@@ -29,6 +33,7 @@ export default async function CategoryPage({
           <strong>{"Test mağazası"}</strong>
           <span>{catalog.source === "api" ? "Ürünleri inceleyip sepetinizi hazırlayabilirsiniz; bu ortamda gerçek ödeme alınmaz." : "Bu sayfadaki fiyat ve ürünler sentetik demo veridir."}</span>
         </div>
+        <CampaignStrip campaigns={campaigns} />
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>{catalog.category.name}</span></nav>
         <header className="catalog-heading">
           <span>{catalog.category.kicker}</span>

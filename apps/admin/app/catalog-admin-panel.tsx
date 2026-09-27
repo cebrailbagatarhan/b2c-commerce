@@ -69,11 +69,28 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   const [media, setMedia] = useState<AdminMedia[]>([]);
   const [busy, setBusy] = useState(false);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
+  const [productQuery, setProductQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<"ALL" | "ERP" | "ADMIN">("ALL");
 
   const selectedProduct = useMemo(
     () => products.find((item) => item.id === editingId) ?? null,
     [products, editingId],
   );
+
+  const visibleProducts = useMemo(() => {
+    const query = productQuery.trim().toLocaleLowerCase("tr-TR");
+    return products.filter((product) => {
+      if (sourceFilter !== "ALL" && product.sourceKind !== sourceFilter) return false;
+      if (!query) return true;
+      return [
+        product.name,
+        product.slug,
+        product.skuCode ?? "",
+        product.brandName ?? "",
+        product.categoryName ?? "",
+      ].some((value) => value.toLocaleLowerCase("tr-TR").includes(query));
+    });
+  }, [products, productQuery, sourceFilter]);
 
   const load = useCallback(async () => {
     const [productRows, categoryRows, syncStatus] = await Promise.all([
@@ -261,7 +278,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
         <div className="media-slot__preview">
           {asset ? (
             kind === "VIDEO" ? (
-              <video src={`/api/media/${asset.id}`} controls muted playsInline preload="metadata" />
+              <video src={`/api/media/${asset.id}`} controls playsInline preload="metadata" />
             ) : (
               <img src={`/api/media/${asset.id}`} alt={asset.altText ?? title} />
             )
@@ -370,11 +387,32 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           </div>
         </div>
 
+        <div className="admin-list-tools">
+          <label>
+            <span>Ürün ara</span>
+            <input
+              type="search"
+              value={productQuery}
+              onChange={(event) => setProductQuery(event.target.value)}
+              placeholder="Ad, SKU, marka veya kategori"
+            />
+          </label>
+          <label>
+            <span>Kaynak</span>
+            <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as "ALL" | "ERP" | "ADMIN")}>
+              <option value="ALL">Tümü</option>
+              <option value="ERP">Netsis</option>
+              <option value="ADMIN">Manuel</option>
+            </select>
+          </label>
+          <small>{visibleProducts.length} / {products.length} ürün</small>
+        </div>
+
         <div className="table-wrap">
           <table>
             <thead><tr><th>Ürün</th><th>Kaynak</th><th>Kategori</th><th>SKU</th><th>Fiyat</th><th>Stok</th><th>Yayın</th><th>Medya</th><th></th></tr></thead>
             <tbody>
-              {products.map((product) => (
+              {visibleProducts.map((product) => (
                 <tr key={product.id}>
                   <td><strong>{product.name}</strong><small>{product.slug}</small></td>
                   <td><span className="source-badge">{product.sourceKind === "ERP" ? "NETSIS" : "MANUEL"}</span></td>
@@ -387,7 +425,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
                   <td><button className="table-action" type="button" onClick={() => edit(product)}>Düzenle</button></td>
                 </tr>
               ))}
-              {products.length === 0 && <tr><td colSpan={9}>Katalog ürünü yok.</td></tr>}
+              {visibleProducts.length === 0 && <tr><td colSpan={9}>Aramana uygun katalog ürünü yok.</td></tr>}
             </tbody>
           </table>
         </div>

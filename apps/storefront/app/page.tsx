@@ -1,12 +1,13 @@
 import { StoreHeader } from "@/app/components/store-header";
 import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { StoreProductCard } from "@/app/components/store-product-card";
-import { loadHomeCatalog } from "@/lib/catalog-data";
+import { CampaignStrip } from "@/app/components/campaign-strip";
+import { loadActiveCampaigns, loadHomeCatalog } from "@/lib/catalog-data";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const catalog = await loadHomeCatalog();
+  const [catalog, campaigns] = await Promise.all([loadHomeCatalog(), loadActiveCampaigns()]);
   const featured = catalog.products.slice(0, 6);
   const daily = catalog.products.slice(6, 12);
   const apiMode = catalog.source === "api";
@@ -23,6 +24,8 @@ export default async function HomePage() {
               : "Ürünler, fiyatlar, stok ve kampanya metinleri yalnız arayüz önizlemesidir."}
           </span>
         </div>
+
+        <CampaignStrip campaigns={campaigns} />
 
         <section className="market-hero" aria-labelledby="market-hero-title">
           <a className="market-hero__main" href="#category-title">

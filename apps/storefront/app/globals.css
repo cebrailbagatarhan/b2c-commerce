@@ -607,3 +607,15 @@ button, input { font: inherit; }
 
 .favorite-error { display: block; padding: 10px; color: #922d22; background: #fff2ef; border-radius: 8px; font-size: 12px; line-height: 1.4; }
 .favorite-error--compact { position: absolute; inset: auto 6px 6px; z-index: 1; }
+
+
+.live-campaigns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.live-campaign{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;padding:15px 16px;border:1px solid #cbd9d4;border-radius:14px;background:linear-gradient(135deg,#f7faf8,#edf4f1);box-shadow:0 7px 22px rgba(16,62,52,.05)}
+.live-campaign>div:first-child{display:grid;gap:4px;min-width:0}
+.live-campaign span{color:#17614f;font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.live-campaign strong{color:#173b33;line-height:1.25}
+.live-campaign small{color:#67756f}
+.live-campaign__coupon{flex:0 0 auto;display:grid;gap:2px;padding:8px 10px;border:1px dashed #9a633f;border-radius:10px;background:#fff8f0;text-align:center}
+.live-campaign__coupon small{font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+.live-campaign__coupon strong{color:#8a5637;font-size:12px;letter-spacing:.04em}
+@media(max-width:900px){.live-campaigns{grid-template-columns:1fr}}

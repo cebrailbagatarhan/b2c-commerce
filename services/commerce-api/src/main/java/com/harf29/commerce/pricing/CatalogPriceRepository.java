@@ -40,6 +40,25 @@ public class CatalogPriceRepository {
         return rows.stream().findFirst();
     }
 
+    public boolean matchesTarget(SkuPrice sku, String targetScope, String targetKey) {
+        if (targetScope == null || "ALL".equals(targetScope)) return true;
+        if ("PRODUCT".equals(targetScope)) {
+            return targetKey != null && targetKey.equals(sku.productSlug());
+        }
+        if ("CATEGORY".equals(targetScope)) {
+            if (targetKey == null) return false;
+            Integer count = jdbc.queryForObject("""
+                select count(*)
+                from catalog_skus s
+                join catalog_product_categories pc on pc.product_id = s.product_id
+                join catalog_categories c on c.id = pc.category_id
+                where s.id = ? and c.slug = ? and c.is_active = true
+                """, Integer.class, sku.skuId(), targetKey);
+            return count != null && count > 0;
+        }
+        return false;
+    }
+
     public record SkuPrice(
         long skuId,
         String skuCode,

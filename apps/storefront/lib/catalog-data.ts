@@ -11,6 +11,19 @@ import {
 
 export type CatalogSource = "api" | "fixture";
 
+export type ActiveCampaign = {
+  slug: string;
+  name: string;
+  bannerText: string | null;
+  targetScope: "ALL" | "CATEGORY" | "PRODUCT";
+  targetKey: string | null;
+  startsAt: string;
+  endsAt: string;
+  couponCode: string | null;
+  discountType: "PERCENT" | "FIXED" | null;
+  discountValue: number | null;
+};
+
 type ApiCategory = {
   slug: string;
   name: string;
@@ -192,6 +205,18 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     skuCode: pricedVariant?.skuCode,
   };
 }
+
+export async function loadActiveCampaigns(input?: { category?: string; product?: string }) {
+  if (source() === "fixture") return [] as ActiveCampaign[];
+  const params = new URLSearchParams();
+  if (input?.category) params.set("category", input.category);
+  if (input?.product) params.set("product", input.product);
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return (
+    await apiGet<ActiveCampaign[]>(`/api/v1/marketing/campaigns/active${suffix}`)
+  ) ?? [];
+}
+
 
 export async function loadHomeCatalog() {
   if (source() === "fixture") {
