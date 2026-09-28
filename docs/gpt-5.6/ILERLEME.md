@@ -8,9 +8,9 @@ Kullanıcı talebi: analiz panelinde dışa aktarmayı tamamla; canlı yayın ka
 
 Kapsam: özet API'nin 7/30 günlük göstergeleri; satış API'nin mevcut örnek/tahmin/yöntem/açıklama alanları; stok/talep ekranda yüklenen en fazla 200 SKU. Tüm geçmiş veya tüm katalog ihracı değildir. Boş stok raporu yalnız sütun başlıklarını indirir. CSV native XLSX değildir; Excel SKU gibi kodları otomatik sayıya çevirebilir, baştaki sıfırlar önemliyse Veri → Metinden/CSV içe aktarımında SKU sütununu Metin seçin. Tutarlar ödenmiş sipariş toplamlarıdır, net kâr değildir. Risk/veri kalitesi API kodları korunur.
 
-Doğrulama: indirilen gerçek dosyanın BOM, Türkçe karakter, ondalık, tırnak/satır sonu, null/sıfır/negatif sayı ve saldırgan metin içeriğini kontrol eden Playwright testleri; 320/1440 px ekran taşması ve görüntüleri; 200 satır sınırı, boş sonuç, yetki ve API hata durumu kontrolleri eklendi. CI sonucu tamamlandığında bu kayıt güncellenecek.
+Doğrulama: indirilen gerçek dosyanın BOM, Türkçe karakter, ondalık, tırnak/satır sonu, null/sıfır/negatif sayı ve saldırgan metin içeriğini kontrol eden Playwright testleri; 320/1440 px ekran taşması ve görüntüleri; 200 satır sınırı, boş sonuç, yetki ve API hata durumu kontrolleri eklendi. Kod SHA `8ccadba93d75505bcf0a3652729593643013c37c`, [Platform CI 36406105945](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36406105945): admin typecheck/build ve 19 Playwright testi başarılı (5 yeni dışa aktarma senaryosu). Mobil satış tahmini ve masaüstü stok/talep ekran görüntüleri incelendi; CSV düğmeleri ve kapsam açıklamaları görünür. Node ile bağımsız CSV serileştirme ve git diff kontrolleri de geçti. Platform CI altı işin tamamında başarılı: admin, storefront, contract, commerce-api, catalog-integration ve postgres-persistence. Son kanıt commit’i yalnız README/ILERLEME günceller; test edilen kod aynı kalır.
 
-Migration/DB/EXT etkisi: yok; testler izole API yanıtları kullanır. Production veya gerçek Excel masaüstü uygulaması çalıştırılmadı. Main ve deployment değiştirilmeyecek.
+Migration/DB/EXT etkisi: yok; testler izole API yanıtları kullanır. Production veya gerçek Excel masaüstü uygulaması çalıştırılmadı. Main ve deployment değiştirilmedi; PR #34 draft olarak korundu.
 
 ## 28 Eylül 2026 — yönetim panelinin ayrı sayfalara bölünmesi
 

@@ -40,3 +40,16 @@ UI'deki rol kontrolleri güvenlik sınırı değildir; yetki `services/commerce-
 Doğrulama: `apps/storefront` içinden `npx playwright test --config playwright.admin.config.ts`. Testler izole yanıtlarla route ayrımı, rol menüleri, doğrudan URL/giriş, üye detayı, geri/ileri, bildirim yeniden deneme, 401 ve mobil görünümü kontrol eder; gerçek personel/production işlemi değildir.
 
 28 Eylül 2026 yayın kısıtı: çalışma taslak PR #34'te tutulur. Main'e birleştirme ve canlı deployment yapılmaz.
+
+
+## Analiz verilerini dışa aktarma
+
+Özet (`/`), satış tahmini (`/satis-tahmini`) ve stok/talep (`/stok-talep`) sayfalarında **CSV indir** düğmesini kullanın. Dosya, sayfaya yüklenen ve personelin okumaya yetkili olduğu verinin anlık kopyasıdır; indirme sırasında veri yeniden sorgulanmaz. Güncel veri için sayfayı yenileyin. Dosya adı rapor türünü ve UTC indirme zamanını içerir.
+
+- Özet: üye/giriş sayıları, 7 ve 30 günlük ödenmiş sipariş sayıları ve TRY tutarları.
+- Satış tahmini: gerçek tutarlar, tahminler, örnek gün/sipariş sayısı, yöntem, veri kalitesi ve açıklama.
+- Stok/talep: **ekranda yüklenen en fazla 200 SKU**, adetler, stok, tahminler, günlük talep, stok kapsama süresi, risk ve veri kalitesi. Tüm kataloğun veya geçmiş siparişlerin dışa aktarımı değildir. Boş sonuçta yalnız sütun başlıkları indirilir.
+
+Biçim Excel uyumlu **CSV**'dir; native XLSX değildir. UTF-8 BOM Türkçe karakterleri, noktalı virgül sütunları, virgül ondalıkları ayırır. Excel farklı bölgesel ayarda tek sütun gösterirse Veri → Metinden/CSV ile UTF-8 ve noktalı virgül seçin. SKU gibi kodların baştaki sıfırlarını korumak için bu sütunu içe aktarırken **Metin** seçin. Metin hücrelerinde formül başlangıçlarına koruyucu apostrof eklenir; tırnaklar ve çok satırlı değerler CSV kurallarına göre kaçırılır.
+
+Hesaplanamayan tahminler boş, gerçek sıfırlar 0 olarak aktarılır. Risk/veri kalitesi alanlarında backend kodları (HIGH, MEDIUM, LOW, UNKNOWN, INSUFFICIENT) korunur. Tutarlar ödenmiş sipariş toplamlarıdır; net kâr veya iadeler düşülmüş gelir hesabı değildir. Yeni API yetkisi, DB migration, dış servis veya ek paket gerekmez.
