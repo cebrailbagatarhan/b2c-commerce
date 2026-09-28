@@ -1,5 +1,9 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Eylül 2026 — sipariş operasyonu ve iade talepleri
+
+Başlangıç main `107e43a7aece62ce5a69d19c86bc392ec9e21d37`. Sipariş arama/sayfalama, ayrı detay, sorumlu personel ve iç notlar; müşteri iade talebi ve personel inceleme/ürün kabul ekranları eklendi. V14 additive migration; miktar kilidi, idempotency ve sürüm kontrolü backend'de. Para iadesi/stok geri girişi/gerçek sağlayıcı işlemleri kapalı. Ayrıntılar [N17_IADE_VE_SIPARIS_OPERASYONU.md](N17_IADE_VE_SIPARIS_OPERASYONU.md). Doğrulama 29 Eylül 2026: kod SHA `1413f5102f1becd9a27fd5ecfbe05bcae3ded01a`, [Platform CI 36457698100](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36457698100) altı iş başarılı. Java API 59 test (sıfır hata/atlama), admin 29, storefront 17 ve gerçek DB→API→storefront 4 tarayıcı testi geçti. İlk turdaki iç not test seçicisi ve iade nedeni seçiminin erişilebilir adı düzeltildi. Mobil sipariş detayı, masaüstü iade kararı ve mobil müşteri talep ekranları görsel olarak incelendi; 320/1440 px taşma kontrolleri geçti. Son kanıt commit’i yalnız bu belgeyi değiştirir. N17 gerçek refund kabulü tamamlanmış sayılmaz. PR #35 main’e alınır; deployment tetikleyicileri duraklatılmış ve canlı yayın kapalı kalır.
+
 ## 28 Eylül 2026 — sağlayıcıdan bağımsız fatura hazırlığı
 
 Başlangıç `44f8ce622d4aa05cb37f63a99ca8c5b9f46cd193`; kullanıcı gerçek bağlantı gerektirmeyen işleri tamamlama yetkisi verdi. Checkout bireysel/kurumsal fatura bilgileri, backend doğrulaması, taslak/sipariş snapshot'ı, ödeme sonrası idempotent hazırlık ve audit, müşterinin siparişindeki fatura durumu ve ayrı `/faturalar` yönetim sayfası eklendi. Yönetim ADMIN/MANAGEMENT ve CSRF ile korunur; sağlayıcı bağlantısı/fatura kesme/belge indirme kapalıdır. V13 mevcut veriyi korur, eski siparişe fatura bilgisi uydurmaz. Gerçek entegrasyon ve sonraki kabul işleri [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIGI.md) içinde.

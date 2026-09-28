@@ -42,6 +42,7 @@ class OperationsAnalyticsIntegrationTests {
         registry.add("staff.bootstrap-password", () -> "OpsAdminStrongPass-123");
         registry.add("staff.session-cookie-name", () -> "29harf_staff");
         registry.add("staff.cookie-secure", () -> "false");
+        registry.add("account.session-cookie-name", () -> "29harf_customer_ops");
         registry.add("notification.worker-enabled", () -> "false");
     }
 
@@ -234,6 +235,106 @@ class OperationsAnalyticsIntegrationTests {
         assertThat(jdbc.queryForObject("select count(*) from invoice_preparations", Integer.class)).isEqualTo(1);
         mvc.perform(post("/api/v1/admin/invoices/missing-order/prepare").cookie(admin, csrfCookie())
             .header(AccountCsrfFilter.HEADER_NAME, csrfToken())).andExpect(status().isNotFound());
+    }
+
+
+    @Autowired com.harf29.commerce.returns.ReturnService returnService;
+    @Autowired com.harf29.commerce.orderops.OrderOperationsService orderOps;
+    @Autowired com.harf29.commerce.account.TokenCodec tokens;
+
+    private long buyerId() { return jdbc.queryForObject("select id from customer_accounts where email='forecast-customer@example.test'",Long.class); }
+    private Cookie buyerCookie(long accountId) {
+        String token=tokens.randomToken();
+        jdbc.update("insert into customer_sessions(account_id,token_hash,expires_at) values(?,?,now()+interval '1 hour')",accountId,tokens.sha256(token));
+        return new Cookie("29harf_customer_ops",token);
+    }
+    private com.harf29.commerce.returns.ReturnService.CreateInput request(String key,String quantity) {
+        return new com.harf29.commerce.returns.ReturnService.CreateInput(key,"DAMAGED","Test müşteri açıklaması",java.util.List.of(new com.harf29.commerce.returns.ReturnService.LineInput(1,new BigDecimal(quantity))));
+    }
+
+    @Test
+    void returnApiChecksOwnershipCsrfAndRolesAndKeepsPaymentAndStockUntouched() throws Exception {
+        String url="/api/v1/account/orders/ord_ops_0/returns";
+        Cookie customer=buyerCookie(buyerId());
+        var body=request(java.util.UUID.randomUUID().toString(),"1");
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(post(url).cookie(customer).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isForbidden());
+        Cookie other=buyerCookie(account("other-return@example.test"));
+        mvc.perform(get(url).cookie(other)).andExpect(status().isNotFound());
+        mvc.perform(post(url).cookie(other,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isNotFound());
+        MvcResult created=mvc.perform(post(url).cookie(customer,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn();
+        String returnKey=json.readTree(created.getResponse().getContentAsString()).path("returnKey").asText();
+        mvc.perform(post(url).cookie(customer,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select count(*) from return_requests",Integer.class)).isEqualTo(1);
+        assertThat(returnService.customer(buyerId(),"ord_ops_0").lines().getFirst().availableQuantity()).isEqualByComparingTo("1");
+        createStaff("content-return@example.test","ContentStrongPass-123","CONTENT");
+        Cookie content=login("content-return@example.test","ContentStrongPass-123");
+        for(String target:java.util.List.of("/api/v1/admin/returns","/api/v1/admin/returns/"+returnKey,"/api/v1/admin/orders/ord_ops_0","/api/v1/admin/order-search")) {
+            mvc.perform(get(target)).andExpect(status().isUnauthorized());
+            mvc.perform(get(target).cookie(content)).andExpect(status().isForbidden());
+        }
+        Cookie admin=login();
+        String transition="/api/v1/admin/returns/"+returnKey+"/transition";
+        mvc.perform(post(transition).cookie(admin).contentType(MediaType.APPLICATION_JSON).content("{\"version\":0,\"status\":\"APPROVED\"}")).andExpect(status().isForbidden());
+        mvc.perform(post(transition).cookie(content,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content("{\"version\":0,\"status\":\"APPROVED\"}")).andExpect(status().isForbidden());
+        for(String state:java.util.List.of("APPROVED","RECEIVED")) {
+            int version="APPROVED".equals(state)?0:1;
+            mvc.perform(post(transition).cookie(admin,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new com.harf29.commerce.returns.ReturnService.Transition(version,state,"Test müşteri mesajı")))).andExpect(status().isOk());
+        }
+        assertThat(returnService.get(returnKey).refundStatus()).isEqualTo("WAITING_PROVIDER");
+        assertThat(returnService.get(returnKey).refundEnabled()).isFalse();
+        assertThat(jdbc.queryForObject("select stock_quantity from catalog_skus where sku_code='OPS-SKU-1'",BigDecimal.class)).isEqualByComparingTo("60");
+        assertThat(jdbc.queryForObject("select count(*) from payment_attempts",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select status from commerce_orders where order_key='ord_ops_0'",String.class)).isEqualTo("PAID");
+        mvc.perform(get(url).cookie(customer)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/returns?status=RECEIVED&page=0").cookie(admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void returnsSerializeQuantityAndEnforceVersionsAndValidation() throws Exception {
+        long buyer=buyerId();long staff=jdbc.queryForObject("select id from staff_accounts where normalized_email='ops-admin@example.test'",Long.class);
+        var start=new java.util.concurrent.CountDownLatch(1);var success=new java.util.concurrent.atomic.AtomicInteger();var rejected=new java.util.concurrent.atomic.AtomicInteger();
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            Runnable work=()->{try{start.await();returnService.create(buyer,"ord_ops_0",request(java.util.UUID.randomUUID().toString(),"2"));success.incrementAndGet();}catch(org.springframework.web.server.ResponseStatusException e){if(e.getStatusCode().value()!=409)throw e;rejected.incrementAndGet();}catch(InterruptedException e){throw new RuntimeException(e);}};
+            var a=pool.submit(work);var b=pool.submit(work);start.countDown();a.get();b.get();
+        }
+        assertThat(success.get()).isEqualTo(1);assertThat(rejected.get()).isEqualTo(1);
+        var first=returnService.customer(buyer,"ord_ops_0").requests().getFirst();
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.transition(first.returnKey(),new com.harf29.commerce.returns.ReturnService.Transition(0,"REJECTED",""),staff)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        returnService.transition(first.returnKey(),new com.harf29.commerce.returns.ReturnService.Transition(0,"REJECTED","Ürün talebi test için reddedildi."),staff);
+        assertThat(returnService.customer(buyer,"ord_ops_0").lines().getFirst().availableQuantity()).isEqualByComparingTo("2");
+        var input=request(java.util.UUID.randomUUID().toString(),"0.5");var second=returnService.create(buyer,"ord_ops_0",input);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.create(buyer,"ord_ops_0",request(input.requestKey(),"1"))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.transition(second.returnKey(),new com.harf29.commerce.returns.ReturnService.Transition(1,"APPROVED",""),staff)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        returnService.withdraw(buyer,"ord_ops_0",second.returnKey(),0);
+        assertThat(returnService.customer(buyer,"ord_ops_0").lines().getFirst().availableQuantity()).isEqualByComparingTo("2");
+        for(String quantity:java.util.List.of("0","-1","0.0001","3")) org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.create(buyer,"ord_ops_0",request(java.util.UUID.randomUUID().toString(),quantity))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        jdbc.update("update commerce_orders set status='AWAITING_PAYMENT' where order_key='ord_ops_0'");
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.create(buyer,"ord_ops_0",request(java.util.UUID.randomUUID().toString(),"1"))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
+
+    @Test
+    void orderDetailsNotesAssignmentAndSearchAreStaffOnlyAndVersioned() throws Exception {
+        Cookie admin=login();Cookie buyer=buyerCookie(buyerId());
+        String url="/api/v1/admin/orders/ord_ops_0";
+        mvc.perform(get(url).cookie(buyer)).andExpect(status().isForbidden());
+        mvc.perform(get(url).cookie(admin)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/order-search?q=ord_ops_0&status=PAID").cookie(admin)).andExpect(status().isOk());
+        assertThat(orderOps.search("ord_ops_0","PAID",null,null,0).total()).isEqualTo(1);
+        assertThat(orderOps.search("%","",null,null,0).total()).isZero();
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->orderOps.search("","",java.time.LocalDate.of(2026,10,1),java.time.LocalDate.of(2026,9,1),0)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        long staff=jdbc.queryForObject("select id from staff_accounts where normalized_email='ops-admin@example.test'",Long.class);
+        var note=new com.harf29.commerce.orderops.OrderOperationsService.NoteInput(java.util.UUID.randomUUID().toString(),"İÇ NOT — müşteri görmemeli");
+        mvc.perform(post(url+"/notes").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(note))).andExpect(status().isForbidden());
+        orderOps.note("ord_ops_0",staff,note);orderOps.note("ord_ops_0",staff,note);
+        assertThat(orderOps.get("ord_ops_0").notes()).hasSize(1);
+        MvcResult owned=mvc.perform(get("/api/v1/account/orders/ord_ops_0").cookie(buyer)).andExpect(status().isOk()).andReturn();
+        assertThat(owned.getResponse().getContentAsString()).doesNotContain("İÇ NOT", "staffEmail", "assigned_staff_id");
+        assertThat(orderOps.assign("ord_ops_0",staff,new com.harf29.commerce.orderops.OrderOperationsService.AssignmentInput(0,true)).version()).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->orderOps.assign("ord_ops_0",staff,new com.harf29.commerce.orderops.OrderOperationsService.AssignmentInput(0,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThat(orderOps.assign("ord_ops_0",staff,new com.harf29.commerce.orderops.OrderOperationsService.AssignmentInput(1,false)).staffId()).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from staff_audit_events where action='ORDER_NOTE_ADDED' and target_key='ord_ops_0'",Integer.class)).isEqualTo(1);
     }
 
     private Cookie login() throws Exception {

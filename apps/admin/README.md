@@ -40,7 +40,7 @@ UI'deki rol kontrolleri güvenlik sınırı değildir; yetki `services/commerce-
 
 Doğrulama: `apps/storefront` içinden `npx playwright test --config playwright.admin.config.ts`. Testler izole yanıtlarla route ayrımı, rol menüleri, doğrudan URL/giriş, üye detayı, geri/ileri, bildirim yeniden deneme, 401 ve mobil görünümü kontrol eder; gerçek personel/production işlemi değildir.
 
-28 Eylül 2026 yayın kısıtı: çalışma taslak PR #34'te tutulur. Main'e birleştirme ve canlı deployment yapılmaz.
+28 Eylül 2026: PR #34 kullanıcı talimatıyla main'e alındı; canlı deployment kapalı kalır. Yayın tetikleyicileri N21 runbook'unda belgelenmiştir.
 
 
 ## Analiz verilerini dışa aktarma
@@ -65,3 +65,6 @@ Hesaplanamayan tahminler boş, gerçek sıfırlar 0 olarak aktarılır. Risk/ver
 Üç format aynı API verisi ve aynı yetki sınırlarını kullanır; stok/talep **en fazla 200 SKU** içerir. Kütüphaneler XLSX/PDF düğmesine basıldığında yüklenir. Paket içindeki Roboto fontları kullanılır; dış rapor servisi/CDN yoktur. Hazırlanırken tekrar tıklama engellenir, hata durumunda yeniden denenebilir. Rapor tamamlanmadan sayfadan çıkılır veya oturum kapatılırsa indirme yapılmaz.
 
 Fatura hazırlığının kapsamı ve gerçek sağlayıcı bağlantısı için kalan işler: [N15_FATURA_HAZIRLIGI.md](../../docs/gpt-5.6/N15_FATURA_HAZIRLIGI.md).
+
+
+Siparişler artık sunucuda filtrelenip 25 kayıtlık sayfalarla listelenir. `/siparisler/[orderKey]` ayrıntı/iç not/sorumlu yönetimi; `/iadeler` ve `/iadeler/[returnKey]` iade talepleri için ADMIN/MANAGEMENT/SUPPORT kullanılır. Gerçek para iadesi kapalıdır. [Kapsam ve kalan işler](../../docs/gpt-5.6/N17_IADE_VE_SIPARIS_OPERASYONU.md).
