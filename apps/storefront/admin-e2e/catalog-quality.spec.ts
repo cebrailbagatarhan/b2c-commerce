@@ -103,7 +103,7 @@ test("catalog export includes all filtered rows, preserves code text and refuses
   state.failExport = true;
   let downloads = 0; page.on("download", () => downloads++);
   await page.getByRole("button", { name: "Excel indir" }).click();
-  await expect(page.getByRole("alert")).toContainText("en fazla 5000");
+  await expect(page.locator(".catalog-export [role=alert]")).toContainText("en fazla 5000");
   expect(downloads).toBe(0);
   state.failExport = false;
   const retried = page.waitForEvent("download");
@@ -113,7 +113,7 @@ test("catalog export includes all filtered rows, preserves code text and refuses
 test("catalog search failure can recover without stale rows", async ({ page }) => {
   const state = await mockCatalog(page); state.failSearch = true;
   await page.goto("/urunler");
-  await expect(page.getByRole("alert")).toContainText("Katalog geçici olarak yüklenemiyor.");
+  await expect(page.locator("#catalog-management > [role=alert]")).toContainText("Katalog geçici olarak yüklenemiyor.");
   await expect(page.getByRole("cell", { name: /Kontrol ürünü/ })).toHaveCount(0);
   state.failSearch = false;
   await page.getByRole("button", { name: "Ürünleri tekrar yükle" }).click();
