@@ -15,7 +15,7 @@ for(const width of [320,1440]) test(`order details and return decisions at ${wid
  await page.setViewportSize({width,height:900});await page.goto("/siparisler/ord_test");
  await expect(page.getByRole("heading",{name:"ord_test",exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Üzerime al",exact:true}).click();await expect(page.getByRole("button",{name:"Sorumluluğu bırak"})).toBeVisible();
- await page.getByLabel("İç not",{exact:true}).fill("Paket kontrol edilecek.");await page.getByRole("button",{name:"Not ekle"}).click();await expect(page.getByText("Paket kontrol edilecek.",{exact:true})).toBeVisible();expect(noteCount).toBe(1);
+ await page.getByLabel("İç not",{exact:true}).fill("Paket kontrol edilecek.");await page.getByRole("button",{name:"Not ekle"}).click();await expect(page.locator(".ops-timeline").getByText("Paket kontrol edilecek.",{exact:true})).toBeVisible();expect(noteCount).toBe(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));await page.screenshot({path:`test-results/order-details-${width}.png`,fullPage:true});
  await page.getByRole("link",{name:"ret_test",exact:true}).click();await expect(page.getByRole("heading",{name:"ret_test",exact:true})).toBeVisible();
