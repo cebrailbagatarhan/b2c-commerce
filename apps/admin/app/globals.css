@@ -236,3 +236,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
   .admin-shortcuts { grid-template-columns: 1fr; }
   .admin-page-heading h1 { font-size: 28px; }
 }
+
+.report-export { min-width: 0; max-width: 100%; }
+.report-export > small { display: block; margin-top: 8px; }

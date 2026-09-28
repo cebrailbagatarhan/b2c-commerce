@@ -1,5 +1,17 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Eylül 2026 — gerçek Excel ve PDF dışa aktarma
+
+Kullanıcı talebi: CSV yanında gerçek XLSX ve PDF ekle. Başlangıç `e70f229c1d360ab43b1e6ffab81500596d6737aa`; çalışma mevcut draft PR #34'te, yayın kapalı.
+
+Özet, satış tahmini ve stok/talep sayfalarında CSV / Excel / PDF düğmeleri ortak indirme bileşenine bağlandı. ExcelJS 4.4.0 ve pdfmake 0.3.11 sabitlendi; ağır üretim kodları yalnız ilgili düğmeye basılınca yüklenir. PDF Roboto fontlarını paket içinden yükler; rapor verileri veya font isteği harici servise gönderilmez. Excel hücreleri sayısal/metinsel türlerini, SKU baştaki sıfırlarını ve boş tahminleri korur; saldırgan metin formül/hyperlink nesnesine dönüştürülmez. XLSX'te başlık, kapsam, İstanbul saatli indirme zamanı, dondurulmuş başlıklar, filtre ve marka renkleri vardır.
+
+PDF gerçek indirilebilir dosyadır; özet ve satış raporları okunabilir gösterge/değer düzeni, stok/talep yatay A4 tablo kullanır. Türkçe fontlar gömülür, tablo başlıkları sonraki sayfalarda tekrarlanır; sayfa numarası ve kapsam açıklaması bulunur. Uzun metinler sarılır, çok sayfalı tablo satırları korunur. Hazırlanırken düğmeler kilitlenir; hata tekrar denenebilir. Sayfadan ayrılma/oturum kapatma sırasında henüz bitmemiş indirme iptal edilir.
+
+Kapsam değişmedi: mevcut yetkili API yanıtı; stok/talep en fazla 200 SKU, tüm katalog/geçmiş değil. Yeni backend endpoint, migration veya gerçek veri işlemi yoktur. Native Excel uygulamasında manuel açma yapılmadı; CI indirilen XLSX'i yeniden okuyup hücre türlerini/değerlerini, PDF'yi bağımsız PDF.js ile okuyup Türkçe metin/sayfalama içeriklerini doğrular. Yerel TypeScript 7 kontrolü ortamın /proc/self/exe kısıtı nedeniyle çalışamadı; CI sonucu esas alınacak.
+
+Doğrulama: dosya indirme/parsing, 320/1440 px, formül metni, sıfır/null/SKU, 200 satır/uzun ürün adı, çok sayfalı PDF ve boş rapor senaryoları eklendi. CI ve görsel çıktı incelemesi bekleniyor.
+
 ## 28 Eylül 2026 — analiz verilerini CSV dışa aktarma
 
 Kullanıcı talebi: analiz panelinde dışa aktarmayı tamamla; canlı yayın kapalı kalacak. Başlangıç `10f6856856105c59153b6492010263dbd891c475`, mevcut draft PR #34.
