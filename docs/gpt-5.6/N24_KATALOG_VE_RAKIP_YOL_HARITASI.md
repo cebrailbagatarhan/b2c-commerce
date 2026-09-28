@@ -89,7 +89,7 @@ CSV özgün kod metnini korur; Excel'in CSV'yi doğrudan açarken sayıya çevir
 - PostgreSQL/Testcontainers: 500 sınırı dışında ürün ve ikincil SKU/barkod arama, literal wildcard, sayfalama, geçersiz filtre, barcode sınırı/kontrol karakteri, sıfırlar, duplicate SKU rollback, ERP yazım rollback, kontrol filtreleri, rol/CSRF, 5000 üstü export reddi.
 - Playwright: 320/1440 px filtre/sayfalama, kod inceleme, manuel kod PATCH ve Netsis koruması, hata/tekrar deneme, gerçek CSV/XLSX indirme ve dosyayı yeniden okuma.
 - Ortak analitik indirme bileşeni async katalog sorgusunu bekler; mevcut analitik export regresyonları tekrar çalışır. OpenAPI yeni endpoint/yanıtları kapsar.
-- Bu yerel ortamın Java/Next native çalıştırma kısıtı nedeniyle doğrulama GitHub Platform CI üzerinde yapılır. CI sonucu ve görsel inceleme teslim sonrası ILERLEME kaydına işlenir; bu paragraf testlerin geçtiği iddiası değildir.
+- Bu yerel ortamın Java/Next native çalıştırma kısıtı nedeniyle doğrulama GitHub Platform CI üzerinde yapılır. Doğrulanan kod `9faa34773b5346bcf1b7514479f9bd3a12b166ec`, [Platform CI 36489681285](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36489681285): altı iş başarılı; Java 63, admin 33, storefront 17, DB→API→storefront 4 test. 320/1440 px ekranlar görsel olarak incelendi; XLSX/CSV indirildi ve içerikleri yeniden okundu. İlk turdaki iki test seçicisi düzeltilmiştir. Detaylı kanıt ILERLEME kaydındadır.
 
 ## 6. GPT-5.6 Sol veya sonraki uygulayıcıya devir
 
