@@ -256,3 +256,9 @@ export async function adminUpload<T>(
     body: data,
   }));
 }
+
+export type InvoiceOverview = {
+  providerConfigured: boolean; issuanceEnabled: boolean; message: string;
+  items: { orderKey: string; grandTotal: number; currency: string; paidAt: string | null;
+    billingType: string | null; companyName: string | null; status: string; preparedAt: string | null }[];
+};

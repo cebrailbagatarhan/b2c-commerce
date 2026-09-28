@@ -1,5 +1,11 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Eylül 2026 — sağlayıcıdan bağımsız fatura hazırlığı
+
+Başlangıç `44f8ce622d4aa05cb37f63a99ca8c5b9f46cd193`; kullanıcı gerçek bağlantı gerektirmeyen işleri tamamlama yetkisi verdi. Checkout bireysel/kurumsal fatura bilgileri, backend doğrulaması, taslak/sipariş snapshot'ı, ödeme sonrası idempotent hazırlık ve audit, müşterinin siparişindeki fatura durumu ve ayrı `/faturalar` yönetim sayfası eklendi. Yönetim ADMIN/MANAGEMENT ve CSRF ile korunur; sağlayıcı bağlantısı/fatura kesme/belge indirme kapalıdır. V12 mevcut veriyi korur, eski siparişe fatura bilgisi uydurmaz. Gerçek entegrasyon ve sonraki kabul işleri [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIGI.md) içinde.
+
+Doğrulama: API/DB entegrasyon ve birim testleri, 320/1440 px browser senaryoları, mevcut DB→API→checkout kurumsal veri doğrulaması eklendi. CI ve ekran görüntüsü sonuçları bekleniyor. Gerçek provider veya production DB kullanılmadı. Main ve yayın kapalı tutulacak.
+
 ## 28 Eylül 2026 — gerçek Excel ve PDF dışa aktarma
 
 Kullanıcı talebi: CSV yanında gerçek XLSX ve PDF ekle. Başlangıç `e70f229c1d360ab43b1e6ffab81500596d6737aa`; çalışma mevcut draft PR #34'te, yayın kapalı.

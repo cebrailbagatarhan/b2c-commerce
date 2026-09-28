@@ -30,6 +30,7 @@ UI'deki rol kontrolleri güvenlik sınırı değildir; yetki `services/commerce-
 | `/kampanyalar` | Kampanya ve kuponlar | ADMIN, MANAGEMENT, CONTENT |
 | `/uyeler` | Üye listesi | ADMIN, MANAGEMENT, SUPPORT |
 | `/uyeler/[accountId]` | Üye bilgisi, giriş ve sipariş geçmişi | ADMIN, MANAGEMENT, SUPPORT |
+| `/faturalar` | Fatura hazırlığı ve entegratör durumu (gerçek faturalama kapalı) | ADMIN, MANAGEMENT |
 | `/siparisler` | Siparişler | ADMIN, MANAGEMENT, SUPPORT |
 | `/bildirimler` | Bildirim kuyruğu ve yeniden deneme | ADMIN, MANAGEMENT, SUPPORT |
 | `/satis-tahmini` | Satış tahminleri | ADMIN, MANAGEMENT |
@@ -62,3 +63,5 @@ Hesaplanamayan tahminler boş, gerçek sıfırlar 0 olarak aktarılır. Risk/ver
 **PDF indir** fontları gömülü, Türkçe karakterli gerçek PDF oluşturur; yazdır penceresine bağımlı değildir. Özet ve satış tahmini dikey gösterge/değer düzeninde, stok/talep yatay A4 tabloda sunulur. Çok sayfalı tablolarda başlık ve sayfa numaraları tekrarlanır. Boş rapor açıkça belirtilir; hesaplanamayan tahminlerin değeri boş kalır.
 
 Üç format aynı API verisi ve aynı yetki sınırlarını kullanır; stok/talep **en fazla 200 SKU** içerir. Kütüphaneler XLSX/PDF düğmesine basıldığında yüklenir. Paket içindeki Roboto fontları kullanılır; dış rapor servisi/CDN yoktur. Hazırlanırken tekrar tıklama engellenir, hata durumunda yeniden denenebilir. Rapor tamamlanmadan sayfadan çıkılır veya oturum kapatılırsa indirme yapılmaz.
+
+Fatura hazırlığının kapsamı ve gerçek sağlayıcı bağlantısı için kalan işler: [N15_FATURA_HAZIRLIGI.md](../../docs/gpt-5.6/N15_FATURA_HAZIRLIGI.md).

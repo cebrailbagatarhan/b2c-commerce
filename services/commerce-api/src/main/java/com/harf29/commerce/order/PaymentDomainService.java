@@ -25,6 +25,7 @@ public class PaymentDomainService {
     private final CheckoutDraftRepository drafts;
     private final CartRepository carts;
     private final NotificationService notifications;
+    private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
 
     public PaymentDomainService(
         PaymentAttemptRepository payments,
@@ -34,7 +35,8 @@ public class PaymentDomainService {
         OrderHistoryRepository history,
         CheckoutDraftRepository drafts,
         CartRepository carts,
-        NotificationService notifications
+        NotificationService notifications,
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices
     ) {
         this.payments = payments;
         this.orders = orders;
@@ -44,6 +46,7 @@ public class PaymentDomainService {
         this.drafts = drafts;
         this.carts = carts;
         this.notifications = notifications;
+        this.invoices = invoices;
     }
 
     @Transactional
@@ -92,6 +95,7 @@ public class PaymentDomainService {
             );
             reservations.consume(order.id(), now);
             orders.markPaid(order.id(), now);
+            invoices.preparePaid(order.id(), null);
             history.addEvent(
                 order.id(),
                 "PAYMENT_CAPTURED",

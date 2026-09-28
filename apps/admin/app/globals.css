@@ -239,3 +239,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 
 .report-export { min-width: 0; max-width: 100%; }
 .report-export > small { display: block; margin-top: 8px; }
+
+.invoice-filter { display: grid; gap: 8px; max-width: 280px; margin-bottom: 18px; }
+.invoice-filter select { padding: 10px; border: 1px solid #c9bfe3; border-radius: 8px; background: white; color: inherit; width: 100%; }

@@ -748,6 +748,62 @@ paths:
           schema: { type: string }
       responses:
         "204": { description: Favori kaldırıldı veya zaten yoktu. }
+  /api/v1/admin/invoices:
+    get:
+      operationId: listInvoicePreparations
+      summary: ADMIN/MANAGEMENT için son ödenmiş siparişlerin fatura hazırlık durumu; fatura kesmez.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 200 }
+      responses:
+        "200":
+          description: Entegratör kapalı; liste vergi/kimlik numarası içermez.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoicePreparationOverview" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/invoices/{orderKey}/prepare:
+    post:
+      operationId: prepareInvoice
+      summary: Ödenmiş sipariş için idempotent yerel hazırlık kaydı; belge oluşturmaz ve göndermez.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Hazırlık kaydı var veya oluşturuldu; documentAvailable false.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceCustomerStatus" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş bulunamadı. }
+        "409": { description: Sipariş ödenmiş değil. }
+  /api/v1/account/orders/{orderKey}:
+    get:
+      operationId: getCustomerOrderDetail
+      summary: Yalnız oturum sahibinin siparişi ve fatura hazırlık durumu.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sipariş, satırlar, hareketler, paketler ve fatura durumu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountOrderDetail" }
+        "401": { description: Müşteri oturumu yok. }
+        "404": { description: Sipariş yok veya başka kullanıcıya ait. }
 components:
   schemas:
 
@@ -788,6 +844,7 @@ components:
       properties:
         shippingAddressId: { type: integer, format: int64 }
         billingAddressId: { type: integer, format: int64 }
+        billingProfile: { $ref: "#/components/schemas/BillingProfile" }
     CheckoutDeliverySelectionRequest:
       type: object
       required: [shippingMethod]
@@ -815,6 +872,7 @@ components:
       required:
         [step, shippingOptions, quoteChanged, termsConfigured, termsAccepted, readyForPayment, paymentProviderReady, expiresAt]
       properties:
+        billingProfile: { $ref: "#/components/schemas/BillingProfile" }
         step:
           type: string
           enum: [ADDRESS, DELIVERY, PAYMENT]
@@ -1242,3 +1300,99 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicCatalogVariant"
+
+    BillingProfile:
+      type: object
+      required: [type]
+      description: Kurumsal türde unvan, vergi dairesi ve 10/11 haneli numara zorunlu; bireysel TCKN isteğe bağlı. Yalnız biçim kontrolüdür, resmi mükellef doğrulaması değildir.
+      properties:
+        type: { type: string, enum: [INDIVIDUAL, BUSINESS] }
+        companyName: { type: [string, "null"], maxLength: 200 }
+        taxOffice: { type: [string, "null"], maxLength: 120 }
+        taxId: { type: [string, "null"], pattern: '^[0-9]{10,11}$' }
+    InvoiceCustomerStatus:
+      type: object
+      required: [status, documentAvailable, message]
+      properties:
+        status: { type: string, enum: [NOT_APPLICABLE, NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
+        documentAvailable: { type: boolean, const: false }
+        message: { type: string }
+    InvoicePreparationOverview:
+      type: object
+      required: [providerConfigured, issuanceEnabled, message, items]
+      properties:
+        providerConfigured: { type: boolean, const: false }
+        issuanceEnabled: { type: boolean, const: false }
+        message: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [orderKey, grandTotal, currency, status]
+            properties:
+              orderKey: { type: string }
+              grandTotal: { type: number }
+              currency: { type: string }
+              paidAt: { type: [string, "null"], format: date-time }
+              billingType: { type: [string, "null"], enum: [INDIVIDUAL, BUSINESS, null] }
+              companyName: { type: [string, "null"] }
+              status: { type: string, enum: [NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
+              preparedAt: { type: [string, "null"], format: date-time }
+    AccountOrderDetail:
+      type: object
+      required: [order, lines, events, shipments, cancellationAllowed, invoice]
+      properties:
+        order:
+          type: object
+          required: [orderKey, status, currency, grandTotal]
+          properties:
+            orderKey: { type: string }
+            status: { type: string }
+            fulfilmentStatus: { type: string }
+            currency: { type: string }
+            grandTotal: { type: number }
+            paidAt: { type: [string, "null"], format: date-time }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              lineNo: { type: integer }
+              skuCode: { type: string }
+              productSlug: { type: string }
+              productName: { type: string }
+              quantity: { type: number }
+              unitGross: { type: number }
+              vatRate: { type: number }
+              discount: { type: number }
+              vat: { type: number }
+              gross: { type: number }
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              eventType: { type: string }
+              actorType: { type: string }
+              message: { type: string }
+              metadataJson: { type: string }
+              createdAt: { type: string, format: date-time }
+        shipments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer, format: int64 }
+              packageKey: { type: string }
+              carrierName: { type: string }
+              trackingNumber: { type: [string, "null"] }
+              trackingUrl: { type: [string, "null"] }
+              status: { type: string }
+              shippedAt: { type: [string, "null"], format: date-time }
+              deliveredAt: { type: [string, "null"], format: date-time }
+              createdAt: { type: string, format: date-time }
+              updatedAt: { type: string, format: date-time }
+        cancellationAllowed: { type: boolean }
+        invoice: { $ref: "#/components/schemas/InvoiceCustomerStatus" }

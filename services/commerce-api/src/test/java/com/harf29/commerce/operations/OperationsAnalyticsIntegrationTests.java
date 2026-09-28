@@ -210,6 +210,32 @@ class OperationsAnalyticsIntegrationTests {
         assertThat(first.path("stockCoverDays").isNumber()).isTrue();
     }
 
+    @Test
+    void invoicePreparationIsRoleAndCsrfProtectedAndCannotIssueDocuments() throws Exception {
+        mvc.perform(get("/api/v1/admin/invoices")).andExpect(status().isUnauthorized());
+        createStaff("invoice-support@example.test", "InvoiceSupportPass-123", "SUPPORT");
+        Cookie support = login("invoice-support@example.test", "InvoiceSupportPass-123");
+        mvc.perform(get("/api/v1/admin/invoices").cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/invoices/ord_ops_0/prepare").cookie(support, csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())).andExpect(status().isForbidden());
+        Cookie admin = login();
+        MvcResult listed = mvc.perform(get("/api/v1/admin/invoices?limit=1").cookie(admin)).andExpect(status().isOk()).andReturn();
+        JsonNode response = json.readTree(listed.getResponse().getContentAsString());
+        assertThat(response.path("providerConfigured").asBoolean()).isFalse();
+        assertThat(response.path("issuanceEnabled").asBoolean()).isFalse();
+        assertThat(response.path("items").size()).isEqualTo(1);
+        assertThat(response.path("items").get(0).path("status").asText()).isEqualTo("NEEDS_INFORMATION");
+        assertThat(listed.getResponse().getContentAsString()).doesNotContain("taxId", "billing_address_snapshot");
+        mvc.perform(post("/api/v1/admin/invoices/ord_ops_0/prepare").cookie(admin)).andExpect(status().isForbidden());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/v1/admin/invoices/ord_ops_0/prepare").cookie(admin, csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())).andExpect(status().isOk());
+        }
+        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations", Integer.class)).isEqualTo(1);
+        mvc.perform(post("/api/v1/admin/invoices/missing-order/prepare").cookie(admin, csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())).andExpect(status().isNotFound());
+    }
+
     private Cookie login() throws Exception {
         return login("ops-admin@example.test", "OpsAdminStrongPass-123");
     }
