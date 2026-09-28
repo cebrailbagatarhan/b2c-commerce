@@ -52,12 +52,12 @@ Doğrulama: `apps/storefront` içinden `npx playwright test --config playwright.
 
 CSV seçeneği Excel uyumlu metin dosyasıdır. UTF-8 BOM Türkçe karakterleri, noktalı virgül sütunları, virgül ondalıkları ayırır. Excel farklı bölgesel ayarda tek sütun gösterirse Veri → Metinden/CSV ile UTF-8 ve noktalı virgül seçin. SKU gibi kodların baştaki sıfırlarını korumak için bu sütunu içe aktarırken **Metin** seçin. Metin hücrelerinde formül başlangıçlarına koruyucu apostrof eklenir; tırnaklar ve çok satırlı değerler CSV kurallarına göre kaçırılır.
 
-Hesaplanamayan tahminler boş, gerçek sıfırlar 0 olarak aktarılır. Risk/veri kalitesi alanlarında backend kodları (HIGH, MEDIUM, LOW, UNKNOWN, INSUFFICIENT) korunur. Tutarlar ödenmiş sipariş toplamlarıdır; net kâr veya iadeler düşülmüş gelir hesabı değildir. Yeni API yetkisi, DB migration, dış servis veya ek paket gerekmez.
+Hesaplanamayan tahminler boş, gerçek sıfırlar 0 olarak aktarılır. Risk/veri kalitesi alanlarında backend kodları (HIGH, MEDIUM, LOW, UNKNOWN, INSUFFICIENT) korunur. Tutarlar ödenmiş sipariş toplamlarıdır; net kâr veya iadeler düşülmüş gelir hesabı değildir. Yeni API yetkisi, DB migration veya dış servis gerekmez.
 
 
 ### Excel (.xlsx) ve PDF
 
-**Excel indir** gerçek XLSX dosyası oluşturur. SKU dahil metinler metin hücresi, tutar ve adetler sayısal hücre, hesaplanamayan tahminler boş hücre olarak saklanır. Başında `=`, `+`, `-` veya `@` olan metinler formüle dönüşmez. Rapor tek sayfada başlık/kapsam/İstanbul saatli indirme zamanı, filtre, dondurulmuş sütun başlıkları ve marka renklerini içerir. CSV'nin aksine SKU baştaki sıfırları XLSX'te otomatik korunur.
+**Excel indir** gerçek XLSX dosyası oluşturur. SKU dahil metinler metin hücresi, tutar ve adetler sayısal hücre, hesaplanamayan tahminler boş hücre olarak saklanır. Başında `=`, `+`, `-` veya `@` olan metinler formüle dönüşmez. Rapor tek çalışma sayfasında başlık/kapsam/İstanbul saatli indirme zamanı, filtre, dondurulmuş sütun başlıkları ve marka renklerini içerir. CSV'nin aksine SKU baştaki sıfırları XLSX'te otomatik korunur.
 
 **PDF indir** fontları gömülü, Türkçe karakterli gerçek PDF oluşturur; yazdır penceresine bağımlı değildir. Özet ve satış tahmini dikey gösterge/değer düzeninde, stok/talep yatay A4 tabloda sunulur. Çok sayfalı tablolarda başlık ve sayfa numaraları tekrarlanır. Boş rapor açıkça belirtilir; hesaplanamayan tahminlerin değeri boş kalır.
 
