@@ -73,3 +73,18 @@ DB dump global roller/sağlayıcı konfigürasyonu veya S3 görsellerini yedekle
 ## Bu teslimin kanıt sınırı
 
 `postgres-persistence` CI işi disposable bir Compose projesinde örnek kayıt/tutarla container replacement + pg_dump/pg_restore denemesi yapar. Mevcut API testleri boş test DB'sinde Flyway ve uygulama bütünlüğünü doğrular. **Bunlar gerçek production veri restore'u, gerçek sağlayıcı disk dayanıklılığı veya Netsis/ödeme kabulünün yerine geçmez.** Bu üç kanıt alınmadan “canlı veritabanı hazır, sorun olmaz” denmez.
+
+
+## 28 Eylül 2026 — main birleştirmesi sırasında yayın duraklatma
+
+Kullanıcı PR #34 içindeki tamamlanan işleri main’e alma yetkisi verdi; canlıyı kapalı tutma talimatı sürüyor. `29harf-b2c-test` Railway production ortamında main kaynak bağlantıları korundu; storefront, admin ve commerce-api watchPatterns ayarları `/__manual_release_only__/**` yapıldı ve tekrar okunarak doğrulandı. Repo bu yolda dosya içermez. Bu, main push değişikliklerinin otomatik uygulama deployment’ı tetiklemesini önler; deployment/redeploy veya staged changes kabulü yapılmadı. Mevcut bakım bayrakları ve DB/volume ayarları değiştirilmedi.
+
+Yayın ancak ayrıca yetkilendirildiğinde, önce bu rehberdeki staging/yedek/kabul kapıları tamamlanmalı; ardından önceki watchPatterns geri yüklenebilir:
+
+| Servis | Önceki watchPatterns |
+|---|---|
+| storefront | `/apps/storefront/**`, `/packages/ui/**` |
+| admin | `/apps/admin/**` |
+| commerce-api | `/services/commerce-api/**` |
+
+Bu tablo mevcut eski ayarların kaydıdır. Admin ortak UI paketini de kullandığından yayını yeniden açarken `/packages/ui/**` izlemesi ayrıca değerlendirilmelidir. Watch patterns elle redeploy işlemini engellemez; yayın yetkisi yerine geçmez.

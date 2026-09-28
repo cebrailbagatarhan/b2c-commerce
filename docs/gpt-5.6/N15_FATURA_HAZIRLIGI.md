@@ -1,6 +1,6 @@
 # E-fatura / e-arşiv hazırlığı — sağlayıcı bağlantısı bekleniyor
 
-28 Eylül 2026 kullanıcı talebi: sağlayıcı bilgisi olmadan yapılabilecek kısmı tamamla, gerçek bağlantı sonraya kalsın. Çalışma draft PR #34 üzerindedir; main birleştirme ve canlı yayın yoktur. N15 gerçek ERP/fatura entegrasyonu tamamlanmış sayılmaz.
+28 Eylül 2026 kullanıcı talebi: sağlayıcı bilgisi olmadan yapılabilecek kısmı tamamla, gerçek bağlantı sonraya kalsın. Çalışma PR #34 üzerindedir. Kullanıcının son talimatı tamamlanan işleri main'e almaktır; canlı yayın kapalı kalır. N15 gerçek ERP/fatura entegrasyonu tamamlanmış sayılmaz.
 
 ## Uygulanan akış
 
