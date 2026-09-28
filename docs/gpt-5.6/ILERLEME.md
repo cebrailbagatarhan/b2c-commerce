@@ -1,5 +1,15 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Eylül 2026 — yönetim panelinin ayrı sayfalara bölünmesi
+
+Kullanıcı talebi: tek uzun yönetim ekranını sayfalara ayır. Yayın kapalı kalacak; çalışma mevcut draft PR #34 üzerinde, başlangıç `8a58d882b12f7ee5908cc28ed0068a3d4de1e71a`.
+
+Sekiz bölüm artık gerçek URL'lerde: özet, ürünler, kampanyalar, üyeler, siparişler, bildirimler, satış tahmini ve stok/talep. Üye detayı `/uyeler/[accountId]` adresinde. Ortak layout oturumu korur; masaüstü sol menü ve mobil açılır menü aktif sayfayı belirtir. Ana sayfa yalnız özet ve izinli kısayolları gösterir. Her bölüm kendi verisini yükler; okuma istekleri route değişiminde iptal edilir. Login sonrası doğrudan açılan sayfa korunur; 401 oturumu temizler. Rol menüsü + sayfa guard'ı ekranda yetkisiz veri bileşenini mount etmez; backend yetki sınırı değişmedi.
+
+Tek sayfalık AdminDashboard kaldırıldı. Mevcut ürün/medya/kampanya formları ve bildirim retry davranışı korundu. Liste boş durumları, yükleme/hata/tekrar deneme ve route başlıkları eklendi. Migration veya production ayarı değişmedi.
+
+Doğrulama: diff ve yapı incelemesi tamamlandı. Yeni browser senaryoları 320/390/1440 px route ayrımı, menü/rol, deep link/login, yenileme, geri/ileri, üye detayı, oturum bitişi ve bildirim retry'ı sınar. Platform CI ve görsel sonuçlar teslimden önce bu kayda eklenecek. Testler izole yanıtlarla çalışır; gerçek production personel işlemi değildir.
+
 ## 28 Eylül 2026 — şirket markası ve veritabanı kalıcılığı incelemesi
 
 Kullanıcının 28 Eylül talimatı: canlı kapalı kalacak; bu teslim ayrı PR olarak bırakılacak, main birleştirme ve deployment yapılmayacak.

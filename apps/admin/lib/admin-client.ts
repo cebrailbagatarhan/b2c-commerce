@@ -1,3 +1,5 @@
+export const ADMIN_SESSION_EXPIRED = "29harf:admin-session-expired";
+
 export type Staff = {
   id: number;
   email: string;
@@ -193,6 +195,7 @@ async function csrf() {
 
 async function decode<T>(response: Response): Promise<T> {
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED));
     let message = `İstek başarısız: ${response.status}`;
     try {
       const payload = await response.json() as { error?: string; message?: string };
@@ -207,8 +210,9 @@ async function decode<T>(response: Response): Promise<T> {
   return await response.json() as T;
 }
 
-export async function adminGet<T>(path: string): Promise<T> {
+export async function adminGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return decode<T>(await fetch(`/api/admin/${path}`, {
+    signal,
     credentials: "include",
     cache: "no-store",
   }));
