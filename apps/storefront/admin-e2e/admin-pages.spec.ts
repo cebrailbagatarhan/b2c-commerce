@@ -20,7 +20,7 @@ async function mockAdmin(page: Page, roles = ["ADMIN"], authenticated = true) {
       overview: { membersTotal: 1, membersVerified: 1, activeMembers7d: 1, logins7d: 2, paidOrders7d: 1, revenue7d: 129.90, paidOrders30d: 1, revenue30d: 129.90 },
       members: [member], "members/29": { member, accessEvents: [], orders: [order] }, orders: [order], "order-search": {items:[order],total:1,page:0,size:25},
       notifications: [{ id: 7, templateKey: "ORDER_PAID", recipientEmail: member.email, status: state.retried ? "PENDING" : "RETRY", attempts: 1, sentAt: null, lastError: null }],
-      "catalog/products": [], "catalog/categories": [], "catalog/sync": { configured: false, source: "NETSIS", note: "Test ortamı", recentRuns: [] },
+      "catalog/products": [], "catalog/products/search": { items: [], total: 0, page: 0, size: 25 }, "catalog/categories": [], "catalog/sync": { configured: false, source: "NETSIS", note: "Test ortamı", recentRuns: [] },
       campaigns: [],
       "analytics/sales-forecast": { dataQuality: "INSUFFICIENT", method: "TEST", sampleDays: 1, paidOrdersInSample: 1, actualRevenue7d: 129.90, actualRevenueSample: 129.90, forecastRevenue7d: null, forecastRevenue30d: null, forecastOrders7d: null, note: "Test tahmini" },
       "analytics/demand-forecast": [],
@@ -80,7 +80,7 @@ test("all sections have their own URL and load only their data", async ({ page }
   await expect(page.getByRole("heading", { name: "Üye ve satış görünümü" })).toBeVisible();
   expect(state.requests).toEqual(["auth/me", "overview"]);
   const routes = [
-    ["Ürünler", "/urunler", "Ürünler", ["catalog/products", "catalog/categories", "catalog/sync"]],
+    ["Ürünler", "/urunler", "Ürünler", ["catalog/products/search", "catalog/categories", "catalog/sync"]],
     ["Kampanyalar", "/kampanyalar", "Kampanyalar", ["campaigns", "catalog/categories", "catalog/products"]],
     ["Üyeler", "/uyeler", "Üyeler ve giriş durumu", ["members"]],
     ["Siparişler", "/siparisler", "Son siparişler", ["order-search"]],

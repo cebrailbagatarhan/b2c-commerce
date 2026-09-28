@@ -20,3 +20,5 @@ Güncel main ve açık PR'ları kontrol et; yapılmış N00–N13 işlerini yeni
 PR #23 hata düzeltmeleri ve PR #24 ayrıntılı uygulama planı temizlik başlangıcında açıktır. Bu temizlik onları kendiliğinden birleştirmez. Özellikle PR #24'teki eski kodu koruma ifadeleri, 27 Eylül kararıyla uyumlu hale getirilmeden main'e alınmamalıdır.
 
 E-fatura/e-arşiv hazırlığında [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIGI.md) kapsam ve gerçek entegratöre geçiş kapılarını okuyun.
+
+Ürün kodları, barkod, varyant/import/etiket işleri ve güncel rakip karşılaştırması: [N24_KATALOG_VE_RAKIP_YOL_HARITASI.md](N24_KATALOG_VE_RAKIP_YOL_HARITASI.md).

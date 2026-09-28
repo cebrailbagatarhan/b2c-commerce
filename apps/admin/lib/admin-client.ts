@@ -114,7 +114,12 @@ export type AdminProduct = {
   imageCount: number;
   videoCount: number;
   updatedAt: string;
+  skuCount: number;
+  qualityIssues: string[];
 };
+
+export type AdminProductPage = { items: AdminProduct[]; total: number; page: number; size: number };
+export type AdminProductCode = { id: number; skuCode: string; barcode: string | null; active: boolean; stockQuantity: number };
 
 export type AdminCategory = {
   id: number;
