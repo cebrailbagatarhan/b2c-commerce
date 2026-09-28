@@ -15,7 +15,10 @@ export async function createPdfReport(report: AnalyticsReport): Promise<Blob> {
   const isTable = report.name === "stok-talep";
   const headers = report.rows[0] ?? [];
   // Summary reports use vertical metric/value pairs so long labels stay readable.
-  const source = isTable ? report.rows : [
+  const source = isTable ? [
+    ["SKU", "Ürün adı", "Örnek\n(gün)", "Satış\n7 gün", "Satış\n30 gün", "Stok\n(adet)", "Tahmin\n7 gün", "Günlük\ntalep", "Stok\n(gün)", "Risk", "Veri\nkalitesi"],
+    ...report.rows.slice(1),
+  ] : [
     ["Gösterge", "Değer"],
     ...headers.map((header, index) => [header, report.rows[1]?.[index]]),
   ];
@@ -24,7 +27,7 @@ export async function createPdfReport(report: AnalyticsReport): Promise<Blob> {
     bold: rowIndex === 0,
     color: rowIndex === 0 ? "#ffffff" : "#202035",
     fillColor: rowIndex === 0 ? "#382778" : rowIndex % 2 ? "#f2effa" : "#ffffff",
-    wordBreak: "break-all",
+    wordBreak: rowIndex === 0 ? "normal" : "break-all",
     margin: [0, 4, 0, 4],
   })));
   const content: Content[] = [

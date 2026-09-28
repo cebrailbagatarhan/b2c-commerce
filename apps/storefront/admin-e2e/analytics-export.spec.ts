@@ -29,14 +29,15 @@ async function readWorkbook(bytes: Buffer) {
 
 async function readPdf(bytes: Buffer) {
   const { getDocument } = await import(pathToFileURL(adminRequire.resolve("pdfjs-dist/legacy/build/pdf.mjs")).href);
-  const document = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
+  const loading = getDocument({ data: new Uint8Array(bytes), isEvalSupported: false });
+  const document = await loading.promise;
   const pages: string[] = [];
   for (let i = 1; i <= document.numPages; i++) {
     const page = await document.getPage(i);
     const content = await page.getTextContent();
     pages.push(content.items.map((item: { str?: string }) => item.str ?? "").join(" "));
   }
-  await document.destroy();
+  await loading.destroy();
   return pages;
 }
 
