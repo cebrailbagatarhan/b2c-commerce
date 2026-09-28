@@ -140,6 +140,8 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
         </ol>
       </section>
 
+      <section className="account-section"><h2>İade işlemleri</h2><a href={`/hesabim/siparis/${encodeURIComponent(orderKey)}/iade`}>İade talebi oluştur veya taleplerimi takip et →</a></section>
+
       <section className="account-section">
         <div className="account-section__heading">
           <div><span>İşlemler</span><h2>İptal ve destek</h2></div>

@@ -14,11 +14,11 @@ async function mockAdmin(page: Page, roles = ["ADMIN"], authenticated = true) {
     if (path === "auth/logout") { state.authenticated = false; return route.fulfill({ status: 204 }); }
     if (!state.authenticated || state.expired) return route.fulfill({ status: 401, json: { error: "Oturum süresi doldu." } });
     if (path === "auth/me") return route.fulfill({ json: staff() });
-    if (path === "orders" && state.failedOrders) return route.fulfill({ status: 503, json: { error: "Siparişler geçici olarak kullanılamıyor." } });
+    if (path === "order-search" && state.failedOrders) return route.fulfill({ status: 503, json: { error: "Siparişler geçici olarak kullanılamıyor." } });
     if (path === "notifications/7/retry") { state.retried = true; return route.fulfill({ json: {} }); }
     const responses: Record<string, unknown> = {
       overview: { membersTotal: 1, membersVerified: 1, activeMembers7d: 1, logins7d: 2, paidOrders7d: 1, revenue7d: 129.90, paidOrders30d: 1, revenue30d: 129.90 },
-      members: [member], "members/29": { member, accessEvents: [], orders: [order] }, orders: [order],
+      members: [member], "members/29": { member, accessEvents: [], orders: [order] }, orders: [order], "order-search": {items:[order],total:1,page:0,size:25},
       notifications: [{ id: 7, templateKey: "ORDER_PAID", recipientEmail: member.email, status: state.retried ? "PENDING" : "RETRY", attempts: 1, sentAt: null, lastError: null }],
       "catalog/products": [], "catalog/categories": [], "catalog/sync": { configured: false, source: "NETSIS", note: "Test ortamı", recentRuns: [] },
       campaigns: [],
@@ -45,7 +45,7 @@ for (const width of [320, 390, 1440]) {
     await page.goto("/siparisler");
     await expect(page.getByRole("heading", { name: "Son siparişler" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Üyeler ve giriş durumu" })).toHaveCount(0);
-    expect(state.requests.filter((path) => path !== "auth/me")).toEqual(["orders"]);
+    expect(state.requests.filter((path) => path !== "auth/me")).toEqual(["order-search"]);
     await openMenu(page);
     const nav = page.getByRole("navigation", { name: "Yönetim bölümleri" });
     await expect(nav.getByRole("link", { name: "Siparişler" })).toHaveAttribute("aria-current", "page");
@@ -83,7 +83,7 @@ test("all sections have their own URL and load only their data", async ({ page }
     ["Ürünler", "/urunler", "Ürünler", ["catalog/products", "catalog/categories", "catalog/sync"]],
     ["Kampanyalar", "/kampanyalar", "Kampanyalar", ["campaigns", "catalog/categories", "catalog/products"]],
     ["Üyeler", "/uyeler", "Üyeler ve giriş durumu", ["members"]],
-    ["Siparişler", "/siparisler", "Son siparişler", ["orders"]],
+    ["Siparişler", "/siparisler", "Son siparişler", ["order-search"]],
     ["Bildirimler", "/bildirimler", "E-posta teslimat durumu", ["notifications"]],
     ["Satış tahmini", "/satis-tahmini", "Ödenmiş siparişlerden ağırlıklı hareketli ortalama", ["analytics/sales-forecast"]],
     ["Stok / talep", "/stok-talep", "SKU bazında talep ve stok kapsama süresi", ["analytics/demand-forecast"]],

@@ -1,5 +1,9 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Eylül 2026 — sipariş operasyonu ve iade talepleri
+
+Başlangıç main `107e43a7aece62ce5a69d19c86bc392ec9e21d37`. Sipariş arama/sayfalama, ayrı detay, sorumlu personel ve iç notlar; müşteri iade talebi ve personel inceleme/ürün kabul ekranları eklendi. V14 additive migration; miktar kilidi, idempotency ve sürüm kontrolü backend'de. Para iadesi/stok geri girişi/gerçek sağlayıcı işlemleri kapalı. Ayrıntılar [N17_IADE_VE_SIPARIS_OPERASYONU.md](N17_IADE_VE_SIPARIS_OPERASYONU.md). CI ve görsel sonuçlar bekleniyor; N17 gerçek refund kabulü tamamlanmış sayılmaz.
+
 ## 28 Eylül 2026 — sağlayıcıdan bağımsız fatura hazırlığı
 
 Başlangıç `44f8ce622d4aa05cb37f63a99ca8c5b9f46cd193`; kullanıcı gerçek bağlantı gerektirmeyen işleri tamamlama yetkisi verdi. Checkout bireysel/kurumsal fatura bilgileri, backend doğrulaması, taslak/sipariş snapshot'ı, ödeme sonrası idempotent hazırlık ve audit, müşterinin siparişindeki fatura durumu ve ayrı `/faturalar` yönetim sayfası eklendi. Yönetim ADMIN/MANAGEMENT ve CSRF ile korunur; sağlayıcı bağlantısı/fatura kesme/belge indirme kapalıdır. V13 mevcut veriyi korur, eski siparişe fatura bilgisi uydurmaz. Gerçek entegrasyon ve sonraki kabul işleri [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIGI.md) içinde.
