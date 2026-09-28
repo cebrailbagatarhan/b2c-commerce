@@ -35,7 +35,7 @@ UI'deki rol kontrolleri güvenlik sınırı değildir; yetki `services/commerce-
 | `/satis-tahmini` | Satış tahminleri | ADMIN, MANAGEMENT |
 | `/stok-talep` | SKU talebi ve stok görünümü | ADMIN, MANAGEMENT, WAREHOUSE |
 
-`app/(panel)/layout.tsx` ortak oturum ve menüyü korur; her route ayrı bileşen yükler. Tek sayfalık dashboard kaldırıldı. Menü bağlantıları gerçek URL'lerdir; doğrudan açma, yenileme, geri/ileri gezinme desteklenir. Masaüstünde sol menü, mobilde açılır menü kullanılır. Yetkisiz bölümün veri bileşeni mount edilmez; API yetkisi backend'de zorunlu kalır. Her sayfa yalnız ilgili veriyi yükler. Route değişiminde liste okuma istekleri iptal edilir; 401 yanıtı oturumu temizler ve aynı adreste giriş formuna döner. Başarısız çıkışta mevcut ekran korunur.
+`app/(panel)/layout.tsx` ortak oturum ve menüyü korur; her route ayrı bileşen yükler. Tek sayfalık dashboard kaldırıldı. Menü bağlantıları gerçek URL'lerdir; doğrudan açma, yenileme, geri/ileri gezinme desteklenir. Masaüstünde sol menü, mobilde açılır menü kullanılır. Yetkisiz bölümün veri bileşeni mount edilmez; API yetkisi backend'de zorunlu kalır. Her sayfa yalnız ilgili veriyi yükler. Route değişiminde yeni özet, üye, sipariş, bildirim ve tahmin okuma istekleri iptal edilir; 401 yanıtı oturumu temizler ve aynı adreste giriş formuna döner. Başarısız çıkışta mevcut ekran korunur.
 
 Doğrulama: `apps/storefront` içinden `npx playwright test --config playwright.admin.config.ts`. Testler izole yanıtlarla route ayrımı, rol menüleri, doğrudan URL/giriş, üye detayı, geri/ileri, bildirim yeniden deneme, 401 ve mobil görünümü kontrol eder; gerçek personel/production işlemi değildir.
 
