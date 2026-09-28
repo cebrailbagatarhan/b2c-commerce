@@ -197,6 +197,14 @@ class OperationsAnalyticsIntegrationTests {
         JsonNode data = json.readTree(export.getResponse().getContentAsString());
         assertThat(data.path("total").asInt()).isEqualTo(1);
         assertThat(data.path("items").get(0).path("skuCode").asText()).isEqualTo("MANUAL-000");
+        // ERP may attach the only image to a SKU rather than directly to the product.
+        jdbc.update("""
+            insert into catalog_product_images(sku_id, storage_key, cdn_url, media_type, byte_size, width, height)
+            select id, 'quality-sku-image', 'https://images.example.test/quality.jpg', 'image/jpeg', 100, 10, 10
+            from catalog_skus where sku_code='OPS-SKU-1'
+            """);
+        assertThat(catalogSearch(admin, "quality=MISSING_IMAGE&source=ERP").path("total").asInt()).isZero();
+        assertThat(catalogSearch(admin, "quality=MISSING_IMAGE&source=ADMIN").path("total").asInt()).isEqualTo(1);
         createStaff("catalog-support@example.test", "CatalogSupportPass-123", "SUPPORT");
         Cookie support = login("catalog-support@example.test", "CatalogSupportPass-123");
         for (String endpoint : new String[]{"products/search", "products/export", "products/" + manual.path("id").asLong() + "/codes"}) {

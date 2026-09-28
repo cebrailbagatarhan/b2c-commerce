@@ -344,7 +344,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
             <span>Katalog yönetimi</span>
             <h2>Ürün tanımlama ve yayın</h2>
           </div>
-          <button className="table-action" type="button" onClick={startNew}>Yeni ürün</button>
+          <button className="table-action" type="button" disabled={busy || mediaBusy !== null} onClick={startNew}>Yeni ürün</button>
         </div>
 
         <div className="admin-split">
@@ -440,7 +440,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
                   <td>{product.stockQuantity ?? "—"}</td>
                   <td>{product.publicationStatus}{!product.active ? " · PASİF" : ""}</td>
                   <td>{product.qualityIssues.length === 0 ? "Eksik bulunmadı" : product.qualityIssues.map(issue => <small key={issue}>{catalogQuality[issue] ?? issue}</small>)}</td>
-                  <td><button className="table-action" type="button" onClick={() => edit(product)}>Düzenle</button></td>
+                  <td><button className="table-action" type="button" disabled={busy || mediaBusy !== null} onClick={() => edit(product)}>Düzenle</button></td>
                 </tr>
               ))}
               {!listLoading && !listError && products.length === 0 && <tr><td colSpan={9}>Aramana uygun katalog ürünü yok.</td></tr>}

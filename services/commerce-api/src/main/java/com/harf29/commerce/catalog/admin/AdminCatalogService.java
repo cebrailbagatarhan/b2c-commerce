@@ -66,7 +66,8 @@ public class AdminCatalogService {
                            where s.product_id = p.id and nullif(trim(s.barcode), '') is not null) as duplicate_barcode,
                    not exists (select 1 from catalog_skus s where s.product_id = p.id and s.is_active and s.stock_quantity > 0) as no_stock,
                    not exists (select 1 from catalog_media_assets m where m.product_id = p.id and m.media_kind = 'IMAGE')
-                     and not exists (select 1 from catalog_product_images i where i.product_id = p.id) as missing_image
+                     and not exists (select 1 from catalog_product_images i where i.product_id = p.id
+                                     or i.sku_id in (select s.id from catalog_skus s where s.product_id = p.id)) as missing_image
             from catalog_products p
             left join catalog_brands b on b.id = p.brand_id
             left join lateral (
