@@ -6,6 +6,8 @@ import { AdminLoadState, useAdminData } from "./admin-data";
 import { money } from "./admin-format";
 import { useStaff } from "./admin-shell";
 import { adminSections, canAccess } from "../../lib/admin-navigation";
+import { overviewRows } from "../../lib/analytics-export";
+import { CsvExportButton } from "./csv-export-button";
 
 export function OverviewData() {
   const { data: overview, ...state } = useAdminData<Overview>("overview");
@@ -14,7 +16,7 @@ export function OverviewData() {
     <section className="admin-section" id="admin-overview">
           <div className="admin-section-heading">
             <div><span>Canlı operasyon</span><h1>Üye ve satış görünümü</h1></div>
-            <small>Ham parola veya kart verisi gösterilmez.</small>
+            <CsvExportButton name="ozet" rows={() => overviewRows(overview)} />
           </div>
           <div className="metric-grid">
             <article><span>Toplam üye</span><strong>{overview.membersTotal}</strong><small>{overview.membersVerified} doğrulanmış</small></article>
@@ -22,6 +24,7 @@ export function OverviewData() {
             <article><span>Ödenmiş sipariş · 7 gün</span><strong>{overview.paidOrders7d}</strong><small>{money(overview.revenue7d)}</small></article>
             <article><span>Ciro · 30 gün</span><strong>{money(overview.revenue30d)}</strong><small>{overview.paidOrders30d} ödenmiş sipariş</small></article>
           </div>
+          <p className="admin-note">Excel uyumlu CSV, görüntülenen özeti içerir. Tutarlar ödenmiş sipariş toplamlarıdır; net kâr değildir.</p>
         </section>
   );
 }

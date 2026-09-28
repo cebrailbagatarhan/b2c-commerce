@@ -1,5 +1,17 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Eylül 2026 — analiz verilerini CSV dışa aktarma
+
+Kullanıcı talebi: analiz panelinde dışa aktarmayı tamamla; canlı yayın kapalı kalacak. Başlangıç `10f6856856105c59153b6492010263dbd891c475`, mevcut draft PR #34.
+
+Özet, satış tahmini ve stok/talep sayfalarına CSV indir düğmesi eklendi. İndirme yalnız oturum ve mevcut sayfa yetkileri üzerinden yüklenmiş API verisini kullanır; yeni endpoint, DB sorgusu veya finansal hesap eklenmedi. CSV UTF-8 BOM, noktalı virgül, virgüllü ondalık ve CRLF kullanır; Türkçe başlıklar, TRY birimi, tırnak/satır sonu kaçışları ve metin hücreleri için formül enjeksiyonu önlemi vardır. Hesaplanamayan tahminler boş, gerçek sıfırlar 0 kalır. Dosya adına UTC indirme zamanı eklenir.
+
+Kapsam: özet API'nin 7/30 günlük göstergeleri; satış API'nin mevcut örnek/tahmin/yöntem/açıklama alanları; stok/talep ekranda yüklenen en fazla 200 SKU. Tüm geçmiş veya tüm katalog ihracı değildir. Boş stok raporu yalnız sütun başlıklarını indirir. CSV native XLSX değildir; Excel SKU gibi kodları otomatik sayıya çevirebilir, baştaki sıfırlar önemliyse Veri → Metinden/CSV içe aktarımında SKU sütununu Metin seçin. Tutarlar ödenmiş sipariş toplamlarıdır, net kâr değildir. Risk/veri kalitesi API kodları korunur.
+
+Doğrulama: indirilen gerçek dosyanın BOM, Türkçe karakter, ondalık, tırnak/satır sonu, null/sıfır/negatif sayı ve saldırgan metin içeriğini kontrol eden Playwright testleri; 320/1440 px ekran taşması ve görüntüleri; 200 satır sınırı, boş sonuç, yetki ve API hata durumu kontrolleri eklendi. CI sonucu tamamlandığında bu kayıt güncellenecek.
+
+Migration/DB/EXT etkisi: yok; testler izole API yanıtları kullanır. Production veya gerçek Excel masaüstü uygulaması çalıştırılmadı. Main ve deployment değiştirilmeyecek.
+
 ## 28 Eylül 2026 — yönetim panelinin ayrı sayfalara bölünmesi
 
 Kullanıcı talebi: tek uzun yönetim ekranını sayfalara ayır. Yayın kapalı kalacak; çalışma mevcut draft PR #34 üzerinde, başlangıç `8a58d882b12f7ee5908cc28ed0068a3d4de1e71a`.
