@@ -26,7 +26,7 @@
 
 ## Veritabanı ve geriye uyumluluk
 
-V12, checkout_drafts ve commerce_orders tablolarına nullable JSONB snapshot alanı, invoice_preparations tablosu ve ödenmiş sipariş listesi için kısmi indeks ekler. Eski siparişleri bireysel/kurumsal varsayarak doldurmaz; NULL korunur. Yeni hazırlık kaydı eski veriyi değiştirmez. Migration test ortamında Flyway ile doğrulanır; gerçek staging yedeği/restore/migration provası canlıya geçişte hâlâ gereklidir. Production DB'ye uygulanmadı. Mevcut V1–V11 dosyaları değiştirilmez.
+V13, checkout_drafts ve commerce_orders tablolarına nullable JSONB snapshot alanı, invoice_preparations tablosu ve ödenmiş sipariş listesi için kısmi indeks ekler. Eski siparişleri bireysel/kurumsal varsayarak doldurmaz; NULL korunur. Yeni hazırlık kaydı eski veriyi değiştirmez. Migration test ortamında Flyway ile doğrulanır; gerçek staging yedeği/restore/migration provası canlıya geçişte hâlâ gereklidir. Production DB'ye uygulanmadı. Mevcut V1–V12 dosyaları değiştirilmez.
 
 ## Sonraki uygulayıcıya kalan işler
 

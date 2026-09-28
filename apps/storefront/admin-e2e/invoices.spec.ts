@@ -38,7 +38,7 @@ for (const width of [320, 1440]) {
     await page.getByLabel("Hazırlık durumu").selectOption("ALL");
     state.fail = true;
     await page.getByRole("button", { name: "Hazırlık kaydı oluştur" }).click();
-    await expect(page.getByRole("alert")).toContainText("geçici olarak");
+    await expect(page.locator(".admin-alert[role=alert]")).toContainText("geçici olarak");
     state.fail = false;
     await page.getByRole("button", { name: "Hazırlık kaydı oluştur" }).click();
     await expect(page.getByRole("cell", { name: "Entegratör bekleniyor", exact: true })).toBeVisible();
