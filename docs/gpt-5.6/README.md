@@ -10,10 +10,13 @@ Hedef: 29 Harf'in kendi ürünlerini sattığı tek satıcılı B2C mağaza ve y
 2. [YOL_HARITASI.md](YOL_HARITASI.md) — ürün ve mimari.
 3. [ILERLEME.md](ILERLEME.md) — teslim ve doğrulama kayıtları.
 4. [GOREVLER.md](GOREVLER.md) — görevlerin kabul ölçütleri.
-5. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
+5. Canlıya geçişte [N21_CANLI_VERITABANI.md](N21_CANLI_VERITABANI.md) — yedek, restore, migration ve satış açılışı kapıları.
+6. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
 
 ## Uygulayıcı talimatı
 
 Güncel main ve açık PR'ları kontrol et; yapılmış N00–N13 işlerini yeniden başlatma. Mevcut kodla ilerleme kayıtlarını karşılaştırarak sıradaki eksik kabul ölçütünü seç. Yeni özellikleri apps/storefront, apps/admin ve services/commerce-api içinde geliştir. Laravel/cari ekranlarını geri getirme. Gerçek ödeme, Netsis, kargo ve e-posta erişimini uydurma; test doubles ile gerçek entegrasyonu ayrı raporla. Her teslimde çalıştırılan testler, kalan engeller ve sonraki görev açık olmalı.
 
 PR #23 hata düzeltmeleri ve PR #24 ayrıntılı uygulama planı temizlik başlangıcında açıktır. Bu temizlik onları kendiliğinden birleştirmez. Özellikle PR #24'teki eski kodu koruma ifadeleri, 27 Eylül kararıyla uyumlu hale getirilmeden main'e alınmamalıdır.
+
+E-fatura/e-arşiv hazırlığında [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIGI.md) kapsam ve gerçek entegratöre geçiş kapılarını okuyun.

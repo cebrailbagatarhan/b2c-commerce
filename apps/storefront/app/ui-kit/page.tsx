@@ -23,14 +23,14 @@ export default function UiKitPage() {
 
         <section className="ui-kit__section" aria-labelledby="brand-title">
           <div className="ui-kit__section-heading">
-            <span>01</span><div><h2 id="brand-title">Marka ve renk</h2><p>Geçici B2C yazı logosu; rakip marka varlığı yok.</p></div>
+            <span>01</span><div><h2 id="brand-title">Marka ve renk</h2><p>29 Harf logosu ve logodan türetilen mavi–mor marka paleti.</p></div>
           </div>
           <div className="ui-kit__brand-panel"><BrandLogo /><BrandLogo compact /></div>
           <div className="ui-kit__swatches">
-            <div><span style={{ background: "#12352f" }} /><strong>Brand 900</strong><code>#12352F</code></div>
-            <div><span style={{ background: "#16624f" }} /><strong>Brand 700</strong><code>#16624F</code></div>
-            <div><span style={{ background: "#c2410c" }} /><strong>Accent 700</strong><code>#C2410C</code></div>
-            <div><span style={{ background: "#f5f7f8" }} /><strong>Canvas</strong><code>#F5F7F8</code></div>
+            <div><span style={{ background: "#382778" }} /><strong>Brand 900</strong><code>#382778</code></div>
+            <div><span style={{ background: "#5140b8" }} /><strong>Brand 700</strong><code>#5140B8</code></div>
+            <div><span style={{ background: "#8e279c" }} /><strong>Accent 700</strong><code>#8E279C</code></div>
+            <div><span style={{ background: "#f7f7fc" }} /><strong>Canvas</strong><code>#F7F7FC</code></div>
           </div>
         </section>
 

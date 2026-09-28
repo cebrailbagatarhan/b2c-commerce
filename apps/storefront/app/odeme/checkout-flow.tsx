@@ -7,7 +7,10 @@ import {
   checkoutGet,
   checkoutMutation,
   type CheckoutView,
+  type BillingProfile,
 } from "@/lib/checkout-client";
+
+import { BillingProfileFields } from "./billing-profile-fields";
 
 function money(value: number | null | undefined) {
   return new Intl.NumberFormat("tr-TR", {
@@ -26,6 +29,7 @@ function addressText(address: CustomerAddress) {
 }
 
 export function CheckoutFlow() {
+  const [billingProfile, setBillingProfile] = useState<BillingProfile>({ type: "INDIVIDUAL", companyName: null, taxOffice: null, taxId: null });
   const [checkout, setCheckout] = useState<CheckoutView | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [shippingAddressId, setShippingAddressId] = useState<number | null>(null);
@@ -47,6 +51,7 @@ export function CheckoutFlow() {
         accountGet<CustomerAddress[]>("addresses"),
       ]);
       setCheckout(draft);
+      setBillingProfile(draft.billingProfile ?? { type: "INDIVIDUAL", companyName: null, taxOffice: null, taxId: null });
       setAddresses(addressList);
       setShippingAddressId(
         draft.shippingAddressId
@@ -126,6 +131,7 @@ export function CheckoutFlow() {
     await run(() => checkoutMutation("addresses", "PUT", {
       shippingAddressId,
       billingAddressId,
+      billingProfile,
     }));
   }
 
@@ -257,6 +263,7 @@ export function CheckoutFlow() {
                   ))}
                 </fieldset>
 
+                <BillingProfileFields value={billingProfile} onChange={setBillingProfile} disabled={busy} />
                 <Button type="submit" disabled={busy || !shippingAddressId || !billingAddressId}>
                   {busy ? "Doğrulanıyor…" : "Teslimata devam et"}
                 </Button>
@@ -274,7 +281,7 @@ export function CheckoutFlow() {
 
             <div className="checkout-address-summary">
               <div><small>Teslimat</small><strong>{selectedShippingAddress?.label ?? "Seçili adres"}</strong></div>
-              <div><small>Fatura</small><strong>{selectedBillingAddress?.label ?? "Seçili adres"}</strong></div>
+              <div><small>Fatura</small><strong>{selectedBillingAddress?.label ?? "Seçili adres"}</strong><small>{billingProfile.type === "BUSINESS" ? `Kurumsal · ${billingProfile.companyName}` : "Bireysel fatura"}</small></div>
             </div>
 
             <fieldset className="checkout-shipping-group">

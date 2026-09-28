@@ -80,6 +80,8 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
 
       {message && <p className="account-message" role="status">{message}</p>}
 
+      {detail.invoice && <section className="account-section"><div className="account-section__heading"><div><span>Fatura</span><h2>Fatura durumu</h2></div></div><p>{detail.invoice.message}</p></section>}
+
       <section className="account-section">
         <div className="account-section__heading">
           <div><span>Ürünler</span><h2>Sipariş satırları</h2></div>

@@ -167,7 +167,7 @@ class CheckoutIntegrationTests {
 
         jdbc.update("""
             update checkout_drafts
-            set expires_at = now() - interval '1 minute'
+            set expires_at = now() - interval '1 minute', billing_profile_snapshot = '{"type":"BUSINESS","companyName":"Expired","taxOffice":"Test","taxId":"1234567890"}'::jsonb
             where account_id = (
                 select id from customer_accounts where email = 'checkout-user@example.test'
             )
@@ -181,6 +181,8 @@ class CheckoutIntegrationTests {
         assertThat(expiredJson.path("step").asText()).isEqualTo("ADDRESS");
         assertThat(expiredJson.path("shippingAddressId").isNull()).isTrue();
         assertThat(expiredJson.path("termsAccepted").asBoolean()).isFalse();
+        assertThat(expiredJson.path("billingProfile").path("type").asText()).isEqualTo("INDIVIDUAL");
+        assertThat(expiredJson.path("billingProfile").path("taxId").isNull()).isTrue();
     }
 
     @Test
