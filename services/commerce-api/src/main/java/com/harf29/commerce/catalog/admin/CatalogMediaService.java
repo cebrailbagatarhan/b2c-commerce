@@ -237,7 +237,7 @@ public class CatalogMediaService {
         }
         try {
             BufferedImage source;
-            try (var input = ImageIO.createImageInputStream(file.getInputStream())) {
+            try (var raw = file.getInputStream(); var input = ImageIO.createImageInputStream(raw)) {
                 if (input == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Görsel okunamadı.");
                 var readers = ImageIO.getImageReaders(input);
                 if (!readers.hasNext()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "JPEG veya PNG görsel seçin.");

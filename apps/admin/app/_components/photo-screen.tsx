@@ -1,10 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { adminGet, adminRequest, adminUpload, type AdminMedia } from "../../lib/admin-client";
 
 type Match={productId:number;name:string;skuCode:string;barcode:string|null};
 type Row={key:string;file:File;code:string;matches:Match[];productId:number|null;status:"pending"|"matched"|"done"|"error";note:string};
+function LocalPhoto({file}:{file:File}) {
+  const [src,setSrc]=useState<string|null>(null);
+  useEffect(()=>{if(file.size>10*1024*1024 || !["image/jpeg","image/png"].includes(file.type))return;const url=URL.createObjectURL(file);setSrc(url);return()=>URL.revokeObjectURL(url);},[file]);
+  return src?<img className="photo-local-preview" src={src} alt={`${file.name} önizlemesi`} />:null;
+}
 export function PhotoScreen(){
   const [rows,setRows]=useState<Row[]>([]);const [type,setType]=useState("SKU");const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");
   const [code,setCode]=useState("");const [matches,setMatches]=useState<Match[]>([]);const [product,setProduct]=useState<Match|null>(null);const [media,setMedia]=useState<AdminMedia[]>([]);
@@ -30,7 +35,7 @@ export function PhotoScreen(){
       <label>Fotoğraf dosyaları<input type="file" multiple accept="image/jpeg,image/png" onChange={e=>{select(e.target.files);e.target.value="";}} /></label>
       <small>20 dosya / işlem · dosya başına 10 MB · ürün başına 3 fotoğraf. Dolu alanların üzerine yazılmaz.</small>
       <div className="editorial-actions"><button disabled={!rows.some(r=>r.status!=="done")} onClick={()=>void matchRows()}>Kodları eşleştir</button><button disabled={!rows.some(r=>r.productId!==null&&r.status!=="done")} onClick={()=>void upload()}>Eşleşen fotoğrafları yükle</button><button disabled={!rows.length} onClick={()=>setRows([])}>Listeyi temizle</button></div>
-      <div className="photo-queue">{rows.map((r,i)=><article className="photo-queue-row" key={r.key}><strong>{r.file.name}</strong><label>{i+1}. dosya kodu<input value={r.code} disabled={r.status==="done"} onChange={e=>update(r.key,{code:e.target.value,matches:[],productId:null,status:"pending",note:"Yeniden eşleştirin"})} /></label>
+      <div className="photo-queue">{rows.map((r,i)=><article className="photo-queue-row" key={r.key}><LocalPhoto file={r.file} /><strong>{r.file.name}</strong><label>{i+1}. dosya kodu<input value={r.code} disabled={r.status==="done"} onChange={e=>update(r.key,{code:e.target.value,matches:[],productId:null,status:"pending",note:"Yeniden eşleştirin"})} /></label>
         {r.matches.length>1?<label>Hedef ürün<select value={r.productId??""} disabled={r.status==="done"} onChange={e=>update(r.key,{productId:e.target.value?Number(e.target.value):null,status:e.target.value?"matched":"pending",note:e.target.value?"Yüklemeye hazır":"Ürün seçin"})}><option value="">Ürün seçin</option>{r.matches.map(m=><option key={m.productId} value={m.productId}>{m.name} · {m.skuCode}</option>)}</select></label>:r.matches[0]&&<span>{r.matches[0].name} · {r.matches[0].skuCode}</span>}
         <span role="status">{r.note}</span>{r.productId&&<button onClick={()=>void inspect(r.matches.find(m=>m.productId===r.productId)!)}>Ürün fotoğraflarını aç</button>}
         {r.status!=="done"&&<button onClick={()=>setRows(current=>current.filter(x=>x.key!==r.key))}>Satırı kaldır</button>}
