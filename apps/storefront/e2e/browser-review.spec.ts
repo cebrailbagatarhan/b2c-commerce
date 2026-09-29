@@ -19,7 +19,7 @@ for (const width of [320, 390, 1440]) {
     await page.screenshot({ path: `test-results/n26-home-${width}.png`, fullPage: true });
     await page.locator('.category-shortcut[href="/kategori/pet-shop"]').click();
     await expect(page.getByRole("heading", { name: "Pet Shop", exact: true })).toBeVisible();
-    await expect(page.locator(".catalog-heading__photo img")).toHaveAttribute("src", "/images/categories/pet-shop.webp");
+    await expect(page.getByRole("main").locator(".catalog-heading__photo img")).toHaveAttribute("src", "/images/categories/pet-shop.webp");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `test-results/n26-category-${width}.png`, fullPage: true });
     await page.goto("/");
