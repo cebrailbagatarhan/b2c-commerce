@@ -1,9 +1,9 @@
 import {expect,test,type Page} from "@playwright/test";
 const image={assetId:null,alt:"",x:50,y:50};
-const document={hero:{title:"Günlük hayatına küçük bir yenilik.",text:"Mağazamız",label:"Keşfet",href:"/arama",image},categories:[],sections:["hero","categories","featured","stories","daily"],stories:[]};
+const initialDocument={hero:{title:"Günlük hayatına küçük bir yenilik.",text:"Mağazamız",label:"Keşfet",href:"/arama",image},categories:[],sections:["hero","categories","featured","stories","daily"],stories:[]};
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAIAAAB+RarbAAAAY0lEQVR4nO3PAQ3AIADAMEAmchCGtrv4k71VsM197viT9XXA2wzXGa4zXGe4znCd4TrDdYbrDNcZrjNcZ7jOcJ3hOsN1husM1xmuM1xnuM5wneE6w3WG6wzXGa4zXGe4znDdA+6VAhLOxmiUAAAAAElFTkSuQmCC","base64");
 async function mock(page:Page){
- const state={version:0,draft:structuredClone(document),published:null as unknown,publishedAt:null as string|null};const requests={publish:0,uploads:0,conflict:false};
+ const state={version:0,draft:structuredClone(initialDocument),published:null as unknown,publishedAt:null as string|null};const requests={publish:0,uploads:0,conflict:false};
  let media=[{id:1,productId:1,kind:"IMAGE",sortOrder:0,altText:"Birinci"},{id:2,productId:1,kind:"IMAGE",sortOrder:1,altText:"İkinci"}];
  await page.route("**/api/csrf",r=>r.fulfill({json:{token:"test-only"}}));
  await page.route("**/api/media/*",r=>r.fulfill({body:png,contentType:"image/png"}));

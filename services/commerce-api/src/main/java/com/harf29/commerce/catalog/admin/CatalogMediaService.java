@@ -244,6 +244,8 @@ public class CatalogMediaService {
                 var reader = readers.next();
                 try {
                     reader.setInput(input);
+                    if (!List.of("JPEG", "PNG").contains(reader.getFormatName().toUpperCase(Locale.ROOT)))
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"JPEG veya PNG görsel seçin.");
                     int w = reader.getWidth(0), h = reader.getHeight(0);
                     if (w <= 0 || h <= 0 || (long)w*h > 40_000_000 || w > 16000 || h > 16000)
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Görsel en fazla 40 megapiksel olabilir.");
@@ -390,8 +392,10 @@ public class CatalogMediaService {
         if (code==null || code.isBlank() || code.length()>200 || !List.of("SKU","BARCODE").contains(type))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"SKU veya barkod girin.");
         String field = "SKU".equals(type) ? "sku_code" : "barcode";
-        return jdbc.query("select p.id,p.name,s.sku_code,s.barcode from catalog_skus s join catalog_products p on p.id=s.product_id where s."+field+" = ? order by p.id,s.id limit 20",
+        var matches = jdbc.query("select p.id,p.name,min(s.sku_code),min(s.barcode) from catalog_skus s join catalog_products p on p.id=s.product_id where s."+field+" = ? group by p.id,p.name order by p.id limit 21",
             (rs,n)->new Match(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4)),code.trim());
+        if (matches.size()>20) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Bu barkod çok fazla üründe kullanılıyor. Benzersiz SKU ile eşleştirin.");
+        return matches;
     }
     @Transactional
     public MediaRow append(long staffId,long productId,MultipartFile file,UUID uploadKey,String altText) {
