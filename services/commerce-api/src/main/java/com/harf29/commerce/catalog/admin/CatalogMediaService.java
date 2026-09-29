@@ -93,7 +93,7 @@ public class CatalogMediaService {
         int sortOrder,
         String altText
     ) {
-        ensureProduct(productId);
+        lockProduct(productId);
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Medya dosyası zorunludur.");
         }
@@ -191,6 +191,8 @@ public class CatalogMediaService {
 
     @Transactional
     public void delete(long staffId, long mediaId) {
+        Long productId = jdbc.query("select product_id from catalog_media_assets where id = ?", (rs,n)->rs.getLong(1), mediaId).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
+        lockProduct(productId);
         MediaOwner owner = jdbc.query("""
             select product_id, media_kind from catalog_media_assets where id = ? for update
             """,
@@ -229,12 +231,25 @@ public class CatalogMediaService {
         );
     }
 
-    private Processed optimizeImage(MultipartFile file) {
-        if (file.getSize() <= 0 || file.getSize() > IMAGE_MAX_INPUT) {
+    public Processed optimizeImage(MultipartFile file) {
+        if (file == null || file.getSize() <= 0 || file.getSize() > IMAGE_MAX_INPUT) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Görsel en fazla 10 MB olabilir.");
         }
         try {
-            BufferedImage source = ImageIO.read(file.getInputStream());
+            BufferedImage source;
+            try (var input = ImageIO.createImageInputStream(file.getInputStream())) {
+                if (input == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Görsel okunamadı.");
+                var readers = ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "JPEG veya PNG görsel seçin.");
+                var reader = readers.next();
+                try {
+                    reader.setInput(input);
+                    int w = reader.getWidth(0), h = reader.getHeight(0);
+                    if (w <= 0 || h <= 0 || (long)w*h > 40_000_000 || w > 16000 || h > 16000)
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Görsel en fazla 40 megapiksel olabilir.");
+                    source = reader.read(0);
+                } finally { reader.dispose(); }
+            }
             if (source == null || source.getWidth() <= 0 || source.getHeight() <= 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Görsel dosyası okunamadı.");
             }
@@ -366,6 +381,59 @@ public class CatalogMediaService {
         return new String(output, java.nio.charset.StandardCharsets.UTF_8);
     }
 
+    private void lockProduct(long productId) {
+        if (jdbc.query("select id from catalog_products where id = ? for update", (rs,n)->rs.getLong(1),productId).isEmpty())
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Ürün bulunamadı.");
+    }
+    public record Match(long productId, String name, String skuCode, String barcode) {}
+    public List<Match> match(String code, String type) {
+        if (code==null || code.isBlank() || code.length()>200 || !List.of("SKU","BARCODE").contains(type))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"SKU veya barkod girin.");
+        String field = "SKU".equals(type) ? "sku_code" : "barcode";
+        return jdbc.query("select p.id,p.name,s.sku_code,s.barcode from catalog_skus s join catalog_products p on p.id=s.product_id where s."+field+" = ? order by p.id,s.id limit 20",
+            (rs,n)->new Match(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4)),code.trim());
+    }
+    @Transactional
+    public MediaRow append(long staffId,long productId,MultipartFile file,UUID uploadKey,String altText) {
+        lockProduct(productId);
+        if (uploadKey==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Yükleme kimliği zorunludur.");
+        Long previous = jdbc.query("select id from catalog_media_assets where product_id=? and upload_key=?",(rs,n)->rs.getLong(1),productId,uploadKey).stream().findFirst().orElse(null);
+        if (previous!=null) return list(productId).stream().filter(m->m.id()==previous).findFirst().orElseThrow();
+        var occupied = jdbc.query("select sort_order from catalog_media_assets where product_id=? and media_kind='IMAGE' union select sort_order from catalog_product_images where product_id=?",(rs,n)->rs.getInt(1),productId,productId);
+        int slot=0; while (slot<3 && occupied.contains(slot)) slot++;
+        if (slot==3) throw new ResponseStatusException(HttpStatus.CONFLICT,"Ürünün üç fotoğraf alanı dolu. Mevcut fotoğraflar değiştirilmedi.");
+        MediaRow row=upload(staffId,productId,file,"IMAGE",slot,altText);
+        jdbc.update("update catalog_media_assets set upload_key=? where id=?",uploadKey,row.id());
+        return row;
+    }
+    public record Reorder(List<Long> expectedIds,List<Long> orderedIds) {}
+    @Transactional
+    public List<MediaRow> reorder(long staffId,long productId,Reorder input) {
+        lockProduct(productId);
+        var current=list(productId).stream().filter(m->"IMAGE".equals(m.kind())).toList();
+        var ids=current.stream().map(MediaRow::id).toList();
+        if (input==null || input.expectedIds()==null || !ids.equals(input.expectedIds()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Fotoğraflar değişti. Listeyi yenileyip tekrar deneyin.");
+        if (input.orderedIds()==null || input.orderedIds().size()!=ids.size() || !new java.util.HashSet<>(input.orderedIds()).equals(new java.util.HashSet<>(ids)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Her fotoğraf sırada bir kez bulunmalı.");
+        if (Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from catalog_product_images where product_id=? and storage_key not like 'db-media:%')",Boolean.class,productId)))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Harici katalog fotoğrafları var; bu ekranda yalnız panelden yüklenen fotoğraflar sıralanabilir.");
+        jdbc.execute("set constraints ux_catalog_media_product_kind_order deferred");
+        jdbc.update("delete from catalog_product_images where product_id=? and storage_key like 'db-media:%'",productId);
+        for (int i=0;i<input.orderedIds().size();i++) {
+            long id=input.orderedIds().get(i);
+            jdbc.update("update catalog_media_assets set sort_order=?,updated_at=now() where id=?",i,id);
+            jdbc.update("""
+                insert into catalog_product_images(product_id,storage_key,cdn_url,media_type,byte_size,width,height,alt_text,sort_order)
+                select product_id,'db-media:'||id,'/api/v1/catalog/media/'||id,content_type,byte_size,width,height,alt_text,sort_order
+                from catalog_media_assets where id=?
+                """,id);
+        }
+        changed(productId);
+        audit.record(staffId,"CATALOG_MEDIA_REORDER","CATALOG_PRODUCT",String.valueOf(productId),java.util.Map.of("ids",input.orderedIds()));
+        return list(productId);
+    }
+
     private void changed(long productId) {
         search.enqueue(productId);
         cache.invalidateAfterCommit();
@@ -427,7 +495,7 @@ public class CatalogMediaService {
 
     public record StoredMedia(String contentType, byte[] content, long byteSize) {}
 
-    private record Processed(
+    public record Processed(
         String contentType,
         byte[] bytes,
         int width,

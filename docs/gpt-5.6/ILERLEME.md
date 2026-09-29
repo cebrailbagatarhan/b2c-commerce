@@ -1,5 +1,10 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 29 Eylül 2026 — N27 vitrin ve fotoğraf yönetimi
+
+Kategori/vitrin taslak, önizleme, sürüm kontrollü yayın; toplu dosya→SKU/barkod eşleştirme, güvenli boş slota yükleme, kapak/sıra yönetimi eklendi. V15 veri koruyan migration; mevcut Netsis/fiyat/stok kuralları korunur. Kapsam ve sınırlar [N27_VITRIN_VE_FOTOGRAF_YONETIMI.md](N27_VITRIN_VE_FOTOGRAF_YONETIMI.md). CI doğrulaması bekleniyor; canlı yayın kapalı.
+
+
 ## 29 Eylül 2026 — N26 doğal kategori görselleri
 
 Başlangıç main `7ea919c36df19ef6b5b62623dbb0e493f6823cee`. 14 kategoriye ayrı fotoğraf üslubunda temsili görseller, sade ana sayfa, doğal alışveriş metinleri ve kategori başlıkları eklendi. Tekrarlanan SVG ürün çizimleri kaldırıldı; gerçek ürün fotoğrafları korunur, eksik/kırık fotoğraf açıkça belirtilir. Kaynak/promptlar ve kullanım sınırları [N26_DOGAL_GORSEL_DIL.md](N26_DOGAL_GORSEL_DIL.md). Yeni DB/API/deployment yok. Doğrulanan kod SHA `d21f1afa86ada037ff7f5a82eed185c9b4751ff7`; [Platform CI 36567273352](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36567273352) altı iş başarılı. Java API 67 test (sıfır hata/atlama), admin 35, storefront 20 ve gerçek PostgreSQL→API→storefront 5 Playwright testi geçti. Typecheck/build, OpenAPI ve PostgreSQL kalıcılık/restore kontrolleri başarılı. 320/390/1440 px ana sayfada 14 ayrı görselin yüklenmesi, kategori bağlantıları ve taşma kontrolleri geçti. 320/1440 px ana sayfa ve 320 px kategori ekranları görsel olarak incelendi; ekranlar UI kodu aynı olan ilk CI turundan (36566827107) alındı. İlk turdaki 390 px testinde Next.js'in sakladığı eski route DOM'u nedeniyle yinelenen seçici oluştu; seçici görünür main alanıyla sınırlandı, son tur başarılı. Son kanıt commit'i yalnız dokümantasyondur; test edilen uygulama kodu korunur. Yeni migration veya dış sağlayıcı işlemi yok. Railway üç uygulama servisinin `watchPatterns` değeri `/__manual_release_only__/**`; deployment kimlikleri korunarak PR #38 main'e alınır, canlı yayın açılmaz.

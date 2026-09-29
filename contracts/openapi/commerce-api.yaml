@@ -1,10 +1,309 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.14.0
+  version: 0.15.0
 servers:
   - url: http://localhost:8081
 paths:
+  /api/v1/admin/editorial:
+    get:
+      operationId: getEditorialDraft
+      summary: Vitrin taslağı ve yayın bilgisi.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialState'
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
+    put:
+      operationId: saveEditorialDraft
+      summary: Taslağı sürüm kontrolüyle kaydet; mağaza değişmez.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialState'
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialSave'
+  /api/v1/admin/editorial/publish:
+    post:
+      operationId: publishEditorial
+      summary: Kaydedilmiş sürümü atomik olarak mağazaya uygula.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialState'
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorialVersion'
+  /api/v1/catalog/editorial:
+    get:
+      operationId: getPublishedEditorial
+      summary: Yalnız yayınlanmış vitrin; taslak asla public olmaz.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialDocument'
+        '400':
+          description: Geçersiz veri.
+        '204':
+          description: Henüz yayınlanmış özel vitrin yok; uygulama varsayılan görünümü
+            kullanır.
+  /api/v1/admin/editorial/assets:
+    post:
+      operationId: uploadEditorialAsset
+      summary: JPEG/PNG fotoğrafı doğrula, optimize et ve özel taslak varlığı oluştur.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorialAsset'
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+        '413':
+          description: Dosya en fazla 10 MB olabilir.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+  /api/v1/admin/catalog/media-match:
+    get:
+      operationId: matchMediaProduct
+      summary: Tam SKU veya barkod eşleşmeleri. Belirsiz barkodda ürün seçilmeli.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MediaMatch'
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 200
+      - name: type
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - SKU
+          - BARCODE
+  /api/v1/admin/catalog/products/{productId}/media/append:
+    post:
+      operationId: appendProductPhoto
+      summary: Boş slota ekle; aynı ürün/uploadKey tekrarı aynı medyayı döndürür. Üç
+        slot doluysa değiştirmez.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedMedia'
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+        '413':
+          description: Dosya en fazla 10 MB olabilir.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - uploadKey
+              properties:
+                file:
+                  type: string
+                  format: binary
+                uploadKey:
+                  type: string
+                  format: uuid
+                altText:
+                  type: string
+                  maxLength: 500
+    parameters:
+    - in: path
+      name: productId
+      required: true
+      schema: &id001
+        type: integer
+        format: int64
+  /api/v1/admin/catalog/products/{productId}/media/order:
+    put:
+      operationId: reorderProductPhotos
+      summary: Mevcut ID sırası kontrolüyle atomik kapak/sıra değişimi.
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagedMedia'
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaReorder'
+    parameters:
+    - in: path
+      name: productId
+      required: true
+      schema: *id001
+  /api/v1/catalog/editorial/assets/{id}:
+    parameters:
+    - in: path
+      name: id
+      required: true
+      schema: *id001
+    get:
+      operationId: getEditorialAssetPublic
+      summary: Yalnız yetkili personel taslağı okuyabilir; public erişim mevcut yayındaki
+        referanslarla sınırlıdır.
+      responses:
+        '200':
+          description: Optimize JPEG. Cache-Control no-store.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Geçersiz veri.
+        '404':
+          description: Görsel yok veya yayında referansı yok.
+  /api/v1/admin/editorial/assets/{id}:
+    parameters:
+    - in: path
+      name: id
+      required: true
+      schema: *id001
+    get:
+      operationId: getEditorialAssetPreview
+      summary: Yalnız yetkili personel taslağı okuyabilir; public erişim mevcut yayındaki
+        referanslarla sınırlıdır.
+      responses:
+        '200':
+          description: Optimize JPEG. Cache-Control no-store.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Geçersiz veri.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '409':
+          description: Sürüm, sıra veya dolu fotoğraf alanı çakışması.
+        '404':
+          description: Görsel yok veya yayında referansı yok.
+      description: ADMIN, MANAGEMENT veya CONTENT rolü gerekir. Yazma isteklerinde X-CSRF-Token
+        zorunludur.
   /api/v1/catalog/compare:
     get:
       operationId: comparePublicProducts
@@ -1305,6 +1604,246 @@ paths:
         '404': { description: Ürün bulunamadı. }
 components:
   schemas:
+    EditorialImage:
+      type: object
+      required:
+      - assetId
+      - alt
+      - x
+      - y
+      properties:
+        assetId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        alt:
+          type: string
+          maxLength: 300
+        x:
+          type: integer
+          minimum: 0
+          maximum: 100
+        y:
+          type: integer
+          minimum: 0
+          maximum: 100
+    EditorialHero:
+      type: object
+      required:
+      - title
+      - text
+      - label
+      - href
+      - image
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        text:
+          type: string
+          maxLength: 300
+        label:
+          type: string
+          maxLength: 60
+        href:
+          type: string
+          maxLength: 240
+        image:
+          $ref: '#/components/schemas/EditorialImage'
+    EditorialCategory:
+      type: object
+      required:
+      - slug
+      - image
+      properties:
+        slug: &id002
+          type: string
+        image:
+          $ref: '#/components/schemas/EditorialImage'
+    EditorialStory:
+      type: object
+      required:
+      - title
+      - text
+      - href
+      - image
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        text:
+          type: string
+          maxLength: 240
+        href:
+          type: string
+          maxLength: 240
+        image:
+          $ref: '#/components/schemas/EditorialImage'
+    EditorialDocument:
+      type: object
+      required:
+      - hero
+      - categories
+      - sections
+      - stories
+      properties:
+        hero:
+          $ref: '#/components/schemas/EditorialHero'
+        categories:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EditorialCategory'
+        sections:
+          type: array
+          minItems: 5
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - hero
+            - categories
+            - featured
+            - stories
+            - daily
+        stories:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/EditorialStory'
+    EditorialState:
+      type: object
+      required:
+      - version
+      - draft
+      - published
+      - publishedAt
+      properties:
+        version: &id001
+          type: integer
+          format: int64
+        draft:
+          $ref: '#/components/schemas/EditorialDocument'
+        published:
+          oneOf:
+          - $ref: '#/components/schemas/EditorialDocument'
+          - type: 'null'
+        publishedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    EditorialSave:
+      type: object
+      required:
+      - version
+      - draft
+      properties:
+        version: *id001
+        draft:
+          $ref: '#/components/schemas/EditorialDocument'
+    EditorialVersion:
+      type: object
+      required:
+      - version
+      properties:
+        version: *id001
+    EditorialAsset:
+      type: object
+      required:
+      - id
+      - width
+      - height
+      - byteSize
+      properties:
+        id: *id001
+        width:
+          type: integer
+        height:
+          type: integer
+        byteSize: *id001
+    MediaMatch:
+      type: object
+      required:
+      - productId
+      - name
+      - skuCode
+      - barcode
+      properties:
+        productId: *id001
+        name: *id002
+        skuCode: *id002
+        barcode:
+          type:
+          - string
+          - 'null'
+    MediaReorder:
+      type: object
+      required:
+      - expectedIds
+      - orderedIds
+      properties:
+        expectedIds:
+          type: array
+          maxItems: 3
+          items: *id001
+        orderedIds:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          items: *id001
+    ManagedMedia:
+      type: object
+      required:
+      - id
+      - productId
+      - kind
+      - originalFilename
+      - contentType
+      - originalByteSize
+      - byteSize
+      - width
+      - height
+      - durationMs
+      - altText
+      - sortOrder
+      - optimized
+      - url
+      - createdAt
+      properties:
+        id: *id001
+        productId: *id001
+        kind:
+          type: string
+          enum:
+          - IMAGE
+          - VIDEO
+        originalFilename:
+          type:
+          - string
+          - 'null'
+        contentType: *id002
+        originalByteSize: *id001
+        byteSize: *id001
+        width: *id001
+        height: *id001
+        durationMs:
+          type:
+          - integer
+          - 'null'
+        altText:
+          type:
+          - string
+          - 'null'
+        sortOrder: *id001
+        optimized:
+          type: boolean
+        url: *id002
+        createdAt:
+          type: string
+          format: date-time
     ProductComparisonItem:
       type: object
       required: [product, attributes]

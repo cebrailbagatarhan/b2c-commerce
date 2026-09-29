@@ -1,0 +1,32 @@
+# N27 — Vitrin ve ürün fotoğrafı yönetimi
+
+29 Eylül 2026. Kullanıcı N26 sonrasında kategori/vitrin düzenleyicisi ve gerçek ürün fotoğrafı yönetimini istedi. Başlangıç main: `dba7404733f78b1c4fbeec2ac29517aeeab040c4`. Canlı yayın açılmaz.
+
+## Kullanım
+
+- `/vitrin`: karşılama başlığı/metni/butonu, kategori fotoğrafı ve 0–100 odak noktası, öne alınan kategori sırası, beş ana sayfa bölümünün sırası ve dört adede kadar tanıtım kartı.
+- Taslağı kaydetmek mağazayı değiştirmez. Mobil/masaüstü içerik önizlemesi kaydedilmemiş değişiklikleri de gösterir; ürün bölümleri katalogdan gelir. Kaydedilmiş taslak ayrı düğmeyle mağazaya uygulanır. Bu işlem uygulama deployment'ı değildir.
+- Önizlemede varsayılan yerel kategori fotoğrafları yerine açıklayıcı yer tutucu gösterilir; yüklenen fotoğraf ve odak noktası birebir kullanılır. Bu tam mağaza/ödeme önizlemesi değildir.
+- `/fotograflar`: en fazla 20 JPEG/PNG dosya seçilir; adın uzantısız kısmı tam SKU veya barkodla eşleştirilir. `SKU__1.jpg` / `SKU__2.jpg` aynı ürün için kullanılabilir. Baştaki sıfırlar korunur. Belirsiz barkodda personel ürün seçmeden yükleme yapılmaz.
+- Yükleme mevcut üç fotoğraf alanının boş olanını kullanır; dolu alanı değiştirmez. Başarılı satır tekrar gönderilmez. Ağ hatasında aynı uploadKey ile yeniden deneme aynı medyayı döndürür. Hatalı satırlar sonuçlarıyla kalır.
+- Kapak seçimi ve sağ/sol sıralama mevcut ID sırasını kontrol eder. Başka personel fotoğrafları değiştirdiyse 409 ve yenileme gerekir. Harici/S3 kaynaklı fotoğraflar korunur; bunlarla karışık sıralama 409 verir. Tekli değiştirme/silme ve eksik fotoğraf filtresi mevcut Ürünler sayfasındadır.
+
+## Teknik ve veri sınırları
+
+Java iş kuralları, ADMIN/MANAGEMENT/CONTENT rolü, personel cookie ve CSRF korunur. V15 yalnız additive vitrin tabloları, yükleme UUID alanı ve atomik fotoğraf sıralaması için deferrable unique kısıtı ekler; V1–V14 değişmez. Ürün başına kilit upload/append/delete/reorder işlemlerini sıralar. Mevcut fiyat, stok ve Netsis sahipliği değişmez.
+
+Vitrin tek DB satırında version + draft/published JSONB snapshot tutar. Yayın yalnız kaydedilmiş version içindir, güncel olmayan personel değişikliği ezemez. Taslak görseli yetkili admin üzerinden okunur; public görsel endpoint yalnız halen yayınlanmış belgede referansı olan ID'yi döndürür. Eski/yayın dışı görseller public'te 404. JSON ve görüntü yanıtları no-store. Üç uygulama Railway otomatik yayın duraklatması korunur.
+
+Görsel doğrulaması JPEG/PNG okunabilir içerik, 10 MB giriş, en fazla 40 MP / 16000 px kenar; çıktı en fazla 1600 px JPEG. Katalogdaki mevcut optimizasyon tekrar kullanılır. Görseller mevcut ürün medya yaklaşımı gibi PostgreSQL bytea içinde tutulur. Büyük arşivde S3/CDN taşıması ayrı iştir; N04 adapter'ı hazır olsa da bu teslimde gerçek S3 erişimi bağlanmaz. Taslaktan çıkarılmış görseller fiziksel olarak silinmez; veri kaybını önler, saklama/çöp temizleme politikası sonraki iştir.
+
+Mağaza yalnız published belgeyi okur. Belge yok veya vitrin API erişilemiyorsa N26 varsayılan görünüm devam eder. Kategori görseli ürün SKU fotoğrafı yerine kullanılmaz. Şirketin mavi-mor kimliği korunur. HTML veya dış URL girişi yok; yalnız belirli mağaza içi yollar kabul edilir. Ürün/kategori slug hedefinin mevcut olması link biçiminden ayrı kontrol edilmelidir; kategori görsel kaydı için kategori varlığı backend'de kontrol edilir.
+
+## Doğrulama
+
+CI sonucu bekleniyor. Planlanan/eklenen kontroller: Java PostgreSQL taslak izolasyonu/yayın/sürüm çakışması, rol+CSRF, geçersiz içerik, tam/çoklu kod eşleşmesi, idempotent yükleme, dolu slot koruması, atomik kapak/projection sırası. 320/1440 px admin kaydet/önizle/yayın/409 ve yükleme/eşleşme/kapak akışları; 390/1440 px gerçek DB→API→mağaza özel görsel/yayın ve ürün fotoğrafı zinciri.
+
+Yerel native TypeScript aracı `/proc/self/exe` bulunmadığı için çalışmadı; bu başarısız deneme başarı sayılmaz. Derleme ve tarayıcı kabulü GitHub Actions üzerinde aynı commit ile yürütülür. Gerçek dış sağlayıcı veya üretim veritabanı işlemi yapılmaz.
+
+## Sonraki işler
+
+Gerçek ürün ve şirket fotoğraflarını yükleme, görsel arşivi/S3 taşıması ve saklama politikası; gerekirse ayrı masaüstü/mobil fotoğraf, zamanlanmış vitrin yayını ve geçmiş yayına dönüş. Arama iyileştirme, stok bildirimi ve dönüşüm analizi bu teslimin kapsamı değildir. Gerçek ödeme/kargo/e-fatura satış kapıları bağımsız olarak tamamlanmalıdır.

@@ -110,7 +110,7 @@ export async function apiGet<T>(path: string): Promise<T | null> {
     cache: "no-store",
   });
 
-  if (response.status === 404) return null;
+  if (response.status === 404 || response.status === 204) return null;
   if (!response.ok) {
     throw new Error(`Catalog API ${response.status} for ${path}`);
   }

@@ -210,3 +210,42 @@ test("DB to API to storefront discovery comparison and collections", async ({ pa
   await page.goto("/firsatlar/n25-gizli-koleksiyon");
   await expect(page.getByRole("heading", { name: "Bu koleksiyon artık gösterilemiyor" })).toBeVisible();
 });
+
+test("DB to API to storefront editorial draft publication and product cover",async({page,request})=>{
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE!=="api","Requires real PostgreSQL/API.");
+  const api="http://127.0.0.1:8081/api/v1";
+  const csrfResponse=await request.get(`${api}/account/csrf`);const csrf=await csrfResponse.json();
+  const headers={"X-CSRF-Token":csrf.token};
+  expect((await request.post(`${api}/admin/auth/login`,{headers,data:{email:"editorial-browser@example.test",password:"EditorialBrowser-Test-1234"}})).ok()).toBeTruthy();
+  const state=await(await request.get(`${api}/admin/editorial`)).json();
+  const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAIAAAB+RarbAAAAY0lEQVR4nO3PAQ3AIADAMEAmchCGtrv4k71VsM197viT9XXA2wzXGa4zXGe4znCd4TrDdYbrDNcZrjNcZ7jOcJ3hOsN1husM1xmuM1xnuM5wneE6w3WG6wzXGa4zXGe4znDdA+6VAhLOxmiUAAAAAElFTkSuQmCC","base64");
+  const upload=await request.post(`${api}/admin/editorial/assets`,{headers,multipart:{file:{name:"category.png",mimeType:"image/png",buffer:bytes}}});expect(upload.ok()).toBeTruthy();
+  const asset=await upload.json();
+  const photo={assetId:asset.id,alt:"Kırtasiye vitrin fotoğrafı",x:30,y:60};
+  const draft={...state.draft,hero:{...state.draft.hero,title:"Şirketimizin yeni vitrini",image:photo},categories:[{slug:"kirtasiye",image:photo}],sections:["categories","hero","featured","stories","daily"]};
+  const saved=await request.put(`${api}/admin/editorial`,{headers,data:{version:state.version,draft}});expect(saved.ok()).toBeTruthy();
+  await page.goto("/");await expect(page.getByRole("heading",{name:"Şirketimizin yeni vitrini"})).toHaveCount(0);
+  expect((await request.get(`${api}/catalog/editorial/assets/${asset.id}`)).status()).toBe(404);
+  const published=await request.post(`${api}/admin/editorial/publish`,{headers,data:{version:(await saved.json()).version}});expect(published.ok()).toBeTruthy();
+  try{
+    for(const width of [390,1440]){
+      await page.setViewportSize({width,height:950});await page.goto("/");
+      await expect(page.getByRole("heading",{name:"Şirketimizin yeni vitrini"})).toBeVisible();
+      await expect(page.locator(".category-shortcut").first()).toHaveAttribute("href","/kategori/kirtasiye");
+      const image=page.locator(".category-shortcut").first().locator("img");
+      await expect(image).toHaveAttribute("src",`/api/editorial-assets/${asset.id}`);
+      await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBeTruthy();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({path:`test-results/n27-editorial-db-${width}.png`,fullPage:true});
+    }
+    await page.goto("/kategori/kirtasiye");await expect(page.getByRole("main").locator(".catalog-heading__photo img")).toHaveAttribute("src",`/api/editorial-assets/${asset.id}`);
+    const productPage=await(await request.get(`${api}/admin/catalog/products/search?q=daily-grid-defter`)).json();const p=productPage.items[0];expect(p).toBeTruthy();
+    const key=crypto.randomUUID();const productPhoto=await request.post(`${api}/admin/catalog/products/${p.id}/media/append`,{headers,multipart:{file:{name:"product.png",mimeType:"image/png",buffer:bytes},uploadKey:key,altText:"Gerçek ürün test fotoğrafı"}});expect(productPhoto.ok()).toBeTruthy();
+    const media=await productPhoto.json();
+    try{await page.goto("/urun/daily-grid-defter");await expect(page.locator(`img[src$="/api/v1/catalog/media/${media.id}"]`).first()).toBeVisible();}
+    finally{await request.delete(`${api}/admin/catalog/media/${media.id}`,{headers});}
+  }finally{
+    const latest=await(await request.get(`${api}/admin/editorial`)).json();const restored=await request.put(`${api}/admin/editorial`,{headers,data:{version:latest.version,draft:state.draft}});expect(restored.ok()).toBeTruthy();
+    expect((await request.post(`${api}/admin/editorial/publish`,{headers,data:{version:(await restored.json()).version}})).ok()).toBeTruthy();
+  }
+});

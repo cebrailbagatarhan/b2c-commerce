@@ -254,3 +254,43 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 .catalog-codes { margin-bottom: 16px; overflow-wrap: anywhere; }
 .catalog-codes summary { cursor: pointer; font-weight: 600; }
 .catalog-codes ul { padding-left: 20px; }
+
+/* Vitrin ve fotoğraf çalışma alanı */
+.editorial-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.editorial-fields label, .editorial-actions label, .photo-queue label { display: grid; gap: 6px; margin: 12px 0; min-width: 0; }
+.editorial-fields input:not([type=range]), .editorial-fields select, .editorial-fields textarea, .editorial-actions input { width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; border: 1px solid #d5d9e4; border-radius: 8px; font: inherit; background: white; }
+.editorial-fields input[type=range] { width: 100%; }
+.editorial-fields textarea { min-height: 100px; resize: vertical; }
+.editorial-fields small { color: #596175; display: block; }
+.editorial-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
+.editorial-actions span { flex: 1 1 220px; }
+.editorial-actions button, .editorial-fields button, .photo-match { min-height: 40px; padding: 8px 12px; border: 1px solid #c9cfdf; border-radius: 8px; background: #fff; color: #3439a0; font: inherit; cursor: pointer; }
+.editorial-actions button:disabled, .editorial-fields button:disabled { opacity: .5; cursor: default; }
+.editorial-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.editorial-image-editor { max-width: 440px; min-width: 0; }
+.editorial-image-preview { width: 100%; height: 220px; background: #f2efeb; overflow: hidden; border-radius: 12px; }
+.editorial-image-preview img, .editorial-preview-photo img { width: 100%; height: 100%; object-fit: cover; }
+.editorial-placeholder { display: grid; place-items: center; height: 100%; padding: 16px; box-sizing: border-box; color: #666; font-size: 12px; background: #f2efeb; }
+.editorial-sort-row { display: flex; gap: 8px; align-items: center; padding: 8px 0; }
+.editorial-sort-row span { flex: 1; overflow-wrap: anywhere; }
+.editorial-story-form { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin: 16px 0; min-width: 0; }
+.editorial-preview { width: 100%; max-width: 850px; margin: 20px auto; border: 1px solid #dad9df; background: #fff; border-radius: 12px; overflow: hidden; transition: max-width .2s; }
+.editorial-preview[data-mobile=true] { max-width: 320px; }
+.editorial-preview-brand { display: block; padding: 18px; color: #4c45c8; }
+.editorial-preview-section { padding: 18px; overflow-wrap: anywhere; }
+.editorial-preview-hero { display: grid; grid-template-columns: 1fr 1fr; background: #f5f0e9; gap: 12px; }
+.editorial-preview-photo { min-height: 180px; overflow: hidden; }
+.editorial-preview-categories { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+.editorial-preview-categories img { width: 100%; height: 90px; object-fit: cover; border-radius: 8px; }
+.editorial-preview-categories .editorial-placeholder { height: 90px; }
+.editorial-preview-categories strong { display: block; font-size: 12px; margin-top: 8px; }
+.editorial-preview-story img { width: 100%; height: 180px; object-fit: cover; }
+.editorial-preview[data-mobile=true] .editorial-preview-hero { grid-template-columns: 1fr; }
+.editorial-preview[data-mobile=true] .editorial-preview-categories { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.photo-queue { display: grid; gap: 12px; margin: 20px 0; }
+.photo-queue-row { border: 1px solid #e0e2ec; border-radius: 12px; padding: 16px; display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.photo-gallery { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin: 20px 0; }
+.photo-gallery article { min-width: 0; }
+.photo-gallery img { display: block; width: 100%; height: 190px; object-fit: contain; background: #f7f7fa; border-radius: 10px; margin-bottom: 10px; }
+.photo-match { display: block; margin: 8px 0; text-align: left; }
+@media(max-width:700px) { .editorial-form-grid { grid-template-columns: 1fr; } .photo-gallery { grid-template-columns: 1fr; } .editorial-preview-hero { grid-template-columns: 1fr; } .editorial-preview-categories { grid-template-columns: repeat(2,minmax(0,1fr)); } }

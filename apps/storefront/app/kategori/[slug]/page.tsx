@@ -1,3 +1,4 @@
+import { loadEditorial } from "@/lib/editorial";
 import { CategoryPhoto } from "@/app/components/category-photo";
 import { categoryPhoto } from "@/lib/category-photos";
 import { redirect } from "next/navigation";
@@ -18,10 +19,13 @@ export default async function CategoryPage({
   const { slug } = await params;
   const { state, page: pageValue } = await searchParams;
   const requestedPage = Math.max(0, Number.parseInt(pageValue ?? "0", 10) || 0);
-  const [catalog, campaigns] = await Promise.all([
+  const [catalog, campaigns, editorial] = await Promise.all([
     loadCategoryCatalog(slug, requestedPage, 24),
     loadActiveCampaigns({ category: slug }),
+    loadEditorial(),
   ]);
+  const image = editorial?.categories.find(c=>c.slug===slug)?.image;
+  const hasPhoto = !!image?.assetId || !!categoryPhoto(slug);
   if (!catalog) redirect(`/arama?category=${encodeURIComponent(slug)}`);
 
   if (catalog.source === "fixture" && state === "error") throw new Error("N03 demo error state");
@@ -37,11 +41,11 @@ export default async function CategoryPage({
         </div>
         <CampaignStrip campaigns={campaigns} />
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>{catalog.category.name}</span></nav>
-        <header className={`catalog-heading catalog-heading--editorial${categoryPhoto(slug) ? " catalog-heading--with-photo" : ""}`}>
+        <header className={`catalog-heading catalog-heading--editorial${hasPhoto ? " catalog-heading--with-photo" : ""}`}>
           <div><span>{catalog.category.kicker}</span>
           <h1>{catalog.category.name}</h1>
           <p>{catalog.category.description}</p></div>
-          {categoryPhoto(slug) && <div className="catalog-heading__photo"><CategoryPhoto slug={slug} priority /></div>}
+          {hasPhoto && <div className="catalog-heading__photo"><CategoryPhoto slug={slug} priority image={image} /></div>}
         </header>
         <CategoryExperience
           products={categoryProducts}
