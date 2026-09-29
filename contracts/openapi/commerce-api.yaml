@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.12.0
+  version: 0.13.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -1142,8 +1142,144 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReturnTransition'
+  /api/v1/admin/catalog/products/search:
+    get:
+      operationId: searchAdminCatalogProducts
+      summary: Katalogda tüm SKU/barkodları ara ve ürün kontrol filtrelerini uygula.
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur. İlk SKU ürün satırında gösterilir. Export en fazla 5000 ürünün tutarlı DB snapshot'ını döndürür; sınırı aşan sonuç sessizce kesilmez.
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 200, default: '' }
+        - in: query
+          name: source
+          schema: { type: string, enum: [ALL, ERP, ADMIN], default: ALL }
+        - in: query
+          name: publication
+          schema: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED], default: ALL }
+        - in: query
+          name: category
+          schema: { type: string, maxLength: 180, default: '' }
+        - in: query
+          name: quality
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK], default: ALL }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Filtreli ürünler ve toplam kayıt sayısı.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogProductPage' }
+        '400': { description: Geçersiz filtre veya sayfalama. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/catalog/products/export:
+    get:
+      operationId: exportAdminCatalogProducts
+      summary: Katalogda tüm SKU/barkodları ara ve ürün kontrol filtrelerini uygula.
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur. İlk SKU ürün satırında gösterilir. Export en fazla 5000 ürünün tutarlı DB snapshot'ını döndürür; sınırı aşan sonuç sessizce kesilmez.
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 200, default: '' }
+        - in: query
+          name: source
+          schema: { type: string, enum: [ALL, ERP, ADMIN], default: ALL }
+        - in: query
+          name: publication
+          schema: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED], default: ALL }
+        - in: query
+          name: category
+          schema: { type: string, maxLength: 180, default: '' }
+        - in: query
+          name: quality
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK], default: ALL }
+      responses:
+        '200':
+          description: Filtreli ürünler ve toplam kayıt sayısı.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogProductPage' }
+        '400': { description: Geçersiz filtre veya sayfalama. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '422': { description: 5000 ürün sınırı aşıldı; filtreyi daraltın. }
+  /api/v1/admin/catalog/products/{productId}/codes:
+    get:
+      operationId: getAdminCatalogProductCodes
+      summary: Ürünün ilk 200 SKU ve barkodunu salt okunur döndürür.
+      description: ADMIN, MANAGEMENT veya CONTENT gerekir. Aktif SKU önce, ardından ID sırasıyla; ürün satırındaki skuCount gerçek toplamı belirtir.
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Ürün kodları.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 200
+                items: { $ref: '#/components/schemas/AdminCatalogProductCode' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: Ürün bulunamadı. }
 components:
   schemas:
+    AdminCatalogProductPage:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminCatalogProductRow' }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+    AdminCatalogProductCode:
+      type: object
+      required: [id, skuCode, barcode, active, stockQuantity]
+      properties:
+        id: { type: integer, format: int64 }
+        skuCode: { type: string, maxLength: 96 }
+        barcode: { type: [string, 'null'], maxLength: 96 }
+        active: { type: boolean }
+        stockQuantity: { type: number }
+    AdminCatalogProductRow:
+      type: object
+      required: [id, sourceKind, erpProductId, slug, name, description, active, publicationStatus, publishedAt, brandName, categorySlug, categoryName, skuCode, barcode, publicPrice, stockQuantity, vatRate, imageCount, videoCount, updatedAt, skuCount, qualityIssues]
+      properties:
+        id: { type: integer, format: int64 }
+        sourceKind: { type: string, enum: [ERP, ADMIN] }
+        erpProductId: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        active: { type: boolean }
+        publicationStatus: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        brandName: { type: [string, 'null'] }
+        categorySlug: { type: [string, 'null'] }
+        categoryName: { type: [string, 'null'] }
+        skuCode: { type: [string, 'null'] }
+        barcode: { type: [string, 'null'], maxLength: 96 }
+        publicPrice: { type: [number, 'null'] }
+        stockQuantity: { type: [number, 'null'] }
+        vatRate: { type: [number, 'null'] }
+        imageCount: { type: integer }
+        videoCount: { type: integer }
+        updatedAt: { type: string, format: date-time }
+        skuCount: { type: integer }
+        qualityIssues:
+          type: array
+          items: { type: string, enum: [MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK] }
     ReturnLineInput:
       type: object
       required:

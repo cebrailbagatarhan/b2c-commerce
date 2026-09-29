@@ -3,6 +3,7 @@ package com.harf29.commerce.operations;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.harf29.commerce.account.AccountCsrfFilter;
@@ -124,6 +125,111 @@ class OperationsAnalyticsIntegrationTests {
                 '{"orderKey":"ord_ops_0","token":"must-not-leak"}'::jsonb
             )
             """, accountId);
+    }
+
+    @Test
+    void catalogSearchFindsOlderProductsAndSecondarySkuCodesBeyond500() throws Exception {
+        Cookie admin = login();
+        long original = jdbc.queryForObject("select id from catalog_products where slug='ops-product'", Long.class);
+        jdbc.update("update catalog_products set updated_at=now()-interval '1 year' where id=?", original);
+        jdbc.update("""
+            insert into catalog_products(erp_product_id, slug, name, source_revision)
+            select 'CAT-'||n, 'catalog-'||n, 'Bulk product '||n, 1 from generate_series(1, 510) n
+            """);
+        jdbc.update("""
+            insert into catalog_skus(product_id, erp_sku_id, sku_code, variant_key, barcode, unit, currency, vat_rate, public_price, stock_quantity, is_active, source_revision)
+            values (?, 'EXTRA-SKU', 'SECONDARY-001', 'extra', '0000012345678', 'AD', 'TRY', 20, 5, 1, false, 1)
+            """, original);
+        JsonNode search = catalogSearch(admin, "q=0000012345678");
+        assertThat(search.path("total").asInt()).isEqualTo(1);
+        assertThat(search.path("items").get(0).path("id").asLong()).isEqualTo(original);
+        assertThat(search.path("items").get(0).path("skuCode").asText()).isEqualTo("OPS-SKU-1");
+        assertThat(catalogSearch(admin, "q=SECONDARY-001").path("total").asInt()).isEqualTo(1);
+        assertThat(catalogSearch(admin, "page=20&size=25").path("items").size()).isEqualTo(11);
+        MvcResult codes = mvc.perform(get("/api/v1/admin/catalog/products/" + original + "/codes").cookie(admin)).andExpect(status().isOk()).andReturn();
+        assertThat(codes.getResponse().getContentAsString()).contains("0000012345678", "SECONDARY-001");
+        // Wildcards are treated as literal input, not as an unrestricted match.
+        MvcResult literal = mvc.perform(get("/api/v1/admin/catalog/products/search").param("q", "%_").cookie(admin)).andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(literal.getResponse().getContentAsString()).path("total").asInt()).isZero();
+        for (String invalid : new String[]{"size=101", "page=-1", "quality=INVALID", "source=INVALID", "publication=INVALID"}) {
+            mvc.perform(get("/api/v1/admin/catalog/products/search?" + invalid).cookie(admin)).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void catalogCodesPreserveZerosRejectInvalidInputAndKeepErpOwnership() throws Exception {
+        Cookie admin = login();
+        JsonNode created = json.readTree(mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin, csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(catalogInput("manual-code", "00129", "0000012345678"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long id = created.path("id").asLong();
+        assertThat(created.path("barcode").asText()).isEqualTo("0000012345678");
+        assertThat(created.path("skuCode").asText()).isEqualTo("00129");
+        mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+            .contentType(MediaType.APPLICATION_JSON).content(catalogInput("duplicate-code", "00129", ""))).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from catalog_products where slug='duplicate-code'", Long.class)).isZero();
+        for (String invalid : new String[]{"X".repeat(97), "123\n456", "123\t456"}) {
+            mvc.perform(patch("/api/v1/admin/catalog/products/" + id).cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of("barcode", invalid)))).andExpect(status().isBadRequest());
+        }
+        mvc.perform(patch("/api/v1/admin/catalog/products/" + id).cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"barcode\":\"\"}")).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select barcode from catalog_skus where product_id=?", String.class, id)).isNull();
+        long erpId = jdbc.queryForObject("select id from catalog_products where slug='ops-product'", Long.class);
+        mvc.perform(patch("/api/v1/admin/catalog/products/" + erpId).cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Must roll back\",\"barcode\":\"999\"}")).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select name from catalog_products where id=?", String.class, erpId)).isEqualTo("Ops Product");
+        assertThat(jdbc.queryForObject("select barcode from catalog_skus where product_id=?", String.class, erpId)).isEqualTo("8690000019001");
+    }
+
+    @Test
+    void catalogQualityFiltersAndExportUseTheSameScopeAndProtectRoles() throws Exception {
+        mvc.perform(get("/api/v1/admin/catalog/products/search")).andExpect(status().isUnauthorized());
+        Cookie admin = login();
+        JsonNode manual = json.readTree(mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin, csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(catalogInput("manual-duplicate-barcode", "MANUAL-000", "8690000019001"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(manual.path("qualityIssues").toString()).contains("DUPLICATE_BARCODE", "MISSING_IMAGE", "MISSING_DESCRIPTION", "NO_STOCK");
+        assertThat(catalogSearch(admin, "quality=DUPLICATE_BARCODE").path("total").asInt()).isEqualTo(2);
+        assertThat(catalogSearch(admin, "quality=NO_STOCK&source=ADMIN&publication=DRAFT&category=ops-category").path("total").asInt()).isEqualTo(1);
+        assertThat(catalogSearch(admin, "quality=MISSING_BARCODE").path("total").asInt()).isZero();
+        MvcResult export = mvc.perform(get("/api/v1/admin/catalog/products/export?quality=DUPLICATE_BARCODE&source=ADMIN").cookie(admin)).andExpect(status().isOk()).andReturn();
+        JsonNode data = json.readTree(export.getResponse().getContentAsString());
+        assertThat(data.path("total").asInt()).isEqualTo(1);
+        assertThat(data.path("items").get(0).path("skuCode").asText()).isEqualTo("MANUAL-000");
+        // ERP may attach the only image to a SKU rather than directly to the product.
+        jdbc.update("""
+            insert into catalog_product_images(sku_id, storage_key, cdn_url, media_type, byte_size, width, height)
+            select id, 'quality-sku-image', 'https://images.example.test/quality.jpg', 'image/jpeg', 100, 10, 10
+            from catalog_skus where sku_code='OPS-SKU-1'
+            """);
+        assertThat(catalogSearch(admin, "quality=MISSING_IMAGE&source=ERP").path("total").asInt()).isZero();
+        assertThat(catalogSearch(admin, "quality=MISSING_IMAGE&source=ADMIN").path("total").asInt()).isEqualTo(1);
+        createStaff("catalog-support@example.test", "CatalogSupportPass-123", "SUPPORT");
+        Cookie support = login("catalog-support@example.test", "CatalogSupportPass-123");
+        for (String endpoint : new String[]{"products/search", "products/export", "products/" + manual.path("id").asLong() + "/codes"}) {
+            mvc.perform(get("/api/v1/admin/catalog/" + endpoint).cookie(support)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin).contentType(MediaType.APPLICATION_JSON)
+            .content(catalogInput("no-csrf", "CSRF-000", ""))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void catalogExportRefusesTruncationAbove5000Products() throws Exception {
+        jdbc.update("""
+            insert into catalog_products(erp_product_id, slug, name, source_revision)
+            select 'EXPORT-'||n, 'export-'||n, 'Export product '||n, 1 from generate_series(1, 5000) n
+            """);
+        mvc.perform(get("/api/v1/admin/catalog/products/export").cookie(login())).andExpect(status().isUnprocessableEntity());
+    }
+
+    private JsonNode catalogSearch(Cookie staff, String params) throws Exception {
+        return json.readTree(mvc.perform(get("/api/v1/admin/catalog/products/search?" + params).cookie(staff)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private String catalogInput(String slug, String sku, String barcode) throws Exception {
+        return json.writeValueAsString(java.util.Map.of("name", "Manual product", "slug", slug, "brandName", "Ops Brand", "categorySlug", "ops-category",
+            "skuCode", sku, "barcode", barcode, "publicPrice", 12.50, "stockQuantity", 0, "vatRate", 20, "published", false));
     }
 
     @Test

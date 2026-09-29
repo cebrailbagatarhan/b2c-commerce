@@ -1,16 +1,21 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
   adminGet,
   adminMutation,
   adminRequest,
   adminUpload,
   type AdminCategory,
+  type AdminProductPage,
+  type AdminProductCode,
   type AdminMedia,
   type AdminProduct,
   type CatalogSyncStatus,
 } from "../lib/admin-client";
+
+import { ReportExportButtons } from "./_components/report-export-buttons";
+import { catalogRows, catalogQuality } from "../lib/catalog-export";
 
 type Props = {
   onMessage: (message: string) => void;
@@ -70,55 +75,61 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   const [busy, setBusy] = useState(false);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
   const [productQuery, setProductQuery] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<"ALL" | "ERP" | "ADMIN">("ALL");
-
-  const selectedProduct = useMemo(
-    () => products.find((item) => item.id === editingId) ?? null,
-    [products, editingId],
-  );
-
-  const visibleProducts = useMemo(() => {
-    const query = productQuery.trim().toLocaleLowerCase("tr-TR");
-    return products.filter((product) => {
-      if (sourceFilter !== "ALL" && product.sourceKind !== sourceFilter) return false;
-      if (!query) return true;
-      return [
-        product.name,
-        product.slug,
-        product.skuCode ?? "",
-        product.brandName ?? "",
-        product.categoryName ?? "",
-      ].some((value) => value.toLocaleLowerCase("tr-TR").includes(query));
-    });
-  }, [products, productQuery, sourceFilter]);
-
-  const load = useCallback(async () => {
-    const [productRows, categoryRows, syncStatus] = await Promise.all([
-      adminGet<AdminProduct[]>("catalog/products?limit=500"),
-      adminGet<AdminCategory[]>("catalog/categories"),
-      adminGet<CatalogSyncStatus>("catalog/sync"),
-    ]);
-    setProducts(productRows);
-    setCategories(categoryRows);
-    setSync(syncStatus);
-    if (!form.categorySlug && categoryRows[0]) {
-      setForm((current) => ({ ...current, categorySlug: categoryRows[0].slug }));
-    }
-  }, [form.categorySlug]);
+  const [filterDraft, setFilterDraft] = useState({ source: "ALL", publication: "ALL", category: "", quality: "ALL" });
+  const [filters, setFilters] = useState({ q: "", ...filterDraft });
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState("");
+  const [codes, setCodes] = useState<AdminProductCode[]>([]);
+  const [codeCount, setCodeCount] = useState(0);
+  const [codesLoading, setCodesLoading] = useState(false);
+  const [codesError, setCodesError] = useState("");
+  const filterParams = new URLSearchParams(filters).toString();
+  const load = useCallback(async () => { setRevision(value => value + 1); }, []);
 
   useEffect(() => {
-    void load().catch((error) => onMessage(error instanceof Error ? error.message : "Katalog yüklenemedi."));
-  }, [load, onMessage]);
+    const controller = new AbortController();
+    void Promise.all([
+      adminGet<AdminCategory[]>("catalog/categories", controller.signal),
+      adminGet<CatalogSyncStatus>("catalog/sync", controller.signal),
+    ]).then(([categoryRows, syncStatus]) => {
+      if (controller.signal.aborted) return;
+      setCategories(categoryRows); setSync(syncStatus);
+      setForm(current => current.categorySlug || !categoryRows[0] ? current : { ...current, categorySlug: categoryRows[0].slug });
+    }).catch(error => { if (!controller.signal.aborted) onMessage(error instanceof Error ? error.message : "Katalog bilgileri yüklenemedi."); });
+    return () => controller.abort();
+  }, [onMessage]);
 
   useEffect(() => {
-    if (editingId === null) {
-      setMedia([]);
-      return;
-    }
-    void adminGet<AdminMedia[]>(`catalog/products/${editingId}/media`)
-      .then(setMedia)
-      .catch((error) => onMessage(error instanceof Error ? error.message : "Medya yüklenemedi."));
-  }, [editingId, onMessage]);
+    const controller = new AbortController();
+    setListLoading(true); setListError(""); setProducts([]);
+    void adminGet<AdminProductPage>(`catalog/products/search?${filterParams}&page=${page}&size=25`, controller.signal)
+      .then(result => { if (!controller.signal.aborted) { setProducts(result.items); setTotal(result.total); } })
+      .catch(error => { if (!controller.signal.aborted) setListError(error instanceof Error ? error.message : "Ürünler yüklenemedi."); })
+      .finally(() => { if (!controller.signal.aborted) setListLoading(false); });
+    return () => controller.abort();
+  }, [filterParams, page, revision]);
+
+  useEffect(() => {
+    setMedia([]); setCodes([]); setCodesError("");
+    if (editingId === null) { setCodesLoading(false); return; }
+    const controller = new AbortController();
+    setCodesLoading(true);
+    void adminGet<AdminMedia[]>(`catalog/products/${editingId}/media`, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setMedia(result); })
+      .catch(error => { if (!controller.signal.aborted) onMessage(error instanceof Error ? error.message : "Medya yüklenemedi."); });
+    void adminGet<AdminProductCode[]>(`catalog/products/${editingId}/codes`, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setCodes(result); })
+      .catch(error => { if (!controller.signal.aborted) setCodesError(error instanceof Error ? error.message : "Kodlar yüklenemedi."); })
+      .finally(() => { if (!controller.signal.aborted) setCodesLoading(false); });
+    return () => controller.abort();
+  }, [editingId, revision, onMessage]);
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setPage(0); setFilters({ q: productQuery.trim(), ...filterDraft });
+  }
 
   function startNew() {
     setEditingId(null);
@@ -133,6 +144,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   function edit(product: AdminProduct) {
     setEditingId(product.id);
     setEditingSource(product.sourceKind);
+    setCodeCount(product.skuCount);
     setForm({
       name: product.name,
       slug: product.slug,
@@ -171,6 +183,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
         });
         setEditingId(created.id);
         setEditingSource(created.sourceKind);
+        setCodeCount(created.skuCount);
         onMessage("Ürün oluşturuldu. Şimdi üç görsel ve bir kısa video yükleyebilirsin.");
       } else {
         const common = {
@@ -228,7 +241,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
         {
           kind,
           sortOrder,
-          altText: form.name || selectedProduct?.name || "Ürün medyası",
+          altText: form.name || "Ürün medyası",
         },
       );
       setMedia(await adminGet<AdminMedia[]>(`catalog/products/${editingId}/media`));
@@ -331,7 +344,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
             <span>Katalog yönetimi</span>
             <h2>Ürün tanımlama ve yayın</h2>
           </div>
-          <button className="table-action" type="button" onClick={startNew}>Yeni ürün</button>
+          <button className="table-action" type="button" disabled={busy || mediaBusy !== null} onClick={startNew}>Yeni ürün</button>
         </div>
 
         <div className="admin-split">
@@ -361,14 +374,15 @@ export function CatalogAdminPanel({ onMessage }: Props) {
                 </select>
               </label>
               <label className="check-row"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Aktif</label>
-              <label><span>SKU</span><input disabled={editingSource === "ERP"} value={form.skuCode} onChange={(e) => setForm({ ...form, skuCode: e.target.value })} required={editingSource !== "ERP"} /></label>
-              <label><span>Barkod</span><input disabled={editingSource === "ERP"} value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} /></label>
+              <label><span>SKU</span><input maxLength={96} disabled={editingSource === "ERP"} value={form.skuCode} onChange={(e) => setForm({ ...form, skuCode: e.target.value })} required={editingSource !== "ERP"} /></label>
+              <label><span>Barkod</span><input maxLength={96} autoComplete="off" disabled={editingSource === "ERP"} value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} /></label>
               <label><span>Satış fiyatı</span><input disabled={editingSource === "ERP"} type="number" min="0" step="0.01" value={form.publicPrice} onChange={(e) => setForm({ ...form, publicPrice: e.target.value })} required={editingSource !== "ERP"} /></label>
               <label><span>Stok</span><input disabled={editingSource === "ERP"} type="number" min="0" step="0.001" value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })} required={editingSource !== "ERP"} /></label>
               <label><span>KDV %</span><input disabled={editingSource === "ERP"} type="number" min="0" max="100" step="0.01" value={form.vatRate} onChange={(e) => setForm({ ...form, vatRate: e.target.value })} required={editingSource !== "ERP"} /></label>
             </div>
+            <p className="admin-note">SKU şirket içi ürün kodudur. Barkodu metin olarak girin; baştaki sıfırlar korunur. Resmî GTIN ataması yapılmaz. Çok SKU’lu ürünlerde bu form ilk SKU’yu düzenler.</p>
             {editingSource === "ERP" && (
-              <p className="admin-note">Netsis kaynaklı üründe ad/açıklama/marka/kategori/yayın kararı admin panelinden yönetilir; SKU, fiyat ve stok Netsis senkronizasyonundan gelir.</p>
+              <p className="admin-note">Netsis kaynaklı üründe ad/açıklama/marka/kategori/yayın kararı admin panelinden yönetilir; SKU, barkod, fiyat ve stok Netsis senkronizasyonundan gelir.</p>
             )}
             <button className="primary-action" type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : editingId === null ? "Ürünü oluştur" : "Değişiklikleri kaydet"}</button>
           </form>
@@ -376,8 +390,15 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           <div className="admin-form">
             <div className="admin-form__heading">
               <strong>Medya · 3 görsel + 1 video</strong>
-              <small>{editingId === null ? "Önce ürünü oluştur" : selectedProduct?.name}</small>
+              <small>{editingId === null ? "Önce ürünü oluştur" : form.name}</small>
             </div>
+            {editingId !== null && <details className="catalog-codes">
+              <summary>Ürünün SKU ve barkodları ({codeCount})</summary>
+              <p className="admin-note">İlk 200 SKU gösterilir. Bu liste salt okunurdur; Netsis kodlarını ERP üzerinden düzeltin.</p>
+              {codesLoading && <p role="status">Kodlar yükleniyor…</p>}
+              {codesError && <p role="alert">{codesError}</p>}
+              <ul>{codes.map(code => <li key={code.id}><strong>{code.skuCode}</strong> · {code.barcode ?? "Barkod yok"} · {code.active ? "Aktif" : "Pasif"} · Stok: {code.stockQuantity}</li>)}</ul>
+            </details>}
             <div className="media-grid">
               <MediaSlot kind="IMAGE" sortOrder={0} title="Ana görsel" />
               <MediaSlot kind="IMAGE" sortOrder={1} title="Görsel 2" />
@@ -387,48 +408,50 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           </div>
         </div>
 
-        <div className="admin-list-tools">
-          <label>
-            <span>Ürün ara</span>
-            <input
-              type="search"
-              value={productQuery}
-              onChange={(event) => setProductQuery(event.target.value)}
-              placeholder="Ad, SKU, marka veya kategori"
-            />
-          </label>
-          <label>
-            <span>Kaynak</span>
-            <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as "ALL" | "ERP" | "ADMIN")}>
-              <option value="ALL">Tümü</option>
-              <option value="ERP">Netsis</option>
-              <option value="ADMIN">Manuel</option>
-            </select>
-          </label>
-          <small>{visibleProducts.length} / {products.length} ürün</small>
+        <form className="admin-list-tools catalog-filters" onSubmit={applyFilters} aria-label="Katalog filtreleri">
+          <label><span>Ürün ara</span><input type="search" maxLength={200} value={productQuery} onChange={event => setProductQuery(event.target.value)} placeholder="Ad, SKU, barkod, marka veya kategori" /></label>
+          <label><span>Kaynak filtresi</span><select value={filterDraft.source} onChange={e => setFilterDraft({ ...filterDraft, source: e.target.value })}><option value="ALL">Tüm kaynaklar</option><option value="ERP">Netsis</option><option value="ADMIN">Manuel</option></select></label>
+          <label><span>Yayın filtresi</span><select value={filterDraft.publication} onChange={e => setFilterDraft({ ...filterDraft, publication: e.target.value })}><option value="ALL">Tüm yayın durumları</option><option value="DRAFT">Taslak</option><option value="PUBLISHED">Yayında</option><option value="ARCHIVED">Arşiv</option></select></label>
+          <label><span>Kategori filtresi</span><select value={filterDraft.category} onChange={e => setFilterDraft({ ...filterDraft, category: e.target.value })}><option value="">Tüm kategoriler</option>{categories.map(category => <option value={category.slug} key={category.id}>{category.name}</option>)}</select></label>
+          <label><span>Ürün kontrolü</span><select value={filterDraft.quality} onChange={e => setFilterDraft({ ...filterDraft, quality: e.target.value })}><option value="ALL">Tüm ürünler</option>{Object.entries(catalogQuality).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <button type="submit" className="primary-action">Filtreleri uygula</button>
+          <button type="button" className="table-action" onClick={() => { const cleared = { source: "ALL", publication: "ALL", category: "", quality: "ALL" }; setProductQuery(""); setFilterDraft(cleared); setFilters({ q: "", ...cleared }); setPage(0); }}>Temizle</button>
+        </form>
+        <p className="admin-note">Arama tüm SKU ve barkodları kapsar. Tablo ilk SKU’nun fiyat/stok/kodunu gösterir; diğer kodları Düzenle → Ürünün SKU ve barkodları bölümünde görebilirsiniz. Kontroller uyarıdır; yayın durumunu otomatik değiştirmez.</p>
+        <div className="catalog-export">
+          <strong>Uygulanan filtreleri dışa aktar</strong>
+          <p className="admin-note">Tüm eşleşmeler, en fazla 5000 ürün. Sınır aşılırsa filtreyi daraltın. Kodların baştaki sıfırlarını korumak için Excel kullanın; CSV’yi metin sütunlarıyla içe aktarın.</p>
+          <ReportExportButtons name="katalog" formats={["csv", "xlsx"]} rows={async () => catalogRows((await adminGet<AdminProductPage>(`catalog/products/export?${filterParams}`)).items)} />
         </div>
+        {listLoading && <p role="status">Ürünler yükleniyor…</p>}
+        {listError && <div role="alert"><p>{listError}</p><button className="table-action" type="button" onClick={() => void load()}>Ürünleri tekrar yükle</button></div>}
 
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Ürün</th><th>Kaynak</th><th>Kategori</th><th>SKU</th><th>Fiyat</th><th>Stok</th><th>Yayın</th><th>Medya</th><th></th></tr></thead>
+            <thead><tr><th>Ürün</th><th>Kaynak</th><th>Kategori</th><th>SKU / barkod</th><th>Fiyat</th><th>Stok</th><th>Yayın</th><th>Ürün kontrolleri</th><th></th></tr></thead>
             <tbody>
-              {visibleProducts.map((product) => (
+              {products.map((product) => (
                 <tr key={product.id}>
                   <td><strong>{product.name}</strong><small>{product.slug}</small></td>
                   <td><span className="source-badge">{product.sourceKind === "ERP" ? "NETSIS" : "MANUEL"}</span></td>
                   <td>{product.categoryName ?? "—"}</td>
-                  <td>{product.skuCode ?? "—"}</td>
+                  <td><strong>{product.skuCode ?? "—"}</strong><small>{product.barcode ?? "Barkod yok"}</small><small>{product.skuCount} SKU</small></td>
                   <td>{money(product.publicPrice)}</td>
                   <td>{product.stockQuantity ?? "—"}</td>
                   <td>{product.publicationStatus}{!product.active ? " · PASİF" : ""}</td>
-                  <td>{product.imageCount}/3 görsel · {product.videoCount}/1 video</td>
-                  <td><button className="table-action" type="button" onClick={() => edit(product)}>Düzenle</button></td>
+                  <td>{product.qualityIssues.length === 0 ? "Eksik bulunmadı" : product.qualityIssues.map(issue => <small key={issue}>{catalogQuality[issue] ?? issue}</small>)}</td>
+                  <td><button className="table-action" type="button" disabled={busy || mediaBusy !== null} onClick={() => edit(product)}>Düzenle</button></td>
                 </tr>
               ))}
-              {visibleProducts.length === 0 && <tr><td colSpan={9}>Aramana uygun katalog ürünü yok.</td></tr>}
+              {!listLoading && !listError && products.length === 0 && <tr><td colSpan={9}>Aramana uygun katalog ürünü yok.</td></tr>}
             </tbody>
           </table>
         </div>
+        <nav className="inline-actions catalog-pagination" aria-label="Ürün sayfaları">
+          <button className="table-action" type="button" disabled={listLoading || page === 0} onClick={() => setPage(value => value - 1)}>Önceki sayfa</button>
+          <span aria-live="polite">{listLoading ? "Yükleniyor…" : listError ? "Liste kullanılamıyor" : `${total} ürün · Sayfa ${page + 1} / ${Math.max(1, Math.ceil(total / 25))}`}</span>
+          <button className="table-action" type="button" disabled={listLoading || !!listError || (page + 1) * 25 >= total} onClick={() => setPage(value => value + 1)}>Sonraki sayfa</button>
+        </nav>
       </section>
 
       <section className="admin-section">
