@@ -200,6 +200,8 @@ test("DB to API to storefront discovery comparison and collections", async ({ pa
   await expect(page.getByRole("row", { name: /Stok durumu/ })).toContainText("Tükendi");
   await expect(page.getByRole("row", { name: /Fiyat \(KDV dahil\)/ })).toContainText("299,90");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.screenshot({ path: "test-results/n25-db-comparison.png", fullPage: true });
   await page.goto("/firsatlar?donem=yakinda");
   await page.getByRole("heading", { name: "N25 Yaklaşan elektronik" }).getByRole("link").click();

@@ -10,6 +10,8 @@ for (const width of [320, 1440]) {
     await page.getByRole("heading", { name: "Yakında: demo kırtasiye seçkisi" }).getByRole("link").click();
     await expect(page.getByText(/Kampanya henüz başlamadı/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await page.screenshot({ path: `test-results/collections-upcoming-${width}.png`, fullPage: true });
     await page.goto("/firsatlar/haftanin-demo-firsatlari");
     await page.getByRole("button", { name: "Studio Kablosuz Kulaklık: karşılaştırmaya ekle", exact: true }).click();
@@ -24,6 +26,8 @@ for (const width of [320, 1440]) {
     await expect(page.getByRole("row", { name: /Marka/ })).toHaveCount(0);
     await expect(page.getByRole("row", { name: /Fiyat \(KDV dahil\)/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await page.screenshot({ path: `test-results/comparison-${width}.png`, fullPage: true });
     await page.getByRole("button", { name: "Studio Kablosuz Kulaklık karşılaştırmadan çıkar", exact: true }).click();
     await expect(page.getByText("Karşılaştırmak için aynı kategoriden 2–4 farklı ürün seçin.")).toBeVisible();
