@@ -68,7 +68,7 @@ export function EditorialScreen() {
         <small>Örnek: /arama, /kategori/ev-yasam, /urun/urun-adi, /firsatlar.</small>
       </div><ImageEditor label="Karşılama" value={draft.hero.image} onChange={setHeroImage} busy={busy} upload={file=>void upload(file,setHeroImage,"Karşılama görseli")} /></div></section>
       <section className="admin-section"><h2>Kategori fotoğrafları</h2><p>Kategori seçip kendi fotoğrafını ekle. Odak noktası dar mobil kartlarda da kullanılır.</p>
-        <label>Kategori seç<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Kategori seçin</option>{categories.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select></label>
+        <label>Kategori seç<select aria-label="Kategori seç" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Kategori seçin</option>{categories.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select></label>
         {selected&&categoryIndex<0&&<button onClick={()=>setCategoryImage(blankImage())}>Kategoriyi öne al</button>}
         {selected&&<ImageEditor label={categoryName} value={categoryImage} onChange={setCategoryImage} busy={busy} upload={file=>void upload(file,setCategoryImage,categoryName)} />}
         <h3>Öne alınan kategoriler</h3><p>Buradaki kategoriler listede önce görünür. Diğer kategoriler mevcut sırayla devam eder.</p>
