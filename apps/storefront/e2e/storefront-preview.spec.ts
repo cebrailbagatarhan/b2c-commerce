@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("desktop storefront home to category to product", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /aradığın ürüne daha hızlı ulaş/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /günlük hayatına.*küçük bir yenilik/i })).toBeVisible();
   await expect(page.getByText("Test mağazası").first()).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-home-1440.png", fullPage: true });
 

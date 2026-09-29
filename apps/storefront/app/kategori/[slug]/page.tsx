@@ -1,3 +1,5 @@
+import { CategoryPhoto } from "@/app/components/category-photo";
+import { categoryPhoto } from "@/lib/category-photos";
 import { redirect } from "next/navigation";
 import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
@@ -35,10 +37,11 @@ export default async function CategoryPage({
         </div>
         <CampaignStrip campaigns={campaigns} />
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>{catalog.category.name}</span></nav>
-        <header className="catalog-heading">
-          <span>{catalog.category.kicker}</span>
+        <header className={`catalog-heading catalog-heading--editorial${categoryPhoto(slug) ? " catalog-heading--with-photo" : ""}`}>
+          <div><span>{catalog.category.kicker}</span>
           <h1>{catalog.category.name}</h1>
-          <p>{catalog.category.description}</p>
+          <p>{catalog.category.description}</p></div>
+          {categoryPhoto(slug) && <div className="catalog-heading__photo"><CategoryPhoto slug={slug} priority /></div>}
         </header>
         <CategoryExperience
           products={categoryProducts}

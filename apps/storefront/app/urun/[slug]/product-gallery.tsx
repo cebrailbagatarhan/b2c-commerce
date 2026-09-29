@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DemoProductVisual } from "@/app/components/demo-product-visual";
+import { ProductPhoto } from "@/app/components/product-photo";
 import type { DemoProduct } from "@/lib/demo-catalog";
 
 type GalleryItem =
@@ -21,10 +21,7 @@ function Visual({ product, item }: { product: DemoProduct; item: GalleryItem }) 
       />
     );
   }
-  if (item.url) {
-    return <img className="product-api-image" src={item.url} alt={item.altText ?? product.name} />;
-  }
-  return <DemoProductVisual kind={product.visual} tone={product.tone} />;
+  return <ProductPhoto src={item.url} alt={item.altText ?? product.name} className="product-api-image" eager />;
 }
 
 export function ProductGallery({ product }: { product: DemoProduct }) {
@@ -32,11 +29,7 @@ export function ProductGallery({ product }: { product: DemoProduct }) {
     ? product.images.slice(0, 3).map((image) => ({ kind: "image" as const, ...image }))
     : product.imageUrl
       ? [{ kind: "image" as const, url: product.imageUrl, altText: product.imageAlt }]
-      : [
-          { kind: "image" as const },
-          { kind: "image" as const },
-          { kind: "image" as const },
-        ];
+      : [{ kind: "image" as const }];
   const items: GalleryItem[] = product.videoUrl
     ? [...imageItems, { kind: "video", url: product.videoUrl }]
     : imageItems;
@@ -48,7 +41,7 @@ export function ProductGallery({ product }: { product: DemoProduct }) {
       <div className="product-gallery__main">
         <Visual product={product} item={active} />
       </div>
-      <div className="product-gallery__thumbs" aria-label="Ürün medya önizlemeleri">
+      {items.length > 1 && <div className="product-gallery__thumbs" aria-label="Ürün medya önizlemeleri">
         {items.map((item, index) => (
           <button
             type="button"
@@ -67,7 +60,7 @@ export function ProductGallery({ product }: { product: DemoProduct }) {
             )}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
