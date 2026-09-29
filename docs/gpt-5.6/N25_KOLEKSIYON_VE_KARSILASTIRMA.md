@@ -21,7 +21,7 @@ Mevcut V1–V14 korunur; yeni migration, gerçek DB değişikliği veya sağlay�
 
 ## Doğrulama
 
-API testleri görünürlük, tarih penceresi, kupon limiti, kapsam, public sınır, 2–4 ürün kuralı, aynı kategori, kayıp ürün, varyant/özellik ve fiyat/stok yenilemeyi kapsar. Browser testleri 320/1440 px koleksiyon/karşılaştırma, kalıcı seçim, çıkarma, farklı kategori reddi ve admin UTC+3 kaydını kapsar. Gerçek PostgreSQL → API → mağaza testi 390 px iki varyant, stok, fiyat, özellik ve koleksiyon kapsamını doğrular. CI sonucu ILERLEME kaydına işlenecektir.
+API testleri görünürlük, tarih penceresi, kupon limiti, kapsam, public sınır, 2–4 ürün kuralı, aynı kategori, kayıp ürün, varyant/özellik ve fiyat/stok yenilemeyi kapsar. Browser testleri 320/1440 px koleksiyon/karşılaştırma, kalıcı seçim, çıkarma, farklı kategori reddi ve admin UTC+3 kaydını kapsar. Gerçek PostgreSQL → API → mağaza testi 390 px iki varyant, stok, fiyat, özellik ve koleksiyon kapsamını doğrular. [Platform CI 36529802619](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36529802619), kod `44c99683512b9773999b70b0548416e6b2c8051a`: altı iş başarılı; API 67, admin 35, storefront 20, gerçek DB zinciri 5 test. 320/1440 px ve gerçek DB 390 px ekranları görsel olarak incelendi. Ayrıntılı kanıt ve ilk tur düzeltmeleri ILERLEME kaydındadır.
 
 ## Sonraki uygulayıcıya sıra ve kabul ölçütleri
 
