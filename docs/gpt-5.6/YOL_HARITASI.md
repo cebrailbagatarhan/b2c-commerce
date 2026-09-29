@@ -110,3 +110,7 @@ N22 satış kabulü aynı commit/release üzerinde gerçek sandbox ödeme, Netsi
 Önce [README.md](README.md), sonra [ILERLEME.md](ILERLEME.md) ve seçilen [görev kartını](GOREVLER.md) oku. Gerekli işte [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md) geçerlidir. Güncel main ve açık PR'ları tekrar kontrol et. Yapılmış işi yineleme.
 
 Yapılmış N00–N13 işlerini tekrar kurma; güncel kod ve kabul kanıtına göre eksik işe devam et. Yeni bir teknoloji anketi açma; bu belgedeki seçimlerle ilerle. Rutin tasarım/uygulama kararlarını al ve kaydet. Eksik dış hesabı uydurma; o bölümün engelini yazıp bağımsız işe devam et. Her teslimde değişen dosyalar, komutlar, test/browser kanıtı, kalan engel ve sonraki görevi kaydet. Çalıştırılmamış test “geçti” sayılmaz.
+
+## 29 Eylül — koleksiyon ve karşılaştırma güncellemesi
+
+[N25](N25_KOLEKSIYON_VE_KARSILASTIRMA.md) tarihli koleksiyon, Yakında, 2–4 ürün karşılaştırma ve yönetim akışlarını ekler. Ayrıntılı kalan işler/kabul ölçütleri N25 ve [N24](N24_KATALOG_VE_RAKIP_YOL_HARITASI.md) içindedir; öncelik varyant → etiket → import. Gerçek satış açılışı P0 kapıları devam eder.

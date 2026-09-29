@@ -181,3 +181,32 @@ test("checkout flow validates address delivery terms and keeps real payment clos
 
   await page.screenshot({ path: "test-results/n12-checkout-mobile.png", fullPage: true });
 });
+
+test("DB to API to storefront discovery comparison and collections", async ({ page }) => {
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Requires isolated CI database.");
+  await page.setViewportSize({ width: 390, height: 950 });
+  await page.goto("/firsatlar");
+  await expect(page.getByRole("heading", { name: "N25 Haftanın kırtasiye seçkisi" })).toBeVisible();
+  await expect(page.getByText("N25 Gizli koleksiyon")).toHaveCount(0);
+  await page.getByRole("heading", { name: "N25 Haftanın kırtasiye seçkisi" }).getByRole("link").click();
+  await expect(page.getByText("Yayın Dışı N07 Ürün")).toHaveCount(0);
+  await page.getByRole("button", { name: "Daily Grid Spiralli Defter: karşılaştırmaya ekle", exact: true }).click();
+  await page.getByRole("button", { name: "N25 Çizgili Defter: karşılaştırmaya ekle", exact: true }).click();
+  await page.getByRole("link", { name: "Karşılaştırma (2/4)" }).click();
+  await expect(page.getByRole("row", { name: /Kağıt boyutu/ })).toContainText("A5");
+  await expect(page.getByRole("row", { name: /Kağıt boyutu/ })).toContainText("A4");
+  await page.getByLabel("Varyant · Daily Grid Spiralli Defter", { exact: true }).selectOption("large");
+  await expect(page.getByRole("row", { name: /Ürün kodu \(SKU\)/ })).toContainText("N25-BUYUK-DEFTER");
+  await expect(page.getByRole("row", { name: /Stok durumu/ })).toContainText("Tükendi");
+  await expect(page.getByRole("row", { name: /Fiyat \(KDV dahil\)/ })).toContainText("299,90");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.screenshot({ path: "test-results/n25-db-comparison.png", fullPage: true });
+  await page.goto("/firsatlar?donem=yakinda");
+  await page.getByRole("heading", { name: "N25 Yaklaşan elektronik" }).getByRole("link").click();
+  await expect(page.getByText(/Kampanya henüz başlamadı/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Compact TR Klavye", level: 3 })).toBeVisible();
+  await page.goto("/firsatlar/n25-gizli-koleksiyon");
+  await expect(page.getByRole("heading", { name: "Bu koleksiyon artık gösterilemiyor" })).toBeVisible();
+});

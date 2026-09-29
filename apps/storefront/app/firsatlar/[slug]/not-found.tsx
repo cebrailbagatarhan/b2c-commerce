@@ -1,0 +1,1 @@
+export default function MissingCollection() { return <main className="discovery-page"><h1>Bu koleksiyon artık gösterilemiyor</h1><p>Süresi bitmiş veya yayından kaldırılmış olabilir.</p><a href="/firsatlar">Güncel fırsatları keşfet</a></main>; }

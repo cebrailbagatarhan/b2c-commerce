@@ -233,6 +233,7 @@ jobs:
             apps/storefront/test-results/n09-customer-account.png
             apps/storefront/test-results/n11-server-cart.png
             apps/storefront/test-results/n12-checkout-mobile.png
+            apps/storefront/test-results/n25-db-comparison.png
           if-no-files-found: warn
       - name: Show API log on failure
         if: failure()

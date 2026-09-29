@@ -64,7 +64,7 @@ type ApiVariant = {
   images: ApiImage[];
 };
 
-type ApiProduct = {
+export type ApiProduct = {
   slug: string;
   name: string;
   description: string | null;
@@ -104,7 +104,7 @@ function apiBaseUrl() {
   ).replace(/\/$/, "");
 }
 
-async function apiGet<T>(path: string): Promise<T | null> {
+export async function apiGet<T>(path: string): Promise<T | null> {
   const response = await fetch(apiBaseUrl() + path, {
     headers: { Accept: "application/json" },
     cache: "no-store",
@@ -152,7 +152,7 @@ function minor(amount: number) {
   return Math.round(Number(amount) * 100);
 }
 
-function summaryToProduct(product: ApiProductSummary): DemoProduct {
+export function summaryToProduct(product: ApiProductSummary): DemoProduct {
   const fallback = fallbackFor(product.categorySlug);
   return {
     id: product.slug,

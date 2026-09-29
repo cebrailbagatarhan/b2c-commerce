@@ -7,6 +7,7 @@ import {
   adminRequest,
   type AdminCategory,
   type AdminProduct,
+  type AdminProductPage,
   type Campaign,
 } from "../lib/admin-client";
 
@@ -30,8 +31,17 @@ type CampaignForm = {
 };
 
 function localInputDate(value: Date) {
-  const offset = value.getTimezoneOffset() * 60_000;
-  return new Date(value.getTime() - offset).toISOString().slice(0, 16);
+  const parts = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(value);
+  const part = (type: string) => parts.find(p => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
+function collectionState(row: Campaign) {
+  if (row.status !== "ACTIVE") return "Gizli";
+  const now = Date.now(), start = new Date(row.startsAt).getTime(), end = new Date(row.endsAt).getTime();
+  if (end <= now) return "Süresi bitti · gizli";
+  if (row.couponCode && (!row.couponActive || (row.maxUses !== null && row.usedCount >= row.maxUses))) return "Kupon kullanılamıyor · gizli";
+  return start <= now ? "Güncel fırsatlar" : start <= now + 7*86400000 ? "Yakında" : "Başlangıca 7 gün kala görünür";
 }
 
 function initialForm(): CampaignForm {
@@ -64,6 +74,8 @@ export function CampaignAdminPanel({ onMessage }: Props) {
   const [form, setForm] = useState<CampaignForm>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [productQuery, setProductQuery] = useState("");
+  const [searching, setSearching] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"ALL" | Campaign["status"]>("ALL");
 
   const visibleCampaigns = useMemo(
@@ -122,8 +134,8 @@ export function CampaignAdminPanel({ onMessage }: Props) {
         bannerText: form.bannerText,
         targetScope: form.targetScope,
         targetKey: form.targetScope === "ALL" ? null : form.targetKey,
-        startsAt: new Date(form.startsAt).toISOString(),
-        endsAt: new Date(form.endsAt).toISOString(),
+        startsAt: new Date(`${form.startsAt}:00+03:00`).toISOString(),
+        endsAt: new Date(`${form.endsAt}:00+03:00`).toISOString(),
         couponCode: form.couponCode.trim() || null,
         discountType: form.couponCode.trim() ? form.discountType : null,
         discountValue: form.couponCode.trim() ? Number(form.discountValue) : null,
@@ -144,6 +156,16 @@ export function CampaignAdminPanel({ onMessage }: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function searchProducts() {
+    setSearching(true);
+    try {
+      const result = await adminGet<AdminProductPage>(`catalog/products/search?q=${encodeURIComponent(productQuery)}&size=25`);
+      setProducts(result.items);
+      onMessage(`${result.total} eşleşme; ilk 25 ürün gösteriliyor. Gerekirse aramayı daraltın.`);
+    } catch (error) { onMessage(error instanceof Error ? error.message : "Ürün araması yapılamadı."); }
+    finally { setSearching(false); }
   }
 
   return (
@@ -195,17 +217,23 @@ export function CampaignAdminPanel({ onMessage }: Props) {
                 <span>Hedef ürün</span>
                 <select value={form.targetKey} onChange={(e) => setForm({ ...form, targetKey: e.target.value })} required>
                   <option value="">Ürün seç</option>
+                  {form.targetKey && !products.some(p => p.slug === form.targetKey) && <option value={form.targetKey}>{form.targetKey} · mevcut seçim</option>}
                   {products.map((product) => (
                     <option key={product.id} value={product.slug}>{product.name} · {product.skuCode ?? product.slug}</option>
                   ))}
                 </select>
               </label>
             )}
+            {form.targetScope === "PRODUCT" && <div className="form-grid__wide">
+              <label><span>Koleksiyon ürünü ara</span><input value={productQuery} maxLength={200} onChange={e => setProductQuery(e.target.value)} placeholder="Ürün adı, SKU veya barkod" /></label>
+              <button className="table-action" type="button" disabled={searching} onClick={() => void searchProducts()}>{searching ? "Aranıyor…" : "Ürünleri bul"}</button>
+            </div>}
             <label className="form-grid__wide"><span>Banner metni</span><input value={form.bannerText} onChange={(e) => setForm({ ...form, bannerText: e.target.value })} placeholder="Hafta sonuna özel fırsatlar" /></label>
             <label><span>Başlangıç</span><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></label>
             <label><span>Bitiş</span><input type="datetime-local" value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} required /></label>
           </div>
 
+          <p className="admin-note">Başlangıç ve bitiş Türkiye saatiyle (Europe/Istanbul, UTC+3) girilir. Aktif kampanya mağazada koleksiyona dönüşür; başlamasına 7 gün kaldığında Yakında bölümünde, başlayınca Güncel fırsatlarda görünür. Bitiş anında gizlenir.</p>
           <div className="subform">
             <strong>İndirim kuponu</strong>
             <div className="form-grid">
@@ -255,21 +283,21 @@ export function CampaignAdminPanel({ onMessage }: Props) {
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Kampanya</th><th>Durum</th><th>Hedef</th><th>Tarih</th><th>Kupon</th><th>İndirim</th><th>Kullanım</th><th></th></tr></thead>
+          <thead><tr><th>Kampanya</th><th>Durum</th><th>Koleksiyon yayını</th><th>Hedef</th><th>Tarih</th><th>Kupon</th><th>İndirim</th><th>Kullanım</th><th></th></tr></thead>
           <tbody>
             {visibleCampaigns.map((row) => (
               <tr key={row.id}>
                 <td><strong>{row.name}</strong><small>{row.bannerText ?? row.slug}</small></td>
-                <td>{row.status}</td>
+                <td>{row.status}</td><td><strong>{collectionState(row)}</strong><small>Mağaza yolu: /firsatlar/{row.slug}</small></td>
                 <td>{row.targetScope}{row.targetKey ? ` · ${row.targetKey}` : ""}</td>
-                <td><small>{new Date(row.startsAt).toLocaleString("tr-TR")} → {new Date(row.endsAt).toLocaleString("tr-TR")}</small></td>
+                <td><small>{new Date(row.startsAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })} → {new Date(row.endsAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</small></td>
                 <td>{row.couponCode ?? "—"}</td>
                 <td>{row.discountValue === null ? "—" : `${row.discountValue}${row.discountType === "PERCENT" ? "%" : " TL"}`}</td>
                 <td>{row.couponCode ? `${row.usedCount} / ${row.maxUses ?? "∞"}` : "—"}</td>
                 <td><button className="table-action" type="button" onClick={() => edit(row)}>Düzenle</button></td>
               </tr>
             ))}
-            {visibleCampaigns.length === 0 && <tr><td colSpan={8}>Bu filtrede kampanya yok.</td></tr>}
+            {visibleCampaigns.length === 0 && <tr><td colSpan={9}>Bu filtrede kampanya yok.</td></tr>}
           </tbody>
         </table>
       </div>
