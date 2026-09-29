@@ -30,38 +30,6 @@ public class AdminCatalogController {
         return catalog.products(limit);
     }
 
-    @GetMapping("/products/search")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
-    public AdminCatalogService.ProductPage search(
-        @RequestParam(defaultValue = "") String q,
-        @RequestParam(defaultValue = "ALL") String source,
-        @RequestParam(defaultValue = "ALL") String publication,
-        @RequestParam(defaultValue = "") String category,
-        @RequestParam(defaultValue = "ALL") String quality,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "25") int size
-    ) {
-        return catalog.search(q, source, publication, category, quality, page, size);
-    }
-
-    @GetMapping("/products/export")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
-    public AdminCatalogService.ProductPage export(
-        @RequestParam(defaultValue = "") String q,
-        @RequestParam(defaultValue = "ALL") String source,
-        @RequestParam(defaultValue = "ALL") String publication,
-        @RequestParam(defaultValue = "") String category,
-        @RequestParam(defaultValue = "ALL") String quality
-    ) {
-        return catalog.export(q, source, publication, category, quality);
-    }
-
-    @GetMapping("/products/{productId}/codes")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
-    public List<AdminCatalogService.ProductCode> codes(@PathVariable long productId) {
-        return catalog.codes(productId);
-    }
-
     @GetMapping("/categories")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
     public List<AdminCatalogService.CategoryRow> categories() {

@@ -43,7 +43,6 @@ public class OrderService {
     private final PricingService pricing;
     private final OrderHistoryRepository history;
     private final NotificationService notifications;
-    private final com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles;
 
     public OrderService(
         OrderRepository orders,
@@ -57,8 +56,7 @@ public class OrderService {
         ObjectMapper json,
         PricingService pricing,
         OrderHistoryRepository history,
-        NotificationService notifications,
-        com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles
+        NotificationService notifications
     ) {
         this.orders = orders;
         this.reservations = reservations;
@@ -72,7 +70,6 @@ public class OrderService {
         this.pricing = pricing;
         this.history = history;
         this.notifications = notifications;
-        this.billingProfiles = billingProfiles;
     }
 
     @Transactional
@@ -161,8 +158,6 @@ public class OrderService {
             draft.quoteFingerprint(),
             reservationExpiresAt
         );
-
-        billingProfiles.snapshotOrder(order.id(), draft.id());
 
         cartItems.stream()
             .sorted(Comparator.comparingLong(ItemRow::skuId))

@@ -6,8 +6,6 @@ import com.harf29.commerce.staff.StaffAuditRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.ArrayList;
-import org.springframework.jdbc.core.RowMapper;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -39,7 +37,9 @@ public class AdminCatalogService {
         this.audit = audit;
     }
 
-    private static final String PRODUCT_SQL = """
+    public List<ProductRow> products(int limit) {
+        int safe = Math.max(1, Math.min(limit, 500));
+        return jdbc.query("""
             select p.id,
                    p.source_kind,
                    p.erp_product_id,
@@ -59,15 +59,7 @@ public class AdminCatalogService {
                    sku.vat_rate,
                    coalesce(media.images, 0) as image_count,
                    coalesce(media.videos, 0) as video_count,
-                   p.updated_at,
-                   (select count(*) from catalog_skus s where s.product_id = p.id) as sku_count,
-                   exists (select 1 from catalog_skus s where s.product_id = p.id and nullif(trim(s.barcode), '') is null) as missing_barcode,
-                   exists (select 1 from catalog_skus s join catalog_skus other on other.barcode = s.barcode and other.id <> s.id
-                           where s.product_id = p.id and nullif(trim(s.barcode), '') is not null) as duplicate_barcode,
-                   not exists (select 1 from catalog_skus s where s.product_id = p.id and s.is_active and s.stock_quantity > 0) as no_stock,
-                   not exists (select 1 from catalog_media_assets m where m.product_id = p.id and m.media_kind = 'IMAGE')
-                     and not exists (select 1 from catalog_product_images i where i.product_id = p.id
-                                     or i.sku_id in (select s.id from catalog_skus s where s.product_id = p.id)) as missing_image
+                   p.updated_at
             from catalog_products p
             left join catalog_brands b on b.id = p.brand_id
             left join lateral (
@@ -91,8 +83,10 @@ public class AdminCatalogService {
                 from catalog_media_assets m
                 where m.product_id = p.id
             ) media on true
-            """;
-    private static final RowMapper<ProductRow> PRODUCT_MAPPER = (rs, rowNum) -> new ProductRow(
+            order by p.updated_at desc, p.id desc
+            limit ?
+            """,
+            (rs, rowNum) -> new ProductRow(
                 rs.getLong("id"),
                 rs.getString("source_kind"),
                 rs.getString("erp_product_id"),
@@ -112,92 +106,10 @@ public class AdminCatalogService {
                 rs.getBigDecimal("vat_rate"),
                 rs.getInt("image_count"),
                 rs.getInt("video_count"),
-                rs.getObject("updated_at", OffsetDateTime.class),
-                rs.getInt("sku_count"),
-                qualityIssues(rs)
-            );
-
-    public List<ProductRow> products(int limit) {
-        return jdbc.query(PRODUCT_SQL + " order by p.updated_at desc, p.id desc limit ?",
-            PRODUCT_MAPPER, Math.max(1, Math.min(limit, 500)));
-    }
-
-    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public ProductPage search(String query, String source, String publication, String category, String quality, int page, int size) {
-        return searchRows(query, source, publication, category, quality, page, size, 100);
-    }
-
-    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public ProductPage export(String query, String source, String publication, String category, String quality) {
-        ProductPage result = searchRows(query, source, publication, category, quality, 0, 5000, 5000);
-        if (result.total() > 5000) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Dışa aktarma en fazla 5000 üründür. Filtreleri daraltın; eksik dosya üretilmedi.");
-        return result;
-    }
-
-    private ProductPage searchRows(String query, String source, String publication, String category, String quality, int page, int size, int maxSize) {
-        if (page < 0 || page > 1_000_000 || size < 1 || size > maxSize) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz sayfalama.");
-        }
-        String q = query == null ? "" : query.trim();
-        if (q.length() > 200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arama en fazla 200 karakter olabilir.");
-        List<Object> args = new ArrayList<>();
-        StringBuilder where = new StringBuilder(" where true");
-        if (!q.isEmpty()) {
-            String like = "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-            where.append("""
-                 and (r.name ilike ? escape '!' or r.slug ilike ? escape '!' or r.brand_name ilike ? escape '!'
-                      or exists (select 1 from catalog_skus s where s.product_id = r.id
-                                 and (s.sku_code ilike ? escape '!' or s.barcode ilike ? escape '!'))
-                      or exists (select 1 from catalog_product_categories pc join catalog_categories c on c.id = pc.category_id
-                                 where pc.product_id = r.id and c.name ilike ? escape '!'))
-                """);
-            for (int i = 0; i < 6; i++) args.add(like);
-        }
-        if (!"ALL".equals(source)) {
-            if (!List.of("ERP", "ADMIN").contains(source)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz kaynak.");
-            where.append(" and r.source_kind = ?"); args.add(source);
-        }
-        if (!"ALL".equals(publication)) {
-            where.append(" and r.publication_status = ?"); args.add(publicationStatus(publication));
-        }
-        if (category != null && !category.isBlank()) {
-            if (category.length() > 180) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz kategori.");
-            where.append(" and exists (select 1 from catalog_product_categories pc join catalog_categories c on c.id = pc.category_id where pc.product_id = r.id and c.slug = ?)");
-            args.add(category);
-        }
-        where.append(switch (quality) {
-            case "ALL" -> "";
-            case "MISSING_BARCODE" -> " and (r.missing_barcode or r.sku_count = 0)";
-            case "DUPLICATE_BARCODE" -> " and r.duplicate_barcode";
-            case "MISSING_IMAGE" -> " and r.missing_image";
-            case "MISSING_DESCRIPTION" -> " and nullif(trim(r.description), '') is null";
-            case "NO_STOCK" -> " and r.no_stock";
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz ürün kontrolü.");
-        });
-        String from = " from (" + PRODUCT_SQL + ") r" + where;
-        Long total = jdbc.queryForObject("select count(*)" + from, Long.class, args.toArray());
-        args.add(size); args.add((long) page * size);
-        List<ProductRow> items = jdbc.query("select r.*" + from + " order by r.updated_at desc, r.id desc limit ? offset ?", PRODUCT_MAPPER, args.toArray());
-        return new ProductPage(items, total == null ? 0 : total, page, size);
-    }
-
-    public List<ProductCode> codes(long productId) {
-        find(productId);
-        return jdbc.query("""
-            select id, sku_code, barcode, is_active, stock_quantity
-            from catalog_skus where product_id = ? order by is_active desc, id limit 200
-            """, (rs, row) -> new ProductCode(rs.getLong("id"), rs.getString("sku_code"), rs.getString("barcode"),
-                rs.getBoolean("is_active"), rs.getBigDecimal("stock_quantity")), productId);
-    }
-
-    private static List<String> qualityIssues(java.sql.ResultSet rs) throws java.sql.SQLException {
-        List<String> issues = new ArrayList<>();
-        if (rs.getBoolean("missing_barcode") || rs.getInt("sku_count") == 0) issues.add("MISSING_BARCODE");
-        if (rs.getBoolean("duplicate_barcode")) issues.add("DUPLICATE_BARCODE");
-        if (rs.getBoolean("missing_image")) issues.add("MISSING_IMAGE");
-        if (rs.getString("description") == null || rs.getString("description").isBlank()) issues.add("MISSING_DESCRIPTION");
-        if (rs.getBoolean("no_stock")) issues.add("NO_STOCK");
-        return List.copyOf(issues);
+                rs.getObject("updated_at", OffsetDateTime.class)
+            ),
+            safe
+        );
     }
 
     public List<CategoryRow> categories() {
@@ -312,12 +224,12 @@ public class AdminCatalogService {
             if (!"ADMIN".equals(existing.sourceKind())) {
                 throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Netsis kaynaklı ürünün SKU/barkod/fiyat/stok alanı admin tarafından değiştirilemez."
+                    "Netsis kaynaklı ürünün SKU/fiyat/stok alanı admin tarafından değiştirilemez."
                 );
             }
             SkuState sku = skuState(productId);
             String skuCode = patch.skuCode() == null ? sku.skuCode() : validSku(patch.skuCode());
-            String barcode = patch.barcode() == null ? sku.barcode() : validBarcode(patch.barcode());
+            String barcode = patch.barcode() == null ? sku.barcode() : emptyToNull(patch.barcode());
             BigDecimal price = patch.publicPrice() == null ? sku.publicPrice() : money(patch.publicPrice(), "publicPrice");
             BigDecimal stock = patch.stockQuantity() == null ? sku.stockQuantity() : stock(patch.stockQuantity());
             BigDecimal vat = patch.vatRate() == null ? sku.vatRate() : vat(patch.vatRate());
@@ -341,7 +253,8 @@ public class AdminCatalogService {
     }
 
     private ProductRow find(long productId) {
-        return jdbc.query(PRODUCT_SQL + " where p.id = ?", PRODUCT_MAPPER, productId).stream()
+        return products(500).stream()
+            .filter(product -> product.id() == productId)
             .findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ürün bulunamadı."));
     }
@@ -405,7 +318,7 @@ public class AdminCatalogService {
         BigDecimal stock = stock(input.stockQuantity());
         BigDecimal vat = vat(input.vatRate() == null ? new BigDecimal("20.00") : input.vatRate());
         return new ProductInput(
-            name, slug, input.description(), brand, category, sku, validBarcode(input.barcode()),
+            name, slug, input.description(), brand, category, sku, input.barcode(),
             price, stock, vat, input.published()
         );
     }
@@ -458,17 +371,6 @@ public class AdminCatalogService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz SKU kodu.");
         }
         return normalized;
-    }
-
-    private static String validBarcode(String value) {
-        if (value == null || value.isEmpty()) return null;
-        // Internal barcodes are supported as well as GTINs. Never parse as a number.
-        if (value.chars().anyMatch(c -> c < 32 || c > 126)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Barkod yalnız görünür ASCII karakterleri içerebilir.");
-        }
-        String normalized = value.trim();
-        if (normalized.length() > 96) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Barkod en fazla 96 karakter olabilir.");
-        return normalized.isEmpty() ? null : normalized;
     }
 
     private static String publicationStatus(String value) {
@@ -560,13 +462,8 @@ public class AdminCatalogService {
         BigDecimal vatRate,
         int imageCount,
         int videoCount,
-        OffsetDateTime updatedAt,
-        int skuCount,
-        List<String> qualityIssues
+        OffsetDateTime updatedAt
     ) {}
-
-    public record ProductPage(List<ProductRow> items, long total, int page, int size) {}
-    public record ProductCode(long id, String skuCode, String barcode, boolean active, BigDecimal stockQuantity) {}
 
     public record CategoryRow(long id, String slug, String name) {}
 

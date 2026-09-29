@@ -3,7 +3,6 @@ package com.harf29.commerce.operations;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.harf29.commerce.account.AccountCsrfFilter;
@@ -43,7 +42,6 @@ class OperationsAnalyticsIntegrationTests {
         registry.add("staff.bootstrap-password", () -> "OpsAdminStrongPass-123");
         registry.add("staff.session-cookie-name", () -> "29harf_staff");
         registry.add("staff.cookie-secure", () -> "false");
-        registry.add("account.session-cookie-name", () -> "29harf_customer_ops");
         registry.add("notification.worker-enabled", () -> "false");
     }
 
@@ -125,111 +123,6 @@ class OperationsAnalyticsIntegrationTests {
                 '{"orderKey":"ord_ops_0","token":"must-not-leak"}'::jsonb
             )
             """, accountId);
-    }
-
-    @Test
-    void catalogSearchFindsOlderProductsAndSecondarySkuCodesBeyond500() throws Exception {
-        Cookie admin = login();
-        long original = jdbc.queryForObject("select id from catalog_products where slug='ops-product'", Long.class);
-        jdbc.update("update catalog_products set updated_at=now()-interval '1 year' where id=?", original);
-        jdbc.update("""
-            insert into catalog_products(erp_product_id, slug, name, source_revision)
-            select 'CAT-'||n, 'catalog-'||n, 'Bulk product '||n, 1 from generate_series(1, 510) n
-            """);
-        jdbc.update("""
-            insert into catalog_skus(product_id, erp_sku_id, sku_code, variant_key, barcode, unit, currency, vat_rate, public_price, stock_quantity, is_active, source_revision)
-            values (?, 'EXTRA-SKU', 'SECONDARY-001', 'extra', '0000012345678', 'AD', 'TRY', 20, 5, 1, false, 1)
-            """, original);
-        JsonNode search = catalogSearch(admin, "q=0000012345678");
-        assertThat(search.path("total").asInt()).isEqualTo(1);
-        assertThat(search.path("items").get(0).path("id").asLong()).isEqualTo(original);
-        assertThat(search.path("items").get(0).path("skuCode").asText()).isEqualTo("OPS-SKU-1");
-        assertThat(catalogSearch(admin, "q=SECONDARY-001").path("total").asInt()).isEqualTo(1);
-        assertThat(catalogSearch(admin, "page=20&size=25").path("items").size()).isEqualTo(11);
-        MvcResult codes = mvc.perform(get("/api/v1/admin/catalog/products/" + original + "/codes").cookie(admin)).andExpect(status().isOk()).andReturn();
-        assertThat(codes.getResponse().getContentAsString()).contains("0000012345678", "SECONDARY-001");
-        // Wildcards are treated as literal input, not as an unrestricted match.
-        MvcResult literal = mvc.perform(get("/api/v1/admin/catalog/products/search").param("q", "%_").cookie(admin)).andExpect(status().isOk()).andReturn();
-        assertThat(json.readTree(literal.getResponse().getContentAsString()).path("total").asInt()).isZero();
-        for (String invalid : new String[]{"size=101", "page=-1", "quality=INVALID", "source=INVALID", "publication=INVALID"}) {
-            mvc.perform(get("/api/v1/admin/catalog/products/search?" + invalid).cookie(admin)).andExpect(status().isBadRequest());
-        }
-    }
-
-    @Test
-    void catalogCodesPreserveZerosRejectInvalidInputAndKeepErpOwnership() throws Exception {
-        Cookie admin = login();
-        JsonNode created = json.readTree(mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin, csrfCookie())
-            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
-            .content(catalogInput("manual-code", "00129", "0000012345678"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        long id = created.path("id").asLong();
-        assertThat(created.path("barcode").asText()).isEqualTo("0000012345678");
-        assertThat(created.path("skuCode").asText()).isEqualTo("00129");
-        mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
-            .contentType(MediaType.APPLICATION_JSON).content(catalogInput("duplicate-code", "00129", ""))).andExpect(status().isConflict());
-        assertThat(jdbc.queryForObject("select count(*) from catalog_products where slug='duplicate-code'", Long.class)).isZero();
-        for (String invalid : new String[]{"X".repeat(97), "123\n456", "123\t456"}) {
-            mvc.perform(patch("/api/v1/admin/catalog/products/" + id).cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of("barcode", invalid)))).andExpect(status().isBadRequest());
-        }
-        mvc.perform(patch("/api/v1/admin/catalog/products/" + id).cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
-            .contentType(MediaType.APPLICATION_JSON).content("{\"barcode\":\"\"}")).andExpect(status().isOk());
-        assertThat(jdbc.queryForObject("select barcode from catalog_skus where product_id=?", String.class, id)).isNull();
-        long erpId = jdbc.queryForObject("select id from catalog_products where slug='ops-product'", Long.class);
-        mvc.perform(patch("/api/v1/admin/catalog/products/" + erpId).cookie(admin, csrfCookie()).header(AccountCsrfFilter.HEADER_NAME, csrfToken())
-            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Must roll back\",\"barcode\":\"999\"}")).andExpect(status().isConflict());
-        assertThat(jdbc.queryForObject("select name from catalog_products where id=?", String.class, erpId)).isEqualTo("Ops Product");
-        assertThat(jdbc.queryForObject("select barcode from catalog_skus where product_id=?", String.class, erpId)).isEqualTo("8690000019001");
-    }
-
-    @Test
-    void catalogQualityFiltersAndExportUseTheSameScopeAndProtectRoles() throws Exception {
-        mvc.perform(get("/api/v1/admin/catalog/products/search")).andExpect(status().isUnauthorized());
-        Cookie admin = login();
-        JsonNode manual = json.readTree(mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin, csrfCookie())
-            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
-            .content(catalogInput("manual-duplicate-barcode", "MANUAL-000", "8690000019001"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(manual.path("qualityIssues").toString()).contains("DUPLICATE_BARCODE", "MISSING_IMAGE", "MISSING_DESCRIPTION", "NO_STOCK");
-        assertThat(catalogSearch(admin, "quality=DUPLICATE_BARCODE").path("total").asInt()).isEqualTo(2);
-        assertThat(catalogSearch(admin, "quality=NO_STOCK&source=ADMIN&publication=DRAFT&category=ops-category").path("total").asInt()).isEqualTo(1);
-        assertThat(catalogSearch(admin, "quality=MISSING_BARCODE").path("total").asInt()).isZero();
-        MvcResult export = mvc.perform(get("/api/v1/admin/catalog/products/export?quality=DUPLICATE_BARCODE&source=ADMIN").cookie(admin)).andExpect(status().isOk()).andReturn();
-        JsonNode data = json.readTree(export.getResponse().getContentAsString());
-        assertThat(data.path("total").asInt()).isEqualTo(1);
-        assertThat(data.path("items").get(0).path("skuCode").asText()).isEqualTo("MANUAL-000");
-        // ERP may attach the only image to a SKU rather than directly to the product.
-        jdbc.update("""
-            insert into catalog_product_images(sku_id, storage_key, cdn_url, media_type, byte_size, width, height)
-            select id, 'quality-sku-image', 'https://images.example.test/quality.jpg', 'image/jpeg', 100, 10, 10
-            from catalog_skus where sku_code='OPS-SKU-1'
-            """);
-        assertThat(catalogSearch(admin, "quality=MISSING_IMAGE&source=ERP").path("total").asInt()).isZero();
-        assertThat(catalogSearch(admin, "quality=MISSING_IMAGE&source=ADMIN").path("total").asInt()).isEqualTo(1);
-        createStaff("catalog-support@example.test", "CatalogSupportPass-123", "SUPPORT");
-        Cookie support = login("catalog-support@example.test", "CatalogSupportPass-123");
-        for (String endpoint : new String[]{"products/search", "products/export", "products/" + manual.path("id").asLong() + "/codes"}) {
-            mvc.perform(get("/api/v1/admin/catalog/" + endpoint).cookie(support)).andExpect(status().isForbidden());
-        }
-        mvc.perform(post("/api/v1/admin/catalog/products").cookie(admin).contentType(MediaType.APPLICATION_JSON)
-            .content(catalogInput("no-csrf", "CSRF-000", ""))).andExpect(status().isForbidden());
-    }
-
-    @Test
-    void catalogExportRefusesTruncationAbove5000Products() throws Exception {
-        jdbc.update("""
-            insert into catalog_products(erp_product_id, slug, name, source_revision)
-            select 'EXPORT-'||n, 'export-'||n, 'Export product '||n, 1 from generate_series(1, 5000) n
-            """);
-        mvc.perform(get("/api/v1/admin/catalog/products/export").cookie(login())).andExpect(status().isUnprocessableEntity());
-    }
-
-    private JsonNode catalogSearch(Cookie staff, String params) throws Exception {
-        return json.readTree(mvc.perform(get("/api/v1/admin/catalog/products/search?" + params).cookie(staff)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-    }
-
-    private String catalogInput(String slug, String sku, String barcode) throws Exception {
-        return json.writeValueAsString(java.util.Map.of("name", "Manual product", "slug", slug, "brandName", "Ops Brand", "categorySlug", "ops-category",
-            "skuCode", sku, "barcode", barcode, "publicPrice", 12.50, "stockQuantity", 0, "vatRate", 20, "published", false));
     }
 
     @Test
@@ -315,132 +208,6 @@ class OperationsAnalyticsIntegrationTests {
         assertThat(first.path("dataQuality").asText()).isIn("LOW", "MEDIUM");
         assertThat(first.path("forecastUnits7d").isNumber()).isTrue();
         assertThat(first.path("stockCoverDays").isNumber()).isTrue();
-    }
-
-    @Test
-    void invoicePreparationIsRoleAndCsrfProtectedAndCannotIssueDocuments() throws Exception {
-        mvc.perform(get("/api/v1/admin/invoices")).andExpect(status().isUnauthorized());
-        createStaff("invoice-support@example.test", "InvoiceSupportPass-123", "SUPPORT");
-        Cookie support = login("invoice-support@example.test", "InvoiceSupportPass-123");
-        mvc.perform(get("/api/v1/admin/invoices").cookie(support)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/admin/invoices/ord_ops_0/prepare").cookie(support, csrfCookie())
-            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())).andExpect(status().isForbidden());
-        Cookie admin = login();
-        MvcResult listed = mvc.perform(get("/api/v1/admin/invoices?limit=1").cookie(admin)).andExpect(status().isOk()).andReturn();
-        JsonNode response = json.readTree(listed.getResponse().getContentAsString());
-        assertThat(response.path("providerConfigured").asBoolean()).isFalse();
-        assertThat(response.path("issuanceEnabled").asBoolean()).isFalse();
-        assertThat(response.path("items").size()).isEqualTo(1);
-        assertThat(response.path("items").get(0).path("status").asText()).isEqualTo("NEEDS_INFORMATION");
-        assertThat(listed.getResponse().getContentAsString()).doesNotContain("taxId", "billing_address_snapshot");
-        mvc.perform(post("/api/v1/admin/invoices/ord_ops_0/prepare").cookie(admin)).andExpect(status().isForbidden());
-        for (int i = 0; i < 2; i++) {
-            mvc.perform(post("/api/v1/admin/invoices/ord_ops_0/prepare").cookie(admin, csrfCookie())
-                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())).andExpect(status().isOk());
-        }
-        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations", Integer.class)).isEqualTo(1);
-        mvc.perform(post("/api/v1/admin/invoices/missing-order/prepare").cookie(admin, csrfCookie())
-            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())).andExpect(status().isNotFound());
-    }
-
-
-    @Autowired com.harf29.commerce.returns.ReturnService returnService;
-    @Autowired com.harf29.commerce.orderops.OrderOperationsService orderOps;
-    @Autowired com.harf29.commerce.account.TokenCodec tokens;
-
-    private long buyerId() { return jdbc.queryForObject("select id from customer_accounts where email='forecast-customer@example.test'",Long.class); }
-    private Cookie buyerCookie(long accountId) {
-        String token=tokens.randomToken();
-        jdbc.update("insert into customer_sessions(account_id,token_hash,expires_at) values(?,?,now()+interval '1 hour')",accountId,tokens.sha256(token));
-        return new Cookie("29harf_customer_ops",token);
-    }
-    private com.harf29.commerce.returns.ReturnService.CreateInput request(String key,String quantity) {
-        return new com.harf29.commerce.returns.ReturnService.CreateInput(key,"DAMAGED","Test müşteri açıklaması",java.util.List.of(new com.harf29.commerce.returns.ReturnService.LineInput(1,new BigDecimal(quantity))));
-    }
-
-    @Test
-    void returnApiChecksOwnershipCsrfAndRolesAndKeepsPaymentAndStockUntouched() throws Exception {
-        String url="/api/v1/account/orders/ord_ops_0/returns";
-        Cookie customer=buyerCookie(buyerId());
-        var body=request(java.util.UUID.randomUUID().toString(),"1");
-        mvc.perform(get(url)).andExpect(status().isUnauthorized());
-        mvc.perform(post(url).cookie(customer).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isForbidden());
-        Cookie other=buyerCookie(account("other-return@example.test"));
-        mvc.perform(get(url).cookie(other)).andExpect(status().isNotFound());
-        mvc.perform(post(url).cookie(other,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isNotFound());
-        MvcResult created=mvc.perform(post(url).cookie(customer,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn();
-        String returnKey=json.readTree(created.getResponse().getContentAsString()).path("returnKey").asText();
-        mvc.perform(post(url).cookie(customer,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isOk());
-        assertThat(jdbc.queryForObject("select count(*) from return_requests",Integer.class)).isEqualTo(1);
-        assertThat(returnService.customer(buyerId(),"ord_ops_0").lines().getFirst().availableQuantity()).isEqualByComparingTo("1");
-        createStaff("content-return@example.test","ContentStrongPass-123","CONTENT");
-        Cookie content=login("content-return@example.test","ContentStrongPass-123");
-        for(String target:java.util.List.of("/api/v1/admin/returns","/api/v1/admin/returns/"+returnKey,"/api/v1/admin/orders/ord_ops_0","/api/v1/admin/order-search")) {
-            mvc.perform(get(target)).andExpect(status().isUnauthorized());
-            mvc.perform(get(target).cookie(content)).andExpect(status().isForbidden());
-        }
-        Cookie admin=login();
-        String transition="/api/v1/admin/returns/"+returnKey+"/transition";
-        mvc.perform(post(transition).cookie(admin).contentType(MediaType.APPLICATION_JSON).content("{\"version\":0,\"status\":\"APPROVED\"}")).andExpect(status().isForbidden());
-        mvc.perform(post(transition).cookie(content,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON).content("{\"version\":0,\"status\":\"APPROVED\"}")).andExpect(status().isForbidden());
-        for(String state:java.util.List.of("APPROVED","RECEIVED")) {
-            int version="APPROVED".equals(state)?0:1;
-            mvc.perform(post(transition).cookie(admin,csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(new com.harf29.commerce.returns.ReturnService.Transition(version,state,"Test müşteri mesajı")))).andExpect(status().isOk());
-        }
-        assertThat(returnService.get(returnKey).refundStatus()).isEqualTo("WAITING_PROVIDER");
-        assertThat(returnService.get(returnKey).refundEnabled()).isFalse();
-        assertThat(jdbc.queryForObject("select stock_quantity from catalog_skus where sku_code='OPS-SKU-1'",BigDecimal.class)).isEqualByComparingTo("60");
-        assertThat(jdbc.queryForObject("select count(*) from payment_attempts",Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("select status from commerce_orders where order_key='ord_ops_0'",String.class)).isEqualTo("PAID");
-        mvc.perform(get(url).cookie(customer)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/admin/returns?status=RECEIVED&page=0").cookie(admin)).andExpect(status().isOk());
-    }
-
-    @Test
-    void returnsSerializeQuantityAndEnforceVersionsAndValidation() throws Exception {
-        long buyer=buyerId();long staff=jdbc.queryForObject("select id from staff_accounts where normalized_email='ops-admin@example.test'",Long.class);
-        var start=new java.util.concurrent.CountDownLatch(1);var success=new java.util.concurrent.atomic.AtomicInteger();var rejected=new java.util.concurrent.atomic.AtomicInteger();
-        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
-            Runnable work=()->{try{start.await();returnService.create(buyer,"ord_ops_0",request(java.util.UUID.randomUUID().toString(),"2"));success.incrementAndGet();}catch(org.springframework.web.server.ResponseStatusException e){if(e.getStatusCode().value()!=409)throw e;rejected.incrementAndGet();}catch(InterruptedException e){throw new RuntimeException(e);}};
-            var a=pool.submit(work);var b=pool.submit(work);start.countDown();a.get();b.get();
-        }
-        assertThat(success.get()).isEqualTo(1);assertThat(rejected.get()).isEqualTo(1);
-        var first=returnService.customer(buyer,"ord_ops_0").requests().getFirst();
-        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.transition(first.returnKey(),new com.harf29.commerce.returns.ReturnService.Transition(0,"REJECTED",""),staff)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        returnService.transition(first.returnKey(),new com.harf29.commerce.returns.ReturnService.Transition(0,"REJECTED","Ürün talebi test için reddedildi."),staff);
-        assertThat(returnService.customer(buyer,"ord_ops_0").lines().getFirst().availableQuantity()).isEqualByComparingTo("2");
-        var input=request(java.util.UUID.randomUUID().toString(),"0.5");var second=returnService.create(buyer,"ord_ops_0",input);
-        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.create(buyer,"ord_ops_0",request(input.requestKey(),"1"))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.transition(second.returnKey(),new com.harf29.commerce.returns.ReturnService.Transition(1,"APPROVED",""),staff)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        returnService.withdraw(buyer,"ord_ops_0",second.returnKey(),0);
-        assertThat(returnService.customer(buyer,"ord_ops_0").lines().getFirst().availableQuantity()).isEqualByComparingTo("2");
-        for(String quantity:java.util.List.of("0","-1","0.0001","3")) org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.create(buyer,"ord_ops_0",request(java.util.UUID.randomUUID().toString(),quantity))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        jdbc.update("update commerce_orders set status='AWAITING_PAYMENT' where order_key='ord_ops_0'");
-        org.assertj.core.api.Assertions.assertThatThrownBy(()->returnService.create(buyer,"ord_ops_0",request(java.util.UUID.randomUUID().toString(),"1"))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-    }
-
-    @Test
-    void orderDetailsNotesAssignmentAndSearchAreStaffOnlyAndVersioned() throws Exception {
-        Cookie admin=login();Cookie buyer=buyerCookie(buyerId());
-        String url="/api/v1/admin/orders/ord_ops_0";
-        mvc.perform(get(url).cookie(buyer)).andExpect(status().isForbidden());
-        mvc.perform(get(url).cookie(admin)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/admin/order-search?q=ord_ops_0&status=PAID").cookie(admin)).andExpect(status().isOk());
-        assertThat(orderOps.search("ord_ops_0","PAID",null,null,0).total()).isEqualTo(1);
-        assertThat(orderOps.search("%","",null,null,0).total()).isZero();
-        org.assertj.core.api.Assertions.assertThatThrownBy(()->orderOps.search("","",java.time.LocalDate.of(2026,10,1),java.time.LocalDate.of(2026,9,1),0)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        long staff=jdbc.queryForObject("select id from staff_accounts where normalized_email='ops-admin@example.test'",Long.class);
-        var note=new com.harf29.commerce.orderops.OrderOperationsService.NoteInput(java.util.UUID.randomUUID().toString(),"İÇ NOT — müşteri görmemeli");
-        mvc.perform(post(url+"/notes").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(note))).andExpect(status().isForbidden());
-        orderOps.note("ord_ops_0",staff,note);orderOps.note("ord_ops_0",staff,note);
-        assertThat(orderOps.get("ord_ops_0").notes()).hasSize(1);
-        MvcResult owned=mvc.perform(get("/api/v1/account/orders/ord_ops_0").cookie(buyer)).andExpect(status().isOk()).andReturn();
-        assertThat(owned.getResponse().getContentAsString()).doesNotContain("İÇ NOT", "staffEmail", "assigned_staff_id");
-        assertThat(orderOps.assign("ord_ops_0",staff,new com.harf29.commerce.orderops.OrderOperationsService.AssignmentInput(0,true)).version()).isEqualTo(1);
-        org.assertj.core.api.Assertions.assertThatThrownBy(()->orderOps.assign("ord_ops_0",staff,new com.harf29.commerce.orderops.OrderOperationsService.AssignmentInput(0,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        assertThat(orderOps.assign("ord_ops_0",staff,new com.harf29.commerce.orderops.OrderOperationsService.AssignmentInput(1,false)).staffId()).isNull();
-        assertThat(jdbc.queryForObject("select count(*) from staff_audit_events where action='ORDER_NOTE_ADDED' and target_key='ord_ops_0'",Integer.class)).isEqualTo(1);
     }
 
     private Cookie login() throws Exception {

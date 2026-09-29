@@ -8,15 +8,7 @@ export type CheckoutShippingOption = {
   estimatedDeliveryText: string | null;
 };
 
-export type BillingProfile = {
-  type: "INDIVIDUAL" | "BUSINESS";
-  companyName: string | null;
-  taxOffice: string | null;
-  taxId: string | null;
-};
-
 export type CheckoutView = {
-  billingProfile?: BillingProfile;
   step: "ADDRESS" | "DELIVERY" | "PAYMENT";
   shippingAddressId: number | null;
   billingAddressId: number | null;

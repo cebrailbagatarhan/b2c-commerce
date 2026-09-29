@@ -158,18 +158,9 @@ test("checkout flow validates address delivery terms and keeps real payment clos
   await expect(page).toHaveURL("/odeme");
   await expect(page.getByRole("heading", { name: /Siparişini tamamlamadan önce/i })).toBeVisible();
 
-  await page.getByRole("radio", { name: "Kurumsal", exact: true }).check();
-  await page.getByLabel("Ticari unvan").fill("29 Harf Test Şirketi");
-  await page.getByLabel("Vergi dairesi", { exact: true }).fill("Test Vergi Dairesi");
-  await page.getByLabel("Vergi / T.C. kimlik numarası").fill("0123456789");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: "test-results/invoice-checkout-mobile.png", fullPage: true });
   await page.getByRole("button", { name: "Teslimata devam et" }).click();
-
   await expect(page.getByRole("heading", { name: "Teslimat ve kupon" })).toBeVisible();
 
-  const persisted = await (await page.request.get("/api/checkout")).json();
-  expect(persisted.billingProfile).toEqual({ type: "BUSINESS", companyName: "29 Harf Test Şirketi", taxOffice: "Test Vergi Dairesi", taxId: "0123456789" });
   await page.getByRole("button", { name: "Ödeme adımına geç" }).click();
   await expect(page.getByRole("heading", { name: "Ödeme öncesi son kontrol" })).toBeVisible();
   await expect(page.getByText("Teslim tarihi henüz sağlayıcıdan alınmıyor.")).toHaveCount(0);
