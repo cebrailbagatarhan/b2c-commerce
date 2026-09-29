@@ -24,3 +24,5 @@ E-fatura/e-arşiv hazırlığında [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIG
 Ürün kodları, barkod, varyant/import/etiket işleri ve güncel rakip karşılaştırması: [N24_KATALOG_VE_RAKIP_YOL_HARITASI.md](N24_KATALOG_VE_RAKIP_YOL_HARITASI.md).
 
 Koleksiyonlar, Yakında ve ürün karşılaştırma: [N25_KOLEKSIYON_VE_KARSILASTIRMA.md](N25_KOLEKSIYON_VE_KARSILASTIRMA.md).
+
+Kategori görselleri ve mağaza dili: [N26_DOGAL_GORSEL_DIL.md](N26_DOGAL_GORSEL_DIL.md).

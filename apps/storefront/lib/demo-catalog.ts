@@ -45,12 +45,12 @@ export type DemoProduct = {
 };
 
 export const categories: DemoCategory[] = [
-  { slug: "elektronik", name: "Elektronik", shortName: "Elektronik", kicker: "Teknoloji", description: "Günlük teknoloji, çevre birimleri ve kişisel elektronik için demo kategori.", visual: "headphones" },
-  { slug: "ev-yasam", name: "Ev & Yaşam", shortName: "Ev & Yaşam", kicker: "Yaşam", description: "Düzenleme, aydınlatma ve günlük yaşam ürünleri için demo kategori.", visual: "organizer" },
-  { slug: "kirtasiye", name: "Kırtasiye", shortName: "Kırtasiye", kicker: "Okul & Ofis", description: "Defter, kalem ve çalışma alanı ihtiyaçları için demo kategori.", visual: "notebook" },
-  { slug: "kisisel-bakim", name: "Kişisel Bakım", shortName: "Kişisel Bakım", kicker: "Bakım", description: "Kişisel bakım cihazları ve günlük bakım ürünleri için demo kategori.", visual: "dryer" },
-  { slug: "anne-cocuk", name: "Anne & Çocuk", shortName: "Anne & Çocuk", kicker: "Aile", description: "Çocukların günlük yaşamı ve okul ihtiyaçları için demo kategori.", visual: "backpack" },
-  { slug: "spor-outdoor", name: "Spor & Outdoor", shortName: "Spor", kicker: "Aktif Yaşam", description: "Spor ve günlük hareket için demo kategori.", visual: "bottle" },
+  { slug: "elektronik", name: "Elektronik", shortName: "Elektronik", kicker: "Teknoloji", description: "Gününe eşlik eden kulaklıkları ve elektronik ürünleri keşfet.", visual: "headphones" },
+  { slug: "ev-yasam", name: "Ev & Yaşam", shortName: "Ev & Yaşam", kicker: "Yaşam", description: "Evine küçük bir dokunuş: düzenleme, aydınlatma ve günlük ihtiyaçlar.", visual: "organizer" },
+  { slug: "kirtasiye", name: "Kırtasiye", shortName: "Kırtasiye", kicker: "Okul & Ofis", description: "Yeni bir defter, sevdiğin bir kalem; okul ve çalışma masan için ihtiyaçlar.", visual: "notebook" },
+  { slug: "kisisel-bakim", name: "Kişisel Bakım", shortName: "Kişisel Bakım", kicker: "Bakım", description: "Kendine ayırdığın zaman için bakım cihazları ve günlük ihtiyaçlar.", visual: "dryer" },
+  { slug: "anne-cocuk", name: "Anne & Çocuk", shortName: "Anne & Çocuk", kicker: "Aile", description: "Okula, oyuna ve birlikte geçirdiğiniz zamana eşlik eden ihtiyaçlar.", visual: "backpack" },
+  { slug: "spor-outdoor", name: "Spor & Outdoor", shortName: "Spor", kicker: "Aktif Yaşam", description: "Yürüyüşte, antrenmanda ve açık havada yanında olacak ürünler.", visual: "bottle" },
   { slug: "bilgisayar-aksesuar", name: "Bilgisayar & Aksesuar", shortName: "Bilgisayar", kicker: "Teknoloji", description: "Bilgisayar çevre birimleri ve masaüstü aksesuarları.", visual: "keyboard" },
   { slug: "telefon-aksesuar", name: "Telefon & Aksesuar", shortName: "Telefon", kicker: "Mobil", description: "Şarj, güç ve günlük mobil aksesuarlar.", visual: "headphones" },
   { slug: "mutfak", name: "Mutfak", shortName: "Mutfak", kicker: "Ev", description: "Mutfak düzeni ve günlük kullanım ürünleri.", visual: "bottle" },

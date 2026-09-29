@@ -5,6 +5,24 @@ for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/account/favorites", (route) => route.fulfill({ json: [] }));
     await page.goto("/");
+    const categoryImages = page.locator(".category-shortcut img");
+    await expect(categoryImages).toHaveCount(14);
+    const sources = await categoryImages.evaluateAll(images => images.map(image => image.getAttribute("src")));
+    expect(new Set(sources).size).toBe(14);
+    for (const image of await categoryImages.all()) {
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: `test-results/n26-home-${width}.png`, fullPage: true });
+    await page.locator('.category-shortcut[href="/kategori/pet-shop"]').click();
+    await expect(page.getByRole("heading", { name: "Pet Shop", exact: true })).toBeVisible();
+    await expect(page.locator(".catalog-heading__photo img")).toHaveAttribute("src", "/images/categories/pet-shop.webp");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: `test-results/n26-category-${width}.png`, fullPage: true });
+    await page.goto("/");
     const favorite = page.locator(".h29-product-card__favorite").first();
     await expect(favorite).toHaveText("");
     await expect(favorite.locator("svg")).toBeVisible();
