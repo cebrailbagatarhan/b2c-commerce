@@ -64,7 +64,7 @@ CSV özgün kod metnini korur; Excel'in CSV'yi doğrudan açarken sayıya çevir
 
 ### K4 — Katalog operasyonunu tamamla (orta öncelik)
 
-- Kampanya panelinin ürün seçicisi hâlâ eski en fazla 500 ürün endpoint'ini kullanıyor; yeni sayfalı seçiciye geçir. Eski liste endpoint'i bu nedenle geriye uyumlu kaldı.
+- N25: kampanya ürün seçicisine tüm katalog üzerinde ad/SKU/barkod araması eklendi (sorgu başına ilk 25 sonuç). İlk açılış listesi 500 ile sınırlı kalır; arama bu sınırın dışındaki ürünleri bulur. Seçiciye sonuç sayfalaması sonraki iyileştirmedir.
 - Kod incelemeye 200 üstü sayfalama, tüm SKU düzeyinde export, kaydedilmiş filtreler ve eksik zorunlu kategori özellikleri.
 - Türkçe `I/İ/ı/i` arama davranışını production DB locale'inde doğrula; şu an PostgreSQL ILIKE davranışı geçerli. Kamu araması ayrı Elasticsearch akışıdır.
 - 1k/10k/100k gerçekçi katalogla EXPLAIN ve süre ölç; filtreli count/duplicate kontrolünü ölçmeden büyük katalog performansı iddiası yapma. Gerekiyorsa trigram/index, cursor ve asenkron dışa aktarma ekle.
@@ -75,8 +75,8 @@ CSV özgün kod metnini korur; Excel'in CSV'yi doğrudan açarken sayıya çevir
 |---|---|---|---|
 | P0 | Gerçek satış açılışı | N06 Netsis depo/fiyat sözleşmesi, N14 ödeme sandbox, webhook tekrar güvenliği, stok yarışı, N15 sipariş/fatura, N16 kargo etiketi/takip, N17 refund uzlaştırması; staging restore ve rollback provası | Dış bilgiler ve kabul kanıtı gerekli; mock başarı gerçek bağlantı değildir. |
 | P1 | Sevkiyat operasyonu | Toplama listesi, SKU okutarak doğrulama, paket/desi, kargo etiketi, takip olayları ve tekrarlı webhook koruması | Sağlayıcı sözleşmesine bağlı kısmı ayrı bırak. |
-| P1 | Kampanya koleksiyonları | A101 örneğindeki gibi tarihli koleksiyon; mevcut kampanya motoruyla ürün eşleştir; başlangıç/bitiş ve saat dilimi; mobil görsel/alt metin; süresi biteni otomatik gizle | Temel kampanya paneli var; afiş/koleksiyon yayın akışı eklenmeli. |
-| P1 | Ürün karşılaştırma | Aynı kategoride 2–4 ürünün doğrulanmış özellik/fiyat/ölçü/garanti bilgisi; farklı ölçüleri eşitmiş gibi sunma; mobil sütun/çıkarma; stok değişirse yenile | Yeni özellik; karşılaştırılacak kategori verisi önce tamamlanmalı. |
+| P1 | Kampanya koleksiyonları | A101 örneğindeki gibi tarihli koleksiyon; mevcut kampanya motoruyla ürün eşleştir; başlangıç/bitiş ve saat dilimi; mobil görsel/alt metin; süresi biteni otomatik gizle | N25 uygulandı: tarihli liste/detay, Yakında, otomatik görünürlük ve public ürün kapsamı. Özel afiş yükleme ve serbest çoklu ürün seçkisi sonraki iş. |
+| P1 | Ürün karşılaştırma | Aynı kategoride 2–4 ürünün doğrulanmış özellik/fiyat/ölçü/garanti bilgisi; farklı ölçüleri eşitmiş gibi sunma; mobil sütun/çıkarma; stok değişirse yenile | N25 uygulandı: 2–4 ürün, varyant, gerçek özellikler, yalnız farklar, çıkarma ve fiyat/stok yenileme. Kategori verisinin eksikleri tamamlanmalı. |
 | P1 | Stok habercisi | SKU bazlı abonelik, izin/iptal, oran sınırı, outbox ve tekrar önleme; pozitif stok geçişinde tek bildirim; gönderilemediyse başarılı deme | Gerçek e-posta sağlayıcısı ve izin akışıyla doğrulanmalı. |
 | P2 | Doğrulanmış ürün yorumları | Satın alınan ürünle ilişki, moderasyon, kötüye kullanım sınırı, gerçek puan agregasyonu; iade edilmiş satın alım politikası açık | Yeni özellik; sahte başlangıç puanı ekleme. |
 | P2 | Sepet hatırlatma | İzinli kullanıcı, tekil iş, satın alındıktan sonra iptal, gönderim sınırı, dönüşüm ölçümü | Önce bildirim teslimatı ve izinler. |

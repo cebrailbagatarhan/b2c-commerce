@@ -20,6 +20,7 @@ export function CampaignStrip({ campaigns }: { campaigns: ActiveCampaign[] }) {
               <span>Aktif kampanya</span>
               <strong>{campaign.bannerText || campaign.name}</strong>
               {discount && <small>{discount}</small>}
+              <a href={`/firsatlar/${campaign.slug}`}>Koleksiyonu incele →</a>
             </div>
             {campaign.couponCode && (
               <div className="live-campaign__coupon" aria-label={"Kupon kodu " + campaign.couponCode}>

@@ -1,10 +1,82 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.13.0
+  version: 0.14.0
 servers:
   - url: http://localhost:8081
 paths:
+  /api/v1/catalog/compare:
+    get:
+      operationId: comparePublicProducts
+      summary: Aynı ana kategoride 2–4 yayındaki ürünün güncel public fiyat, stok ve özellikleri.
+      description: Cache-Control no-store. Fiyat ve stok veritabanından aynı okuma snapshot'ında alınır; kupon indirimi uygulanmaz.
+      parameters:
+        - in: query
+          name: slug
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 2
+            maxItems: 4
+            uniqueItems: true
+            items: { type: string, maxLength: 220, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+      responses:
+        "200":
+          description: İstek sırasıyla karşılaştırma ürünleri.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProductComparisonItem" }
+        "400": { description: Geçersiz seçim veya farklı ana kategori. }
+        "404": { description: Seçilen ürünlerden biri public değil veya bulunamadı. }
+  /api/v1/marketing/collections:
+    get:
+      operationId: listPublicCollections
+      summary: Aktif veya önümüzdeki yedi gün içinde başlayacak koleksiyonlar.
+      description: Süresi biten, taslak, duraklatılan ve kullanılamayan kuponlu kampanyalar gizlenir. Sayfa boyutu 24, Cache-Control no-store.
+      parameters:
+        - in: query
+          name: phase
+          schema: { type: string, enum: [CURRENT, UPCOMING], default: CURRENT }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+      responses:
+        "200":
+          description: Koleksiyon sayfası.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicCollectionPage" }
+        "400": { description: Geçersiz dönem veya sayfa. }
+  /api/v1/marketing/collections/{slug}:
+    get:
+      operationId: getPublicCollection
+      summary: Koleksiyon ve hedefiyle eşleşen public ürünler.
+      description: ALL, CATEGORY veya PRODUCT kapsamı. Gelecek kampanyanın kupon kodu açılmaz; ürünler mevcut katalog fiyatıyla gösterilir. Cache-Control no-store.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string, maxLength: 180 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+      responses:
+        "200":
+          description: Koleksiyon ve 24 ürünlük sayfa.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [collection, products]
+                properties:
+                  collection: { $ref: "#/components/schemas/PublicCollection" }
+                  products: { $ref: "#/components/schemas/PublicCatalogPage" }
+        "400": { description: Geçersiz sayfa. }
+        "404": { description: Koleksiyon bulunamadı veya yayın koşulları sağlanmıyor. }
   /api/v1/system/info:
     get:
       operationId: getSystemInfo
@@ -1233,6 +1305,44 @@ paths:
         '404': { description: Ürün bulunamadı. }
 components:
   schemas:
+    ProductComparisonItem:
+      type: object
+      required: [product, attributes]
+      properties:
+        product: { $ref: "#/components/schemas/PublicCatalogProduct" }
+        attributes:
+          type: array
+          items:
+            type: object
+            required: [code, name, value]
+            properties:
+              code: { type: string }
+              name: { type: string }
+              value: { type: string }
+    PublicCollection:
+      type: object
+      required: [slug, name, targetScope, startsAt, endsAt, phase]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        bannerText: { type: [string, "null"] }
+        targetScope: { type: string, enum: [ALL, CATEGORY, PRODUCT] }
+        targetKey: { type: [string, "null"] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        phase: { type: string, enum: [CURRENT, UPCOMING] }
+        couponCode: { type: [string, "null"] }
+        discountType: { type: [string, "null"], enum: [PERCENT, FIXED, null] }
+        discountValue: { type: [number, "null"] }
+    PublicCollectionPage:
+      type: object
+      required: [items, page, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PublicCollection" }
+        page: { type: integer, minimum: 0 }
+        totalItems: { type: integer, minimum: 0 }
     AdminCatalogProductPage:
       type: object
       required: [items, total, page, size]

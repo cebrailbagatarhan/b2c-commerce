@@ -3,6 +3,8 @@ import { DemoProductVisual } from "@/app/components/demo-product-visual";
 import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
 import { FavoriteButton } from "@/app/components/favorite-button";
 
+import { CompareButton } from "./comparison-selection";
+
 function ProductMedia({ product }: { product: DemoProduct }) {
   if (product.imageUrl) {
     return <img className="store-product-image" src={product.imageUrl} alt={product.imageAlt ?? product.name} />;
@@ -12,7 +14,7 @@ function ProductMedia({ product }: { product: DemoProduct }) {
 
 export function StoreProductCard({ product }: { product: DemoProduct }) {
   return (
-    <ProductCard
+    <div className="comparable-product"><ProductCard
       brand={product.brand}
       title={product.name}
       price={formatDemoPrice(product.priceMinor)}
@@ -21,6 +23,6 @@ export function StoreProductCard({ product }: { product: DemoProduct }) {
       ctaLabel="Ürünü incele"
       media={<ProductMedia product={product} />}
       favoriteControl={<FavoriteButton slug={product.slug} compact />}
-    />
+    /><CompareButton product={product} /></div>
   );
 }

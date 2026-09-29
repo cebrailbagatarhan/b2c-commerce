@@ -22,3 +22,5 @@ PR #23 hata düzeltmeleri ve PR #24 ayrıntılı uygulama planı temizlik başla
 E-fatura/e-arşiv hazırlığında [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIGI.md) kapsam ve gerçek entegratöre geçiş kapılarını okuyun.
 
 Ürün kodları, barkod, varyant/import/etiket işleri ve güncel rakip karşılaştırması: [N24_KATALOG_VE_RAKIP_YOL_HARITASI.md](N24_KATALOG_VE_RAKIP_YOL_HARITASI.md).
+
+Koleksiyonlar, Yakında ve ürün karşılaştırma: [N25_KOLEKSIYON_VE_KARSILASTIRMA.md](N25_KOLEKSIYON_VE_KARSILASTIRMA.md).

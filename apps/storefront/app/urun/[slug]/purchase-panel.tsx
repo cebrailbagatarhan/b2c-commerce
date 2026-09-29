@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@29harf/ui";
 import { useCart } from "@/app/cart/cart-provider";
 import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
+import { CompareButton } from "@/app/components/comparison-selection";
 import { FavoriteButton } from "@/app/components/favorite-button";
 
 export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
@@ -49,6 +50,7 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
           {(localError || error) && <span>{localError || error}</span>}
         </div>
         <FavoriteButton slug={product.slug} />
+        <CompareButton product={product} />
         <div className="product-buy__info">
           <div><strong>Sepet</strong><span>Giriş yapmadan da sepetini hazırlayabilirsin</span></div>
           <div><strong>Fiyat</strong><span>Kargo dahil toplamı sepetinde görebilirsin</span></div>
