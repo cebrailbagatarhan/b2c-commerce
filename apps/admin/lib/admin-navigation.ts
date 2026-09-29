@@ -1,0 +1,23 @@
+import type { Staff } from "./admin-client";
+
+export const adminSections = [
+  { id: "overview", href: "/", label: "Özet", description: "Üye ve satış görünümü", roles: [] },
+  { id: "products", href: "/urunler", label: "Ürünler", description: "Ürün, görsel ve katalog yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
+  { id: "campaigns", href: "/kampanyalar", label: "Kampanyalar", description: "Kampanya ve kupon yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
+  { id: "members", href: "/uyeler", label: "Üyeler", description: "Müşteri hesapları ve giriş geçmişi", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
+  { id: "orders", href: "/siparisler", label: "Siparişler", description: "Sipariş ve gönderim durumu", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
+  { id: "returns", href: "/iadeler", label: "İadeler", description: "İade talepleri ve ürün kabulü", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
+  { id: "invoices", href: "/faturalar", label: "Faturalar", description: "Fatura hazırlığı ve entegrasyon durumu", roles: ["ADMIN", "MANAGEMENT"] },
+  { id: "notifications", href: "/bildirimler", label: "Bildirimler", description: "E-posta teslimatı ve yeniden deneme", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
+  { id: "sales", href: "/satis-tahmini", label: "Satış tahmini", description: "Ciro ve sipariş tahminleri", roles: ["ADMIN", "MANAGEMENT"] },
+  { id: "demand", href: "/stok-talep", label: "Stok / talep", description: "Ürün talebi ve stok kapsama süresi", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE"] },
+] as const;
+
+export type AdminSectionId = typeof adminSections[number]["id"];
+export function canAccess(staff: Staff, section: AdminSectionId) {
+  const item = adminSections.find((entry) => entry.id === section)!;
+  return item.roles.length === 0 || item.roles.some((role) => staff.roles.includes(role));
+}
+export function isActiveSection(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}

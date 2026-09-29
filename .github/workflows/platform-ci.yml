@@ -11,6 +11,14 @@ permissions:
   contents: read
 
 jobs:
+  postgres-persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify volume persistence and isolated backup restore
+        run: bash infra/verify-postgres-persistence.sh
+
   storefront:
     runs-on: ubuntu-latest
     timeout-minutes: 15

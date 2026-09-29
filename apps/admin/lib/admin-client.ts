@@ -1,3 +1,5 @@
+export const ADMIN_SESSION_EXPIRED = "29harf:admin-session-expired";
+
 export type Staff = {
   id: number;
   email: string;
@@ -112,7 +114,12 @@ export type AdminProduct = {
   imageCount: number;
   videoCount: number;
   updatedAt: string;
+  skuCount: number;
+  qualityIssues: string[];
 };
+
+export type AdminProductPage = { items: AdminProduct[]; total: number; page: number; size: number };
+export type AdminProductCode = { id: number; skuCode: string; barcode: string | null; active: boolean; stockQuantity: number };
 
 export type AdminCategory = {
   id: number;
@@ -193,6 +200,7 @@ async function csrf() {
 
 async function decode<T>(response: Response): Promise<T> {
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED));
     let message = `İstek başarısız: ${response.status}`;
     try {
       const payload = await response.json() as { error?: string; message?: string };
@@ -207,8 +215,9 @@ async function decode<T>(response: Response): Promise<T> {
   return await response.json() as T;
 }
 
-export async function adminGet<T>(path: string): Promise<T> {
+export async function adminGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return decode<T>(await fetch(`/api/admin/${path}`, {
+    signal,
     credentials: "include",
     cache: "no-store",
   }));
@@ -252,3 +261,9 @@ export async function adminUpload<T>(
     body: data,
   }));
 }
+
+export type InvoiceOverview = {
+  providerConfigured: boolean; issuanceEnabled: boolean; message: string;
+  items: { orderKey: string; grandTotal: number; currency: string; paidAt: string | null;
+    billingType: string | null; companyName: string | null; status: string; preparedAt: string | null }[];
+};

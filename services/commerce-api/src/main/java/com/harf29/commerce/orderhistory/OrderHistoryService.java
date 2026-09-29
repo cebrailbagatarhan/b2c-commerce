@@ -22,19 +22,22 @@ public class OrderHistoryService {
     private final ObjectMapper json;
     private final CheckoutDraftRepository drafts;
     private final NotificationService notifications;
+    private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
 
     public OrderHistoryService(
         OrderHistoryRepository repository,
         OrderHistoryProperties properties,
         ObjectMapper json,
         CheckoutDraftRepository drafts,
-        NotificationService notifications
+        NotificationService notifications,
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices
     ) {
         this.repository = repository;
         this.properties = properties;
         this.json = json;
         this.drafts = drafts;
         this.notifications = notifications;
+        this.invoices = invoices;
     }
 
     @Transactional(readOnly = true)
@@ -159,7 +162,8 @@ public class OrderHistoryService {
             lines,
             events,
             shipments,
-            cancellationAllowed
+            cancellationAllowed,
+            invoices.customerStatus(order.id())
         );
     }
 
@@ -271,7 +275,8 @@ public class OrderHistoryService {
         List<OrderHistoryRepository.OrderLineRow> lines,
         List<OrderHistoryRepository.OrderEventRow> events,
         List<OrderHistoryRepository.ShipmentRow> shipments,
-        boolean cancellationAllowed
+        boolean cancellationAllowed,
+        com.harf29.commerce.invoicing.InvoicePreparationService.CustomerStatus invoice
     ) {}
 
     public record ShipmentInput(

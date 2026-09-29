@@ -1,0 +1,9 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import {returnStatus,returnReason,type ReturnQueue} from "../../lib/order-operations";
+import {AdminLoadState,useAdminData} from "./admin-data";
+import {date} from "./admin-format";
+export function ReturnsScreen(){const [status,setStatus]=useState("");const [page,setPage]=useState(0);const {data,...state}=useAdminData<ReturnQueue>(`returns?status=${status}&page=${page}`);
+ return <section className="admin-section"><div className="admin-section-heading"><div><span>Satış sonrası</span><h1>İade talepleri</h1></div></div><p className="admin-note">Ürün kabulü ve para iadesi ayrı işlemlerdir. Gerçek para iadesi bağlantısı henüz açık değil.</p><label className="invoice-filter">İade durumu<select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">Tümü</option>{Object.entries(returnStatus).map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label>{!data?<AdminLoadState {...state}/>:<><div className="table-wrap"><table><thead><tr><th>Talep</th><th>Sipariş</th><th>Neden</th><th>Durum</th><th>Tarih</th></tr></thead><tbody>{data.items.map(r=><tr key={r.returnKey}><td><Link href={`/iadeler/${encodeURIComponent(r.returnKey)}`}>{r.returnKey}</Link></td><td><Link href={`/siparisler/${encodeURIComponent(r.orderKey)}`}>{r.orderKey}</Link></td><td>{returnReason[r.reason]}</td><td>{returnStatus[r.status]}</td><td>{date(r.createdAt)}</td></tr>)}{!data.items.length&&<tr><td colSpan={5}>Bu durumda iade talebi yok.</td></tr>}</tbody></table></div><div className="ops-pagination"><button disabled={page===0} onClick={()=>setPage(p=>p-1)}>Önceki</button><span>Sayfa {page+1} · {data.total} kayıt</span><button disabled={(page+1)*data.size>=data.total} onClick={()=>setPage(p=>p+1)}>Sonraki</button></div></>}</section>;
+}

@@ -41,7 +41,8 @@ public class CheckoutController {
         return checkout.saveAddresses(
             requireAccount(principal),
             request.shippingAddressId(),
-            request.billingAddressId()
+            request.billingAddressId(),
+            request.billingProfile()
         );
     }
 
@@ -95,7 +96,8 @@ public class CheckoutController {
 
     public record AddressSelectionRequest(
         Long shippingAddressId,
-        Long billingAddressId
+        Long billingAddressId,
+        com.harf29.commerce.invoicing.BillingProfile billingProfile
     ) {}
 
     public record DeliverySelectionRequest(
