@@ -10,7 +10,7 @@ Varlıklar `apps/storefront/public/images/categories/*.webp` içindedir. 14 kate
 
 ## Doğrulama
 
-Mevcut Playwright akışlarında 320/390/1440 px ana sayfa, 14 dosyanın yüklenmesi, kategori bağlantıları, kırpma/taşma ve katalog akışı kontrol edilir. CI sonucu ve görsel inceleme kanıtı ILERLEME'ye işlenecek.
+Doğrulanan kod SHA `d21f1afa86ada037ff7f5a82eed185c9b4751ff7`; [Platform CI 36567273352](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36567273352) altı iş başarılı. Java API 67 test (sıfır hata/atlama), admin 35, storefront 20 ve gerçek PostgreSQL→API→storefront 5 Playwright testi geçti. Typecheck/build, OpenAPI ve PostgreSQL kalıcılık/restore kontrolleri başarılı. 320/390/1440 px ana sayfada 14 ayrı görselin yüklenmesi, kategori bağlantıları ve taşma kontrolleri geçti. 320/1440 px ana sayfa ve 320 px kategori ekranları görsel olarak incelendi; ekranlar UI kodu aynı olan ilk CI turundan (36566827107) alındı. İlk turdaki 390 px testinde Next.js'in sakladığı eski route DOM'u nedeniyle yinelenen seçici oluştu; seçici görünür main alanıyla sınırlandı, son tur başarılı. Son kanıt commit'i yalnız dokümantasyondur; test edilen uygulama kodu korunur. Yeni migration veya dış sağlayıcı işlemi yok. Railway üç uygulama servisinin `watchPatterns` değeri `/__manual_release_only__/**`; deployment kimlikleri korunarak PR #38 main'e alınır, canlı yayın açılmaz.
 
 ## Gerçek ürün fotoğrafları geldiğinde
 
