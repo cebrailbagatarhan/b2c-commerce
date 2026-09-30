@@ -18,7 +18,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,6 +34,7 @@ class EditorialMediaIntegrationTests {
         r.add("staff.session-cookie-name",()->"29harf_staff");r.add("staff.cookie-secure",()->"false");
     }
     @Autowired EditorialService editorial; @Autowired CatalogMediaService media; @Autowired JdbcTemplate jdbc; @Autowired ObjectMapper json; @Autowired MockMvc mvc;
+    @Autowired com.harf29.commerce.staff.StaffService staffService;
     long staff;
     @BeforeEach void reset(){staff=jdbc.queryForObject("select id from staff_accounts where normalized_email='editor@example.test'",Long.class);
         jdbc.update("update storefront_editorial set version=0,draft=?::jsonb,published=null,published_at=null where id=1",json.writeValueAsString(document(null)));
@@ -102,10 +102,15 @@ class EditorialMediaIntegrationTests {
         mvc.perform(put("/api/v1/admin/editorial").cookie(session,csrf).header(AccountCsrfFilter.HEADER_NAME,token).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(new EditorialService.Save(0,document(null))))).andExpect(status().isOk());
         assertThat(editorial.state().version()).isEqualTo(1);
     }
-    @Test @WithMockUser(roles={"STAFF","SUPPORT"}) void unsupportedRoleCannotReadDraftOrMatchProducts() throws Exception {
-        mvc.perform(get("/api/v1/admin/editorial")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/admin/editorial/assets/1")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/admin/catalog/media-match?type=SKU&code=00129")).andExpect(status().isForbidden());
+    @Test void unsupportedRoleCannotReadDraftOrMatchProducts() throws Exception {
+        // Exercise the real cookie/session filter, not a mock security context.
+        String email="support-"+UUID.randomUUID()+"@example.test";
+        long support=jdbc.queryForObject("insert into staff_accounts(email,normalized_email,password_hash,status) select ?,?,password_hash,'ACTIVE' from staff_accounts where id=? returning id",Long.class,email,email,staff);
+        jdbc.update("insert into staff_account_roles(staff_account_id,role) values (?,'SUPPORT')",support);
+        Cookie session=new Cookie("29harf_staff",staffService.login(email,"Editorial-Test-1234","integration").sessionToken());
+        mvc.perform(get("/api/v1/admin/editorial").cookie(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/editorial/assets/1").cookie(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/catalog/media-match?type=SKU&code=00129").cookie(session)).andExpect(status().isForbidden());
     }
     @Test void anonymousCannotReadDraftOrMatchProducts() throws Exception {
         mvc.perform(get("/api/v1/admin/editorial")).andExpect(status().isUnauthorized());
