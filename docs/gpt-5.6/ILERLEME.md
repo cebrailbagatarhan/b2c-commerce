@@ -6,13 +6,13 @@ Kullanıcı geliştirmeye devam edilmesini, açık talimatı olmadan canlıya al
 
 Karşılama ve tanıtım kartlarının ürün/kategori/koleksiyon bağlantıları hem taslak kaydında hem mağazaya uygulama sırasında gerçek public görünürlük kurallarıyla doğrulanır. Katalog repository'si doğrudan okunur; eski cache sonucuyla yayın yapılmaz. Koleksiyon görünürlük SQL'i public endpoint ile ortaklaştırıldı. Geçersiz hedef 400 ve düzeltilebilir Türkçe mesaj döndürür; taslak, sürüm ve önceki yayın değişmez. Stoksuz ürün sayfası ve yedi gün içindeki görünür Yakında koleksiyonu geçerli hedeftir.
 
-Beş Java/PostgreSQL regresyon testi ve 320/1440 px hata/düzeltme/tekrar deneme tarayıcı senaryoları eklendi. Yerel diff kontrolü geçti; Java çalıştırma denemesi ortamda `libjli.so` bulunamadığı için çalışmadı. Yeni commit'in CI sonucu henüz bekleniyor; bu kayıt test başarısı iddiası değildir.
+Beş Java/PostgreSQL regresyon testi ve 320/1440 px hata/düzeltme/tekrar deneme tarayıcı senaryoları eklendi. Doğrulanan kod `f2884ba3b2ec2d6047189de7ebd1ca0c991b9bc7`; [Platform CI 36833661305](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36833661305) altı işte başarılı. Java 80 test (13 EditorialMediaIntegrationTests; sıfır hata/atlama), admin 41, storefront 20 ve gerçek PostgreSQL→API→storefront 6 Playwright testi geçti. Typecheck/build, OpenAPI ve PostgreSQL kalıcılık/restore kontrolleri başarılı. 320/1440 px bağlantı hata ekranlarında mesaj, korunan form değerleri ve düğmeler görsel olarak incelendi; yatay taşma kontrolleri geçti. Sekiz yerel dosyanın Git blob SHA'sı uzak ağaçla birebir doğrulandı. Son kanıt commit'i yalnız dokümantasyonu günceller. Yerel Java denemesi `libjli.so` eksikliği nedeniyle çalışmadı; Java kabulü CI'da alınmıştır.
 
 DB migration, gerçek sağlayıcı veya üretim verisi işlemi yoktur. Railway admin, commerce-api ve storefront kaynaklarının main dalını izlediği ve `watchPatterns=/__manual_release_only__/**` olduğu salt okunur kontrolle doğrulandı. Bu teslim mevcut geliştirme dalındadır; main birleştirme, deployment ve vitrin içeriğini canlıya uygulama yapılmaz. Sonraki hazır katalog işi N24 K1 varyant yönetimidir.
 
 ## 29 Eylül 2026 — N27 vitrin ve fotoğraf yönetimi
 
-Kategori/vitrin taslak, önizleme, sürüm kontrollü yayın; toplu dosya→SKU/barkod eşleştirme, güvenli boş slota yükleme, kapak/sıra yönetimi eklendi. V15 veri koruyan migration; mevcut Netsis/fiyat/stok kuralları korunur. Kapsam ve sınırlar [N27_VITRIN_VE_FOTOGRAF_YONETIMI.md](N27_VITRIN_VE_FOTOGRAF_YONETIMI.md). CI doğrulaması bekleniyor; canlı yayın kapalı.
+Kategori/vitrin taslak, önizleme, sürüm kontrollü yayın; toplu dosya→SKU/barkod eşleştirme, güvenli boş slota yükleme, kapak/sıra yönetimi eklendi. V15 veri koruyan migration; mevcut Netsis/fiyat/stok kuralları korunur. Kapsam ve sınırlar [N27_VITRIN_VE_FOTOGRAF_YONETIMI.md](N27_VITRIN_VE_FOTOGRAF_YONETIMI.md). CI kabulü 1 Ekim kaydında tamamlandı; canlı yayın kapalı.
 
 
 ## 29 Eylül 2026 — N26 doğal kategori görselleri

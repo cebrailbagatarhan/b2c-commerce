@@ -29,7 +29,7 @@ Hedef kayıttan sonra yayından kalkarsa mağazaya uygulama 400 ile reddedilir; 
 
 ## Doğrulama
 
-CI sonucu bekleniyor. Planlanan/eklenen kontroller: Java PostgreSQL taslak izolasyonu/yayın/sürüm çakışması, rol+CSRF, geçersiz içerik, tam/çoklu kod eşleşmesi, idempotent yükleme, dolu slot koruması, atomik kapak/projection sırası. 320/1440 px admin kaydet/önizle/yayın/409 ve yükleme/eşleşme/kapak akışları; 390/1440 px gerçek DB→API→mağaza özel görsel/yayın ve ürün fotoğrafı zinciri.
+1 Ekim doğrulaması: kod `f2884ba3b2ec2d6047189de7ebd1ca0c991b9bc7`, [Platform CI 36833661305](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36833661305) altı iş başarılı. Java 80 test (13 vitrin/medya testi; sıfır hata/atlama), admin 41, storefront 20 ve gerçek DB→API→mağaza 6 tarayıcı testi geçti. Kontroller taslak izolasyonu/yayın/sürüm çakışması, rol+CSRF, geçersiz içerik, tam/çoklu kod eşleşmesi, idempotent yükleme, dolu slot koruması, atomik kapak/projection sırası ve yeni bağlantı görünürlüğünü kapsar. 320/1440 px admin hata/düzeltme, kaydet/önizle/yayın/409 ve yükleme/eşleşme/kapak akışları; 390/1440 px gerçek DB→API→mağaza özel görsel/yayın ve ürün fotoğrafı zinciri başarılıdır. Yeni 320/1440 px bağlantı hata ekranları görsel olarak incelendi. Son kanıt commit'i yalnız dokümantasyondur.
 
 Yerel native TypeScript aracı `/proc/self/exe` bulunmadığı için çalışmadı; bu başarısız deneme başarı sayılmaz. Derleme ve tarayıcı kabulü GitHub Actions üzerinde aynı commit ile yürütülür. Gerçek dış sağlayıcı veya üretim veritabanı işlemi yapılmaz.
 
