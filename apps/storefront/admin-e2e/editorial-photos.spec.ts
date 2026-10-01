@@ -3,7 +3,8 @@ const image={assetId:null,alt:"",x:50,y:50};
 const initialDocument={hero:{title:"Günlük hayatına küçük bir yenilik.",text:"Mağazamız",label:"Keşfet",href:"/arama",image},categories:[],sections:["hero","categories","featured","stories","daily"],stories:[]};
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAIAAAB+RarbAAAAY0lEQVR4nO3PAQ3AIADAMEAmchCGtrv4k71VsM197viT9XXA2wzXGa4zXGe4znCd4TrDdYbrDNcZrjNcZ7jOcJ3hOsN1husM1xmuM1xnuM5wneE6w3WG6wzXGa4zXGe4znDdA+6VAhLOxmiUAAAAAElFTkSuQmCC","base64");
 async function mock(page:Page){
- const state={version:0,draft:structuredClone(initialDocument),published:null as unknown,publishedAt:null as string|null};const requests={publish:0,uploads:0,conflict:false};
+ const state={version:0,draft:structuredClone(initialDocument),published:null as unknown,publishedAt:null as string|null};const requests={publish:0,uploads:0,conflict:false,unavailable:false};
+ const linkError="Bağlantı hedefi mağazada erişilebilir değil: /urun/missing. Yayındaki bir ürün, kategori veya koleksiyon seçin.";
  let media=[{id:1,productId:1,kind:"IMAGE",sortOrder:0,altText:"Birinci"},{id:2,productId:1,kind:"IMAGE",sortOrder:1,altText:"İkinci"}];
  await page.route("**/api/csrf",r=>r.fulfill({json:{token:"test-only"}}));
  await page.route("**/api/media/*",r=>r.fulfill({body:png,contentType:"image/png"}));
@@ -11,10 +12,10 @@ async function mock(page:Page){
   if(key==="auth/me")return r.fulfill({json:{id:1,email:"editor@example.test",roles:["ADMIN"]}});
   if(key==="catalog/categories")return r.fulfill({json:[{id:1,slug:"kirtasiye",name:"Kırtasiye"},{id:2,slug:"ev-yasam",name:"Ev ve Yaşam"}]});
   if(key==="editorial"){
-   if(req.method()==="PUT"){if(requests.conflict)return r.fulfill({status:409,json:{error:"Vitrin başka bir personel tarafından değiştirildi."}});state.draft=req.postDataJSON().draft;state.version++;}
+   if(req.method()==="PUT"){if(requests.conflict)return r.fulfill({status:409,json:{error:"Vitrin başka bir personel tarafından değiştirildi."}});if(req.postDataJSON().draft.hero.href==="/urun/missing")return r.fulfill({status:400,json:{error:linkError}});state.draft=req.postDataJSON().draft;state.version++;}
    return r.fulfill({json:state});
   }
-  if(key==="editorial/publish"){requests.publish++;state.published=structuredClone(state.draft);state.version++;state.publishedAt="2026-09-29T18:00:00Z";return r.fulfill({json:state});}
+  if(key==="editorial/publish"){if(requests.unavailable)return r.fulfill({status:400,json:{error:linkError}});requests.publish++;state.published=structuredClone(state.draft);state.version++;state.publishedAt="2026-09-29T18:00:00Z";return r.fulfill({json:state});}
   if(key==="editorial/assets")return r.fulfill({json:{id:29,width:400,height:300,byteSize:1000}});
   if(key.startsWith("editorial/assets/"))return r.fulfill({body:png,contentType:"image/png"});
   if(key==="catalog/media-match")return r.fulfill({json:url.searchParams.get("code")==="00129"?[{productId:1,name:"Defter",skuCode:"00129",barcode:"000129"}]:[]});
@@ -25,6 +26,30 @@ async function mock(page:Page){
  });return requests;
 }
 for(const width of [320,1440]){
+ test(`editorial link error preserves edits and can be corrected at ${width}px`,async({page})=>{
+  const requests=await mock(page);await page.setViewportSize({width,height:950});await page.goto("/vitrin");
+  const save=page.getByRole("button",{name:"Taslağı kaydet",exact:true});
+  const publish=page.getByRole("button",{name:"Kaydedilmiş taslağı mağazaya uygula"});
+  await page.getByLabel("Başlık",{exact:true}).fill("Kaybolmayan başlık");
+  await page.getByLabel("Buton bağlantısı",{exact:true}).fill("/urun/missing");
+  await save.click();
+  await expect(page.getByRole("status")).toContainText("Bağlantı hedefi mağazada erişilebilir değil");
+  await expect(page.getByLabel("Başlık",{exact:true})).toHaveValue("Kaybolmayan başlık");
+  await expect(page.getByLabel("Buton bağlantısı",{exact:true})).toHaveValue("/urun/missing");
+  await expect(save).toBeEnabled();await expect(publish).toBeDisabled();
+  expect(requests.publish).toBe(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({path:`test-results/editorial-link-error-${width}.png`,fullPage:true});
+  await page.getByLabel("Buton bağlantısı",{exact:true}).fill("/firsatlar");
+  await save.click();await expect(publish).toBeEnabled();
+  requests.unavailable=true;await publish.click();
+  await expect(page.getByRole("status")).toContainText("Bağlantı hedefi mağazada erişilebilir değil");
+  await expect(page.getByLabel("Başlık",{exact:true})).toHaveValue("Kaybolmayan başlık");
+  expect(requests.publish).toBe(0);
+  requests.unavailable=false;await publish.click();
+  await expect(page.getByText("Kaydedilmiş taslak mağaza içeriğine uygulandı.")).toBeVisible();
+  expect(requests.publish).toBe(1);
+ });
  test(`editorial draft preview publish and conflict at ${width}px`,async({page})=>{
   const requests=await mock(page);await page.setViewportSize({width,height:950});await page.goto("/vitrin");
   await page.getByLabel("Başlık",{exact:true}).fill("Evin için yeni fikirler");

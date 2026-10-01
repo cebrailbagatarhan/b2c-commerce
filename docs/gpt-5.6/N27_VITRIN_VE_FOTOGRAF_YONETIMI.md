@@ -19,7 +19,13 @@ Vitrin tek DB satırında version + draft/published JSONB snapshot tutar. Yayın
 
 Görsel doğrulaması JPEG/PNG okunabilir içerik, 10 MB giriş, en fazla 40 MP / 16000 px kenar; çıktı en fazla 1600 px JPEG. Katalogdaki mevcut optimizasyon tekrar kullanılır. Görseller mevcut ürün medya yaklaşımı gibi PostgreSQL bytea içinde tutulur. Büyük arşivde S3/CDN taşıması ayrı iştir; N04 adapter'ı hazır olsa da bu teslimde gerçek S3 erişimi bağlanmaz. Taslaktan çıkarılmış görseller fiziksel olarak silinmez; veri kaybını önler, saklama/çöp temizleme politikası sonraki iştir.
 
-Mağaza yalnız published belgeyi okur. Belge yok veya vitrin API erişilemiyorsa N26 varsayılan görünüm devam eder. Kategori görseli ürün SKU fotoğrafı yerine kullanılmaz. Şirketin mavi-mor kimliği korunur. HTML veya dış URL girişi yok; yalnız belirli mağaza içi yollar kabul edilir. Ürün/kategori slug hedefinin mevcut olması link biçiminden ayrı kontrol edilmelidir; kategori görsel kaydı için kategori varlığı backend'de kontrol edilir.
+Mağaza yalnız published belgeyi okur. Belge yok veya vitrin API erişilemiyorsa N26 varsayılan görünüm devam eder. Kategori görseli ürün SKU fotoğrafı yerine kullanılmaz. Şirketin mavi-mor kimliği korunur. HTML veya dış URL girişi yok; yalnız belirli mağaza içi yollar kabul edilir. Kategori görsel kaydı için kategori varlığı backend'de kontrol edilir.
+
+### 1 Ekim — bağlantı hedefi kontrolü
+
+Karşılama butonu ve tanıtım kartı bağlantıları kaydetme ve mağazaya uygulama sırasında public görünürlük kurallarıyla doğrulanır. Ürün aktif, yayın tarihi gelmiş ve en az bir aktif/kamu fiyatlı SKU'ya sahip olmalı; stok sıfır olabilir. Kategori public kategori listesinde bulunmalı. Koleksiyon public detay endpoint'iyle aynı durum, yedi günlük Yakında penceresi, süre ve kupon kullanılabilirliği koşullarına uymalıdır. Sabit mağaza/arama/fırsatlar bağlantıları korunur.
+
+Hedef kayıttan sonra yayından kalkarsa mağazaya uygulama 400 ile reddedilir; taslak, version ve önceki published snapshot değişmez. Mesaj hedef yolu gösterir, panel düzenlemeleri korur ve düzeltilip yeniden denenebilir. Public katalog cache'i bu kontrolde kullanılmaz. Kontrol anından sonra ürün/kampanya durumunun değişmesi veya zamanın ilerlemesi mevcut vitrin snapshot'ını otomatik güncellemez; zamanlanmış link izleme bu teslimin kapsamında değildir.
 
 ## Doğrulama
 

@@ -1,5 +1,6 @@
 package com.harf29.commerce.marketing;
 
+import static com.harf29.commerce.marketing.CollectionVisibility.FROM;
 import com.harf29.commerce.catalog.*;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -18,13 +19,6 @@ public class CollectionController {
     private final PublicCatalogRepository catalog;
     public CollectionController(JdbcTemplate jdbc, PublicCatalogRepository catalog) { this.jdbc = jdbc; this.catalog = catalog; }
 
-    private static final String FROM = """
-        from marketing_campaigns mc left join pricing_coupons pc on pc.id = mc.coupon_id
-        where mc.status = 'ACTIVE' and mc.ends_at > now()
-          and mc.starts_at <= now() + interval '7 days'
-          and (mc.coupon_id is null or (pc.is_active and pc.ends_at > now()
-               and (pc.max_uses is null or pc.used_count < pc.max_uses)))
-        """;
     private static final String SELECT = """
         select mc.slug, mc.name, mc.banner_text, mc.target_scope, mc.target_key, mc.starts_at, mc.ends_at,
                case when mc.starts_at > now() then 'UPCOMING' else 'CURRENT' end as phase,

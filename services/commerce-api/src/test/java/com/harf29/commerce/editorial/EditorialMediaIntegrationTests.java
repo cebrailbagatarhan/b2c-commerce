@@ -72,6 +72,128 @@ class EditorialMediaIntegrationTests {
         assertThatThrownBy(()->editorial.save(staff,new EditorialService.Save(0,new EditorialService.Document(d.hero(),List.of(new EditorialService.Category("does-not-exist",d.hero().image())),d.sections(),d.stories())))).isInstanceOf(ResponseStatusException.class);
         assertThat(editorial.state().version()).isZero();
     }
+    EditorialService.Document linkedDocument(String href) {
+        var d=document(null);
+        return new EditorialService.Document(new EditorialService.Hero("Başlık","Metin","Git",href,d.hero().image()),
+            d.categories(),d.sections(),d.stories());
+    }
+    void rejectedLink(String href) {
+        var before=editorial.state();
+        assertThatThrownBy(()->editorial.save(staff,new EditorialService.Save(before.version(),linkedDocument(href))))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->{
+                assertThat(error.getStatusCode().value()).isEqualTo(400);
+                assertThat(error.getReason()).contains(href);
+            });
+        assertThat(editorial.state()).isEqualTo(before);
+    }
+    void acceptedLink(String href) {
+        long version=editorial.state().version();
+        editorial.save(staff,new EditorialService.Save(version,linkedDocument(href)));
+        editorial.publish(staff,new EditorialService.Version(version+1));
+        assertThat(editorial.published().hero().href()).isEqualTo(href);
+    }
+    @Test void productLinksFollowPublicVisibilityWithoutRequiringStock() {
+        long id=product("LINK-"+UUID.randomUUID(),null);
+        String href="/urun/"+jdbc.queryForObject("select slug from catalog_products where id=?",String.class,id);
+        rejectedLink("/urun/missing-"+UUID.randomUUID());
+        rejectedLink(href); // Draft, inactive product.
+        jdbc.update("update catalog_products set is_active=true,publication_status='PUBLISHED',published_at=now()+interval '1 day' where id=?",id);
+        rejectedLink(href);
+        jdbc.update("update catalog_products set published_at=now()-interval '1 day' where id=?",id);
+        jdbc.update("update catalog_skus set is_active=false where product_id=?",id);
+        rejectedLink(href);
+        jdbc.update("update catalog_skus set is_active=true,public_price=null where product_id=?",id);
+        rejectedLink(href);
+        jdbc.update("update catalog_skus set public_price=0,stock_quantity=0 where product_id=?",id);
+        acceptedLink(href); // A visible out-of-stock or zero-priced detail page is still a valid link.
+        jdbc.update("update catalog_products set is_active=false where id=?",id);
+        rejectedLink(href);
+        jdbc.update("update catalog_products set is_active=true,publication_status='ARCHIVED' where id=?",id);
+        rejectedLink(href);
+    }
+    @Test void categoryLinksRequireAPublicCategoryAndStaticRoutesRemainValid() {
+        for(String href:List.of("/","/#category-title","/arama","/firsatlar","/firsatlar?donem=yakinda")) acceptedLink(href);
+        String slug="link-category-"+UUID.randomUUID(),href="/kategori/"+slug;
+        rejectedLink(href);
+        long category=jdbc.queryForObject("insert into catalog_categories(slug,name,is_active) values (?,'Link kategorisi',true) returning id",Long.class,slug);
+        rejectedLink(href); // An empty category is absent from the public API.
+        long id=product("CATEGORY-LINK-"+UUID.randomUUID(),null);
+        jdbc.update("insert into catalog_product_categories(product_id,category_id,is_primary) values (?,?,true)",id,category);
+        rejectedLink(href);
+        jdbc.update("update catalog_products set is_active=true,publication_status='PUBLISHED',published_at=now()-interval '1 day' where id=?",id);
+        acceptedLink(href);
+        jdbc.update("update catalog_categories set is_active=false where id=?",category);
+        rejectedLink(href);
+    }
+    @Test void collectionLinksUseTheSameWindowAndCouponRulesAsThePublicRoute() throws Exception {
+        String slug="link-collection-"+UUID.randomUUID(),href="/firsatlar/"+slug;
+        rejectedLink(href);
+        long campaign=jdbc.queryForObject("""
+            insert into marketing_campaigns(name,slug,status,target_scope,starts_at,ends_at)
+            values ('Koleksiyon',?,'DRAFT','ALL',now()-interval '1 day',now()+interval '15 days') returning id
+            """,Long.class,slug);
+        rejectedLink(href);
+        jdbc.update("update marketing_campaigns set status='ACTIVE' where id=?",campaign);
+        acceptedLink(href);
+        jdbc.update("update marketing_campaigns set starts_at=now()+interval '2 days' where id=?",campaign);
+        acceptedLink(href); // Upcoming collections within seven days are already readable.
+        mvc.perform(get("/api/v1/marketing/collections/"+slug)).andExpect(status().isOk());
+        jdbc.update("update marketing_campaigns set starts_at=now()+interval '8 days' where id=?",campaign);
+        rejectedLink(href);
+        mvc.perform(get("/api/v1/marketing/collections/"+slug)).andExpect(status().isNotFound());
+        jdbc.update("update marketing_campaigns set starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' where id=?",campaign);
+        rejectedLink(href);
+        jdbc.update("update marketing_campaigns set ends_at=now()+interval '2 days' where id=?",campaign);
+        for(String status:List.of("PAUSED","ENDED","DRAFT")) {
+            jdbc.update("update marketing_campaigns set status=? where id=?",status,campaign);
+            rejectedLink(href);
+        }
+        jdbc.update("update marketing_campaigns set status='ACTIVE' where id=?",campaign);
+        long coupon=jdbc.queryForObject("""
+            insert into pricing_coupons(code,discount_type,discount_value,starts_at,ends_at,max_uses,used_count,is_active)
+            values (?,'FIXED',1,now()-interval '2 days',now()+interval '1 day',1,0,false) returning id
+            """,Long.class,"LINK-"+UUID.randomUUID());
+        jdbc.update("update marketing_campaigns set coupon_id=? where id=?",coupon,campaign);
+        rejectedLink(href);
+        jdbc.update("update pricing_coupons set is_active=true,used_count=1 where id=?",coupon);
+        rejectedLink(href);
+        jdbc.update("update pricing_coupons set used_count=0,ends_at=now()-interval '1 day' where id=?",coupon);
+        rejectedLink(href);
+        jdbc.update("update pricing_coupons set ends_at=now()+interval '1 day' where id=?",coupon);
+        acceptedLink(href);
+    }
+    @Test void publishRechecksSavedLinksAndKeepsPreviousPublicationOnFailure() {
+        acceptedLink("/arama");
+        long id=product("REPUBLISH-LINK-"+UUID.randomUUID(),null);
+        jdbc.update("update catalog_products set is_active=true,publication_status='PUBLISHED',published_at=now()-interval '1 day' where id=?",id);
+        String href="/urun/"+jdbc.queryForObject("select slug from catalog_products where id=?",String.class,id);
+        editorial.save(staff,new EditorialService.Save(editorial.state().version(),linkedDocument(href)));
+        var before=editorial.state();
+        jdbc.update("update catalog_products set is_active=false where id=?",id);
+        assertThatThrownBy(()->editorial.publish(staff,new EditorialService.Version(before.version())))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->assertThat(error.getStatusCode().value()).isEqualTo(400));
+        assertThat(editorial.state()).isEqualTo(before);
+        assertThat(editorial.published().hero().href()).isEqualTo("/arama");
+        jdbc.update("update catalog_products set is_active=true where id=?",id);
+        editorial.publish(staff,new EditorialService.Version(before.version()));
+        assertThat(editorial.published().hero().href()).isEqualTo(href);
+    }
+    @Test void storyLinksAreCheckedAndHttpRejectionPreservesDraft() throws Exception {
+        var d=document(null);var asset=editorial.upload(staff,photo());
+        var story=new EditorialService.Story("Tanıtım","Metin","/urun/missing-story",new EditorialService.Image(asset.id(),"Görsel",50,50));
+        assertThatThrownBy(()->editorial.save(staff,new EditorialService.Save(0,
+            new EditorialService.Document(d.hero(),d.categories(),d.sections(),List.of(story)))))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->assertThat(error.getReason()).contains(story.href()));
+        String token="editorial-link-csrf-123456789";
+        Cookie session=new Cookie("29harf_staff",staffService.login("editor@example.test","Editorial-Test-1234","link-test").sessionToken());
+        mvc.perform(put("/api/v1/admin/editorial").cookie(session,new Cookie(AccountCsrfFilter.COOKIE_NAME,token))
+            .header(AccountCsrfFilter.HEADER_NAME,token).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(new EditorialService.Save(0,linkedDocument("/urun/missing-http")))))
+            .andExpect(status().isBadRequest());
+        assertThat(editorial.state().version()).isZero();
+        assertThat(editorial.state().draft()).isEqualTo(d);
+        assertThat(editorial.published()).isNull();
+    }
     @Test void appendRetriesAreIdempotentFullSlotsDoNotOverwriteAndReorderIsAtomic() throws Exception {
         long p=product("PHOTO-"+UUID.randomUUID(),"00000000129");UUID key=UUID.randomUUID();
         var a=media.append(staff,p,photo(),key,"İlk");assertThat(media.append(staff,p,photo(),key,"İlk").id()).isEqualTo(a.id());

@@ -65,7 +65,7 @@ export function EditorialScreen() {
         <label>Açıklama<textarea maxLength={300} value={draft.hero.text} onChange={e=>change({hero:{...draft.hero,text:e.target.value}})} /></label>
         <label>Buton metni<input maxLength={60} value={draft.hero.label} onChange={e=>change({hero:{...draft.hero,label:e.target.value}})} /></label>
         <label>Buton bağlantısı<input value={draft.hero.href} onChange={e=>change({hero:{...draft.hero,href:e.target.value}})} placeholder="/kategori/ev-yasam" /></label>
-        <small>Örnek: /arama, /kategori/ev-yasam, /urun/urun-adi, /firsatlar.</small>
+        <small>Örnek: /arama, /kategori/ev-yasam, /urun/urun-adi, /firsatlar. Ürün, kategori ve koleksiyon bağlantıları kaydederken ve mağazaya uygularken kontrol edilir; hedef mağazada erişilebilir olmalı.</small>
       </div><ImageEditor label="Karşılama" value={draft.hero.image} onChange={setHeroImage} busy={busy} upload={file=>void upload(file,setHeroImage,"Karşılama görseli")} /></div></section>
       <section className="admin-section"><h2>Kategori fotoğrafları</h2><p>Kategori seçip kendi fotoğrafını ekle. Odak noktası dar mobil kartlarda da kullanılır.</p>
         <label>Kategori seç<select aria-label="Kategori seç" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Kategori seçin</option>{categories.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select></label>

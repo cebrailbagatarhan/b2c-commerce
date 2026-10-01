@@ -1,5 +1,15 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 1 Ekim 2026 — N27 vitrin bağlantısı doğrulaması
+
+Kullanıcı geliştirmeye devam edilmesini, açık talimatı olmadan canlıya alınmamasını istedi. Başlangıç PR #39 `c16e0ac1bc7ac199cda6bcf64969794f24cf09ee`; main `dba7404733f78b1c4fbeec2ac29517aeeab040c4`. Önceki PR başının Platform CI 36704159257 sonucu başarılı olarak okundu.
+
+Karşılama ve tanıtım kartlarının ürün/kategori/koleksiyon bağlantıları hem taslak kaydında hem mağazaya uygulama sırasında gerçek public görünürlük kurallarıyla doğrulanır. Katalog repository'si doğrudan okunur; eski cache sonucuyla yayın yapılmaz. Koleksiyon görünürlük SQL'i public endpoint ile ortaklaştırıldı. Geçersiz hedef 400 ve düzeltilebilir Türkçe mesaj döndürür; taslak, sürüm ve önceki yayın değişmez. Stoksuz ürün sayfası ve yedi gün içindeki görünür Yakında koleksiyonu geçerli hedeftir.
+
+Beş Java/PostgreSQL regresyon testi ve 320/1440 px hata/düzeltme/tekrar deneme tarayıcı senaryoları eklendi. Yerel diff kontrolü geçti; Java çalıştırma denemesi ortamda `libjli.so` bulunamadığı için çalışmadı. Yeni commit'in CI sonucu henüz bekleniyor; bu kayıt test başarısı iddiası değildir.
+
+DB migration, gerçek sağlayıcı veya üretim verisi işlemi yoktur. Railway admin, commerce-api ve storefront kaynaklarının main dalını izlediği ve `watchPatterns=/__manual_release_only__/**` olduğu salt okunur kontrolle doğrulandı. Bu teslim mevcut geliştirme dalındadır; main birleştirme, deployment ve vitrin içeriğini canlıya uygulama yapılmaz. Sonraki hazır katalog işi N24 K1 varyant yönetimidir.
+
 ## 29 Eylül 2026 — N27 vitrin ve fotoğraf yönetimi
 
 Kategori/vitrin taslak, önizleme, sürüm kontrollü yayın; toplu dosya→SKU/barkod eşleştirme, güvenli boş slota yükleme, kapak/sıra yönetimi eklendi. V15 veri koruyan migration; mevcut Netsis/fiyat/stok kuralları korunur. Kapsam ve sınırlar [N27_VITRIN_VE_FOTOGRAF_YONETIMI.md](N27_VITRIN_VE_FOTOGRAF_YONETIMI.md). CI doğrulaması bekleniyor; canlı yayın kapalı.

@@ -1,6 +1,8 @@
 package com.harf29.commerce.editorial;
 
 import com.harf29.commerce.catalog.admin.CatalogMediaService;
+import com.harf29.commerce.catalog.PublicCatalogRepository;
+import com.harf29.commerce.marketing.CollectionVisibility;
 import com.harf29.commerce.staff.StaffAuditRepository;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -18,8 +20,12 @@ public class EditorialService {
     private final ObjectMapper json;
     private final StaffAuditRepository audit;
     private final CatalogMediaService media;
-    public EditorialService(JdbcTemplate jdbc, ObjectMapper json, StaffAuditRepository audit, CatalogMediaService media) {
+    private final PublicCatalogRepository catalog;
+    private final CollectionVisibility collections;
+    public EditorialService(JdbcTemplate jdbc, ObjectMapper json, StaffAuditRepository audit, CatalogMediaService media,
+                            PublicCatalogRepository catalog, CollectionVisibility collections) {
         this.jdbc = jdbc; this.json = json; this.audit = audit; this.media = media;
+        this.catalog = catalog; this.collections = collections;
     }
     public record Image(Long assetId, String alt, int x, int y) {}
     public record Hero(String title, String text, String label, String href, Image image) {}
@@ -85,6 +91,12 @@ public class EditorialService {
     private void href(String value) {
         // Only actual storefront routes; no external redirects, scripts, encoded slashes or arbitrary HTML.
         if (value == null || value.length()>240 || !value.matches("(?:/|/#category-title|/arama|/firsatlar|/firsatlar\\?donem=yakinda|/(?:kategori|urun|firsatlar)/[a-z0-9]+(?:-[a-z0-9]+)*)")) throw bad("Mağaza içindeki geçerli bir sayfa bağlantısını kullanın.");
+        // Read authoritative visibility, bypassing the public cache. validate() runs on save and publish.
+        boolean visible = value.startsWith("/kategori/") ? catalog.category(value.substring(10)).isPresent()
+            : value.startsWith("/urun/") ? catalog.findBySlug(value.substring(6)).isPresent()
+            : !value.startsWith("/firsatlar/") || collections.isVisible(value.substring(11));
+        if (!visible) throw bad("Bağlantı hedefi mağazada erişilebilir değil: " + value
+            + ". Yayındaki bir ürün, kategori veya koleksiyon seçin.");
     }
     private void text(String value, int max, boolean required) {
         if (value==null || value.length()>max || (required && value.isBlank()) || value.chars().anyMatch(c -> c<32 && c!='\n')) throw bad("Metin boş, çok uzun veya geçersiz karakter içeriyor.");
