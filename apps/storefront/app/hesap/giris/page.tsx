@@ -1,11 +1,6 @@
 import { StoreHeader } from "@/app/components/store-header";
 import { AccountAccess } from "./account-access";
-
-function safeNext(value: string | string[] | undefined) {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) return null;
-  return candidate;
-}
+import { safeNext } from "@/lib/safe-next";
 
 export default async function AccountAccessPage({
   searchParams,

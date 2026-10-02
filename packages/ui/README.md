@@ -4,7 +4,9 @@ Storefront ve admin tarafından paylaşılacak 29 Harf React tasarım sistemi.
 
 ## Marka kararı
 
-Mevcut `public/dist/img/logo.svg` incelendi: 29 Harf işaretini taşıyor ancak alt metni **“AVM B2B”**. Yeni B2C storefront için doğrudan kullanılmıyor. Yetkili B2C logo varlığı sağlanana kadar `BrandLogo` bileşenindeki geçici **29 Harf AVM** yazı markası kullanılacak.
+27 Eylül 2026'da şirket tarafından paylaşılan 1536×591 PNG, `src/brand-mark.ts` içinde orijinal baytlarıyla bulunur. `BrandLogo` görselin işaret içeren sol karesini CSS ile gösterir; kaynak görsel değiştirilmez. Siyah kaynak zemin korunur. Storefront ve admin aynı bileşeni kullanır.
+
+Renklerin tek kaynağı `src/tokens.css`: logodan türetilen mavi `#419CDB`, mor `#5050DB`, magenta `#B820CF`; okunaklı buton/metin için koyu mor `#5140B8` ve vurgu `#8E279C`. Bunlar resmî Pantone değerleri iddiası taşımaz. Açık logo mavisi üzerinde küçük beyaz metin kullanılmaz; hero daha koyu bir geçiş kullanır. Başarı yeşili ve hata kırmızısı anlamlarını korur. Kontrast testi renkleri sabit eski değerlerden değil tarayıcıda uygulanmış CSS token'larından okur.
 
 ## İçerik
 

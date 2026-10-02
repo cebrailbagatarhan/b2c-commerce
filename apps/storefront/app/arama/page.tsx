@@ -46,8 +46,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <strong>{result.source === "api" ? "Katalog araması" : "Test araması"}</strong>
           <span>
             {result.source === "api"
-              ? `Kaynak: ${result.engine === "ELASTICSEARCH" ? "Elasticsearch" : "SQL fallback"} · sonuçlar PostgreSQL public projection'dan hydrate edilir.`
-              : "Fixture modu yalnız UI regresyonu içindir."}
+              ? "Ürün adı, kategori ve fiyat aralığıyla aramanızı daraltabilirsiniz."
+              : "Bu sayfadaki ürünler görsel önizleme içindir."}
           </span>
         </div>
 
@@ -83,8 +83,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 </select>
               </label>
               <label>
-                <span>Marka slug</span>
-                <input name="brand" defaultValue={params.brand ?? ""} placeholder="örn. n07-test-brand" />
+                <span>Marka kodu</span>
+                <input name="brand" defaultValue={params.brand ?? ""} placeholder="Markanın katalog kodu" />
               </label>
               <div className="search-price-row">
                 <label><span>Min. fiyat</span><input name="minPrice" inputMode="decimal" defaultValue={params.minPrice ?? ""} /></label>

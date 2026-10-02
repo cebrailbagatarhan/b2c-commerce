@@ -29,6 +29,7 @@ public class CheckoutService {
     private final PricingService pricing;
     private final CheckoutProperties properties;
     private final TokenCodec tokens;
+    private final com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles;
     private final tools.jackson.databind.ObjectMapper json;
 
     public CheckoutService(
@@ -38,6 +39,7 @@ public class CheckoutService {
         PricingService pricing,
         CheckoutProperties properties,
         TokenCodec tokens,
+        com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles,
         tools.jackson.databind.ObjectMapper json
     ) {
         this.drafts = drafts;
@@ -46,6 +48,7 @@ public class CheckoutService {
         this.pricing = pricing;
         this.properties = properties;
         this.tokens = tokens;
+        this.billingProfiles = billingProfiles;
         this.json = json;
     }
 
@@ -61,15 +64,24 @@ public class CheckoutService {
         long shippingAddressId,
         long billingAddressId
     ) {
+        return saveAddresses(accountId, shippingAddressId, billingAddressId, null);
+    }
+
+    @Transactional
+    public CheckoutView saveAddresses(long accountId, long shippingAddressId, long billingAddressId,
+        com.harf29.commerce.invoicing.BillingProfile billingProfile) {
         requireAddress(accountId, shippingAddressId, "Teslimat adresi");
         requireAddress(accountId, billingAddressId, "Fatura adresi");
-        ensureDraft(accountId);
+        Draft current = ensureDraft(accountId);
+        var validProfile = com.harf29.commerce.invoicing.BillingProfile.validate(
+            billingProfile == null ? billingProfiles.draft(current.id()) : billingProfile);
         Draft saved = drafts.saveAddresses(
             accountId,
             shippingAddressId,
             billingAddressId,
             expiry()
         );
+        billingProfiles.save(saved.id(), validProfile);
         return buildView(saved, false);
     }
 
@@ -241,7 +253,8 @@ public class CheckoutService {
             termsAccepted,
             readyForPayment,
             false,
-            draft.expiresAt()
+            draft.expiresAt(),
+            billingProfiles.draft(draft.id())
         );
     }
 
@@ -355,6 +368,7 @@ public class CheckoutService {
         boolean termsAccepted,
         boolean readyForPayment,
         boolean paymentProviderReady,
-        OffsetDateTime expiresAt
+        OffsetDateTime expiresAt,
+        com.harf29.commerce.invoicing.BillingProfile billingProfile
     ) {}
 }

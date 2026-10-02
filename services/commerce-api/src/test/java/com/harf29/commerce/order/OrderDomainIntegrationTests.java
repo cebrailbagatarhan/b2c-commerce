@@ -171,6 +171,57 @@ class OrderDomainIntegrationTests {
     }
 
     @Test
+    void preparingOrderConsumesCouponOnceAndReplayDoesNotDoubleCount() throws Exception {
+        jdbc.update("""
+            insert into pricing_coupons(
+                code, discount_type, discount_value, starts_at, ends_at,
+                max_uses, used_count, is_active
+            )
+            values ('ORDER10', 'PERCENT', 10.00, now() - interval '5 minutes',
+                    now() + interval '1 hour', 1, 0, true)
+            """);
+
+        ReadyCustomer customer = readyCustomer(
+            "coupon-order@example.test",
+            "CouponPass-123",
+            "Coupon Mahallesi 13"
+        );
+
+        mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", "ORDER10")))
+        ).andExpect(status().isOk());
+
+        mvc.perform(
+            post("/api/v1/checkout/terms")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new TermsAcceptance(
+                    "terms-order-test-v1",
+                    true
+                )))
+        ).andExpect(status().isOk());
+
+        var prepared = orders.prepare(customer.accountId(), "coupon-order-key-0001");
+        assertThat(prepared.grandTotal()).isEqualByComparingTo("169.90");
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'ORDER10'",
+            Integer.class
+        )).isEqualTo(1);
+
+        var replay = orders.prepare(customer.accountId(), "coupon-order-key-0001");
+        assertThat(replay.idempotentReplay()).isTrue();
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'ORDER10'",
+            Integer.class
+        )).isEqualTo(1);
+    }
+
+    @Test
     void lastUnitCannotBeReservedByTwoConcurrentBuyers() throws Exception {
         jdbc.update("""
             update catalog_skus
@@ -298,6 +349,7 @@ class OrderDomainIntegrationTests {
         );
 
         assertThat(late.orderStatus()).isEqualTo("PAYMENT_REVIEW");
+        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations", Integer.class)).isZero();
         assertThat(late.paymentStatus()).isEqualTo("LATE_CAPTURED");
         assertThat(late.reconciliationRequired()).isTrue();
 
@@ -352,6 +404,66 @@ class OrderDomainIntegrationTests {
             "USD"
         )).isInstanceOf(OrderException.class)
             .hasMessageContaining("para birimi");
+    }
+
+    @Autowired com.harf29.commerce.checkout.CheckoutService checkoutService;
+    @Autowired com.harf29.commerce.invoicing.InvoicePreparationService invoices;
+
+    @Test
+    void billingProfileIsValidatedSnapshottedAndPreparedExactlyOnce() throws Exception {
+        ReadyCustomer customer = readyCustomer("billing@example.test", "BillingPass-123", "Fatura test adresi");
+        var profile = new com.harf29.commerce.invoicing.BillingProfile("BUSINESS", "Test Şirketi", "Test Vergi Dairesi", "1234567890");
+        var invalid = java.util.Map.of("shippingAddressId", customer.addressId(), "billingAddressId", customer.addressId(),
+            "billingProfile", java.util.Map.of("type", "BUSINESS", "companyName", "Eksik firma"));
+        mvc.perform(put("/api/v1/checkout/addresses").cookie(sessionCookie(customer.session()), csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(invalid))).andExpect(status().isBadRequest());
+        var body = java.util.Map.of("shippingAddressId", customer.addressId(), "billingAddressId", customer.addressId(), "billingProfile", profile);
+        mvc.perform(put("/api/v1/checkout/addresses").cookie(sessionCookie(customer.session()))
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isForbidden());
+        MvcResult saved = mvc.perform(put("/api/v1/checkout/addresses").cookie(sessionCookie(customer.session()), csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(saved.getResponse().getContentAsString()).path("billingProfile").path("companyName").asText()).isEqualTo("Test Şirketi");
+        checkoutService.saveDelivery(customer.accountId(), "STANDARD", null);
+        checkoutService.acceptTerms(customer.accountId(), "terms-order-test-v1", true);
+        var prepared = orders.prepare(customer.accountId(), "invoice-snapshot-test-01");
+        Long id = jdbc.queryForObject("select id from commerce_orders where order_key = ?", Long.class, prepared.orderKey());
+        assertThatThrownBy(() -> invoices.preparePaid(id, null)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        checkoutService.saveAddresses(customer.accountId(), customer.addressId(), customer.addressId(), com.harf29.commerce.invoicing.BillingProfile.individual());
+        assertThat(jdbc.queryForObject("select billing_profile_snapshot->>'companyName' from commerce_orders where id = ?", String.class, id)).isEqualTo("Test Şirketi");
+        assertThat(checkoutService.get(customer.accountId()).billingProfile().type()).isEqualTo("INDIVIDUAL");
+        paymentDomain.recordCapture(prepared.paymentAttemptKey(), "TEST_PROVIDER", "invoice-provider-1", "invoice-capture-1", prepared.grandTotal(), "TRY");
+        paymentDomain.recordCapture(prepared.paymentAttemptKey(), "TEST_PROVIDER", "invoice-provider-1", "invoice-capture-1", prepared.grandTotal(), "TRY");
+        invoices.preparePaid(id, null);
+        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations where order_id = ?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from staff_audit_events where action = 'INVOICE_PREPARED' and target_key = ?", Integer.class, prepared.orderKey())).isEqualTo(1);
+        assertThat(invoices.customerStatus(id).status()).isEqualTo("WAITING_PROVIDER");
+        assertThat(invoices.customerStatus(id).documentAvailable()).isFalse();
+        Session other = registerVerifyAndLogin("billing-other@example.test", "OtherBillingPass-123");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/account/orders/" + prepared.orderKey())
+            .cookie(sessionCookie(other))).andExpect(status().isNotFound());
+        MvcResult own = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/account/orders/" + prepared.orderKey())
+            .cookie(sessionCookie(customer.session()))).andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(own.getResponse().getContentAsString()).path("invoice").path("documentAvailable").asBoolean()).isFalse();
+        assertThat(own.getResponse().getContentAsString()).doesNotContain("1234567890");
+    }
+
+    @Test
+    void concurrentPreparationAndHistoricalMissingInformationStaySafe() throws Exception {
+        ReadyCustomer customer = readyCustomer("legacy-invoice@example.test", "LegacyInvoicePass-123", "Eski fatura test adresi");
+        var order = orders.prepare(customer.accountId(), "legacy-invoice-test-01");
+        Long id = jdbc.queryForObject("select id from commerce_orders where order_key = ?", Long.class, order.orderKey());
+        // Simulate a paid order imported before V12; never infer its profile from today's customer data.
+        jdbc.update("update commerce_orders set status='PAID', billing_profile_snapshot=null where id=?", id);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var a = executor.submit(() -> invoices.preparePaid(id, null));
+            var b = executor.submit(() -> invoices.preparePaid(id, null));
+            a.get(); b.get();
+        }
+        assertThat(invoices.customerStatus(id).status()).isEqualTo("NEEDS_INFORMATION");
+        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations where order_id=?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select billing_profile_snapshot::text from commerce_orders where id=?", String.class, id)).isNull();
     }
 
     private ReadyCustomer readyCustomer(

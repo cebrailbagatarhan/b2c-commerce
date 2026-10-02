@@ -124,16 +124,16 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
         <h1>Adreslerini ve favorilerini tek yerde tut.</h1>
         <p>Gerçek e-posta adresinle hesap oluşturabilirsin. Üyelik ve parola işlemlerinde tek kullanımlık doğrulama bağlantısı gönderilir.</p>
         <div className="account-security-note">
-          <strong>Güvenlik modeli</strong>
-          <span>HttpOnly session cookie · CSRF koruması · BCrypt · rate limit · nesne sahipliği</span>
+          <strong>Hesabın sana özel</strong>
+          <span>Adreslerini yönet, favorilerini kaydet ve siparişlerini takip et.</span>
         </div>
       </div>
 
       <div className="account-access__panel">
-        <div className="account-tabs" role="tablist" aria-label="Hesap işlemleri">
-          <button type="button" aria-selected={mode === "login"} onClick={() => setMode("login")}>Giriş</button>
-          <button type="button" aria-selected={mode === "register"} onClick={() => setMode("register")}>Üye ol</button>
-          <button type="button" aria-selected={mode === "reset"} onClick={() => setMode("reset")}>Parola</button>
+        <div className="account-tabs" role="group" aria-label="Hesap işlemleri">
+          <button type="button" aria-pressed={mode === "login"} onClick={() => { setMode("login"); setMessage(""); setResetToken(""); setPassword(""); }}>Giriş</button>
+          <button type="button" aria-pressed={mode === "register"} onClick={() => { setMode("register"); setMessage(""); setResetToken(""); setPassword(""); }}>Üye ol</button>
+          <button type="button" aria-pressed={mode === "reset"} onClick={() => { setMode("reset"); setMessage(""); setResetToken(""); setPassword(""); }}>Parola</button>
         </div>
 
         <form onSubmit={submit}>

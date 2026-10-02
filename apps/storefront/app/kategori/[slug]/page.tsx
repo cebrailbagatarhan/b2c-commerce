@@ -1,7 +1,11 @@
+import { loadEditorial } from "@/lib/editorial";
+import { CategoryPhoto } from "@/app/components/category-photo";
+import { categoryPhoto } from "@/lib/category-photos";
 import { redirect } from "next/navigation";
 import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
-import { loadCategoryCatalog } from "@/lib/catalog-data";
+import { CampaignStrip } from "@/app/components/campaign-strip";
+import { loadActiveCampaigns, loadCategoryCatalog } from "@/lib/catalog-data";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +19,13 @@ export default async function CategoryPage({
   const { slug } = await params;
   const { state, page: pageValue } = await searchParams;
   const requestedPage = Math.max(0, Number.parseInt(pageValue ?? "0", 10) || 0);
-  const catalog = await loadCategoryCatalog(slug, requestedPage, 24);
+  const [catalog, campaigns, editorial] = await Promise.all([
+    loadCategoryCatalog(slug, requestedPage, 24),
+    loadActiveCampaigns({ category: slug }),
+    loadEditorial(),
+  ]);
+  const image = editorial?.categories.find(c=>c.slug===slug)?.image;
+  const hasPhoto = !!image?.assetId || !!categoryPhoto(slug);
   if (!catalog) redirect(`/arama?category=${encodeURIComponent(slug)}`);
 
   if (catalog.source === "fixture" && state === "error") throw new Error("N03 demo error state");
@@ -26,14 +36,16 @@ export default async function CategoryPage({
       <StoreHeader />
       <main id="main-content" className="catalog-page">
         <div className="storefront__notice">
-          <strong>{catalog.source === "api" ? "Backend katalog API" : "Test mağazası"}</strong>
-          <span>{catalog.source === "api" ? "Yalnız aktif ve yayınlanmış B2C katalog projection kayıtları gösteriliyor." : "Bu sayfadaki fiyat ve ürünler sentetik demo veridir."}</span>
+          <strong>{"Test mağazası"}</strong>
+          <span>{catalog.source === "api" ? "Ürünleri inceleyip sepetinizi hazırlayabilirsiniz; bu ortamda gerçek ödeme alınmaz." : "Bu sayfadaki fiyat ve ürünler sentetik demo veridir."}</span>
         </div>
+        <CampaignStrip campaigns={campaigns} />
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>{catalog.category.name}</span></nav>
-        <header className="catalog-heading">
-          <span>{catalog.category.kicker}</span>
+        <header className={`catalog-heading catalog-heading--editorial${hasPhoto ? " catalog-heading--with-photo" : ""}`}>
+          <div><span>{catalog.category.kicker}</span>
           <h1>{catalog.category.name}</h1>
-          <p>{catalog.category.description}</p>
+          <p>{catalog.category.description}</p></div>
+          {hasPhoto && <div className="catalog-heading__photo"><CategoryPhoto slug={slug} priority image={image} /></div>}
         </header>
         <CategoryExperience
           products={categoryProducts}

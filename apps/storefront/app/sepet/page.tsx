@@ -30,7 +30,7 @@ export default function CartPage() {
       <main id="main-content" className="cart-page">
         <div className="storefront__notice">
           <strong>Kalıcı sepet</strong>
-          <span>Misafir sepeti güvenli cookie ile korunur; girişte kullanıcı sepetiyle tek kez birleştirilir.</span>
+          <span>Ürünlerin bu tarayıcıda saklanır; giriş yaptığında hesabındaki sepetle birleştirilir.</span>
         </div>
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>Sepetim</span></nav>
         <header className="cart-heading">
@@ -128,11 +128,11 @@ export default function CartPage() {
               )}
               {cart?.pricingError && <p className="account-message" role="alert">{cart.pricingError}</p>}
               {quote && !cart?.pricingError ? (
-                <a className="h29-button h29-button--primary h29-button--lg cart-checkout-link" href="/odeme">Checkout'a geç</a>
+                <a className="h29-button h29-button--primary h29-button--lg cart-checkout-link" href="/odeme">Teslimat ve ödemeye geç</a>
               ) : (
-                <Button size="lg" disabled>Checkout kullanılamıyor</Button>
+                <Button size="lg" disabled>Şu anda devam edilemiyor</Button>
               )}
-              <p>Checkout'ta fiyat, stok, adres, teslimat ve koşul sürümü sunucuda yeniden doğrulanır. Gerçek ödeme N14'e kadar kapalıdır.</p>
+              <p>Sonraki adımda adresini ve teslimat seçimini kontrol edebilirsin. Bu test ortamında gerçek ödeme alınmaz.</p>
             </aside>
           </div>
         )}

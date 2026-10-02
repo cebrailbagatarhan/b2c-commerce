@@ -3,6 +3,7 @@ package com.harf29.commerce.orderhistory;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository.OrderSummaryRow;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository.ShipmentRow;
 import com.harf29.commerce.checkout.CheckoutDraftRepository;
+import com.harf29.commerce.notification.NotificationService;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.net.URI;
@@ -20,17 +21,23 @@ public class OrderHistoryService {
     private final OrderHistoryProperties properties;
     private final ObjectMapper json;
     private final CheckoutDraftRepository drafts;
+    private final NotificationService notifications;
+    private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
 
     public OrderHistoryService(
         OrderHistoryRepository repository,
         OrderHistoryProperties properties,
         ObjectMapper json,
-        CheckoutDraftRepository drafts
+        CheckoutDraftRepository drafts,
+        NotificationService notifications,
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices
     ) {
         this.repository = repository;
         this.properties = properties;
         this.json = json;
         this.drafts = drafts;
+        this.notifications = notifications;
+        this.invoices = invoices;
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +79,12 @@ public class OrderHistoryService {
             "CUSTOMER",
             "Sipariş müşteri tarafından iptal edildi.",
             "{}"
+        );
+        notifications.enqueueOrderEvent(
+            order.id(),
+            "ORDER_CANCELLED",
+            "CANCELLED",
+            java.util.Map.of()
         );
 
         OrderSummaryRow updated = repository.findOwned(accountId, orderKey).orElseThrow();
@@ -117,6 +130,18 @@ public class OrderHistoryService {
                 "trackingNumber", shipment.trackingNumber() == null ? "" : shipment.trackingNumber()
             ))
         );
+        if (java.util.Set.of("PREPARING", "SHIPPED", "DELIVERED").contains(shipment.status())) {
+            notifications.enqueueOrderEvent(
+                order.id(),
+                "SHIPMENT_" + shipment.status(),
+                "SHIPMENT:" + shipment.packageKey() + ":" + shipment.status(),
+                java.util.Map.of(
+                    "packageKey", shipment.packageKey(),
+                    "carrierName", shipment.carrierName(),
+                    "trackingNumber", shipment.trackingNumber() == null ? "" : shipment.trackingNumber()
+                )
+            );
+        }
 
         OrderSummaryRow updated = repository.findByKey(orderKey).orElseThrow();
         return detail(updated);
@@ -137,7 +162,8 @@ public class OrderHistoryService {
             lines,
             events,
             shipments,
-            cancellationAllowed
+            cancellationAllowed,
+            invoices.customerStatus(order.id())
         );
     }
 
@@ -249,7 +275,8 @@ public class OrderHistoryService {
         List<OrderHistoryRepository.OrderLineRow> lines,
         List<OrderHistoryRepository.OrderEventRow> events,
         List<OrderHistoryRepository.ShipmentRow> shipments,
-        boolean cancellationAllowed
+        boolean cancellationAllowed,
+        com.harf29.commerce.invoicing.InvoicePreparationService.CustomerStatus invoice
     ) {}
 
     public record ShipmentInput(

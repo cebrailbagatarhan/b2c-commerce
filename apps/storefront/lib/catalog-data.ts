@@ -11,6 +11,19 @@ import {
 
 export type CatalogSource = "api" | "fixture";
 
+export type ActiveCampaign = {
+  slug: string;
+  name: string;
+  bannerText: string | null;
+  targetScope: "ALL" | "CATEGORY" | "PRODUCT";
+  targetKey: string | null;
+  startsAt: string;
+  endsAt: string;
+  couponCode: string | null;
+  discountType: "PERCENT" | "FIXED" | null;
+  discountValue: number | null;
+};
+
 type ApiCategory = {
   slug: string;
   name: string;
@@ -51,13 +64,14 @@ type ApiVariant = {
   images: ApiImage[];
 };
 
-type ApiProduct = {
+export type ApiProduct = {
   slug: string;
   name: string;
   description: string | null;
   brand: string | null;
   primaryCategorySlug: string | null;
   images: ApiImage[];
+  video: { url: string; durationMs: number; width: number; height: number } | null;
   variants: ApiVariant[];
 };
 
@@ -90,17 +104,31 @@ function apiBaseUrl() {
   ).replace(/\/$/, "");
 }
 
-async function apiGet<T>(path: string): Promise<T | null> {
+export async function apiGet<T>(path: string): Promise<T | null> {
   const response = await fetch(apiBaseUrl() + path, {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
 
-  if (response.status === 404) return null;
+  if (response.status === 404 || response.status === 204) return null;
   if (!response.ok) {
     throw new Error(`Catalog API ${response.status} for ${path}`);
   }
   return (await response.json()) as T;
+}
+
+function publicApiBaseUrl() {
+  return (
+    process.env.COMMERCE_API_BASE_URL ??
+    process.env.COMMERCE_API_SERVER_URL ??
+    "http://127.0.0.1:8081"
+  ).replace(/\/$/, "");
+}
+
+function mediaUrl(value: string | null | undefined) {
+  if (!value) return undefined;
+  if (/^https?:\/\//i.test(value)) return value;
+  return publicApiBaseUrl() + (value.startsWith("/") ? value : "/" + value);
 }
 
 function fallbackFor(categorySlug: string) {
@@ -124,7 +152,7 @@ function minor(amount: number) {
   return Math.round(Number(amount) * 100);
 }
 
-function summaryToProduct(product: ApiProductSummary): DemoProduct {
+export function summaryToProduct(product: ApiProductSummary): DemoProduct {
   const fallback = fallbackFor(product.categorySlug);
   return {
     id: product.slug,
@@ -139,7 +167,7 @@ function summaryToProduct(product: ApiProductSummary): DemoProduct {
     tone: fallback.tone,
     features: [],
     source: "api",
-    imageUrl: product.imageUrl ?? undefined,
+    imageUrl: mediaUrl(product.imageUrl),
     imageAlt: product.imageAlt ?? product.name,
   };
 }
@@ -163,18 +191,32 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     currency: "TRY",
     visual: fallback.visual,
     tone: fallback.tone,
-    features: features.length ? features : ["Commerce API katalog projection"],
+    features,
     source: "api",
-    imageUrl: product.images[0]?.url,
+    imageUrl: mediaUrl(product.images[0]?.url),
     imageAlt: product.images[0]?.altText ?? product.name,
     images: product.images.map((image) => ({
-      url: image.url,
+      url: mediaUrl(image.url) as string,
       altText: image.altText ?? product.name,
     })),
+    videoUrl: mediaUrl(product.video?.url),
+    videoDurationMs: product.video?.durationMs,
     stockQuantity: pricedVariant?.stockQuantity,
     skuCode: pricedVariant?.skuCode,
   };
 }
+
+export async function loadActiveCampaigns(input?: { category?: string; product?: string }) {
+  if (source() === "fixture") return [] as ActiveCampaign[];
+  const params = new URLSearchParams();
+  if (input?.category) params.set("category", input.category);
+  if (input?.product) params.set("product", input.product);
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return (
+    await apiGet<ActiveCampaign[]>(`/api/v1/marketing/campaigns/active${suffix}`)
+  ) ?? [];
+}
+
 
 export async function loadHomeCatalog() {
   if (source() === "fixture") {

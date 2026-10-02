@@ -77,6 +77,7 @@ public class CheckoutDraftRepository {
             set cart_id = ?,
                 shipping_address_id = null,
                 billing_address_id = null,
+                billing_profile_snapshot = null,
                 shipping_method = null,
                 coupon_code = null,
                 terms_version = null,

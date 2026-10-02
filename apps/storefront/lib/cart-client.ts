@@ -56,7 +56,7 @@ export type ServerCart = {
 
 async function decode(response: Response): Promise<ServerCart> {
   if (!response.ok) {
-    let message = `Sepet isteği başarısız: ${response.status}`;
+    let message = "Sepet şu anda yüklenemiyor. Lütfen biraz sonra tekrar deneyin.";
     try {
       const payload = await response.json() as { error?: string };
       if (payload.error) message = payload.error;

@@ -19,6 +19,6 @@ Güncel mağaza geniş ürün keşfi ve popüler aramaları öne çıkarıyor. Y
 ## 29 Harf yönü
 
 - Kimlik: koyu yeşil ana marka rengi, kontrollü turuncu vurgu, açık nötr yüzey.
-- Logo: mevcut `public/dist/img/logo.svg` 29 Harf işaretini içeriyor ancak “AVM B2B” yazdığı için B2C storefront'ta doğrudan kullanılmıyor. Yetkili B2C varlık gelene kadar yalnız “29 Harf AVM” metin/şekil markası kullanılır.
+29 Harf markası `BrandLogo` bileşenindedir. Onaylı kurumsal B2C logo sağlanana kadar geçici 29 Harf AVM yazı markası kullanılır.
 - Erişilebilirlik: ana metin ve aksiyon renkleri WCAG AA kontrast hedefiyle seçildi; klavye focus halkası görünür tutulur; modal/drawer native `<dialog>.showModal()` ile odak sınırı ve Escape davranışı kullanır.
 - Responsive: 1440 px'te tam arama/aksiyon/kategori; 390 px'te menü + kompakt marka + sepet ve ikinci satır arama.

@@ -4,6 +4,8 @@ import com.harf29.commerce.order.PaymentAttemptRepository.PaymentAttempt;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository;
 import com.harf29.commerce.checkout.CheckoutDraftRepository;
 import com.harf29.commerce.cart.CartRepository;
+import com.harf29.commerce.notification.NotificationService;
+import java.util.Map;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -22,6 +24,8 @@ public class PaymentDomainService {
     private final OrderHistoryRepository history;
     private final CheckoutDraftRepository drafts;
     private final CartRepository carts;
+    private final NotificationService notifications;
+    private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
 
     public PaymentDomainService(
         PaymentAttemptRepository payments,
@@ -30,7 +34,9 @@ public class PaymentDomainService {
         ReconciliationRepository reconciliation,
         OrderHistoryRepository history,
         CheckoutDraftRepository drafts,
-        CartRepository carts
+        CartRepository carts,
+        NotificationService notifications,
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices
     ) {
         this.payments = payments;
         this.orders = orders;
@@ -39,6 +45,8 @@ public class PaymentDomainService {
         this.history = history;
         this.drafts = drafts;
         this.carts = carts;
+        this.notifications = notifications;
+        this.invoices = invoices;
     }
 
     @Transactional
@@ -87,12 +95,19 @@ public class PaymentDomainService {
             );
             reservations.consume(order.id(), now);
             orders.markPaid(order.id(), now);
+            invoices.preparePaid(order.id(), null);
             history.addEvent(
                 order.id(),
                 "PAYMENT_CAPTURED",
                 "PROVIDER",
                 "Ödeme doğrulandı.",
                 "{}"
+            );
+            notifications.enqueueOrderEvent(
+                order.id(),
+                "ORDER_PAID",
+                "PAID",
+                Map.of("amount", attempt.amount(), "currency", attempt.currency())
             );
             closeCheckoutAndClearCart(order.checkoutDraftId(), now);
         } else {
@@ -111,6 +126,12 @@ public class PaymentDomainService {
                 "SYSTEM",
                 "Ödeme rezervasyon süresi sonrasında geldi; operasyon kontrolüne alındı.",
                 "{}"
+            );
+            notifications.enqueueOrderEvent(
+                order.id(),
+                "ORDER_PAYMENT_REVIEW",
+                "PAYMENT_REVIEW",
+                Map.of("amount", attempt.amount(), "currency", attempt.currency())
             );
             closeCheckoutAndClearCart(order.checkoutDraftId(), now);
         }

@@ -65,13 +65,27 @@ public class PricingService {
             : coupons.findEligible(couponCode)
                 .orElseThrow(() -> new PricingException("Kupon geçersiz veya süresi dolmuş."));
 
-        BigDecimal discount = couponDiscount(coupon, merchandiseGross);
+        List<Boolean> eligibleLines = new ArrayList<>();
+        BigDecimal eligibleGross = money(BigDecimal.ZERO);
+        for (RawLine raw : rawLines) {
+            boolean eligible = coupon == null
+                || catalog.matchesTarget(raw.sku(), coupon.targetScope(), coupon.targetKey());
+            eligibleLines.add(eligible);
+            if (eligible) {
+                eligibleGross = money(eligibleGross.add(raw.gross()));
+            }
+        }
+        if (coupon != null && eligibleGross.signum() == 0) {
+            throw new PricingException("Kupon bu sepetteki ürünlerde geçerli değil.");
+        }
+
+        BigDecimal discount = couponDiscount(coupon, eligibleGross);
         BigDecimal merchandiseAfterDiscount = money(merchandiseGross.subtract(discount));
         BigDecimal shippingGross = merchandiseAfterDiscount.compareTo(properties.getFreeShippingThreshold()) >= 0
             ? money(BigDecimal.ZERO)
             : money(properties.getShippingGross());
 
-        List<QuoteLine> lines = allocate(rawLines, merchandiseGross, discount);
+        List<QuoteLine> lines = allocate(rawLines, eligibleLines, eligibleGross, discount);
         TaxPart shippingTax = splitTax(shippingGross, properties.getShippingVatRate());
 
         BigDecimal merchandiseNet = money(lines.stream()
@@ -104,7 +118,8 @@ public class PricingService {
 
     private List<QuoteLine> allocate(
         List<RawLine> rawLines,
-        BigDecimal merchandiseGross,
+        List<Boolean> eligibleLines,
+        BigDecimal eligibleGross,
         BigDecimal discount
     ) {
         List<QuoteLine> result = new ArrayList<>();
@@ -114,16 +129,16 @@ public class PricingService {
         List<Integer> remainderOrder = new ArrayList<>();
         BigDecimal allocated = money(BigDecimal.ZERO);
         for (int index = 0; index < rawLines.size(); index++) {
-            BigDecimal share = discount.signum() == 0 ? money(BigDecimal.ZERO)
+            BigDecimal share = discount.signum() == 0 || !eligibleLines.get(index) ? money(BigDecimal.ZERO)
                 : discount.multiply(rawLines.get(index).gross())
-                    .divide(merchandiseGross, MONEY_SCALE, RoundingMode.DOWN);
+                    .divide(eligibleGross, MONEY_SCALE, RoundingMode.DOWN);
             discounts.add(share);
             allocated = allocated.add(share);
-            remainderOrder.add(index);
+            if (eligibleLines.get(index)) remainderOrder.add(index);
         }
         remainderOrder.sort(Comparator.<Integer, BigDecimal>comparing(index ->
             discount.multiply(rawLines.get(index).gross())
-                .subtract(discounts.get(index).multiply(merchandiseGross))
+                .subtract(discounts.get(index).multiply(eligibleGross))
         ).reversed().thenComparingInt(Integer::intValue));
         int remainingCents = discount.subtract(allocated).movePointRight(MONEY_SCALE).intValueExact();
         for (int index = 0; index < remainingCents; index++) {

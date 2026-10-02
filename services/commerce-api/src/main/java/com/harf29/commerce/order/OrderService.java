@@ -11,9 +11,11 @@ import com.harf29.commerce.checkout.CheckoutService.CheckoutView;
 import com.harf29.commerce.order.OrderRepository.OrderLineRow;
 import com.harf29.commerce.order.OrderRepository.OrderRow;
 import com.harf29.commerce.order.PaymentAttemptRepository.PaymentAttempt;
+import com.harf29.commerce.pricing.PricingService;
 import com.harf29.commerce.pricing.PricingService.Quote;
 import com.harf29.commerce.pricing.PricingService.QuoteLine;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository;
+import com.harf29.commerce.notification.NotificationService;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
@@ -38,7 +40,10 @@ public class OrderService {
     private final CartRepository carts;
     private final OrderProperties properties;
     private final ObjectMapper json;
+    private final PricingService pricing;
     private final OrderHistoryRepository history;
+    private final NotificationService notifications;
+    private final com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles;
 
     public OrderService(
         OrderRepository orders,
@@ -50,7 +55,10 @@ public class OrderService {
         CartRepository carts,
         OrderProperties properties,
         ObjectMapper json,
-        OrderHistoryRepository history
+        PricingService pricing,
+        OrderHistoryRepository history,
+        NotificationService notifications,
+        com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles
     ) {
         this.orders = orders;
         this.reservations = reservations;
@@ -61,7 +69,10 @@ public class OrderService {
         this.carts = carts;
         this.properties = properties;
         this.json = json;
+        this.pricing = pricing;
         this.history = history;
+        this.notifications = notifications;
+        this.billingProfiles = billingProfiles;
     }
 
     @Transactional
@@ -151,6 +162,8 @@ public class OrderService {
             reservationExpiresAt
         );
 
+        billingProfiles.snapshotOrder(order.id(), draft.id());
+
         cartItems.stream()
             .sorted(Comparator.comparingLong(ItemRow::skuId))
             .forEach(item -> {
@@ -175,6 +188,10 @@ public class OrderService {
             orders.insertLine(order.id(), lineNo++, item.skuId(), line);
         }
 
+        if (draft.couponCode() != null && !draft.couponCode().isBlank()) {
+            pricing.consumeCoupon(draft.couponCode(), "order:" + order.orderKey());
+        }
+
         payments.create(
             "pay_" + UUID.randomUUID(),
             order.id(),
@@ -187,6 +204,15 @@ public class OrderService {
             "SYSTEM",
             "Sipariş oluşturuldu, ödeme bekleniyor.",
             "{}"
+        );
+        notifications.enqueueOrderEvent(
+            order.id(),
+            "ORDER_CREATED",
+            "CREATED",
+            Map.of(
+                "grandTotal", quote.grandTotal(),
+                "currency", quote.currency()
+            )
         );
 
         return prepared(order, false);

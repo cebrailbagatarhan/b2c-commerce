@@ -1,24 +1,30 @@
 # GPT-5.6 başlangıç — 29 Harf AVM
 
-**Aktif karar: React + TypeScript + Next.js ön yüz; Java + Spring Boot backend.** 25 Eylül 2026 tarihli kullanıcı kararı eski Laravel/Livewire geliştirme yönünü değiştirmiştir. Repository adı değişmedi. Yeni özellikleri PHP/Livewire üzerinde geliştirmeyin.
+Hedef: 29 Harf'in kendi ürünlerini sattığı tek satıcılı B2C mağaza ve yönetim paneli. React/TypeScript/Next.js ve Java/Spring Boot kullanılır. Cari ekstre, bayi girişi ve çok satıcılı pazaryeri kapsam dışıdır.
+
+27 Eylül 2026 kullanıcı talimatıyla eski Laravel/Livewire kodu ve T görev arşivi kaldırıldı. Eski dosyaları koruma talimatı artık geçerli değildir. Önceki sürümler Git geçmişindedir.
 
 ## Okuma sırası
 
-1. [YOL_HARITASI.md](YOL_HARITASI.md) — ürün, tasarım, mimari ve yayın kararı.
-2. [ILERLEME.md](ILERLEME.md) — mevcut kanıt ve N00–N23 durumları.
-3. [GOREVLER.md](GOREVLER.md) — bağımlılık, kapsam, kabul ve doğrulama.
-4. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
+1. [Kök kurulum rehberi](../../README.md) ve [AGENTS.md](../../AGENTS.md).
+2. [YOL_HARITASI.md](YOL_HARITASI.md) — ürün ve mimari.
+3. [ILERLEME.md](ILERLEME.md) — teslim ve doğrulama kayıtları.
+4. [GOREVLER.md](GOREVLER.md) — görevlerin kabul ölçütleri.
+5. Canlıya geçişte [N21_CANLI_VERITABANI.md](N21_CANLI_VERITABANI.md) — yedek, restore, migration ve satış açılışı kapıları.
+6. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
 
-## İlk teslim
+## Uygulayıcı talimatı
 
-N00–N03: yeni uygulama temeli; 29 Harf logosuyla Trendyol/Hepsiburada benzeri ana sayfa, kategori ve ürün detayı; mobil/masaüstü gezilebilir önizleme. Netsis bilgileri eksikse sözleşmeye uygun sentetik test verileriyle ilerleyin.
+Güncel main ve açık PR'ları kontrol et; yapılmış N00–N13 işlerini yeniden başlatma. Mevcut kodla ilerleme kayıtlarını karşılaştırarak sıradaki eksik kabul ölçütünü seç. Yeni özellikleri apps/storefront, apps/admin ve services/commerce-api içinde geliştir. Laravel/cari ekranlarını geri getirme. Gerçek ödeme, Netsis, kargo ve e-posta erişimini uydurma; test doubles ile gerçek entegrasyonu ayrı raporla. Her teslimde çalıştırılan testler, kalan engeller ve sonraki görev açık olmalı.
 
-Bu commit dokümantasyondur. Yeni React/Java uygulamasının yazıldığı veya testlerinin geçtiği anlamına gelmez. Mevcut Laravel kodu ve eski demo ortamı yeni uygulama doğrulanana kadar korunur.
+PR #23 hata düzeltmeleri ve PR #24 ayrıntılı uygulama planı temizlik başlangıcında açıktır. Bu temizlik onları kendiliğinden birleştirmez. Özellikle PR #24'teki eski kodu koruma ifadeleri, 27 Eylül kararıyla uyumlu hale getirilmeden main'e alınmamalıdır.
 
-## GPT-5.6'ya başlangıç talimatı
+E-fatura/e-arşiv hazırlığında [N15_FATURA_HAZIRLIGI.md](N15_FATURA_HAZIRLIGI.md) kapsam ve gerçek entegratöre geçiş kapılarını okuyun.
 
-> Bu repository'de AGENTS.md ve docs/gpt-5.6 belgelerini oku. 25 Eylül 2026 kararını uygula: 29 Harf AVM için React/TypeScript/Next.js ve Java/Spring Boot tabanlı yeni B2C mağaza kur. Tasarım Trendyol/Hepsiburada alışveriş düzenine yakın, marka 29 Harf olacak. Güncel main ve açık PR'ları kontrol et. ILERLEME.md'deki ilk hazır N görevinden başla; ilk görünür teslim N00–N03'tür. Mevcut Laravel uygulamasını silmeden yeni dizinlerde ilerle. Eksik Netsis/ödeme hesabı için sahte başarı üretme; bağımsız tasarım/contract işlerini sürdür. Her kartın kabul ölçütlerini doğrula, durum ve kanıtı güncelle. Önceki T görevlerini yeni mimaride yapılmış sayma.
+Ürün kodları, barkod, varyant/import/etiket işleri ve güncel rakip karşılaştırması: [N24_KATALOG_VE_RAKIP_YOL_HARITASI.md](N24_KATALOG_VE_RAKIP_YOL_HARITASI.md).
 
-## Arşiv
+Koleksiyonlar, Yakında ve ürün karşılaştırma: [N25_KOLEKSIYON_VE_KARSILASTIRMA.md](N25_KOLEKSIYON_VE_KARSILASTIRMA.md).
 
-[24 Eylül planı](arsiv/2026-09-24/README.md) yalnız tarihsel kayıttır. Arşivdeki Laravel talimatları ve eski görev durumları aktif geliştirme planı değildir.
+Kategori görselleri ve mağaza dili: [N26_DOGAL_GORSEL_DIL.md](N26_DOGAL_GORSEL_DIL.md).
+
+Vitrin ve fotoğraf yönetimi: [N27](N27_VITRIN_VE_FOTOGRAF_YONETIMI.md).

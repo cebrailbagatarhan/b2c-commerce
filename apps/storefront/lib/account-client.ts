@@ -79,6 +79,7 @@ export type OrderShipment = {
 };
 
 export type OrderDetail = {
+  invoice?: { status: string; documentAvailable: boolean; message: string };
   order: OrderSummary;
   lines: OrderLine[];
   events: OrderEvent[];

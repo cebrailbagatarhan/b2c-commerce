@@ -2,9 +2,11 @@ package com.harf29.commerce.catalog;
 
 import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogImage;
 import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogOption;
+import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogVideo;
 import com.harf29.commerce.catalog.PublicCatalogProduct.PublicCatalogVariant;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -115,13 +117,26 @@ public class PublicCatalogRepository {
             product.brand(),
             product.primaryCategorySlug(),
             productImages(product.id()),
+            productVideo(product.id()),
             variants(product.id())
         ));
     }
 
+    public PublicCatalogPage campaignProducts(String scope, String key, int page, int size) {
+        return page("CATEGORY".equals(scope) ? key : null, "PRODUCT".equals(scope) ? key : null, page, size);
+    }
+
     private PublicCatalogPage page(String categorySlug, int page, int size) {
-        int offset = page * size;
+        return page(categorySlug, null, page, size);
+    }
+
+    private PublicCatalogPage page(String categorySlug, String productSlug, int page, int size) {
+        long offset = (long) page * size;
         String categoryPredicate = categorySlug == null ? "" : " and primary_category.slug = ? ";
+        if (productSlug != null) categoryPredicate += " and p.slug = ? ";
+        List<Object> args = new ArrayList<>();
+        if (categorySlug != null) args.add(categorySlug);
+        if (productSlug != null) args.add(productSlug);
 
         String from = """
             from catalog_products p
@@ -157,48 +172,13 @@ public class PublicCatalogRepository {
               and p.published_at <= now()
             """ + categoryPredicate;
 
-        Long total = categorySlug == null
-            ? jdbc.queryForObject("select count(*) " + from, Long.class)
-            : jdbc.queryForObject("select count(*) " + from, Long.class, categorySlug);
-
-        List<PublicCatalogProductSummary> items = categorySlug == null
-            ? jdbc.query("""
-                select p.slug,
-                       primary_category.slug as category_slug,
-                       b.name as brand,
-                       p.name,
-                       p.description,
-                       public_variant.public_price,
-                       public_variant.currency,
-                       image.cdn_url as image_url,
-                       image.alt_text as image_alt
-                """ + from + """
-                order by p.published_at desc, p.id desc
-                limit ? offset ?
-                """,
-                (rs, rowNum) -> summary(rs),
-                size,
-                offset
-            )
-            : jdbc.query("""
-                select p.slug,
-                       primary_category.slug as category_slug,
-                       b.name as brand,
-                       p.name,
-                       p.description,
-                       public_variant.public_price,
-                       public_variant.currency,
-                       image.cdn_url as image_url,
-                       image.alt_text as image_alt
-                """ + from + """
-                order by p.published_at desc, p.id desc
-                limit ? offset ?
-                """,
-                (rs, rowNum) -> summary(rs),
-                categorySlug,
-                size,
-                offset
-            );
+        Long total = jdbc.queryForObject("select count(*) " + from, Long.class, args.toArray());
+        args.add(size); args.add(offset);
+        List<PublicCatalogProductSummary> items = jdbc.query("""
+            select p.slug, primary_category.slug as category_slug, b.name as brand, p.name, p.description,
+                   public_variant.public_price, public_variant.currency, image.cdn_url as image_url, image.alt_text as image_alt
+            """ + from + " order by p.published_at desc, p.id desc limit ? offset ?",
+            (rs, rowNum) -> summary(rs), args.toArray());
 
         long totalItems = total == null ? 0 : total;
         int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / size);
@@ -233,6 +213,24 @@ public class PublicCatalogRepository {
             ),
             productId
         );
+    }
+
+    private PublicCatalogVideo productVideo(long productId) {
+        return jdbc.query("""
+            select id, duration_ms, width, height
+            from catalog_media_assets
+            where product_id = ? and media_kind = 'VIDEO'
+            order by sort_order, id
+            limit 1
+            """,
+            (rs, rowNum) -> new PublicCatalogVideo(
+                "/api/v1/catalog/media/" + rs.getLong("id"),
+                rs.getLong("duration_ms"),
+                rs.getInt("width"),
+                rs.getInt("height")
+            ),
+            productId
+        ).stream().findFirst().orElse(null);
     }
 
     private List<PublicCatalogVariant> variants(long productId) {

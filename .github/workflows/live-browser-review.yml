@@ -1,0 +1,30 @@
+name: Live browser review
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["apps/storefront/live-e2e/**", "apps/storefront/playwright.live.config.ts", ".github/workflows/live-browser-review.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  public-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/storefront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24.21.0" }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config playwright.live.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-browser-review
+          path: apps/storefront/test-results/
+          retention-days: 7

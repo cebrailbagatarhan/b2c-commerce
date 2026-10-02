@@ -6,7 +6,7 @@ Tarih: 25 Eylül 2026. Bu belge kullanıcının yeni teknoloji ve tasarım karar
 
 29 Harf AVM, Trendyol ve Hepsiburada'ya yerleşim ve alışveriş deneyimi bakımından yakın, 29 Harf'in logosu, renkleri, ürünleri ve içerikleriyle çalışan tek satıcılı B2C mağazadır. Kullanıcı yeni geliştirmede Laravel/PHP yaklaşımının bırakılmasını ve bu şirketlerin kullandığı teknolojiler esas alınarak yeniden kurulmasını istedi.
 
-Bu karar önceki Laravel/Livewire geliştirme planını değiştirir. Mevcut uygulama ve canlı B2B güvenle korunur; yeni özellikler React/Java uygulamasına yazılır. Eski sistemin cari/bayi/fiyat davranışları yeni tüketici hesabına taşınmaz. Yaklaşık 1.000 ürünle başlayıp daha büyük katalogları destekleyecek model kurulur. Para birimi TRY, satıcı 29 Harf AVM'dir.
+Bu karar önceki Laravel/Livewire geliştirme planını değiştirir. 27 Eylül 2026 talimatıyla eski B2B kodu bu repodan kaldırılmıştır; geliştirme React/Java uygulamasında sürer. Şirketin ayrı canlı B2B ortamında işlem yapılmaz. Eski sistemin cari/bayi/fiyat davranışları yeni tüketici hesabına taşınmaz. Yaklaşık 1.000 ürünle başlayıp daha büyük katalogları destekleyecek model kurulur. Para birimi TRY, satıcı 29 Harf AVM'dir.
 
 ## 2. Teknoloji kararı ve kanıt sınırı
 
@@ -47,7 +47,7 @@ Bu kaynaklar farklı ekiplerin farklı tarihlerdeki paylaşımlarıdır; içleri
 | infra | Docker Compose ve ortama özgü dağıtım tanımları |
 | docs/gpt-5.6 | Aktif görevler, kararlar, kanıt ve ilerleme |
 
-Bu dizinler hedeftir; plan eklenmesi kodlarının mevcut olduğu anlamına gelmez. Laravel kök dosyaları ilk aşamada yerinde kalır. Yeni uygulama bunları runtime bağımlılığı olarak kullanmaz. Eski demo Dockerfile ve CI yeni uygulamanın yayınıymış gibi sunulmaz; yeni build işleri ayrı eklenir.
+Bu çalışma alanları repoda mevcuttur. Eski PHP uygulaması ve dağıtımı kaldırılmıştır. Üç uygulama servisi kendi Dockerfile.railway dosyasıyla dağıtılır; doğrulama Platform CI üzerinden yapılır. Tamamlanma durumu ilerleme kaydı ve gerçek test kanıtıyla belirlenir.
 
 İş kuralları Spring Boot'tadır. Next.js sunucu katmanı sayfa hazırlama ve gerektiğinde BFF/session aracılığı yapar; stok, sipariş veya fiyat hesabının ikinci kopyasını üretmez. Tarayıcı PostgreSQL/Redis/Netsis'e doğrudan erişmez. Admin ve müşteri yetkileri API'de denetlenir.
 
@@ -99,7 +99,7 @@ Aşamalar teslim grubudur; gerçek teknik bağımlılıklar [GOREVLER.md](GOREVL
 
 ## 7. Geçiş ve yayına çıkış
 
-Önce yeni uygulama staging'de ve ayrı PostgreSQL üzerinde çalışır. Eski veriden ne taşınacağı mapping, dry-run ve sayım/tutar uzlaştırmasıyla belirlenir. B2B cari hesapları kendiliğinden perakende müşteriye dönüşmez. Eski şifre hash'i uyumsuzsa güvenli parola yenileme uygulanır.
+Uygulama staging'de ayrı PostgreSQL üzerinde doğrulanır. Ürün ve stok verisi doğrulanmış Netsis sözleşmesiyle alınır; sürüm geçişleri dry-run ve sayım/tutar uzlaştırmasıyla test edilir. Eski cari hesap, bakiye veya parola aktarımı planın parçası değildir; tüketici kendi e-posta hesabını oluşturur.
 
 Canlı geçişte yönlendirme, yazıcı sistemin kim olduğu, kuyrukların durumu, geri dönüş koşulu ve geçiş sonrası yeni siparişlerin nasıl korunacağı belgelenir. Geri dönüş yalnız eski container'ı çalıştırmak olarak kabul edilmez. Migration veri korur; veri silen komutlar yalnız açıkça boş yerel/test ortamı içindir.
 
@@ -109,4 +109,8 @@ N22 satış kabulü aynı commit/release üzerinde gerçek sandbox ödeme, Netsi
 
 Önce [README.md](README.md), sonra [ILERLEME.md](ILERLEME.md) ve seçilen [görev kartını](GOREVLER.md) oku. Gerekli işte [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md) geçerlidir. Güncel main ve açık PR'ları tekrar kontrol et. Yapılmış işi yineleme.
 
-İlk iş N00, ardından N01–N03'tür. Yeni bir teknoloji anketi açma; bu belgedeki seçimlerle ilerle. Rutin tasarım/uygulama kararlarını al ve kaydet. Eksik dış hesabı uydurma; o bölümün engelini yazıp bağımsız işe devam et. Her teslimde değişen dosyalar, komutlar, test/browser kanıtı, kalan engel ve sonraki görevi kaydet. Çalıştırılmamış test “geçti” sayılmaz.
+Yapılmış N00–N13 işlerini tekrar kurma; güncel kod ve kabul kanıtına göre eksik işe devam et. Yeni bir teknoloji anketi açma; bu belgedeki seçimlerle ilerle. Rutin tasarım/uygulama kararlarını al ve kaydet. Eksik dış hesabı uydurma; o bölümün engelini yazıp bağımsız işe devam et. Her teslimde değişen dosyalar, komutlar, test/browser kanıtı, kalan engel ve sonraki görevi kaydet. Çalıştırılmamış test “geçti” sayılmaz.
+
+## 29 Eylül — koleksiyon ve karşılaştırma güncellemesi
+
+[N25](N25_KOLEKSIYON_VE_KARSILASTIRMA.md) tarihli koleksiyon, Yakında, 2–4 ürün karşılaştırma ve yönetim akışlarını ekler. Ayrıntılı kalan işler/kabul ölçütleri N25 ve [N24](N24_KATALOG_VE_RAKIP_YOL_HARITASI.md) içindedir; öncelik varyant → etiket → import. Gerçek satış açılışı P0 kapıları devam eder.

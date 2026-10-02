@@ -2,15 +2,23 @@ name: Platform CI
 
 on:
   pull_request:
-    paths: ["apps/**", "packages/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
+    paths: ["apps/**", "services/**", "packages/**", "contracts/**", "infra/**", "package.json", ".dockerignore", ".github/workflows/platform-ci.yml"]
   push:
     branches: [main]
-    paths: ["apps/**", "packages/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
+    paths: ["apps/**", "services/**", "packages/**", "contracts/**", "infra/**", "package.json", ".dockerignore", ".github/workflows/platform-ci.yml"]
 
 permissions:
   contents: read
 
 jobs:
+  postgres-persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify volume persistence and isolated backup restore
+        run: bash infra/verify-postgres-persistence.sh
+
   storefront:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -21,6 +29,7 @@ jobs:
         with: { node-version: "24.21.0" }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run build
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -45,6 +54,21 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
+
+      - name: Install admin browser test dependencies
+        working-directory: apps/storefront
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium for admin review
+        working-directory: apps/storefront
+        run: npx playwright install --with-deps chromium
+      - name: Verify admin mobile layout and failure handling
+        working-directory: apps/storefront
+        run: npx playwright test --config playwright.admin.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-browser-review
+          path: apps/storefront/test-results/
 
   contract:
     runs-on: ubuntu-latest
@@ -142,6 +166,10 @@ jobs:
       ACCOUNT_SESSION_COOKIE_NAME: 29harf_session
       CART_COOKIE_SECURE: "false"
       CART_COOKIE_NAME: 29harf_cart
+      STAFF_BOOTSTRAP_EMAIL: editorial-browser@example.test
+      STAFF_BOOTSTRAP_PASSWORD: EditorialBrowser-Test-1234
+      STAFF_COOKIE_SECURE: "false"
+      STAFF_SESSION_COOKIE_NAME: 29harf_staff
       CHECKOUT_TERMS_VERSION: terms-ci-v1
       CHECKOUT_DRAFT_TTL_HOURS: "24"
     steps:
@@ -209,6 +237,9 @@ jobs:
             apps/storefront/test-results/n09-customer-account.png
             apps/storefront/test-results/n11-server-cart.png
             apps/storefront/test-results/n12-checkout-mobile.png
+            apps/storefront/test-results/n25-db-comparison.png
+            apps/storefront/test-results/n27-editorial-db-*.png
+            apps/storefront/test-results/n28-variant-db-storefront.png
           if-no-files-found: warn
       - name: Show API log on failure
         if: failure()

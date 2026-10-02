@@ -63,7 +63,9 @@ public class CatalogProjectionWriter {
             List<Long> affectedProductIds = new ArrayList<>(jdbc.query("""
                 select distinct s.product_id
                 from catalog_skus s
+                join catalog_products p on p.id = s.product_id
                 where s.is_active = true
+                  and p.source_kind = 'ERP'
                   and not exists (
                     select 1
                     from catalog_sync_records r
@@ -80,6 +82,7 @@ public class CatalogProjectionWriter {
                 select p.id
                 from catalog_products p
                 where p.is_active = true
+                  and p.source_kind = 'ERP'
                   and not exists (
                     select 1
                     from catalog_sync_records r
@@ -97,6 +100,10 @@ public class CatalogProjectionWriter {
                 update catalog_skus s
                 set is_active = false, updated_at = now()
                 where s.is_active = true
+                  and exists (
+                    select 1 from catalog_products p
+                    where p.id = s.product_id and p.source_kind = 'ERP'
+                  )
                   and not exists (
                     select 1
                     from catalog_sync_records r
@@ -111,6 +118,7 @@ public class CatalogProjectionWriter {
                 update catalog_products p
                 set is_active = false, updated_at = now()
                 where p.is_active = true
+                  and p.source_kind = 'ERP'
                   and not exists (
                     select 1
                     from catalog_sync_records r
@@ -295,6 +303,7 @@ public class CatalogProjectionWriter {
         jdbc.update("""
             update catalog_skus
             set sku_code = ?,
+                source_kind = 'ERP',
                 variant_key = ?,
                 barcode = ?,
                 unit = ?,
