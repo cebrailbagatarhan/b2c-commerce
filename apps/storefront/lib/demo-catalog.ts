@@ -42,6 +42,8 @@ export type DemoProduct = {
   videoDurationMs?: number;
   stockQuantity?: number;
   skuCode?: string;
+  variants?: Array<{ skuCode: string; barcode: string | null; label: string; priceMinor: number; stockQuantity: number }>;
+
 };
 
 export const categories: DemoCategory[] = [

@@ -1,0 +1,123 @@
+package com.harf29.commerce.catalog.admin;
+
+import java.math.BigDecimal;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+import com.harf29.commerce.staff.StaffAuditRepository;
+
+@Service
+public class AdminCatalogImportService {
+    private final JdbcTemplate jdbc;
+    private final AdminCatalogService catalog;
+    private final AdminVariantService variants;
+    private final ObjectMapper json;
+    private final StaffAuditRepository audit;
+    public AdminCatalogImportService(JdbcTemplate jdbc,AdminCatalogService catalog,AdminVariantService variants,ObjectMapper json,StaffAuditRepository audit) {
+        this.jdbc=jdbc;this.catalog=catalog;this.variants=variants;this.json=json;this.audit=audit;
+    }
+    public record Row(String skuCode,String barcode,String publicPrice,String stockQuantity,String vatRate,
+        String name,String slug,String categorySlug,String brandName,String description) {}
+    public record Line(int row,String action,Row input,Long productId,Long skuId,Long version,
+        Map<String,String> before,Map<String,String> after,List<String> errors) {}
+    public record Preview(UUID id,List<Line> lines,boolean valid,String status) {}
+
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
+    public Preview preview(long staffId,List<Row> rows) {
+        if(rows==null||rows.isEmpty()||rows.size()>200)throw bad("Dosya 1–200 ürün satırı içermeli.");
+        if(json.writeValueAsString(rows).length()>1000000)throw bad("İçe aktarma verisi çok büyük.");
+        Set<String> codes=new HashSet<>(),barcodes=new HashSet<>(),slugs=new HashSet<>();
+        List<Line> lines=new ArrayList<>();
+        for(int n=0;n<rows.size();n++) {
+            Row row=rows.get(n);Line line=check(n+2,row);
+            List<String> errors=new ArrayList<>(line.errors());
+            if(row!=null) {
+                String code=clean(row.skuCode());if(!codes.add(code))errors.add("Dosyada aynı SKU birden fazla satırda var.");
+                String barcode=clean(row.barcode());if(!barcode.isBlank()&&!barcodes.add(barcode))errors.add("Dosyada mükerrer barkod var.");
+                if("CREATE".equals(line.action())&&!slugs.add(clean(row.slug()).toLowerCase(Locale.ROOT)))errors.add("Dosyada mükerrer ürün adresi var.");
+            }
+            lines.add(new Line(line.row(),line.action(),row,line.productId(),line.skuId(),line.version(),line.before(),line.after(),List.copyOf(errors)));
+        }
+        UUID id=UUID.randomUUID();
+        jdbc.update("insert into catalog_import_previews(id,staff_id,plan) values (?,?,?::jsonb)",id,staffId,json.writeValueAsString(lines));
+        return new Preview(id,lines,lines.stream().allMatch(l->l.errors().isEmpty()),"PREVIEW");
+    }
+    @Transactional
+    public Preview apply(long staffId,UUID id) {
+        var stored=jdbc.queryForList("select plan::text,status,expires_at>now() valid from catalog_import_previews where id=? and staff_id=? for update",id,staffId);
+        if(stored.isEmpty())throw error(HttpStatus.NOT_FOUND,"Aktarım önizlemesi bulunamadı.");
+        var saved=stored.getFirst();
+        List<Line> lines=Arrays.asList(json.readValue((String)saved.get("plan"),Line[].class));
+        if("APPLIED".equals(saved.get("status")))return new Preview(id,lines,true,"APPLIED");
+        if(!Boolean.TRUE.equals(saved.get("valid")))throw conflict("Önizlemenin süresi doldu; dosyayı tekrar kontrol edin.");
+        if(lines.stream().anyMatch(l->!l.errors().isEmpty()))throw conflict("Hatalı satırlar düzeltilmeden aktarım uygulanamaz.");
+        // Lock all existing products in a stable order before locking their SKUs.
+        lines.stream().filter(l->l.productId()!=null).map(Line::productId).distinct().sorted().forEach(pid->
+            jdbc.queryForList("select id from catalog_products where id=? for update",pid));
+        lines.stream().filter(l->l.skuId()!=null).map(Line::skuId).distinct().sorted().forEach(sid->
+            jdbc.queryForList("select id from catalog_skus where id=? for update",sid));
+        for(Line line:lines) {
+            Line current=check(line.row(),line.input());
+            if(!current.errors().isEmpty()||!Objects.equals(line.skuId(),current.skuId())||!Objects.equals(line.version(),current.version())||!line.action().equals(current.action()))
+                throw conflict("Satır "+line.row()+" önizlemeden sonra değişti; hiçbir satır uygulanmadı. Yeni önizleme hazırlayın.");
+        }
+        for(Line line:lines) {
+            Row row=line.input();
+            if("CREATE".equals(line.action()))catalog.create(staffId,productInput(row));
+            else {
+                var existing=variants.detail(line.productId(),line.skuId());
+                variants.update(staffId,line.productId(),line.skuId(),new AdminVariantService.Edit(line.version(),row.skuCode(),row.barcode(),number(row.publicPrice(),2,"Fiyat"),number(row.stockQuantity(),3,"Stok"),number(row.vatRate(),2,"KDV"),existing.active()));
+            }
+        }
+        jdbc.update("update catalog_import_previews set status='APPLIED',applied_at=now() where id=?",id);
+        audit.record(staffId,"CATALOG_IMPORT_APPLY","CATALOG_IMPORT",id.toString(),Map.of("rows",lines.size()));
+        return new Preview(id,lines,true,"APPLIED");
+    }
+    private Line check(int n,Row row) {
+        Long pid=null,sid=null,version=null;String action="CREATE";Map<String,String> before=Map.of(),after=Map.of();List<String> errors=new ArrayList<>();
+        try {
+            if(row==null)throw bad("Boş satır.");
+            String code=AdminCatalogService.validSku(row.skuCode()),barcode=AdminCatalogService.validBarcode(row.barcode());
+            BigDecimal price=AdminVariantService.decimal(number(row.publicPrice(),2,"Fiyat"),2,new BigDecimal("999999999999.99"),"Fiyat");
+            BigDecimal stock=AdminVariantService.decimal(number(row.stockQuantity(),3,"Stok"),3,new BigDecimal("99999999999.999"),"Stok");
+            BigDecimal vat=AdminVariantService.decimal(number(row.vatRate(),2,"KDV"),2,new BigDecimal("100"),"KDV");
+            after=values(barcode,price,stock,vat);
+            var matches=jdbc.queryForList("select s.id,s.product_id,p.source_kind,p.name,p.slug from catalog_skus s join catalog_products p on p.id=s.product_id where s.sku_code=?",code);
+            if(!matches.isEmpty()) {
+                var match=matches.getFirst();pid=((Number)match.get("product_id")).longValue();sid=((Number)match.get("id")).longValue();action="UPDATE";
+                var variant=variants.detail(pid,sid);version=variant.version();before=values(variant.barcode(),variant.publicPrice(),variant.stockQuantity(),variant.vatRate());
+                if(!"ADMIN".equals(match.get("source_kind"))||!"ADMIN".equals(variant.sourceKind()))throw bad("Netsis kaynaklı kayıt güncellenemez.");
+                if((!clean(row.name()).isEmpty()&&!clean(row.name()).equals(match.get("name")))||(!clean(row.slug()).isEmpty()&&!clean(row.slug()).equals(match.get("slug"))))
+                    throw bad("Mevcut SKU aktarımı yalnız barkod/fiyat/stok/KDV değiştirir; ürün adı ve adresi eşleşmeli veya boş olmalı.");
+                if(!clean(row.categorySlug()).isEmpty()||!clean(row.brandName()).isEmpty()||!clean(row.description()).isEmpty())
+                    throw bad("Mevcut SKU için kategori, marka ve açıklama hücrelerini boş bırakın; bunlar yalnız yeni ürün içindir.");
+            } else {
+                catalog.validate(productInput(row),true);
+                if(jdbc.queryForObject("select count(*) from catalog_categories where slug=? and is_active=true",Integer.class,row.categorySlug())!=1)throw bad("Aktif kategori bulunamadı.");
+                if(jdbc.queryForObject("select count(*) from catalog_products where slug=?",Integer.class,clean(row.slug()).toLowerCase(Locale.ROOT))>0)throw bad("Ürün adresi zaten var; yeni varyant için varyant ekranını kullanın.");
+                if(clean(row.description()).length()>10000)throw bad("Açıklama en fazla 10000 karakter olmalı.");
+            }
+            if(barcode!=null&&jdbc.queryForObject("select count(*) from catalog_skus where barcode=? and id<>?",Integer.class,barcode,sid==null?-1L:sid)>0)throw bad("Barkod başka SKU kaydında kullanılıyor.");
+        } catch(ResponseStatusException e) {errors.add(e.getReason()==null?"Geçersiz satır.":e.getReason());}
+        return new Line(n,action,row,pid,sid,version,before,after,errors);
+    }
+    private AdminCatalogService.ProductInput productInput(Row r) {
+        return new AdminCatalogService.ProductInput(r.name(),r.slug(),r.description(),r.brandName(),r.categorySlug(),r.skuCode(),r.barcode(),number(r.publicPrice(),2,"Fiyat"),number(r.stockQuantity(),3,"Stok"),number(r.vatRate(),2,"KDV"),false);
+    }
+    private static BigDecimal number(String s,int scale,String field) {
+        if(s==null||!s.trim().matches("[0-9]+([.,][0-9]{1,"+scale+"})?"))throw bad(field+" geçerli bir pozitif/sıfır sayı olmalı; binlik ayırıcı kullanmayın.");
+        return new BigDecimal(s.trim().replace(',','.'));
+    }
+    private static Map<String,String> values(String barcode,BigDecimal price,BigDecimal stock,BigDecimal vat) {
+        return Map.of("barcode",barcode==null?"":barcode,"publicPrice",price==null?"":price.toPlainString(),"stockQuantity",stock.toPlainString(),"vatRate",vat.toPlainString());
+    }
+    private static String clean(String s){return s==null?"":s.trim();}
+    private static ResponseStatusException bad(String s){return error(HttpStatus.BAD_REQUEST,s);}
+    private static ResponseStatusException conflict(String s){return error(HttpStatus.CONFLICT,s);}
+    private static ResponseStatusException error(HttpStatus status,String s){return new ResponseStatusException(status,s);}
+}

@@ -203,6 +203,10 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     videoDurationMs: product.video?.durationMs,
     stockQuantity: pricedVariant?.stockQuantity,
     skuCode: pricedVariant?.skuCode,
+    variants: product.variants.filter(v => v.publicPrice !== null).map(v => ({
+      skuCode: v.skuCode, barcode: v.barcode, label: v.options.map(o => o.label).join(" / ") || v.variantKey,
+      priceMinor: minor(v.publicPrice!), stockQuantity: v.stockQuantity,
+    })),
   };
 }
 
@@ -398,4 +402,10 @@ export async function loadSearchCatalog(input: StorefrontSearchInput) {
     suggestions: result.suggestions,
     categories: (apiCategories ?? []).map(categoryMetadata),
   };
+}
+
+export type SearchFacets = { brands: {value:string;label:string}[]; attributes: {value:string;label:string}[] };
+export async function loadSearchFacets(category?: string): Promise<SearchFacets> {
+  if(source()==="fixture") return {brands:[...new Set(fixtureProducts.filter(p=>!category||p.categorySlug===category).map(p=>p.brand))].sort().map(b=>({value:b,label:b})),attributes:[]};
+  return await apiGet<SearchFacets>(`/api/v1/search/facets?category=${encodeURIComponent(category??"")}`) ?? {brands:[],attributes:[]};
 }
