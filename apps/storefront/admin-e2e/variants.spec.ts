@@ -46,7 +46,7 @@ for (const width of [320, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `test-results/variants-editor-${width}.png`, fullPage: true });
     await page.getByRole("button", { name: "Varyantı kaydet", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Varyant pasife alındı");
+    await expect(page.locator(".variant-workspace > .admin-alert")).toContainText("Varyant pasife alındı");
     expect(state.writes).toHaveLength(1); expect(state.writes[0].id).toBe(2);
     expect(state.writes[0].body).toMatchObject({ version: 0, skuCode: "0000099", barcode: "0000229", publicPrice: 23.5, stockQuantity: 2.125, active: false });
     expect(state.items[0]).toEqual(first);
@@ -69,7 +69,7 @@ for (const width of [320, 1440]) {
     await page.getByLabel("Varyant barkodu", { exact: true }).fill("000000888");
     state.conflict = true;
     await page.getByRole("button", { name: "Varyantı kaydet", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("başka bir işlem");
+    await expect(page.locator(".variant-workspace > .admin-alert")).toContainText("başka bir işlem");
     await expect(page.getByLabel("Varyant barkodu", { exact: true })).toHaveValue("000000888");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `test-results/variants-conflict-${width}.png`, fullPage: true });
@@ -78,7 +78,7 @@ for (const width of [320, 1440]) {
     await expect(page.getByLabel("Varyant stok miktarı")).toHaveValue("4");
     await page.getByLabel("Varyant barkodu", { exact: true }).fill("000000888");
     await page.getByRole("button", { name: "Varyantı kaydet", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Varyant kaydedildi");
+    await expect(page.locator(".variant-workspace > .admin-alert")).toContainText("Varyant kaydedildi");
     expect(state.writes.at(-1)?.body.version).toBe(3);
   });
 }
@@ -86,7 +86,7 @@ for (const width of [320, 1440]) {
 test("variant list errors recover and support cannot open the page", async ({ page }) => {
   const state = await mock(page); state.fail = true;
   await page.goto("/urunler/1/varyantlar");
-  await expect(page.getByRole("alert")).toContainText("şu anda yüklenemiyor");
+  await expect(page.locator(".variant-workspace").getByRole("alert")).toContainText("şu anda yüklenemiyor");
   await expect(page.locator(".variant-list article")).toHaveCount(0);
   state.fail = false; await page.getByRole("button", { name: "Varyantları tekrar yükle" }).click();
   await expect(page.locator(".variant-list article")).toHaveCount(3);
