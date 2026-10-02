@@ -113,7 +113,7 @@ public class AdminVariantService {
             MAPPER, productId, skuId).stream().findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bu ürüne ait varyant bulunamadı."));
     }
-    private static BigDecimal decimal(BigDecimal value, int scale, BigDecimal max, String field) {
+    static BigDecimal decimal(BigDecimal value, int scale, BigDecimal max, String field) {
         if (value == null || value.signum() < 0 || value.compareTo(max) > 0)
             throw bad(field + " izin verilen aralıkta olmalı.");
         try { return value.setScale(scale, RoundingMode.UNNECESSARY); }

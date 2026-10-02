@@ -3,12 +3,17 @@ import { expect, test, type Page } from "@playwright/test";
 const first = { id: 1, version: 0, sourceKind: "ADMIN", variantKey: "red", options: "Renk: Kırmızı", skuCode: "FIRST-000", barcode: "0000129", unit: "AD", publicPrice: 10, stockQuantity: 5, vatRate: 20, active: true };
 async function mock(page: Page, role = "ADMIN") {
   const state = { items: [{ ...first }, { ...first, id: 2, skuCode: "SECOND-000", barcode: "0000229", variantKey: "blue", options: "Renk: Mavi" }, { ...first, id: 3, skuCode: "ERP-000", sourceKind: "ERP" }],
-    writes: [] as { id: number; body: Record<string, unknown> }[], queries: [] as URL[], conflict: false, fail: false };
+    writes: [] as { id: number; body: Record<string, unknown> }[], queries: [] as URL[], conflict: false, fail: false, createConflict: false };
   await page.route("**/api/csrf", route => route.fulfill({ json: { token: "test-only" } }));
   await page.route("**/api/admin/**", route => {
     const request = route.request(), url = new URL(request.url()), key = url.pathname.slice(11);
     if (key === "auth/me") return route.fulfill({ json: { id: 1, email: "variants@example.test", roles: [role] } });
     if (key === "catalog/products/1/variants") {
+      if (request.method() === "POST") {
+        if (state.createConflict) return route.fulfill({ status: 409, json: { error: "Bu seçenek kombinasyonu zaten var." } });
+        const value = { ...first, ...request.postDataJSON(), id: 4, options: "Renk: Yeşil" };
+        state.items.push(value); return route.fulfill({ status: 201, json: value });
+      }
       state.queries.push(url);
       if (state.fail) return route.fulfill({ status: 503, json: { error: "Varyantlar şu anda yüklenemiyor." } });
       const q = url.searchParams.get("q") ?? "", filter = url.searchParams.get("state"), pageNo = Number(url.searchParams.get("page"));
@@ -16,6 +21,7 @@ async function mock(page: Page, role = "ADMIN") {
         (!q || item.skuCode.includes(q) || item.barcode.includes(q)) && (filter !== "INACTIVE" || !item.active));
       return route.fulfill({ json: { product: { id: 1, name: "Renkli defter", sourceKind: "ADMIN" }, items, total: q || filter === "INACTIVE" ? items.length : 26, page: pageNo, size: 25 } });
     }
+    if (key === "catalog/products/1/variants/options") return route.fulfill({ json: [{ id: 11, attributeId: 1, attributeCode: "renk", attributeName: "Renk", optionCode: "yesil", optionLabel: "Yeşil" }] });
     if (key.startsWith("catalog/products/1/variants/")) {
       const id = Number(key.split("/").at(-1)), item = state.items.find(value => value.id === id)!;
       if (request.method() === "PUT") {
@@ -98,4 +104,21 @@ test("support role cannot fetch variant data through the page", async ({ page })
   await expect(page.locator(".variant-list article")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Varyantlar", exact: true })).toHaveCount(0);
   expect(state.queries).toHaveLength(0);
+});
+
+for (const width of [320, 1440]) test(`create option variant preserves failed form at ${width}px`, async ({ page }) => {
+  const state = await mock(page); await page.setViewportSize({ width, height: 950 });
+  await page.goto("/urunler/1/varyantlar"); await page.getByRole("button", { name: "Yeni varyant oluştur", exact: true }).click();
+  await page.getByRole("button", { name: "Seçenekleri bul" }).click();
+  await page.getByRole("button", { name: "Renk: Yeşil", exact: true }).click();
+  await page.getByLabel("Yeni varyant SKU", { exact: true }).fill("000NEW");
+  await page.getByLabel("Yeni varyant barkodu", { exact: true }).fill("000987");
+  state.createConflict = true; await page.getByRole("button", { name: "Varyantı oluştur", exact: true }).click();
+  await expect(page.locator(".variant-creator").getByRole("alert")).toContainText("zaten var");
+  await expect(page.getByLabel("Yeni varyant barkodu", { exact: true })).toHaveValue("000987");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({ path: `test-results/variant-create-${width}.png`, fullPage: true });
+  state.createConflict = false; await page.getByRole("button", { name: "Varyantı oluştur", exact: true }).click();
+  await expect(page.locator(".variant-creator").getByRole("status")).toContainText("oluşturuldu");
+  expect(state.items.at(-1)).toMatchObject({ skuCode: "000NEW", barcode: "000987", active: false, publicPrice: null });
 });

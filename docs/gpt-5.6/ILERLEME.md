@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 2 Ekim 2026 — N30 katalog ve günlük operasyon geliştirmeleri
+
+Kullanıcının beş geliştirme onayı kapsamındadır. N29 ticaret uzlaştırması PR #23 ile main’e alındı (`ab0607a8accd129fe4162f7e2d0bd8ae11e5c26d`). Bu dal buradan başlar. Canlı deployment açık talimat gelene kadar kapalıdır.
+
+İlk bölüm: manuel ürüne seçenek kimliklerinden yeni varyant oluşturma ve yeni özellik/seçenek tanımlama. Mevcut tanımlar değiştirilmez; ürün kilidi altında aynı kombinasyon (pasif dahil) tekrarlanamaz. Tek ürün satış birimi devralınır; ambalaj dönüşümü uydurulmaz. 1–6 özellik, SKU/barkod, para/hassasiyet, kaynak/rol/CSRF kontrolleri, audit/outbox/cache korunur. Yeni kayıt panelde varsayılan pasiftir. Java eşzamanlı oluşturma ve 320/1440 px başarısız formu koruma senaryoları eklendi; CI bekleniyor.
+
+Sonraki bölümler: önizlemeli aktarım, ürün bulma ve günlük iş listesi. Tamamlanmamış bölüm başarılı kabul edilmez; test kanıtları bölüm ilerledikçe eklenecek.
+
 ## 2 Ekim 2026 — N29 eski ticaret dalının güncel kodla uzlaştırılması
 
 Kullanıcı beş geliştirmeyi onayladı; ilk iş PR #23’te kalan ticaret düzeltmeleridir. Taban main `8ee6bc2835c06bd61ee005fca8c1d78f2890b724`, eski PR başı `692e26f3ae93680a7bb51215115c8ef1cdf3ef10`. Üç yönlü birleştirme ile kategori/ürün hedefli kampanyalar, fatura profili, N27/N28 ekranları ve CI korunur. Eski PR geçmişi korunarak main bu dala merge edilir; force-push yok.

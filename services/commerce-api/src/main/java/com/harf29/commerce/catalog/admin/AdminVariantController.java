@@ -10,7 +10,21 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
 public class AdminVariantController {
     private final AdminVariantService variants;
-    public AdminVariantController(AdminVariantService variants) { this.variants = variants; }
+    private final AdminVariantCreationService creation;
+    public AdminVariantController(AdminVariantService variants, AdminVariantCreationService creation) { this.variants = variants; this.creation=creation; }
+
+    @GetMapping("/options")
+    public java.util.List<AdminVariantCreationService.Option> options(@RequestParam(defaultValue="") String q) { return creation.options(q); }
+
+    @PostMapping("/options")
+    public AdminVariantCreationService.Option addOption(@AuthenticationPrincipal StaffPrincipal principal,
+        @PathVariable long productId,@RequestBody AdminVariantCreationService.OptionInput input) { return creation.addOption(principal.staffId(),productId,input); }
+
+    @PostMapping
+    @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public AdminVariantService.Variant create(@AuthenticationPrincipal StaffPrincipal principal,
+        @PathVariable long productId,@RequestBody AdminVariantCreationService.Create input) { return creation.create(principal.staffId(),productId,input); }
+
 
     @GetMapping
     public AdminVariantService.Page list(@PathVariable long productId,

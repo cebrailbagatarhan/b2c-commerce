@@ -38,6 +38,7 @@ class AdminVariantIntegrationTests {
     }
     @Autowired JdbcTemplate jdbc; @Autowired AdminVariantService variants; @Autowired AdminCatalogService catalog;
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired StaffService staffService;
+    @Autowired com.harf29.commerce.catalog.admin.AdminVariantCreationService creation;
     long staff, product, first, second;
     static final String CSRF = "variant-test-csrf-123456789";
 
@@ -161,6 +162,46 @@ class AdminVariantIntegrationTests {
         mvc.perform(put(path(second)).cookie(cookie,new Cookie(AccountCsrfFilter.COOKIE_NAME,CSRF))
             .header(AccountCsrfFilter.HEADER_NAME,CSRF).contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(edit(current,current.skuCode(),false)))).andExpect(status().isForbidden());
+    }
+
+    @Test void createsChosenCombinationPreservesCodesAndRejectsDuplicateEvenWhenArchived() throws Exception {
+        var color=creation.addOption(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.OptionInput("color","Renk","red","Kırmızı"));
+        var size=creation.addOption(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.OptionInput("size","Beden","small","Küçük"));
+        var input=new com.harf29.commerce.catalog.admin.AdminVariantCreationService.Create(List.of(color.id(),size.id()),"000"+UUID.randomUUID(),"00000123",new BigDecimal("12.50"),BigDecimal.ONE,BigDecimal.TEN,false);
+        var result=mvc.perform(post("/api/v1/admin/catalog/products/"+product+"/variants")
+            .cookie(session(),new Cookie(AccountCsrfFilter.COOKIE_NAME,CSRF)).header(AccountCsrfFilter.HEADER_NAME,CSRF)
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(input))).andExpect(status().isCreated()).andReturn();
+        var saved=json.readTree(result.getResponse().getContentAsString());
+        assertThat(saved.path("barcode").asText()).isEqualTo("00000123");
+        assertThat(saved.path("options").asText()).contains("Renk: Kırmızı","Beden: Küçük");
+        assertThat(saved.path("sourceKind").asText()).isEqualTo("ADMIN");
+        assertThat(saved.path("active").asBoolean()).isFalse();
+        assertThat(saved.path("unit").asText()).isEqualTo("AD");
+        var duplicate=new com.harf29.commerce.catalog.admin.AdminVariantCreationService.Create(List.of(size.id(),color.id()),"OTHER-"+UUID.randomUUID(),null,null,BigDecimal.ZERO,BigDecimal.TEN,true);
+        assertThatThrownBy(()->creation.create(staff,product,duplicate)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(409));
+        assertThat(jdbc.queryForObject("select count(*) from catalog_skus where product_id=?",Integer.class,product)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(*) from staff_audit_events where action='CATALOG_VARIANT_CREATE' and target_key=?",Integer.class,saved.path("id").asText())).isEqualTo(1);
+    }
+    @Test void newVariantsEnforceErpOwnershipOptionIdentityAndOneOptionPerAttribute() {
+        var red=creation.addOption(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.OptionInput("test-color","Test Renk","red","Kırmızı"));
+        var blue=creation.addOption(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.OptionInput("test-color","Test Renk","blue","Mavi"));
+        assertThatThrownBy(()->creation.addOption(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.OptionInput("test-color","Test Renk","red","Başka"))).isInstanceOf(ResponseStatusException.class);
+        var input=new com.harf29.commerce.catalog.admin.AdminVariantCreationService.Create(List.of(red.id(),blue.id()),"INVALID",null,null,BigDecimal.ZERO,BigDecimal.TEN,false);
+        assertThatThrownBy(()->creation.create(staff,product,input)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(400));
+        jdbc.update("update catalog_products set source_kind='ERP' where id=?",product);
+        assertThatThrownBy(()->creation.create(staff,product,input)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(409));
+        assertThatThrownBy(()->creation.addOption(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.OptionInput("other","Diğer","new","Yeni"))).isInstanceOf(ResponseStatusException.class);
+    }
+    @Test void concurrentCombinationCreationHasOneWinner() throws Exception {
+        var option=creation.addOption(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.OptionInput("concurrent","Eşzamanlı","one","Bir"));
+        var start=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            Callable<Integer> work=()->{start.await();try{
+                creation.create(staff,product,new com.harf29.commerce.catalog.admin.AdminVariantCreationService.Create(List.of(option.id()),"CON-"+UUID.randomUUID(),null,null,BigDecimal.ZERO,BigDecimal.TEN,false));return 201;
+            }catch(ResponseStatusException e){return e.getStatusCode().value();}};
+            var a=pool.submit(work);var b=pool.submit(work);start.countDown();
+            assertThat(List.of(a.get(20,TimeUnit.SECONDS),b.get(20,TimeUnit.SECONDS))).containsExactlyInAnyOrder(201,409);
+        }
     }
 
     @Test void migrationPreservesExistingSkuValuesAndOnlyBackfillsKnownManualSources() throws Exception {

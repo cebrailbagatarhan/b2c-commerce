@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { VariantCreator } from "./variant-creator";
 import { useEffect, useState, type FormEvent } from "react";
 import { adminGet, adminRequest } from "../../lib/admin-client";
 import type { Variant, VariantPage } from "../../lib/variants";
@@ -96,6 +97,7 @@ export function VariantsScreen({ productId }: { productId: string }) {
         <button type="button" className="table-action" disabled={busy} onClick={() => { setSelected(null); setForm(null); setMessage(""); setConflict(false); }}>{dirty ? "Değişiklikleri bırak ve kapat" : "Düzenleyiciyi kapat"}</button>
       </form>
     </section>}
+    {data?.product.sourceKind === "ADMIN" && <VariantCreator productId={productId} disabled={busy || dirty} onCreated={variant => { choose(variant); setRevision(value => value + 1); }} />}
     <section className="admin-section">
       <form className="ops-filters" aria-label="Varyant filtreleri" onSubmit={search}>
         <label>SKU, barkod veya varyant ara<input type="search" maxLength={200} value={query} onChange={e => setQuery(e.target.value)} /></label>

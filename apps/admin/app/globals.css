@@ -307,3 +307,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 .variant-list small { display: block; }
 .admin-content .variant-workspace button { min-height: 42px; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .variant-list article { grid-template-columns: 1fr; } .variant-list button { width: 100%; } }
+
+.variant-creator fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.variant-option-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.variant-creator details { margin: 20px 0; }
+.variant-creator input { max-width: 100%; min-width: 0; }

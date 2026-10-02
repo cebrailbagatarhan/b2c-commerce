@@ -1623,6 +1623,66 @@ paths:
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
         '404': { description: Ürün bulunamadı. }
+    post:
+      operationId: createAdminProductVariant
+      description: ADMIN/MANAGEMENT/CONTENT ve CSRF. Manuel ürüne 1–6 farklı özellik seçeneğiyle varyant ekler. Birim mevcut SKU biriminden alınır. Aynı kombinasyon pasif olsa bile reddedilir.
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminVariantCreate' }
+      responses:
+        '201':
+          description: Oluşturulan varyant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVariant' }
+        '400': { description: Geçersiz seçenek veya ticari alan. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Rol veya CSRF reddedildi. }
+        '404': { description: Ürün bulunamadı. }
+        '409': { description: Netsis kaynağı, yinelenen kombinasyon/SKU veya belirsiz birim. }
+  /api/v1/admin/catalog/products/{productId}/variants/options:
+    parameters:
+      - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: listAdminVariantOptions
+      description: Yetkili personel için paylaşılan seçenek sözlüğü; ilk 200 eşleşme.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Seçenekler.
+          content:
+            application/json:
+              schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/AdminVariantOption' } }
+        '400': { description: Geçersiz arama. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Rol reddedildi. }
+    post:
+      operationId: defineAdminVariantOption
+      description: Manuel ürün için global özellik/seçenek tanımlar. Mevcut kodun etiketi değiştirilmez; eşleşen tanım tekrar kullanılabilir. ADMIN/MANAGEMENT/CONTENT gerekir.
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminVariantOptionInput' }
+      responses:
+        '200':
+          description: Tanımlanan veya mevcut eşleşen seçenek.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVariantOption' }
+        '400': { description: Geçersiz alanlar. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Rol veya CSRF reddedildi. }
+        '404': { description: Ürün bulunamadı. }
+        '409': { description: Netsis kaynağı veya kod farklı tanıma ait. }
   /api/v1/admin/catalog/products/{productId}/variants/{skuId}:
     parameters:
       - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
@@ -1664,6 +1724,33 @@ paths:
         '409': { description: Sürüm çakışması, Netsis sahipliği veya tekrarlanan SKU. }
 components:
   schemas:
+    AdminVariantCreate:
+      type: object
+      required: [optionIds, skuCode, stockQuantity, vatRate, active]
+      properties:
+        optionIds: { type: array, minItems: 1, maxItems: 6, uniqueItems: true, items: { type: integer, format: int64, minimum: 1 } }
+        skuCode: { type: string, maxLength: 96 }
+        barcode: { type: [string, 'null'], maxLength: 96 }
+        publicPrice: { type: [number, 'null'], minimum: 0, maximum: 999999999999.99, multipleOf: 0.01 }
+        stockQuantity: { type: number, minimum: 0, maximum: 99999999999.999, multipleOf: 0.001 }
+        vatRate: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+        active: { type: boolean }
+    AdminVariantOptionInput:
+      type: object
+      required: [attributeCode, attributeName, optionCode, optionLabel]
+      properties:
+        attributeCode: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,95}$' }
+        attributeName: { type: string, minLength: 1, maxLength: 180 }
+        optionCode: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,95}$' }
+        optionLabel: { type: string, minLength: 1, maxLength: 180 }
+    AdminVariantOption:
+      allOf:
+        - { $ref: '#/components/schemas/AdminVariantOptionInput' }
+        - type: object
+          required: [id, attributeId]
+          properties:
+            id: { type: integer, format: int64 }
+            attributeId: { type: integer, format: int64 }
     AdminVariant:
       type: object
       required: [id, version, sourceKind, variantKey, options, skuCode, barcode, unit, publicPrice, stockQuantity, vatRate, active]
