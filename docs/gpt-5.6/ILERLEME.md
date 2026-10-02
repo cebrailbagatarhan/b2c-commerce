@@ -6,7 +6,7 @@ Kullanıcı beş geliştirmeyi onayladı; ilk iş PR #23’te kalan ticaret düz
 
 Kuruş indirimi yalnız uygun satırlara en büyük kalan yöntemiyle dağıtılır; tekrarlı SKU reddedilir. Kupon anahtarı çakışması transaction’ı bozmaz. Rate-limit deneme ve blok kaydı iş transaction’ı rollback olsa da kalır. Sekmeler ortak CSRF bootstrap kullanır; kapasitesi dolu müşteri sepetine misafir sepeti birleştirilemediğinde iki sepet ve cookie korunur, kullanıcı bilgilendirilir. Adres içeriği/KDV değişiklikleri checkout onayını geçersiz kılar.
 
-Mevcut ve geri alınan regresyonlara hedefli kupon kuruş dağılımı testi eklendi. CI sonucu bekleniyor; başarı iddiası yok. Canlı deployment/üretim migration/gerçek sağlayıcı işlemi yok. Sonraki işler yeni seçenekli varyant, önizlemeli import, ürün bulma iyileştirmeleri ve günlük personel iş listesidir.
+Mevcut ve geri alınan regresyonlara hedefli kupon kuruş dağılımı testi eklendi. Doğrulanan kod `3dc8bd3fd518bbfd35ac053897b9ea4a697350d8`; [Platform CI 36970072975](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36970072975) altı işte başarılı. Java/PostgreSQL 97 test (0 hata/atlama), panel 47, mağaza 20 ve DB→API→tarayıcı 8 test geçti. OpenAPI/typecheck/build ve kalıcılık/restore başarılı. Eşzamanlı iki sekmenin tek CSRF bootstrap ile iki sepet eklemesini koruduğu gerçek browser/API testinde doğrulandı. Son kanıt commit’i yalnız belgelerdir. Canlı deployment/üretim migration/gerçek sağlayıcı işlemi yok. Sonraki işler yeni seçenekli varyant, önizlemeli import, ürün bulma iyileştirmeleri ve günlük personel iş listesidir.
 
 ## 2 Ekim 2026 — N28 mevcut varyantların ayrı yönetimi
 
