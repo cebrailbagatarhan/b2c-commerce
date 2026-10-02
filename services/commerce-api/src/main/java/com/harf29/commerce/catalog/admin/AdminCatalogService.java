@@ -250,9 +250,9 @@ public class AdminCatalogService {
             insert into catalog_skus(
                 product_id, erp_sku_id, sku_code, variant_key, barcode, unit,
                 currency, vat_rate, public_price, stock_quantity, is_active,
-                source_revision, external_version, synced_at, updated_at
+                source_revision, external_version, synced_at, updated_at, source_kind
             )
-            values (?, ?, ?, 'default', ?, 'AD', 'TRY', ?, ?, ?, true, 0, 'admin-v1', now(), now())
+            values (?, ?, ?, 'default', ?, 'AD', 'TRY', ?, ?, ?, true, 0, 'admin-v1', now(), now(), 'ADMIN')
             """,
             productId,
             "ADMIN-SKU-" + UUID.randomUUID(),
@@ -316,6 +316,8 @@ public class AdminCatalogService {
                 );
             }
             SkuState sku = skuState(productId);
+            if (!"ADMIN".equals(jdbc.queryForObject("select source_kind from catalog_skus where id = ?", String.class, sku.id())))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Netsis kaynaklı SKU panelden değiştirilemez.");
             String skuCode = patch.skuCode() == null ? sku.skuCode() : validSku(patch.skuCode());
             String barcode = patch.barcode() == null ? sku.barcode() : validBarcode(patch.barcode());
             BigDecimal price = patch.publicPrice() == null ? sku.publicPrice() : money(patch.publicPrice(), "publicPrice");
@@ -452,7 +454,7 @@ public class AdminCatalogService {
         return normalized;
     }
 
-    private static String validSku(String value) {
+    static String validSku(String value) {
         String normalized = required(value, 96, "skuCode");
         if (!SKU.matcher(normalized).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz SKU kodu.");
@@ -460,7 +462,7 @@ public class AdminCatalogService {
         return normalized;
     }
 
-    private static String validBarcode(String value) {
+    static String validBarcode(String value) {
         if (value == null || value.isEmpty()) return null;
         // Internal barcodes are supported as well as GTINs. Never parse as a number.
         if (value.chars().anyMatch(c -> c < 32 || c > 126)) {

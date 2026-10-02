@@ -211,6 +211,37 @@ test("DB to API to storefront discovery comparison and collections", async ({ pa
   await expect(page.getByRole("heading", { name: "Bu koleksiyon artık gösterilemiyor" })).toBeVisible();
 });
 
+test("DB to API to storefront variant price update invalidates cache and archive hides SKU",async({page,request})=>{
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE!=="api","Requires real PostgreSQL/API.");
+  const api="http://127.0.0.1:8081/api/v1";
+  const csrf=await(await request.get(`${api}/account/csrf`)).json(),headers={"X-CSRF-Token":csrf.token};
+  expect((await request.post(`${api}/admin/auth/login`,{headers,data:{email:"editorial-browser@example.test",password:"EditorialBrowser-Test-1234"}})).ok()).toBeTruthy();
+  const slug=`variant-browser-${crypto.randomUUID()}`;
+  const created=await request.post(`${api}/admin/catalog/products`,{headers,data:{name:"Varyant doğrulama defteri",slug,description:"Sentetik varyant testi",brandName:"29 Harf",categorySlug:"kirtasiye",skuCode:`SKU-${slug}`,barcode:"00000129",publicPrice:10,stockQuantity:3,vatRate:20,published:true}});
+  expect(created.ok()).toBeTruthy();const product=await created.json();
+  const path=`${api}/admin/catalog/products/${product.id}/variants`;
+  let variant=(await(await request.get(path)).json()).items[0];
+  const data=(active:boolean,price:number)=>({version:variant.version,skuCode:variant.skuCode,barcode:variant.barcode,publicPrice:price,stockQuantity:3,vatRate:20,active});
+  try{
+    await page.setViewportSize({width:390,height:950});await page.goto(`/urun/${slug}`);
+    await expect(page.getByRole("heading",{name:"Varyant doğrulama defteri",exact:true})).toBeVisible();
+    const saved=await request.put(`${path}/${variant.id}`,{headers,data:data(true,123.45)});
+    expect(saved.ok()).toBeTruthy();variant=await saved.json();
+    await page.reload();
+    await expect(page.getByText(/123,45/).first()).toBeVisible();
+    const publicProduct=await(await request.get(`${api}/catalog/products/${slug}`)).json();
+    expect(publicProduct.variants[0].publicPrice).toBe(123.45);
+    expect(publicProduct.variants[0].barcode).toBe("00000129");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({path:"test-results/n28-variant-db-storefront.png",fullPage:true});
+  }finally{
+    const latest=await request.get(`${path}/${variant.id}`);variant=await latest.json();
+    const archived=await request.put(`${path}/${variant.id}`,{headers,data:data(false,123.45)});
+    expect(archived.ok()).toBeTruthy();
+    expect((await request.get(`${api}/catalog/products/${slug}`)).status()).toBe(404);
+  }
+});
+
 test("DB to API to storefront editorial draft publication and product cover",async({page,request})=>{
   test.skip(process.env.STOREFRONT_CATALOG_SOURCE!=="api","Requires real PostgreSQL/API.");
   const api="http://127.0.0.1:8081/api/v1";

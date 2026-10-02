@@ -296,3 +296,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 @media(max-width:700px) { .editorial-form-grid { grid-template-columns: 1fr; } .photo-gallery { grid-template-columns: 1fr; } .editorial-preview-hero { grid-template-columns: 1fr; } .editorial-preview-categories { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
 .photo-local-preview { width: 110px; height: 90px; object-fit: contain; background: #f5f5f8; border-radius: 8px; }
+
+.variant-workspace { display: grid; gap: 18px; min-width: 0; overflow-wrap: anywhere; }
+.variant-workspace p { line-height: 1.6; }
+.variant-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.variant-editor .admin-form { padding: 0; }
+.variant-list { display: grid; gap: 12px; }
+.variant-list article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 18px; border: 1px solid #e4e0f0; border-radius: 12px; min-width: 0; }
+.variant-list p { margin: 6px 0; }
+.variant-list small { display: block; }
+.admin-content .variant-workspace button { min-height: 42px; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .variant-list article { grid-template-columns: 1fr; } .variant-list button { width: 100%; } }

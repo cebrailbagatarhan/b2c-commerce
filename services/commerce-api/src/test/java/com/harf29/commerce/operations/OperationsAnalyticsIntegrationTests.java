@@ -128,6 +128,23 @@ class OperationsAnalyticsIntegrationTests {
     }
 
     @Test
+    void variantArchivingPreservesHistoricalOrderSnapshots() throws Exception {
+        long skuId=jdbc.queryForObject("select id from catalog_skus where sku_code='OPS-SKU-1'",Long.class);
+        long productId=jdbc.queryForObject("select product_id from catalog_skus where id=?",Long.class,skuId);
+        var before=jdbc.queryForList("select order_id,line_no,sku_code,product_name,unit_gross,gross from commerce_order_lines order by order_id,line_no");
+        assertThat(before).isNotEmpty();
+        jdbc.update("update catalog_products set source_kind='ADMIN' where id=?",productId);
+        jdbc.update("update catalog_skus set source_kind='ADMIN' where id=?",skuId);
+        long version=jdbc.queryForObject("select management_version from catalog_skus where id=?",Long.class,skuId);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/admin/catalog/products/"+productId+"/variants/"+skuId)
+            .cookie(login(),csrfCookie()).header(AccountCsrfFilter.HEADER_NAME,csrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(java.util.Map.of("version",version,"skuCode","UPDATED-OPS-SKU","barcode","000123",
+                "publicPrice",75,"stockQuantity",60,"vatRate",20,"active",false)))).andExpect(status().isOk());
+        assertThat(jdbc.queryForList("select order_id,line_no,sku_code,product_name,unit_gross,gross from commerce_order_lines order by order_id,line_no")).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select is_active from catalog_skus where id=?",Boolean.class,skuId)).isFalse();
+    }
+
+    @Test
     void catalogSearchFindsOlderProductsAndSecondarySkuCodesBeyond500() throws Exception {
         Cookie admin = login();
         long original = jdbc.queryForObject("select id from catalog_products where slug='ops-product'", Long.class);

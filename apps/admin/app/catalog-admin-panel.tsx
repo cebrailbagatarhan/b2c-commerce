@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   adminGet,
   adminMutation,
@@ -399,6 +400,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
               {codesError && <p role="alert">{codesError}</p>}
               <ul>{codes.map(code => <li key={code.id}><strong>{code.skuCode}</strong> · {code.barcode ?? "Barkod yok"} · {code.active ? "Aktif" : "Pasif"} · Stok: {code.stockQuantity}</li>)}</ul>
             </details>}
+            {editingId !== null && <p><Link className="table-action" href={`/urunler/${editingId}/varyantlar`}>Tüm varyantları yönet</Link></p>}
             <div className="media-grid">
               <MediaSlot kind="IMAGE" sortOrder={0} title="Ana görsel" />
               <MediaSlot kind="IMAGE" sortOrder={1} title="Görsel 2" />
