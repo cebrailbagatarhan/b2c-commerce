@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = {AdminCatalogController.class, CatalogMediaController.class, com.harf29.commerce.editorial.EditorialController.class})
+@RestControllerAdvice(assignableTypes = {AdminCatalogController.class, AdminVariantController.class, CatalogMediaController.class, com.harf29.commerce.editorial.EditorialController.class})
 public class AdminCatalogErrors {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> domain(ResponseStatusException error) {

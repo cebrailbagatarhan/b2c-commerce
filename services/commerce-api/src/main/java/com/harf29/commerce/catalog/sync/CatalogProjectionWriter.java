@@ -303,6 +303,7 @@ public class CatalogProjectionWriter {
         jdbc.update("""
             update catalog_skus
             set sku_code = ?,
+                source_kind = 'ERP',
                 variant_key = ?,
                 barcode = ?,
                 unit = ?,

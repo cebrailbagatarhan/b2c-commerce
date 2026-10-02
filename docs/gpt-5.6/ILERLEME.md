@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 2 Ekim 2026 — N28 mevcut varyantların ayrı yönetimi
+
+Kullanıcının serbest geliştirme talimatıyla N24 K1'in mevcut SKU yönetimi bölümü seçildi. Başlangıç PR #39 başı `e7a03eaa064b0808e2a126db3341c5fe57f74761`; main `dba7404733f78b1c4fbeec2ac29517aeeab040c4`. Kullanıcının dal karışıklığını çözme talimatıyla testleri geçen PR #39, geçmişi koruyan merge ile main’e alındı (`6b70745f4eb9068e54aa35920d8228eab1ad70c7`). `codex/sku-variant-management` doğrudan bu güncel main’den başlar ve main’i hedefler; iç içe PR yok. 45 uzak dal ve üç açık PR incelendi; eski #23/#24 çakışmaları veri kaybettiren reset/force-push ile kapatılmadı. Railway üç servisinde `/__manual_release_only__/**` yeniden doğrulandı. Canlı deployment yapılmaz.
+
+Ürünler → Tüm varyantları yönet ile ayrı sayfa: tüm kayıtlarda SKU/barkod/varyant anahtarı arama, 25'li sayfalama, aktif/pasif filtre, seçenek/birim bilgisi ve seçilen manuel varyantı düzenleme/pasife alma. V16 yalnız kaynak ve sürüm alanları ile sürüm artırma trigger'ı ekler; mevcut SKU kimlikleri, fiyat/stok ve sipariş referansları korunur. Netsis ve belirsiz kaynaklar backend'de salt okunur; eski ilk-SKU düzenleme yolu da SKU sahipliğini denetler. Sipariş/ERP/eski editör yazımları eski varyant formunu geçersiz kılar. Audit, arama outbox'ı ve commit sonrası cache invalidation mevcut altyapıyı kullanır.
+
+API sözleşmesi 0.16.0. PostgreSQL testleri; 320/1440 px panel senaryoları; gerçek DB→API→mağaza fiyat/cache/pasife alma testi eklendi. CI doğrulaması henüz bekleniyor. Yerel ortamın önceki Java/native kısıtı nedeniyle kabul GitHub Actions'ta yürütülür; çalıştırılmayan test başarılı sayılmaz. Ayrıntılar ve tamamlanmayan K1 kapsamı [N28](N28_VARYANT_YONETIMI.md).
+
 ## 1 Ekim 2026 — N27 vitrin bağlantısı doğrulaması
 
 Kullanıcı geliştirmeye devam edilmesini, açık talimatı olmadan canlıya alınmamasını istedi. Başlangıç PR #39 `c16e0ac1bc7ac199cda6bcf64969794f24cf09ee`; main `dba7404733f78b1c4fbeec2ac29517aeeab040c4`. Önceki PR başının Platform CI 36704159257 sonucu başarılı olarak okundu.

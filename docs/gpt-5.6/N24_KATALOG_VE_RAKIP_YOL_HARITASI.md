@@ -40,6 +40,8 @@ CSV özgün kod metnini korur; Excel'in CSV'yi doğrudan açarken sayıya çevir
 
 ### K1 — Varyant bazında yönetim (yüksek öncelik)
 
+1 Ekim devamı: [N28](N28_VARYANT_YONETIMI.md) mevcut varyantların sayfalı SKU/barkod araması, ayrı düzenlemesi, kaynak/sürüm koruması ve silmeden pasife alınmasını ekler. K1'in yeni seçenek kombinasyonu/varyant oluşturma ve ambalaj birimi düzenleme kısmı henüz tamamlanmış değildir.
+
 - Mevcut `catalog_skus`, seçenek/özellik tablolarını kullan; ikinci ürün tabanı kurma.
 - SKU düzeyinde liste, arama ve ayrı düzenleme; renk/beden/ölçü kombinasyonu tekil olmalı. SKU oluştur/sil yerine satış geçmişi olan kodu arşivle.
 - Manuel ve Netsis sahipliği SKU düzeyinde backend'de denetlensin. Yetki, optimistic version, audit ve arama/cache invalidation eklensin.
