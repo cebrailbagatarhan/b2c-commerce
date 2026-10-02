@@ -280,3 +280,28 @@ test("DB to API to storefront editorial draft publication and product cover",asy
     expect((await request.post(`${api}/admin/editorial/publish`,{headers,data:{version:(await restored.json()).version}})).ok()).toBeTruthy();
   }
 });
+
+test("server cart concurrent tabs bootstrap one CSRF token and preserve both additions", async ({ page, context }) => {
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Runs only in API integration job.");
+  await page.goto("/urun/daily-grid-defter");
+  await page.getByRole("button", { name: "Sepete ekle" }).first().click();
+  await expect(page.getByText("Ürün sepetine eklendi.")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/urun/daily-grid-defter");
+  await page.reload();
+  await context.clearCookies({ name: "29harf_csrf" });
+  let csrfRequests = 0;
+  context.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/account/csrf") csrfRequests++;
+  });
+  await Promise.all([
+    page.getByRole("button", { name: "Sepete ekle" }).first().click(),
+    other.getByRole("button", { name: "Sepete ekle" }).first().click(),
+  ]);
+  await expect(page.getByText("Ürün sepetine eklendi.")).toBeVisible();
+  await expect(other.getByText("Ürün sepetine eklendi.")).toBeVisible();
+  expect(csrfRequests).toBe(1);
+  await page.goto("/sepet");
+  await expect(page.locator(".cart-heading > strong")).toHaveText("3 ürün");
+  await other.close();
+});

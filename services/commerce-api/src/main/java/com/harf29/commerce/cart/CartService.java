@@ -10,6 +10,7 @@ import com.harf29.commerce.pricing.PricingService.Quote;
 import com.harf29.commerce.pricing.PricingService.QuoteLineInput;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.HashSet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +48,7 @@ public class CartService {
         } else {
             cart = null;
         }
-        return view(cart);
+        return view(cart, guestTokenHash);
     }
 
     @Transactional
@@ -80,7 +81,7 @@ public class CartService {
             sku.publicPrice(),
             sku.stockQuantity()
         );
-        return view(carts.lock(cart.id()));
+        return view(carts.lock(cart.id()), guestTokenHash);
     }
 
     @Transactional
@@ -104,7 +105,7 @@ public class CartService {
             .orElse(null);
 
         if (existing == null) {
-            if (quantity == 0) return view(cart);
+            if (quantity == 0) return view(cart, guestTokenHash);
             SkuPrice sku = sellableSku(skuCode);
             validateStock(sku, quantity);
             if (carts.distinctItemCount(cart.id()) >= properties.getMaxDistinctItems()) {
@@ -117,12 +118,12 @@ public class CartService {
                 sku.publicPrice(),
                 sku.stockQuantity()
             );
-            return view(carts.lock(cart.id()));
+            return view(carts.lock(cart.id()), guestTokenHash);
         }
 
         if (quantity == 0) {
             carts.removeItem(cart.id(), existing.skuId());
-            return view(carts.lock(cart.id()));
+            return view(carts.lock(cart.id()), guestTokenHash);
         }
 
         SkuPrice sku = sellableSku(skuCode);
@@ -135,7 +136,7 @@ public class CartService {
             existing.observedUnitPrice(),
             existing.observedStockQuantity()
         );
-        return view(carts.lock(cart.id()));
+        return view(carts.lock(cart.id()), guestTokenHash);
     }
 
     @Transactional
@@ -148,7 +149,7 @@ public class CartService {
             .filter(item -> item.skuCode().equals(skuCode))
             .findFirst()
             .ifPresent(item -> carts.removeItem(cart.id(), item.skuId()));
-        return view(carts.lock(cart.id()));
+        return view(carts.lock(cart.id()), guestTokenHash);
     }
 
     @Transactional
@@ -157,7 +158,7 @@ public class CartService {
         if (cart == null) return empty();
         carts.lock(cart.id());
         carts.clear(cart.id());
-        return view(carts.lock(cart.id()));
+        return view(carts.lock(cart.id()), guestTokenHash);
     }
 
     @Transactional
@@ -170,7 +171,14 @@ public class CartService {
         CartRow customer = carts.getOrCreateCustomer(customerId);
         carts.lock(customer.id());
 
-        for (ItemRow source : carts.listItems(guest.id())) {
+        List<ItemRow> guestItems = carts.listItems(guest.id());
+        var mergedSkus = new HashSet<Long>();
+        carts.listItems(customer.id()).forEach(item -> mergedSkus.add(item.skuId()));
+        guestItems.forEach(item -> mergedSkus.add(item.skuId()));
+        // Leave both carts intact and usable until the customer makes room.
+        if (mergedSkus.size() > properties.getMaxDistinctItems()) return;
+
+        for (ItemRow source : guestItems) {
             carts.mergeItem(customer.id(), source, properties.getMaxLineQuantity());
         }
         carts.markMerged(guest.id(), customer.id());
@@ -216,7 +224,7 @@ public class CartService {
         }
     }
 
-    private CartView view(CartRow cart) {
+    private CartView view(CartRow cart, String guestTokenHash) {
         if (cart == null) return empty();
 
         List<ItemRow> rows = carts.listItems(cart.id());
@@ -249,7 +257,8 @@ public class CartService {
             itemCount,
             quote,
             hasChanges,
-            pricingError
+            pricingError,
+            cart.customerAccountId() != null && carts.findOpenGuest(guestTokenHash).isPresent()
         );
     }
 
@@ -282,7 +291,7 @@ public class CartService {
     }
 
     private CartView empty() {
-        return new CartView("GUEST", 0, List.of(), 0, null, false, null);
+        return new CartView("GUEST", 0, List.of(), 0, null, false, null, false);
     }
 
     public record CartLine(
@@ -308,6 +317,7 @@ public class CartService {
         int itemCount,
         Quote quote,
         boolean hasChanges,
-        String pricingError
+        String pricingError,
+        boolean mergePending
     ) {}
 }

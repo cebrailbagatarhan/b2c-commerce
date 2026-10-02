@@ -2570,6 +2570,7 @@ components:
             - { type: "null" }
         hasChanges: { type: boolean }
         pricingError: { type: [string, "null"] }
+        mergePending: { type: boolean, description: Guest cart is preserved until there is capacity to merge. }
     PricingQuoteLineInput:
       type: object
       required: [skuCode, quantity]

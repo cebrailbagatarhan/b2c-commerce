@@ -30,6 +30,7 @@ public class CheckoutService {
     private final CheckoutProperties properties;
     private final TokenCodec tokens;
     private final com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles;
+    private final tools.jackson.databind.ObjectMapper json;
 
     public CheckoutService(
         CheckoutDraftRepository drafts,
@@ -38,7 +39,8 @@ public class CheckoutService {
         PricingService pricing,
         CheckoutProperties properties,
         TokenCodec tokens,
-        com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles
+        com.harf29.commerce.invoicing.BillingProfileRepository billingProfiles,
+        tools.jackson.databind.ObjectMapper json
     ) {
         this.drafts = drafts;
         this.addresses = addresses;
@@ -47,6 +49,7 @@ public class CheckoutService {
         this.properties = properties;
         this.tokens = tokens;
         this.billingProfiles = billingProfiles;
+        this.json = json;
     }
 
     @Transactional
@@ -95,7 +98,7 @@ public class CheckoutService {
         }
 
         Quote quote = quote(draft.cartId(), couponCode);
-        String fingerprint = fingerprint(draft.cartId(), quote);
+        String fingerprint = fingerprint(draft, quote);
         Draft saved = drafts.saveDelivery(
             accountId,
             STANDARD,
@@ -139,7 +142,7 @@ public class CheckoutService {
         }
 
         Quote current = quote(draft.cartId(), draft.couponCode());
-        String currentFingerprint = fingerprint(draft.cartId(), current);
+        String currentFingerprint = fingerprint(draft, current);
         BigDecimal previousTotal = draft.quotedGrandTotal();
 
         if (draft.quoteFingerprint() == null
@@ -179,7 +182,7 @@ public class CheckoutService {
         try {
             quote = quote(draft.cartId(), "PAYMENT".equals(draft.step()) ? draft.couponCode() : null);
             if ("PAYMENT".equals(draft.step())) {
-                String currentFingerprint = fingerprint(draft.cartId(), quote);
+                String currentFingerprint = fingerprint(draft, quote);
                 if (draft.quoteFingerprint() == null
                     || !draft.quoteFingerprint().equals(currentFingerprint)) {
                     quoteChanged = true;
@@ -288,20 +291,28 @@ public class CheckoutService {
         );
     }
 
-    private String fingerprint(long cartId, Quote quote) {
-        CartRow cart = carts.lock(cartId);
+    private String fingerprint(Draft draft, Quote quote) {
+        requireAddresses(draft);
+        CartRow cart = carts.lock(draft.cartId());
         StringBuilder payload = new StringBuilder()
             .append(cart.id()).append('|')
             .append(cart.version()).append('|')
             .append(quote.currency()).append('|')
             .append(quote.grandTotal()).append('|')
             .append(quote.shippingGross()).append('|')
-            .append(quote.discount()).append('|');
+            .append(quote.discount()).append('|')
+            .append(tokens.sha256(json.writeValueAsString(requireAddress(
+                draft.accountId(), draft.shippingAddressId(), "Teslimat adresi")))).append('|')
+            .append(tokens.sha256(json.writeValueAsString(requireAddress(
+                draft.accountId(), draft.billingAddressId(), "Fatura adresi")))).append('|');
 
         quote.lines().forEach(line ->
             payload.append(line.skuCode()).append(':')
                 .append(line.quantity()).append(':')
                 .append(line.unitGross()).append(':')
+                .append(line.vatRate()).append(':')
+                .append(line.net()).append(':')
+                .append(line.vat()).append(':')
                 .append(line.gross()).append('|')
         );
         return tokens.sha256(payload.toString());

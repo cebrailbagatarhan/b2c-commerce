@@ -122,9 +122,9 @@ public class CartController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         String rawGuest = guestCookie(request);
-        carts.mergeGuest(principal.accountId(), hash(rawGuest));
-        clearGuestCookie(response);
-        return ResponseEntity.ok(carts.get(principal.accountId(), null));
+        CartView result = carts.get(principal.accountId(), hash(rawGuest));
+        clearGuestAfterLogin(principal, rawGuest, response);
+        return ResponseEntity.ok(result);
     }
 
     @ExceptionHandler(CartException.class)
@@ -167,7 +167,9 @@ public class CartController {
         String rawGuest,
         HttpServletResponse response
     ) {
-        if (principal != null && rawGuest != null) clearGuestCookie(response);
+        if (principal != null && rawGuest != null && !carts.hasOpenGuest(hash(rawGuest))) {
+            clearGuestCookie(response);
+        }
     }
 
     private void clearGuestCookie(HttpServletResponse response) {

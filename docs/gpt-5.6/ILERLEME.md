@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 2 Ekim 2026 — N29 eski ticaret dalının güncel kodla uzlaştırılması
+
+Kullanıcı beş geliştirmeyi onayladı; ilk iş PR #23’te kalan ticaret düzeltmeleridir. Taban main `8ee6bc2835c06bd61ee005fca8c1d78f2890b724`, eski PR başı `692e26f3ae93680a7bb51215115c8ef1cdf3ef10`. Üç yönlü birleştirme ile kategori/ürün hedefli kampanyalar, fatura profili, N27/N28 ekranları ve CI korunur. Eski PR geçmişi korunarak main bu dala merge edilir; force-push yok.
+
+Kuruş indirimi yalnız uygun satırlara en büyük kalan yöntemiyle dağıtılır; tekrarlı SKU reddedilir. Kupon anahtarı çakışması transaction’ı bozmaz. Rate-limit deneme ve blok kaydı iş transaction’ı rollback olsa da kalır. Sekmeler ortak CSRF bootstrap kullanır; kapasitesi dolu müşteri sepetine misafir sepeti birleştirilemediğinde iki sepet ve cookie korunur, kullanıcı bilgilendirilir. Adres içeriği/KDV değişiklikleri checkout onayını geçersiz kılar.
+
+Mevcut ve geri alınan regresyonlara hedefli kupon kuruş dağılımı testi eklendi. Doğrulanan kod `3dc8bd3fd518bbfd35ac053897b9ea4a697350d8`; [Platform CI 36970072975](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36970072975) altı işte başarılı. Java/PostgreSQL 97 test (0 hata/atlama), panel 47, mağaza 20 ve DB→API→tarayıcı 8 test geçti. OpenAPI/typecheck/build ve kalıcılık/restore başarılı. Eşzamanlı iki sekmenin tek CSRF bootstrap ile iki sepet eklemesini koruduğu gerçek browser/API testinde doğrulandı. Son kanıt commit’i yalnız belgelerdir. Canlı deployment/üretim migration/gerçek sağlayıcı işlemi yok. Sonraki işler yeni seçenekli varyant, önizlemeli import, ürün bulma iyileştirmeleri ve günlük personel iş listesidir.
+
 ## 2 Ekim 2026 — N28 mevcut varyantların ayrı yönetimi
 
 Kullanıcının serbest geliştirme talimatıyla N24 K1'in mevcut SKU yönetimi bölümü seçildi. Başlangıç PR #39 başı `e7a03eaa064b0808e2a126db3341c5fe57f74761`; main `dba7404733f78b1c4fbeec2ac29517aeeab040c4`. Kullanıcının dal karışıklığını çözme talimatıyla testleri geçen PR #39, geçmişi koruyan merge ile main’e alındı (`6b70745f4eb9068e54aa35920d8228eab1ad70c7`). `codex/sku-variant-management` doğrudan bu güncel main’den başlar ve main’i hedefler; iç içe PR yok. 45 uzak dal ve üç açık PR incelendi; eski #23/#24 çakışmaları veri kaybettiren reset/force-push ile kapatılmadı. Railway üç servisinde `/__manual_release_only__/**` yeniden doğrulandı. Canlı deployment yapılmaz.

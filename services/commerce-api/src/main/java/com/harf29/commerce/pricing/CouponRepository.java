@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,12 +73,18 @@ public class CouponRepository {
         }
         Coupon coupon = locked.get();
 
-        try {
-            jdbc.update("""
+        int inserted = jdbc.update("""
                 insert into pricing_coupon_redemptions(coupon_id, redemption_key)
                 values (?, ?)
+                on conflict (redemption_key) do nothing
                 """, coupon.id(), redemptionKey);
-        } catch (DuplicateKeyException duplicate) {
+        if (inserted == 0) {
+            // A contender may have committed while we waited for the coupon lock.
+            // ON CONFLICT keeps this PostgreSQL transaction usable.
+            String redeemedCode = redemptionCouponCode(redemptionKey).orElseThrow();
+            if (!redeemedCode.equals(code)) {
+                throw new PricingException("Bu kullanım anahtarı başka bir kuponla işlendi.");
+            }
             return findByCode(code).orElseThrow(() -> new PricingException("Kupon bulunamadı."));
         }
 

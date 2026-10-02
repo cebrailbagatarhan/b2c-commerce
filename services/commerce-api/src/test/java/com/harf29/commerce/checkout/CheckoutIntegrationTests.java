@@ -147,6 +147,27 @@ class CheckoutIntegrationTests {
         assertThat(acceptedJson.path("readyForPayment").asBoolean()).isTrue();
         assertThat(acceptedJson.path("paymentProviderReady").asBoolean()).isFalse();
 
+        jdbc.update("update customer_addresses set address_line1 = 'Changed after consent' where id = ?", addressId);
+        MvcResult addressChanged = mvc.perform(get("/api/v1/checkout").cookie(sessionCookie(session)))
+            .andExpect(status().isOk()).andReturn();
+        JsonNode addressChangedJson = json.readTree(addressChanged.getResponse().getContentAsString());
+        assertThat(addressChangedJson.path("quoteChanged").asBoolean()).isTrue();
+        assertThat(addressChangedJson.path("termsAccepted").asBoolean()).isFalse();
+        assertThat(addressChangedJson.path("readyForPayment").asBoolean()).isFalse();
+        // Reaccept, then change VAT without changing the gross price.
+        mvc.perform(post("/api/v1/checkout/terms")
+            .cookie(sessionCookie(session), csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(new TermsAcceptance("terms-test-v1", true))))
+            .andExpect(status().isOk());
+        jdbc.update("update catalog_skus set vat_rate = 10 where sku_code = 'CHECKOUT-SKU-1'");
+        MvcResult taxChanged = mvc.perform(get("/api/v1/checkout").cookie(sessionCookie(session)))
+            .andExpect(status().isOk()).andReturn();
+        JsonNode taxChangedJson = json.readTree(taxChanged.getResponse().getContentAsString());
+        assertThat(taxChangedJson.path("quoteChanged").asBoolean()).isTrue();
+        assertThat(taxChangedJson.path("termsAccepted").asBoolean()).isFalse();
+
         jdbc.update("""
             update catalog_skus
             set public_price = 120.00, updated_at = now()

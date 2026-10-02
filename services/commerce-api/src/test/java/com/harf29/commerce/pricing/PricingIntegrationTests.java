@@ -171,6 +171,14 @@ class PricingIntegrationTests {
     }
 
     @Test
+    void duplicateSkuCannotBypassAggregateStockValidation() {
+        assertThatThrownBy(() -> pricing.quote(List.of(
+            new PricingService.QuoteLineInput("PRICE-100", new BigDecimal("60")),
+            new PricingService.QuoteLineInput(" PRICE-100 ", new BigDecimal("60"))
+        ), null)).isInstanceOf(PricingException.class).hasMessageContaining("birden fazla");
+    }
+
+    @Test
     void couponConsumptionIsIdempotentAndConcurrentLimitIsEnforced() throws Exception {
         insertCoupon("ONCE", "FIXED", "10.00", 1);
 
@@ -223,6 +231,105 @@ class PricingIntegrationTests {
         assertThat(jdbc.queryForObject(
             "select count(*) from pricing_coupon_redemptions where redemption_key = 'order-same'", Long.class
         )).isEqualTo(1L);
+    }
+
+    @Test
+    void centAllocationNeverCreatesNegativeDiscountsAndReconcilesTaxes() {
+        jdbc.update("update catalog_skus set public_price = 1.00 where sku_code = 'PRICE-100'");
+        for (int i = 1; i < 6; i++) {
+            jdbc.update("""
+                insert into catalog_skus(product_id, erp_sku_id, sku_code, variant_key,
+                    unit, currency, vat_rate, public_price, stock_quantity, is_active)
+                select product_id, ?, ?, ?, unit, currency, ?, 1.00, 100, true
+                from catalog_skus where sku_code = 'PRICE-100'
+                """, "ROUND-" + i, "ROUND-" + i, "round-" + i, i % 2 == 0 ? 10 : 20);
+        }
+        var lines = new java.util.ArrayList<PricingService.QuoteLineInput>();
+        lines.add(new PricingService.QuoteLineInput("PRICE-100", BigDecimal.ONE));
+        for (int i = 1; i < 6; i++) {
+            lines.add(new PricingService.QuoteLineInput("ROUND-" + i, BigDecimal.ONE));
+        }
+        // Exercise every possible discount cent, including full discount.
+        for (int cents = 1; cents <= 600; cents++) {
+            String code = "ROUND" + cents;
+            insertCoupon(code, "FIXED", BigDecimal.valueOf(cents, 2).toPlainString(), 10);
+            var quote = pricing.quote(lines, code);
+            assertThat(quote.lines()).allSatisfy(line -> {
+                assertThat(line.discount()).isBetween(BigDecimal.ZERO, line.originalGross());
+                assertThat(line.gross()).isEqualByComparingTo(line.originalGross().subtract(line.discount()));
+                assertThat(line.net().add(line.vat())).isEqualByComparingTo(line.gross());
+            });
+            assertThat(quote.lines().stream().map(PricingService.QuoteLine::discount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(quote.discount());
+            assertThat(quote.netTotal().add(quote.vatTotal())).isEqualByComparingTo(quote.grandTotal());
+        }
+    }
+
+    @Test
+    void concurrentSameKeyWithRemainingUsesDoesNotAbortTransaction() throws Exception {
+        insertCoupon("MULTI", "FIXED", "10.00", 10);
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+        var successes = new AtomicInteger();
+        try (var blocker = jdbc.getDataSource().getConnection()) {
+            blocker.setAutoCommit(false);
+            try (var statement = blocker.createStatement()) {
+                statement.executeQuery("select id from pricing_coupons where code = 'MULTI' for update");
+            }
+            Future<?> first = pool.submit(() -> consumeCodeAfter(start, "MULTI", "multi-key", successes));
+            Future<?> second = pool.submit(() -> consumeCodeAfter(start, "MULTI", "multi-key", successes));
+            start.countDown();
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            int waiting = 0;
+            while (System.nanoTime() < deadline) {
+                waiting = jdbc.queryForObject("""
+                    select count(*) from pg_stat_activity
+                    where datname = current_database() and wait_event_type = 'Lock'
+                      and query like '%pricing_coupons%'
+                    """, Integer.class);
+                if (waiting >= 2) break;
+                Thread.sleep(10);
+            }
+            blocker.commit();
+            assertThat(waiting).as("both contenders read the absent key before taking the coupon lock")
+                .isGreaterThanOrEqualTo(2);
+            first.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            second.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(successes.get()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select used_count from pricing_coupons where code = 'MULTI'",
+            Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from pricing_coupon_redemptions where redemption_key = 'multi-key'",
+            Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void targetedCouponAllocatesEveryCentOnlyToEligibleLines() {
+        insertSecondaryProduct();
+        jdbc.update("update catalog_skus set public_price=1 where sku_code='PRICE-100'");
+        jdbc.update("""
+            insert into catalog_skus(product_id,erp_sku_id,sku_code,variant_key,public_price,stock_quantity,is_active)
+            select product_id,'TARGET-'||n,'TARGET-'||n,'target-'||n,case when n=6 then 0 else 1 end,100,true
+            from catalog_skus cross join generate_series(1,6) n where sku_code='PRICE-100'
+            """);
+        var lines=new java.util.ArrayList<PricingService.QuoteLineInput>();
+        lines.add(new PricingService.QuoteLineInput("OTHER-100",BigDecimal.ONE));
+        lines.add(new PricingService.QuoteLineInput("PRICE-100",BigDecimal.ONE));
+        for(int n=1;n<=6;n++) lines.add(new PricingService.QuoteLineInput("TARGET-"+n,BigDecimal.ONE));
+        for(int cents=1;cents<=600;cents++) {
+            String code="TARGET"+cents;
+            long coupon=insertCouponReturningId(code,"FIXED",BigDecimal.valueOf(cents,2).toPlainString(),10);
+            insertCampaign(coupon,"target-"+cents,"ACTIVE","CATEGORY","pricing");
+            var quote=pricing.quote(lines,code);
+            assertThat(quote.lines().getFirst().discount()).isEqualByComparingTo("0");
+            assertThat(quote.lines().getLast().discount()).isEqualByComparingTo("0");
+            assertThat(quote.lines()).allSatisfy(line -> assertThat(line.discount()).isBetween(BigDecimal.ZERO,line.originalGross()));
+            assertThat(quote.lines().stream().map(PricingService.QuoteLine::discount).reduce(BigDecimal.ZERO,BigDecimal::add))
+                .isEqualByComparingTo(BigDecimal.valueOf(cents,2));
+            assertThat(quote.netTotal().add(quote.vatTotal())).isEqualByComparingTo(quote.grandTotal());
+        }
     }
 
     private void consumeAfter(CountDownLatch start, String key, AtomicInteger successes) {

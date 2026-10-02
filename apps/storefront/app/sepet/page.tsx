@@ -38,6 +38,12 @@ export default function CartPage() {
           {hydrated && itemCount > 0 && <strong>{itemCount} ürün</strong>}
         </header>
 
+        {cart?.mergePending && (
+          <p className="account-message" role="status">
+            Misafir sepetin ürün sınırını aştığı için henüz birleştirilemedi. Ürünlerin korunuyor;
+            bu sepetten bazı ürünleri çıkarıp sayfayı yenileyerek birleştirmeyi tamamlayabilirsin.
+          </p>
+        )}
         {error && <p className="account-message" role="alert">{error}</p>}
 
         {!hydrated ? <div className="cart-loading" aria-busy="true">Sepet yükleniyor…</div> : items.length === 0 ? (

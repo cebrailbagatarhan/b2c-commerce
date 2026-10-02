@@ -36,7 +36,7 @@ Kaydedilmemiş değişiklik varsa önce kendi çalışma dalınızda dosyaları 
 
 `reset --hard`, `clean -fd`, `pull --allow-unrelated-histories` veya force-push genel bir çekme hatası çözümü olarak kullanılmaz. Eski dalın silinmesi de yerel merge çakışmasını çözmez.
 
-2 Ekim incelemesinde #23 (ticaret düzeltmeleri) ve #24 (eski yol haritası) güncel `main` ile çakışıyordu. Bu dallar kayıpsız korunuyor; güncel kodun üzerine eski dosyaları kopyalayarak birleştirmeyin. #23’ün fiyatlama/kupon/sepet düzeltmeleri ayrı uzlaştırma ve regresyon testi gerektirir. #24’teki eski Laravel’i koruma yönlendirmesi güncel AGENTS.md kararıyla geçersizdir. Bu açık PR’lar, bilgisayardaki bir `git pull` hatasının tek başına kanıtı değildir; yerel hatanın tam çıktısı ayrıca incelenmelidir.
+2 Ekim incelemesinde #23 (ticaret düzeltmeleri) ve #24 (eski yol haritası) güncel `main` ile çakışıyordu. #23 üç yönlü merge ile güncel koda uyarlandı; kategori hedefli kuponlar ve yeni katalog korunarak 97 Java ve 75 browser testiyle doğrulandı. #24 dalı korunuyor; güncel kodun üzerine eski dosyaları kopyalayarak birleştirmeyin. #24’teki eski Laravel’i koruma yönlendirmesi güncel AGENTS.md kararıyla geçersizdir. Bu açık PR’lar, bilgisayardaki bir `git pull` hatasının tek başına kanıtı değildir; yerel hatanın tam çıktısı ayrıca incelenmelidir.
 
 ## Geliştirme ve canlı yayın
 

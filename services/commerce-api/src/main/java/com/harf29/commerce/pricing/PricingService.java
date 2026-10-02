@@ -5,6 +5,8 @@ import com.harf29.commerce.pricing.CouponRepository.Coupon;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -39,9 +41,13 @@ public class PricingService {
         List<RawLine> rawLines = new ArrayList<>();
         BigDecimal merchandiseGross = money(BigDecimal.ZERO);
 
+        var skuCodes = new HashSet<String>();
         for (QuoteLineInput input : requested) {
             if (input == null || input.skuCode() == null || input.skuCode().isBlank()) {
                 throw new PricingException("SKU kodu zorunludur.");
+            }
+            if (!skuCodes.add(input.skuCode().trim())) {
+                throw new PricingException("Aynı SKU birden fazla satırda gönderilemez.");
             }
             BigDecimal quantity = quantity(input.quantity());
             SkuPrice sku = catalog.findSellableSku(input.skuCode().trim())
@@ -117,28 +123,32 @@ public class PricingService {
         BigDecimal discount
     ) {
         List<QuoteLine> result = new ArrayList<>();
+        // Allocate whole cents first, then distribute the remaining cents by
+        // largest fractional remainder. No line may receive a negative discount.
+        List<BigDecimal> discounts = new ArrayList<>();
+        List<Integer> remainderOrder = new ArrayList<>();
         BigDecimal allocated = money(BigDecimal.ZERO);
-        int lastEligible = -1;
-        for (int index = 0; index < eligibleLines.size(); index++) {
-            if (eligibleLines.get(index)) lastEligible = index;
+        for (int index = 0; index < rawLines.size(); index++) {
+            BigDecimal share = discount.signum() == 0 || !eligibleLines.get(index) ? money(BigDecimal.ZERO)
+                : discount.multiply(rawLines.get(index).gross())
+                    .divide(eligibleGross, MONEY_SCALE, RoundingMode.DOWN);
+            discounts.add(share);
+            allocated = allocated.add(share);
+            if (eligibleLines.get(index)) remainderOrder.add(index);
+        }
+        remainderOrder.sort(Comparator.<Integer, BigDecimal>comparing(index ->
+            discount.multiply(rawLines.get(index).gross())
+                .subtract(discounts.get(index).multiply(eligibleGross))
+        ).reversed().thenComparingInt(Integer::intValue));
+        int remainingCents = discount.subtract(allocated).movePointRight(MONEY_SCALE).intValueExact();
+        for (int index = 0; index < remainingCents; index++) {
+            int line = remainderOrder.get(index);
+            discounts.set(line, discounts.get(line).add(new BigDecimal("0.01")));
         }
 
         for (int index = 0; index < rawLines.size(); index++) {
             RawLine raw = rawLines.get(index);
-            boolean eligible = eligibleLines.get(index);
-            BigDecimal lineDiscount;
-            if (discount.signum() == 0 || !eligible) {
-                lineDiscount = money(BigDecimal.ZERO);
-            } else if (index == lastEligible) {
-                lineDiscount = money(discount.subtract(allocated));
-            } else {
-                lineDiscount = money(discount
-                    .multiply(raw.gross())
-                    .divide(eligibleGross, 8, RoundingMode.HALF_UP));
-                allocated = money(allocated.add(lineDiscount));
-            }
-
-            if (lineDiscount.compareTo(raw.gross()) > 0) lineDiscount = raw.gross();
+            BigDecimal lineDiscount = discounts.get(index);
             BigDecimal discountedGross = money(raw.gross().subtract(lineDiscount));
             TaxPart tax = splitTax(discountedGross, raw.sku().vatRate());
             result.add(new QuoteLine(

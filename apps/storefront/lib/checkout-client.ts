@@ -1,3 +1,5 @@
+import { csrfToken } from "@/lib/csrf";
+
 import type { CustomerAddress } from "@/lib/account-client";
 import type { CartQuote } from "@/lib/cart-client";
 
@@ -35,14 +37,6 @@ export type CheckoutView = {
   expiresAt: string;
 };
 
-async function csrf() {
-  const response = await fetch("/api/account/csrf", {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Checkout güvenlik anahtarı alınamadı.");
-  return (await response.json() as { token: string }).token;
-}
 
 async function decode(response: Response): Promise<CheckoutView> {
   if (!response.ok) {
@@ -70,7 +64,7 @@ export async function checkoutMutation(
   method: "PUT" | "POST",
   body: unknown,
 ): Promise<CheckoutView> {
-  const token = await csrf();
+  const token = await csrfToken();
   return decode(await fetch(`/api/checkout/${path}`, {
     method,
     credentials: "include",
