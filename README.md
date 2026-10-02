@@ -15,6 +15,10 @@
 | `contracts/openapi` | API sözleşmesi ve TypeScript tip üretimi |
 | `infra` | Yerel PostgreSQL, Redis ve Elasticsearch |
 
+## Bilgisayara çekme ve dallar
+
+Güncel bütünleşmiş kod `main` dalındadır. [Kayıpsız çekme ve dal çalışma akışı](docs/development/GIT_CALISMA_AKISI.md), yeni klonlama, mevcut kopya ve ayrışmış yerel commit durumlarını açıklar. `main`e birleştirme canlı yayın izni değildir; kullanıcı açıkça istemeden deployment yapılmaz.
+
 ## Yerel geliştirme
 
 Gereksinimler: Node.js sürümü uygulamaların `.nvmrc` dosyalarında, JDK 25, Docker Compose. Maven Wrapper repoda bulunur. Komutlar repo kökünden çalıştırılır.

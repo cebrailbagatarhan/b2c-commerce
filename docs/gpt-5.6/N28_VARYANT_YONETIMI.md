@@ -1,6 +1,6 @@
 # N28 — Mevcut varyantları yönet
 
-1 Ekim 2026. N24 K1'in mevcut SKU kayıtlarına yönelik ilk teslimi. Kullanıcı yeni geliştirmeye izin verdi; açık talimat gelene kadar canlı deployment kapalı kalır.
+2 Ekim 2026. N24 K1'in mevcut SKU kayıtlarına yönelik ilk teslimi. Kullanıcı yeni geliştirmeye izin verdi; açık talimat gelene kadar canlı deployment kapalı kalır.
 
 ## Kullanım
 
@@ -24,7 +24,7 @@ Eklenen Java/PostgreSQL senaryoları: ikinci SKU'yu bağımsız düzenleme; sıf
 
 Panel: 320/1440 px arama, ikinci SKU, pasife alma, hata/güncel kayıt yükleme, Netsis salt okunurluğu; liste hatasından kurtarma ve yetkisiz sayfa erişimi. DB→API→mağaza: sentetik manuel ürün fiyat güncellemesi ve cache invalidation, baştaki sıfır ve pasife alınınca public API'den kaybolma.
 
-CI sonucu bekleniyor; testlerin eklenmesi başarı kanıtı değildir. Gerçek Netsis/ödeme/kargo veya production veritabanı kullanılmaz. Veri koruyan migration yalnız izole CI ortamında denenir, canlıya uygulanmaz.
+Doğrulanan kod `3df206f701d84ac974e858b0766c1f6ba0c8ae2d`; [Platform CI 36968844601](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36968844601) altı işte başarılı. Java/PostgreSQL 90 test (0 hata/atlama), panel 47, mağaza 20 ve gerçek DB→API→mağaza 7 tarayıcı testi geçti. Typecheck/build, OpenAPI ve PostgreSQL kalıcılık/restore başarılı. 320/1440 px panel ekranları ve 390 px gerçek API mağaza ekranı incelendi; baştaki sıfırlar, fiyat yansıması ve çakışmada korunan düzenlemeler doğrulandı. İlk CI mobil uzun düğmede yatay taşma ve iki belirsiz test seçicisi yakaladı; CSS özgüllüğü ve seçiciler düzeltildi. Yirmi değişen dosyanın uzak Git blob SHA değeri yerel içerikle birebir doğrulandı. Son kanıt commit’i yalnız belgeleri değiştirir. Gerçek Netsis/ödeme/kargo veya production veritabanı kullanılmaz. Veri koruyan migration yalnız izole CI ortamında denenir, canlıya uygulanmaz.
 
 ## Sonraki kapsam
 
