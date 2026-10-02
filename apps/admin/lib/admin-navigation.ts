@@ -3,6 +3,8 @@ import type { Staff } from "./admin-client";
 export const adminSections = [
   { id: "overview", href: "/", label: "Özet", description: "Üye ve satış görünümü", roles: [] },
   { id: "products", href: "/urunler", label: "Ürünler", description: "Ürün, görsel ve katalog yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
+  { id: "editorial", href: "/vitrin", label: "Vitrin", description: "Kategori ve ana sayfa tasarımı", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
+  { id: "photos", href: "/fotograflar", label: "Fotoğraflar", description: "Toplu fotoğraf ve kapak yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "campaigns", href: "/kampanyalar", label: "Kampanyalar", description: "Kampanya ve kupon yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "members", href: "/uyeler", label: "Üyeler", description: "Müşteri hesapları ve giriş geçmişi", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "orders", href: "/siparisler", label: "Siparişler", description: "Sipariş ve gönderim durumu", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },

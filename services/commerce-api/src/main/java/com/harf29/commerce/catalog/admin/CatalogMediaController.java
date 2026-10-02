@@ -49,6 +49,23 @@ public class CatalogMediaController {
         return media.upload(principal.staffId(), productId, file, kind, sortOrder, altText);
     }
 
+    @GetMapping("/api/v1/admin/catalog/media-match")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
+    public List<CatalogMediaService.Match> match(@RequestParam String code,@RequestParam String type) { return media.match(code,type); }
+
+    @PostMapping(value="/api/v1/admin/catalog/products/{productId}/media/append",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
+    public CatalogMediaService.MediaRow append(@AuthenticationPrincipal StaffPrincipal staff,@PathVariable long productId,
+        @RequestPart("file") MultipartFile file,@RequestParam java.util.UUID uploadKey,@RequestParam(required=false) String altText) {
+        return media.append(staff.staffId(),productId,file,uploadKey,altText);
+    }
+    @org.springframework.web.bind.annotation.PutMapping("/api/v1/admin/catalog/products/{productId}/media/order")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
+    public List<CatalogMediaService.MediaRow> reorder(@AuthenticationPrincipal StaffPrincipal staff,@PathVariable long productId,
+        @org.springframework.web.bind.annotation.RequestBody CatalogMediaService.Reorder input) {
+        return media.reorder(staff.staffId(),productId,input);
+    }
+
     @DeleteMapping("/api/v1/admin/catalog/media/{mediaId}")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
     public ResponseEntity<Void> delete(

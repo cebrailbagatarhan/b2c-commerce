@@ -1,5 +1,20 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 1 Ekim 2026 — N27 vitrin bağlantısı doğrulaması
+
+Kullanıcı geliştirmeye devam edilmesini, açık talimatı olmadan canlıya alınmamasını istedi. Başlangıç PR #39 `c16e0ac1bc7ac199cda6bcf64969794f24cf09ee`; main `dba7404733f78b1c4fbeec2ac29517aeeab040c4`. Önceki PR başının Platform CI 36704159257 sonucu başarılı olarak okundu.
+
+Karşılama ve tanıtım kartlarının ürün/kategori/koleksiyon bağlantıları hem taslak kaydında hem mağazaya uygulama sırasında gerçek public görünürlük kurallarıyla doğrulanır. Katalog repository'si doğrudan okunur; eski cache sonucuyla yayın yapılmaz. Koleksiyon görünürlük SQL'i public endpoint ile ortaklaştırıldı. Geçersiz hedef 400 ve düzeltilebilir Türkçe mesaj döndürür; taslak, sürüm ve önceki yayın değişmez. Stoksuz ürün sayfası ve yedi gün içindeki görünür Yakında koleksiyonu geçerli hedeftir.
+
+Beş Java/PostgreSQL regresyon testi ve 320/1440 px hata/düzeltme/tekrar deneme tarayıcı senaryoları eklendi. Doğrulanan kod `f2884ba3b2ec2d6047189de7ebd1ca0c991b9bc7`; [Platform CI 36833661305](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36833661305) altı işte başarılı. Java 80 test (13 EditorialMediaIntegrationTests; sıfır hata/atlama), admin 41, storefront 20 ve gerçek PostgreSQL→API→storefront 6 Playwright testi geçti. Typecheck/build, OpenAPI ve PostgreSQL kalıcılık/restore kontrolleri başarılı. 320/1440 px bağlantı hata ekranlarında mesaj, korunan form değerleri ve düğmeler görsel olarak incelendi; yatay taşma kontrolleri geçti. Sekiz yerel dosyanın Git blob SHA'sı uzak ağaçla birebir doğrulandı. Son kanıt commit'i yalnız dokümantasyonu günceller. Yerel Java denemesi `libjli.so` eksikliği nedeniyle çalışmadı; Java kabulü CI'da alınmıştır.
+
+DB migration, gerçek sağlayıcı veya üretim verisi işlemi yoktur. Railway admin, commerce-api ve storefront kaynaklarının main dalını izlediği ve `watchPatterns=/__manual_release_only__/**` olduğu salt okunur kontrolle doğrulandı. Bu teslim mevcut geliştirme dalındadır; main birleştirme, deployment ve vitrin içeriğini canlıya uygulama yapılmaz. Sonraki hazır katalog işi N24 K1 varyant yönetimidir.
+
+## 29 Eylül 2026 — N27 vitrin ve fotoğraf yönetimi
+
+Kategori/vitrin taslak, önizleme, sürüm kontrollü yayın; toplu dosya→SKU/barkod eşleştirme, güvenli boş slota yükleme, kapak/sıra yönetimi eklendi. V15 veri koruyan migration; mevcut Netsis/fiyat/stok kuralları korunur. Kapsam ve sınırlar [N27_VITRIN_VE_FOTOGRAF_YONETIMI.md](N27_VITRIN_VE_FOTOGRAF_YONETIMI.md). CI kabulü 1 Ekim kaydında tamamlandı; canlı yayın kapalı.
+
+
 ## 29 Eylül 2026 — N26 doğal kategori görselleri
 
 Başlangıç main `7ea919c36df19ef6b5b62623dbb0e493f6823cee`. 14 kategoriye ayrı fotoğraf üslubunda temsili görseller, sade ana sayfa, doğal alışveriş metinleri ve kategori başlıkları eklendi. Tekrarlanan SVG ürün çizimleri kaldırıldı; gerçek ürün fotoğrafları korunur, eksik/kırık fotoğraf açıkça belirtilir. Kaynak/promptlar ve kullanım sınırları [N26_DOGAL_GORSEL_DIL.md](N26_DOGAL_GORSEL_DIL.md). Yeni DB/API/deployment yok. Doğrulanan kod SHA `d21f1afa86ada037ff7f5a82eed185c9b4751ff7`; [Platform CI 36567273352](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/36567273352) altı iş başarılı. Java API 67 test (sıfır hata/atlama), admin 35, storefront 20 ve gerçek PostgreSQL→API→storefront 5 Playwright testi geçti. Typecheck/build, OpenAPI ve PostgreSQL kalıcılık/restore kontrolleri başarılı. 320/390/1440 px ana sayfada 14 ayrı görselin yüklenmesi, kategori bağlantıları ve taşma kontrolleri geçti. 320/1440 px ana sayfa ve 320 px kategori ekranları görsel olarak incelendi; ekranlar UI kodu aynı olan ilk CI turundan (36566827107) alındı. İlk turdaki 390 px testinde Next.js'in sakladığı eski route DOM'u nedeniyle yinelenen seçici oluştu; seçici görünür main alanıyla sınırlandı, son tur başarılı. Son kanıt commit'i yalnız dokümantasyondur; test edilen uygulama kodu korunur. Yeni migration veya dış sağlayıcı işlemi yok. Railway üç uygulama servisinin `watchPatterns` değeri `/__manual_release_only__/**`; deployment kimlikleri korunarak PR #38 main'e alınır, canlı yayın açılmaz.
