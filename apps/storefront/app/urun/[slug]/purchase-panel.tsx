@@ -11,15 +11,19 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
   const { addItem, busy, error } = useCart();
   const [added, setAdded] = useState(false);
   const [localError, setLocalError] = useState("");
-  const price = formatDemoPrice(product.priceMinor);
+  const variants = product.variants ?? [];
+  const [selectedSku, setSelectedSku] = useState(() => variants.find(v => v.stockQuantity >= 1)?.skuCode ?? variants[0]?.skuCode ?? product.skuCode);
+  const selected = variants.find(v => v.skuCode === selectedSku);
+  const chosenProduct = selected ? { ...product, skuCode: selected.skuCode, priceMinor: selected.priceMinor, stockQuantity: selected.stockQuantity } : product;
+  const price = formatDemoPrice(chosenProduct.priceMinor);
   const apiMode = product.source === "api";
-  const inStock = (product.stockQuantity ?? 0) >= 1;
-  const cartReady = apiMode && Boolean(product.skuCode) && inStock;
+  const inStock = (chosenProduct.stockQuantity ?? 0) >= 1;
+  const cartReady = apiMode && Boolean(chosenProduct.skuCode) && inStock;
 
   async function handleAdd() {
     setLocalError("");
     try {
-      await addItem(product);
+      await addItem(chosenProduct);
       setAdded(true);
       window.setTimeout(() => setAdded(false), 1800);
     } catch (requestError) {
@@ -33,6 +37,12 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
         <span className="product-buy__brand">{product.brand}</span>
         <h1>{product.name}</h1>
         <p>{product.shortDescription}</p>
+        {variants.length > 1 && <label className="product-variant-picker">Seçenek
+          <select aria-label="Ürün seçeneği" value={selectedSku} disabled={busy} onChange={e => { setSelectedSku(e.target.value); setAdded(false); setLocalError(""); }}>
+            {variants.map(v => <option key={v.skuCode} value={v.skuCode}>{v.label} · {formatDemoPrice(v.priceMinor)}{v.stockQuantity < 1 ? " · Tükendi" : ""}</option>)}
+          </select>
+        </label>}
+        <p className="product-selected-code" aria-live="polite">Ürün kodu: {chosenProduct.skuCode ?? product.slug}{selected?.barcode ? ` · Barkod: ${selected.barcode}` : ""}</p>
         <div className="product-buy__price">
           <small>{apiMode ? "Katalog fiyatı" : "Demo fiyat"}</small>
           <strong>{price}</strong>

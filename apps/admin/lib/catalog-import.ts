@@ -1,0 +1,58 @@
+export const importColumns = ["skuCode", "barcode", "publicPrice", "stockQuantity", "vatRate", "name", "slug", "categorySlug", "brandName", "description"] as const;
+export type ImportRow = Record<typeof importColumns[number], string>;
+export type ImportLine = { row: number; action: "CREATE" | "UPDATE"; input: ImportRow; before: Record<string,string>; after: Record<string,string>; errors: string[] };
+export type ImportPreview = { id: string; lines: ImportLine[]; valid: boolean; status: "PREVIEW" | "APPLIED" };
+
+function csvRows(text: string): string[][] {
+  const delimiter = text.split(/\r?\n/, 1)[0].includes(";") ? ";" : ",";
+  const rows: string[][] = []; let row: string[] = [], cell = "", quoted = false;
+  for (let i=0; i<text.length; i++) {
+    const c=text[i];
+    if(c==='"') { if(quoted && text[i+1]==='"') { cell+='"'; i++; } else if(quoted || cell.length===0) quoted=!quoted; else throw new Error("CSV tırnakları hatalı."); }
+    else if(c===delimiter && !quoted) { row.push(cell); cell=""; }
+    else if((c==='\n'||c==='\r') && !quoted) { if(c==='\r'&&text[i+1]==='\n')i++; row.push(cell); rows.push(row);row=[];cell=""; }
+    else cell+=c;
+    if(rows.length>201)throw new Error("En fazla 200 veri satırı yükleyin.");
+  }
+  if(quoted)throw new Error("CSV içinde kapatılmamış tırnak var.");
+  if(cell.length||row.length){row.push(cell);rows.push(row);}
+  return rows;
+}
+export async function readImportFile(file: File): Promise<ImportRow[]> {
+  if(file.size>2*1024*1024)throw new Error("Dosya en fazla 2 MB olmalı.");
+  let matrix: string[][];
+  if(/\.csv$/i.test(file.name)) matrix=csvRows((await file.text()).replace(/^\uFEFF/,""));
+  else if(/\.xlsx$/i.test(file.name)) {
+    const { Workbook }=await import("exceljs"); const workbook=new Workbook();
+    await workbook.xlsx.load(await file.arrayBuffer());
+    if(workbook.worksheets.length!==1)throw new Error("Dosya yalnız bir çalışma sayfası içermeli.");
+    const sheet=workbook.worksheets[0];
+    if(sheet.rowCount>201||sheet.columnCount>importColumns.length)throw new Error("Şablon sütunlarını ve en fazla 200 veri satırını kullanın.");
+    matrix=[];
+    sheet.eachRow({includeEmpty:true},(row,rowNumber)=>{
+      const values=importColumns.map((_,index)=>{
+        const value=row.getCell(index+1).value;
+        if(value===null||value===undefined)return "";
+        if(typeof value==="object")throw new Error(`Satır ${rowNumber}: formül, bağlantı veya zengin metin yerine düz değer kullanın.`);
+        if(rowNumber>1&&index<2&&typeof value!=="string")throw new Error(`Satır ${rowNumber}: SKU ve barkod hücrelerini metin olarak girin; baştaki sıfırlar korunmalı.`);
+        return String(value);
+      }); matrix.push(values);
+    });
+  } else throw new Error("CSV veya XLSX dosyası seçin.");
+  const header=matrix.shift()?.map(s=>s.trim());
+  if(!header||header.length!==importColumns.length||header.some((s,i)=>s!==importColumns[i]))throw new Error("Sütun adları ve sırası şablonla aynı olmalı.");
+  const rows=matrix.filter(row=>row.some(s=>s.trim()!==""));
+  if(rows.length===0||rows.length>200)throw new Error("Dosya 1–200 veri satırı içermeli.");
+  return rows.map((row,index)=>{
+    if(row.length!==importColumns.length)throw new Error(`Satır ${index+2}: sütun sayısı hatalı.`);
+    return Object.fromEntries(importColumns.map((key,i)=>[key,row[i]])) as ImportRow;
+  });
+}
+export async function downloadImportTemplate() {
+  const { Workbook }=await import("exceljs"); const workbook=new Workbook();const sheet=workbook.addWorksheet("Urunler");
+  sheet.addRow([...importColumns]);sheet.getRow(1).font={bold:true};
+  importColumns.forEach((_,i)=>{sheet.getColumn(i+1).width=24;sheet.getColumn(i+1).numFmt="@";});
+  const buffer=await workbook.xlsx.writeBuffer();
+  const url=URL.createObjectURL(new Blob([buffer as BlobPart],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  const a=document.createElement("a");a.href=url;a.download="urun-aktarim-sablonu.xlsx";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+}

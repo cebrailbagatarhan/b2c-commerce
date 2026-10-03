@@ -1,3 +1,5 @@
+import { FilteredCategory } from "./filtered-category";
+import type { CatalogFilterValues } from "@/app/components/catalog-filter-fields";
 import { loadEditorial } from "@/lib/editorial";
 import { CategoryPhoto } from "@/app/components/category-photo";
 import { categoryPhoto } from "@/lib/category-photos";
@@ -14,10 +16,11 @@ export default async function CategoryPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ state?: string; page?: string }>;
+  searchParams: Promise<CatalogFilterValues & { state?: string }>;
 }) {
   const { slug } = await params;
-  const { state, page: pageValue } = await searchParams;
+  const values = await searchParams;
+  const { state, page: pageValue } = values;
   const requestedPage = Math.max(0, Number.parseInt(pageValue ?? "0", 10) || 0);
   const [catalog, campaigns, editorial] = await Promise.all([
     loadCategoryCatalog(slug, requestedPage, 24),
@@ -47,12 +50,12 @@ export default async function CategoryPage({
           <p>{catalog.category.description}</p></div>
           {hasPhoto && <div className="catalog-heading__photo"><CategoryPhoto slug={slug} priority image={image} /></div>}
         </header>
-        <CategoryExperience
+        {catalog.source === "api" ? <FilteredCategory slug={slug} values={values}/> : <CategoryExperience
           products={categoryProducts}
           page={catalog.page}
           totalItems={catalog.source === "fixture" && state === "empty" ? 0 : catalog.totalItems}
           totalPages={catalog.totalPages}
-        />
+        />}
       </main>
     </>
   );

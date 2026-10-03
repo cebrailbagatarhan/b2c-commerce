@@ -1,0 +1,40 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { adminRequest } from "../../lib/admin-client";
+import { downloadImportTemplate, readImportFile, type ImportPreview } from "../../lib/catalog-import";
+
+const labels: Record<string,string>={barcode:"Barkod",publicPrice:"Fiyat",stockQuantity:"Stok",vatRate:"KDV",name:"Ürün adı",slug:"Ürün adresi",categorySlug:"Kategori kodu",brandName:"Marka",description:"Açıklama"};
+export function CatalogImportScreen() {
+  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState<ImportPreview|null>(null);
+  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[confirmed,setConfirmed]=useState(false);
+  async function inspect(){if(!file)return;setBusy(true);setError("");setPreview(null);setConfirmed(false);
+    try{setPreview(await adminRequest<ImportPreview>("catalog/imports/preview","POST",await readImportFile(file)));}
+    catch(e){setError(e instanceof Error?e.message:"Dosya okunamadı.");}finally{setBusy(false);}}
+  async function apply(){if(!preview||!confirmed)return;setBusy(true);setError("");
+    try{setPreview(await adminRequest<ImportPreview>(`catalog/imports/${preview.id}/apply`,"POST"));setConfirmed(false);}
+    catch(e){setError(e instanceof Error?e.message:"Aktarım uygulanamadı.");}finally{setBusy(false);}}
+  async function template(){setBusy(true);setError("");try{await downloadImportTemplate();}catch{setError("Şablon hazırlanamadı.");}finally{setBusy(false);}}
+  return <div className="catalog-import-screen"><Link href="/urunler">← Ürünlere dön</Link>
+    <section className="admin-section"><h1>Toplu ürün aktarımı</h1>
+      <p>Önce dosyayı kontrol edin, değişiklikleri inceleyin ve sonra onaylayın. En fazla 200 satır ve 2 MB. Önizleme 30 dakika geçerlidir.</p>
+      <p>Yeni SKU: ad, ürün adresi, kategori kodu ve marka zorunludur; ürün taslak açılır. Mevcut SKU: yalnız barkod, fiyat, stok ve KDV güncellenir. Kategori, marka ve açıklamayı boş bırakın. Netsis kayıtları değiştirilemez.</p>
+      <details><summary>Şablon sütunları</summary><ul><li>skuCode / barcode: SKU ve barkod; Excel’de metin hücresi kullanın.</li><li>publicPrice / stockQuantity / vatRate: fiyat, stok, KDV; binlik ayırıcı kullanmayın.</li><li>name / slug: ürün adı ve küçük harfli ürün adresi.</li><li>categorySlug / brandName / description: kategori kodu, marka ve açıklama.</li></ul></details>
+      <div className="import-actions"><button className="table-action" disabled={busy} onClick={()=>void template()}>Excel şablonunu indir</button>
+        <label>Ürün dosyası<input type="file" accept=".csv,.xlsx" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]??null);setPreview(null);setError("");setConfirmed(false);}} /></label>
+        <button className="primary-action" disabled={busy||!file} onClick={()=>void inspect()}>{busy?"İşleniyor…":"Dosyayı kontrol et"}</button></div>
+      {error&&<p role="alert" className="admin-alert">{error}</p>}
+      {preview?.status==="APPLIED"&&<p role="status" className="admin-alert">Aktarım tamamlandı. {preview.lines.length} satır uygulandı. Yeni ürünler taslak durumunda.</p>}
+    </section>
+    {preview&&<section className="admin-section" aria-label="Aktarım önizlemesi"><h2>{preview.lines.length} satırın önizlemesi</h2>
+      {!preview.valid&&<p role="alert">Hatalı satırları dosyada düzeltip tekrar kontrol edin. Henüz hiçbir ürün değiştirilmedi.</p>}
+      <div className="import-preview-list">{preview.lines.map(line=><article key={line.row}><h3>Satır {line.row} · {line.input?.skuCode||"SKU eksik"}</h3><p>{line.action==="CREATE"?"Yeni taslak ürün":"Mevcut SKU güncellemesi"}</p>
+        {line.action==="CREATE"&&<dl>{Object.entries(line.input??{}).filter(([key])=>["name","slug","categorySlug","brandName","description"].includes(key)).map(([key,value])=><div key={key}><dt>{labels[key]??key}</dt><dd>{value||"—"}</dd></div>)}</dl>}
+        <dl>{Object.entries(line.after).map(([key,value])=><div key={key}><dt>{labels[key]??key}</dt><dd>{line.action==="UPDATE"?`${line.before[key]||"Boş"} → `:""}{value||"Boş"}</dd></div>)}</dl>
+        {line.errors.length>0&&<ul className="import-errors">{line.errors.map(message=><li key={message}>{message}</li>)}</ul>}
+      </article>)}</div>
+      {preview.status!=="APPLIED"&&<><label className="check-row"><input type="checkbox" checked={confirmed} disabled={!preview.valid||busy} onChange={e=>setConfirmed(e.target.checked)} /> Önizlemedeki değişiklikleri kontrol ettim ve onaylıyorum.</label>
+        <button className="primary-action" disabled={!preview.valid||!confirmed||busy} onClick={()=>void apply()}>Onaylanan aktarımı uygula</button></>}
+    </section>}
+  </div>;
+}

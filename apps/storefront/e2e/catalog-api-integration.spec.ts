@@ -305,3 +305,33 @@ test("server cart concurrent tabs bootstrap one CSRF token and preserve both add
   await expect(page.locator(".cart-heading > strong")).toHaveText("3 ürün");
   await other.close();
 });
+
+test("DB to API to storefront import new variant category filters and cart selection",async({page,request})=>{
+  test.skip(process.env.STOREFRONT_CATALOG_SOURCE!=="api","Requires isolated PostgreSQL/API.");
+  const api="http://127.0.0.1:8081/api/v1",csrf=await(await request.get(`${api}/account/csrf`)).json(),headers={"X-CSRF-Token":csrf.token};
+  expect((await request.post(`${api}/admin/auth/login`,{headers,data:{email:"editorial-browser@example.test",password:"EditorialBrowser-Test-1234"}})).ok()).toBeTruthy();
+  const slug=`workflow-${crypto.randomUUID()}`,sku=`SKU-${slug}`,alternate=`ALT-${slug}`;
+  const inspected=await request.post(`${api}/admin/catalog/imports/preview`,{headers,data:[{skuCode:sku,barcode:"",publicPrice:"11.50",stockQuantity:"2",vatRate:"20",name:"Akış doğrulama defteri",slug,categorySlug:"kirtasiye",brandName:"Workflow Browser",description:"Sentetik katalog kabul testi"}]});
+  expect(inspected.ok()).toBeTruthy();const preview=await inspected.json();expect(preview.valid).toBe(true);
+  expect((await request.get(`${api}/catalog/products/${slug}`)).status()).toBe(404);
+  expect((await request.post(`${api}/admin/catalog/imports/${preview.id}/apply`,{headers})).ok()).toBeTruthy();
+  expect((await request.post(`${api}/admin/catalog/imports/${preview.id}/apply`,{headers})).ok()).toBeTruthy();
+  const found=await(await request.get(`${api}/admin/catalog/products/search?q=${slug}`)).json();const product=found.items[0];expect(product.publicationStatus).toBe("DRAFT");
+  const variantPath=`${api}/admin/catalog/products/${product.id}/variants`;
+  const optionResponse=await request.post(`${variantPath}/options`,{headers,data:{attributeCode:"browser-color",attributeName:"Renk",optionCode:"blue",optionLabel:"Mavi"}});expect(optionResponse.ok()).toBeTruthy();const option=await optionResponse.json();
+  const variantResponse=await request.post(variantPath,{headers,data:{optionIds:[option.id],skuCode:alternate,barcode:"000789",publicPrice:19.75,stockQuantity:3,vatRate:20,active:true}});expect(variantResponse.status()).toBe(201);
+  expect((await request.patch(`${api}/admin/catalog/products/${product.id}`,{headers,data:{publicationStatus:"PUBLISHED"}})).ok()).toBeTruthy();
+  await page.setViewportSize({width:390,height:950});await page.goto(`/kategori/kirtasiye?brand=workflow-browser&attribute=browser-color%3Ablue`);
+  await expect(page.getByRole("heading",{name:"Akış doğrulama defteri",exact:true})).toBeVisible();
+  await expect(page.getByLabel("Marka",{exact:true})).toHaveValue("workflow-browser");
+  await expect(page.getByRole("heading",{name:"Compact TR Klavye",exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({path:"test-results/n30-category-filters.png",fullPage:true});
+  await page.goto(`/urun/${slug}`);await page.getByLabel("Ürün seçeneği").selectOption(alternate);
+  await expect(page.locator(".product-buy__price strong")).toContainText("19,75");await expect(page.locator(".product-selected-code")).toContainText("000789");
+  const cartRequest=page.waitForRequest(r=>r.url().includes("/api/cart/items")&&r.method()==="POST");
+  await page.getByRole("button",{name:"Sepete ekle",exact:true}).first().click();expect((await cartRequest).postDataJSON().skuCode).toBe(alternate);
+  await expect(page.getByText("Ürün sepetine eklendi.")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({path:"test-results/n30-variant-selected.png",fullPage:true});
+});

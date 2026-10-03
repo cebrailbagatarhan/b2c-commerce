@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.16.0
+  version: 0.17.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -215,7 +215,7 @@ paths:
     - in: path
       name: productId
       required: true
-      schema: &id001
+      schema: &ref1
         type: integer
         format: int64
   /api/v1/admin/catalog/products/{productId}/media/order:
@@ -251,13 +251,13 @@ paths:
     - in: path
       name: productId
       required: true
-      schema: *id001
+      schema: *ref1
   /api/v1/catalog/editorial/assets/{id}:
     parameters:
     - in: path
       name: id
       required: true
-      schema: *id001
+      schema: *ref1
     get:
       operationId: getEditorialAssetPublic
       summary: Yalnız yetkili personel taslağı okuyabilir; public erişim mevcut yayındaki
@@ -279,7 +279,7 @@ paths:
     - in: path
       name: id
       required: true
-      schema: *id001
+      schema: *ref1
     get:
       operationId: getEditorialAssetPreview
       summary: Yalnız yetkili personel taslağı okuyabilir; public erişim mevcut yayındaki
@@ -1623,6 +1623,66 @@ paths:
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
         '404': { description: Ürün bulunamadı. }
+    post:
+      operationId: createAdminProductVariant
+      description: ADMIN/MANAGEMENT/CONTENT ve CSRF. Manuel ürüne 1–6 farklı özellik seçeneğiyle varyant ekler. Birim mevcut SKU biriminden alınır. Aynı kombinasyon pasif olsa bile reddedilir.
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminVariantCreate' }
+      responses:
+        '201':
+          description: Oluşturulan varyant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVariant' }
+        '400': { description: Geçersiz seçenek veya ticari alan. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Rol veya CSRF reddedildi. }
+        '404': { description: Ürün bulunamadı. }
+        '409': { description: Netsis kaynağı, yinelenen kombinasyon/SKU veya belirsiz birim. }
+  /api/v1/admin/catalog/products/{productId}/variants/options:
+    parameters:
+      - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: listAdminVariantOptions
+      description: Yetkili personel için paylaşılan seçenek sözlüğü; ilk 200 eşleşme.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Seçenekler.
+          content:
+            application/json:
+              schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/AdminVariantOption' } }
+        '400': { description: Geçersiz arama. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Rol reddedildi. }
+    post:
+      operationId: defineAdminVariantOption
+      description: Manuel ürün için global özellik/seçenek tanımlar. Mevcut kodun etiketi değiştirilmez; eşleşen tanım tekrar kullanılabilir. ADMIN/MANAGEMENT/CONTENT gerekir.
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminVariantOptionInput' }
+      responses:
+        '200':
+          description: Tanımlanan veya mevcut eşleşen seçenek.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVariantOption' }
+        '400': { description: Geçersiz alanlar. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Rol veya CSRF reddedildi. }
+        '404': { description: Ürün bulunamadı. }
+        '409': { description: Netsis kaynağı veya kod farklı tanıma ait. }
   /api/v1/admin/catalog/products/{productId}/variants/{skuId}:
     parameters:
       - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
@@ -1662,8 +1722,288 @@ paths:
         '403': { description: Rol veya CSRF reddedildi. }
         '404': { description: Ürüne ait varyant bulunamadı. }
         '409': { description: Sürüm çakışması, Netsis sahipliği veya tekrarlanan SKU. }
+  /api/v1/admin/catalog/imports/preview:
+    post:
+      operationId: previewCatalogImport
+      summary: Kataloğu değiştirmeden 30 dakikalık personel önizlemesi oluştur.
+      description: ADMIN/MANAGEMENT/CONTENT ve X-CSRF-Token gerekir. 1–200 satır, sayı
+        alanları metin, nokta/virgül ondalık, binlik ayırıcı yok. Yeni ürün taslak açılır.
+        Mevcut manuel SKU yalnız barkod, fiyat, stok, KDV ile güncellenir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/CatalogImportRow'
+              minItems: 1
+              maxItems: 200
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogImportPreview'
+        '400':
+          description: Geçersiz veri veya boyut.
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+  /api/v1/admin/catalog/imports/{id}/apply:
+    post:
+      operationId: applyCatalogImport
+      summary: Önizlemeyi atomik ve tekrar güvenli uygula.
+      description: Önizleme sahibinin ADMIN/MANAGEMENT/CONTENT rolü ve X-CSRF-Token
+        gerekir. Çakışma bütün aktarımı geri alır.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogImportPreview'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Yetki veya CSRF reddedildi.
+        '404':
+          description: Önizleme yok veya başka personele ait.
+        '409':
+          description: Süre, sürüm, veri veya benzersizlik çakışması.
+  /api/v1/search/facets:
+    get:
+      operationId: getCatalogFacets
+      summary: Yayındaki fiyatlı ürünlerden kategoriye bağlı marka ve özellik seçenekleri.
+      parameters:
+      - name: category
+        in: query
+        schema:
+          type: string
+          maxLength: 180
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogFacets'
+        '400':
+          description: Geçersiz kategori.
+  /api/v1/admin/work-queue:
+    get:
+      operationId: getDailyWorkQueue
+      summary: Role göre günlük iş sayıları ve ilk 5 kayıt.
+      description: 'İçerik: fotoğraf/fiyat; depo: rezervasyon sonrası stok ≤5; destek:
+        gönderim/iade. ADMIN ve MANAGEMENT tüm grupları görür.'
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyWorkQueue'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Personel rolü yok.
 components:
   schemas:
+    CatalogImportRow:
+      type: object
+      required:
+      - skuCode
+      - barcode
+      - publicPrice
+      - stockQuantity
+      - vatRate
+      - name
+      - slug
+      - categorySlug
+      - brandName
+      - description
+      properties:
+        skuCode:
+          type: string
+        barcode:
+          type: string
+        publicPrice:
+          type: string
+        stockQuantity:
+          type: string
+        vatRate:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        categorySlug:
+          type: string
+        brandName:
+          type: string
+        description:
+          type: string
+    CatalogImportLine:
+      type: object
+      required:
+      - row
+      - action
+      - input
+      - before
+      - after
+      - errors
+      properties:
+        row:
+          type: integer
+        action:
+          type: string
+          enum:
+          - CREATE
+          - UPDATE
+        input:
+          $ref: '#/components/schemas/CatalogImportRow'
+        before:
+          type: object
+          additionalProperties:
+            type: string
+        after:
+          type: object
+          additionalProperties:
+            type: string
+        errors:
+          type: array
+          items:
+            type: string
+    CatalogImportPreview:
+      type: object
+      required:
+      - id
+      - lines
+      - valid
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogImportLine'
+        valid:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - PREVIEW
+          - APPLIED
+    CatalogFacetChoice:
+      type: object
+      required:
+      - value
+      - label
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    CatalogFacets:
+      type: object
+      required:
+      - brands
+      - attributes
+      properties:
+        brands:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogFacetChoice'
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogFacetChoice'
+    DailyWorkItem:
+      type: object
+      required:
+      - label
+      - href
+      properties:
+        label:
+          type: string
+        href:
+          type: string
+    DailyWorkGroup:
+      type: object
+      required:
+      - key
+      - title
+      - description
+      - href
+      - count
+      - items
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        href:
+          type: string
+        count:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyWorkItem'
+    DailyWorkQueue:
+      type: object
+      required:
+      - computedAt
+      - groups
+      properties:
+        computedAt:
+          type: string
+          format: date-time
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyWorkGroup'
+    AdminVariantCreate:
+      type: object
+      required: [optionIds, skuCode, stockQuantity, vatRate, active]
+      properties:
+        optionIds: { type: array, minItems: 1, maxItems: 6, uniqueItems: true, items: { type: integer, format: int64, minimum: 1 } }
+        skuCode: { type: string, maxLength: 96 }
+        barcode: { type: [string, 'null'], maxLength: 96 }
+        publicPrice: { type: [number, 'null'], minimum: 0, maximum: 999999999999.99, multipleOf: 0.01 }
+        stockQuantity: { type: number, minimum: 0, maximum: 99999999999.999, multipleOf: 0.001 }
+        vatRate: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+        active: { type: boolean }
+    AdminVariantOptionInput:
+      type: object
+      required: [attributeCode, attributeName, optionCode, optionLabel]
+      properties:
+        attributeCode: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,95}$' }
+        attributeName: { type: string, minLength: 1, maxLength: 180 }
+        optionCode: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,95}$' }
+        optionLabel: { type: string, minLength: 1, maxLength: 180 }
+    AdminVariantOption:
+      allOf:
+        - { $ref: '#/components/schemas/AdminVariantOptionInput' }
+        - type: object
+          required: [id, attributeId]
+          properties:
+            id: { type: integer, format: int64 }
+            attributeId: { type: integer, format: int64 }
     AdminVariant:
       type: object
       required: [id, version, sourceKind, variantKey, options, skuCode, barcode, unit, publicPrice, stockQuantity, vatRate, active]
@@ -1759,7 +2099,7 @@ components:
       - slug
       - image
       properties:
-        slug: &id002
+        slug: &ref2
           type: string
         image:
           $ref: '#/components/schemas/EditorialImage'
@@ -1823,7 +2163,7 @@ components:
       - published
       - publishedAt
       properties:
-        version: &id001
+        version: &ref3
           type: integer
           format: int64
         draft:
@@ -1843,7 +2183,7 @@ components:
       - version
       - draft
       properties:
-        version: *id001
+        version: *ref3
         draft:
           $ref: '#/components/schemas/EditorialDocument'
     EditorialVersion:
@@ -1851,7 +2191,7 @@ components:
       required:
       - version
       properties:
-        version: *id001
+        version: *ref3
     EditorialAsset:
       type: object
       required:
@@ -1860,12 +2200,12 @@ components:
       - height
       - byteSize
       properties:
-        id: *id001
+        id: *ref3
         width:
           type: integer
         height:
           type: integer
-        byteSize: *id001
+        byteSize: *ref3
     MediaMatch:
       type: object
       required:
@@ -1874,9 +2214,9 @@ components:
       - skuCode
       - barcode
       properties:
-        productId: *id001
-        name: *id002
-        skuCode: *id002
+        productId: *ref3
+        name: *ref2
+        skuCode: *ref2
         barcode:
           type:
           - string
@@ -1890,12 +2230,12 @@ components:
         expectedIds:
           type: array
           maxItems: 3
-          items: *id001
+          items: *ref3
         orderedIds:
           type: array
           maxItems: 3
           uniqueItems: true
-          items: *id001
+          items: *ref3
     ManagedMedia:
       type: object
       required:
@@ -1915,8 +2255,8 @@ components:
       - url
       - createdAt
       properties:
-        id: *id001
-        productId: *id001
+        id: *ref3
+        productId: *ref3
         kind:
           type: string
           enum:
@@ -1926,11 +2266,11 @@ components:
           type:
           - string
           - 'null'
-        contentType: *id002
-        originalByteSize: *id001
-        byteSize: *id001
-        width: *id001
-        height: *id001
+        contentType: *ref2
+        originalByteSize: *ref3
+        byteSize: *ref3
+        width: *ref3
+        height: *ref3
         durationMs:
           type:
           - integer
@@ -1939,10 +2279,10 @@ components:
           type:
           - string
           - 'null'
-        sortOrder: *id001
+        sortOrder: *ref3
         optimized:
           type: boolean
-        url: *id002
+        url: *ref2
         createdAt:
           type: string
           format: date-time

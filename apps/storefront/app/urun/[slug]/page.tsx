@@ -34,7 +34,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         <section className="product-detail">
           <ProductGallery product={product} />
-          <ProductPurchasePanel product={product} />
+          <ProductPurchasePanel key={product.slug} product={product} />
         </section>
 
         <section className="product-specs">
@@ -46,7 +46,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <dl>
             {product.features.map((feature, index) => <div key={feature}><dt>Özellik {String(index + 1).padStart(2, "0")}</dt><dd>{feature}</dd></div>)}
             <div><dt>Satıcı</dt><dd>29 Harf AVM</dd></div>
-            <div><dt>Ürün kodu</dt><dd>{product.skuCode ?? product.slug}</dd></div>
           </dl>
         </section>
 

@@ -396,7 +396,7 @@ public class AdminCatalogService {
         );
     }
 
-    private ProductInput validate(ProductInput input, boolean create) {
+    ProductInput validate(ProductInput input, boolean create) {
         if (input == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ürün zorunludur.");
         String name = required(input.name(), 320, "name");
         String slug = validSlug(input.slug());

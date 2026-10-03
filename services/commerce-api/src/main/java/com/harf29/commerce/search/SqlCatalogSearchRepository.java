@@ -30,6 +30,7 @@ public class SqlCatalogSearchRepository {
         if (query.sort() == CatalogSearchSort.RELEVANCE && !query.query().isBlank()) {
             pageArgs.add(query.query());
             pageArgs.add(query.query());
+            pageArgs.add(query.query());
         }
         pageArgs.add(query.size());
         pageArgs.add(query.page() * query.size());
@@ -56,7 +57,7 @@ public class SqlCatalogSearchRepository {
 
     private List<String> suggestions(String query) {
         if (query == null || query.isBlank()) return List.of();
-        String normalized = "%" + query.trim() + "%";
+        String normalized = "%" + literal(query.trim()) + "%";
         List<String> rows = jdbc.query("""
             select p.name
             from catalog_products p
@@ -67,13 +68,14 @@ public class SqlCatalogSearchRepository {
                 select 1 from catalog_skus s
                 where s.product_id = p.id and s.is_active = true and s.public_price is not null
               )
-              and translate(lower(p.name), 'çğıöşü', 'cgiosu')
-                  like translate(lower(?), 'çğıöşü', 'cgiosu')
+              and (translate(lower(p.name), 'çğıöşü', 'cgiosu')
+                  like translate(lower(?), 'çğıöşü', 'cgiosu') escape '!'
+                  or (length(?)>=3 and public.word_similarity(translate(lower(?), 'çğıöşü', 'cgiosu'), translate(lower(p.name), 'çğıöşü', 'cgiosu'))>=0.5))
             order by p.published_at desc, p.id
             limit 10
             """,
             (rs, rowNum) -> rs.getString("name"),
-            normalized
+            normalized, query.trim(), query.trim()
         );
         return new ArrayList<>(new LinkedHashSet<>(rows));
     }
@@ -96,11 +98,12 @@ public class SqlCatalogSearchRepository {
             where.append("""
               and (
                 translate(lower(coalesce(p.name, '')), 'çğıöşü', 'cgiosu')
-                    like '%' || translate(lower(?), 'çğıöşü', 'cgiosu') || '%'
+                    like '%' || translate(lower(?), 'çğıöşü', 'cgiosu') || '%' escape '!'
                 or translate(lower(coalesce(p.description, '')), 'çğıöşü', 'cgiosu')
-                    like '%' || translate(lower(?), 'çğıöşü', 'cgiosu') || '%'
+                    like '%' || translate(lower(?), 'çğıöşü', 'cgiosu') || '%' escape '!'
                 or translate(lower(coalesce(b.name, '')), 'çğıöşü', 'cgiosu')
-                    like '%' || translate(lower(?), 'çğıöşü', 'cgiosu') || '%'
+                    like '%' || translate(lower(?), 'çğıöşü', 'cgiosu') || '%' escape '!'
+                or (length(?)>=3 and public.word_similarity(translate(lower(?), 'çğıöşü', 'cgiosu'), translate(lower(p.name), 'çğıöşü', 'cgiosu'))>=0.5)
                 or exists (
                     select 1 from catalog_skus exact_sku
                     where exact_sku.product_id = p.id
@@ -112,7 +115,8 @@ public class SqlCatalogSearchRepository {
                 )
               )
             """);
-            for (int index = 0; index < 5; index++) args.add(query.query());
+            for (int index = 0; index < 3; index++) args.add(literal(query.query()));
+            for (int index = 0; index < 4; index++) args.add(query.query());
         }
 
         if (!query.categories().isEmpty()) {
@@ -220,6 +224,7 @@ public class SqlCatalogSearchRepository {
                         and s.is_active = true
                         and (lower(s.sku_code) = lower(?) or s.barcode = ?)
                     ) then 0 else 1 end,
+                    public.word_similarity(translate(lower(?), 'çğıöşü', 'cgiosu'), translate(lower(p.name), 'çğıöşü', 'cgiosu')) desc,
                     p.published_at desc,
                     p.id asc
                   """;
@@ -232,6 +237,8 @@ public class SqlCatalogSearchRepository {
             sql.append("?");
         }
     }
+
+    private static String literal(String value) { return value.replace("!","!!").replace("%","!%").replace("_","!_"); }
 
     private record SqlParts(String where, List<Object> args) {}
 }

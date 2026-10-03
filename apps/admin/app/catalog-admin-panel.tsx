@@ -91,6 +91,14 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   const load = useCallback(async () => { setRevision(value => value + 1); }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const quality = params.get("quality") ?? "ALL";
+    const initial = { source: "ALL", publication: "ALL", category: "", quality: Object.hasOwn(catalogQuality, quality) ? quality : "ALL" };
+    const q = params.get("q") ?? "";
+    if (q || initial.quality !== "ALL") { setProductQuery(q); setFilterDraft(initial); setFilters({ q, ...initial }); }
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     void Promise.all([
       adminGet<AdminCategory[]>("catalog/categories", controller.signal),
@@ -344,6 +352,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           <div>
             <span>Katalog yönetimi</span>
             <h2>Ürün tanımlama ve yayın</h2>
+            <Link className="table-action" href="/urunler/aktarim">Excel / CSV ile toplu aktar</Link>
           </div>
           <button className="table-action" type="button" disabled={busy || mediaBusy !== null} onClick={startNew}>Yeni ürün</button>
         </div>

@@ -307,3 +307,28 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 .variant-list small { display: block; }
 .admin-content .variant-workspace button { min-height: 42px; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .variant-list article { grid-template-columns: 1fr; } .variant-list button { width: 100%; } }
+
+.variant-creator fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.variant-option-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.variant-creator details { margin: 20px 0; }
+.variant-creator input { max-width: 100%; min-width: 0; }
+
+.catalog-import-screen { display:grid;gap:20px;min-width:0;overflow-wrap:anywhere; }
+.import-actions { display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin:20px 0; }
+.import-actions label { display:grid;gap:8px;min-width:0;max-width:100%; }
+.import-actions input { max-width:100%; }
+.import-preview-list { display:grid;gap:16px;margin:20px 0; }
+.import-preview-list article { padding:16px;border:1px solid #ded8e9;border-radius:12px;min-width:0; }
+.import-preview-list dl>div { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;padding:6px 0; }
+.import-preview-list dd { margin:0;white-space:pre-wrap; }
+.import-errors { color:#9c2a22; }
+.admin-content .catalog-import-screen button { white-space:normal; }
+.daily-work-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;}
+.daily-work-grid article {min-width:0;border:1px solid #dce4ec;border-radius:12px;padding:18px;overflow-wrap:anywhere;}
+.daily-work-grid h3 {margin-top:0;}.daily-work-grid ul {padding-left:20px;}.daily-work-grid li {margin:8px 0;}
+.daily-work-count {font-size:30px;color:#176452;}
+/* File controls must shrink inside the nested import grid on narrow screens. */
+.catalog-import-screen, .catalog-import-screen .admin-section { grid-template-columns: minmax(0, 1fr); }
+.catalog-import-screen .admin-section { min-width: 0; }
+.import-actions label { flex: 1 1 240px; grid-template-columns: minmax(0, 1fr); }
+.import-actions input { width: 100%; min-width: 0; }

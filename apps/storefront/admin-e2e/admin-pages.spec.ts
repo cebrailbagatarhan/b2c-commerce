@@ -17,6 +17,7 @@ async function mockAdmin(page: Page, roles = ["ADMIN"], authenticated = true) {
     if (path === "order-search" && state.failedOrders) return route.fulfill({ status: 503, json: { error: "Siparişler geçici olarak kullanılamıyor." } });
     if (path === "notifications/7/retry") { state.retried = true; return route.fulfill({ json: {} }); }
     const responses: Record<string, unknown> = {
+      "work-queue": { computedAt: "2026-10-03T08:00:00Z", groups: [] },
       overview: { membersTotal: 1, membersVerified: 1, activeMembers7d: 1, logins7d: 2, paidOrders7d: 1, revenue7d: 129.90, paidOrders30d: 1, revenue30d: 129.90 },
       members: [member], "members/29": { member, accessEvents: [], orders: [order] }, orders: [order], "order-search": {items:[order],total:1,page:0,size:25},
       notifications: [{ id: 7, templateKey: "ORDER_PAID", recipientEmail: member.email, status: state.retried ? "PENDING" : "RETRY", attempts: 1, sentAt: null, lastError: null }],
@@ -78,7 +79,7 @@ test("all sections have their own URL and load only their data", async ({ page }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Üye ve satış görünümü" })).toBeVisible();
-  expect(state.requests).toEqual(["auth/me", "overview"]);
+  await expect.poll(() => [...state.requests].sort()).toEqual(["auth/me", "overview", "work-queue"]);
   const routes = [
     ["Ürünler", "/urunler", "Ürünler", ["catalog/products/search", "catalog/categories", "catalog/sync"]],
     ["Kampanyalar", "/kampanyalar", "Kampanyalar", ["campaigns", "catalog/categories", "catalog/products"]],
@@ -110,7 +111,7 @@ for (const [role, visible, blocked] of [
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Yönetim bölümleri" });
     await expect(nav.getByRole("link", { name: visible, exact: true })).toBeVisible();
-    if (role === "CONTENT" || role === "WAREHOUSE") expect(state.requests).toEqual(["auth/me"]);
+    if (role === "CONTENT" || role === "WAREHOUSE") await expect.poll(() => [...state.requests].sort()).toEqual(["auth/me", "work-queue"]);
     if (blocked) {
       await expect(nav.locator(`a[href="${blocked}"]`)).toHaveCount(0);
       state.requests.length = 0;

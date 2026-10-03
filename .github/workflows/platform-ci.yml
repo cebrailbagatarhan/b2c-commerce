@@ -240,6 +240,7 @@ jobs:
             apps/storefront/test-results/n25-db-comparison.png
             apps/storefront/test-results/n27-editorial-db-*.png
             apps/storefront/test-results/n28-variant-db-storefront.png
+            apps/storefront/test-results/n30-*.png
           if-no-files-found: warn
       - name: Show API log on failure
         if: failure()
