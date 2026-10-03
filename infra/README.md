@@ -2,6 +2,8 @@
 
 React/Java uygulamasının yerel geliştirme altyapısıdır; üretim dağıtım şablonu değildir. Gerçek satış açılışı için [veritabanı ve yayın runbook'u](../docs/gpt-5.6/N21_CANLI_VERITABANI.md) zorunlu kabul kanıtlarını listeler.
 
+**Mağaza ve paneli bilgisayarda kullanmak için:** kökteki `baslat.cmd` veya `bash baslat.sh`, [compose.local.yml](../compose.local.yml) ile tüm uygulamayı açar. [Yerel kullanım rehberi](../docs/development/YEREL_KULLANIM.md). Aşağıdaki `compose.dev.yml` yalnız kaynak kod geliştirenler için altyapıyı açar; iki ortamın veritabanı volume'ları ayrıdır.
+
 ## Yeni, boş geliştirme ortamı
 
 ```bash

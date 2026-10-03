@@ -127,6 +127,9 @@ function publicApiBaseUrl() {
 
 function mediaUrl(value: string | null | undefined) {
   if (!value) return undefined;
+  // Uploaded media is served by the same-origin BFF. Container DNS is private
+  // and must never become an image/video URL in the customer's browser.
+  if (value.startsWith("/api/v1/catalog/media/")) return value;
   if (/^https?:\/\//i.test(value)) return value;
   return publicApiBaseUrl() + (value.startsWith("/") ? value : "/" + value);
 }

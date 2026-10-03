@@ -30,6 +30,16 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return isStaffRequest(request);
+    }
+
+    public static boolean isStaffRequest(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        return uri.equals("/api/v1/admin") || uri.startsWith("/api/v1/admin/");
+    }
+
+    @Override
     protected void doFilterInternal(
         HttpServletRequest request,
         HttpServletResponse response,

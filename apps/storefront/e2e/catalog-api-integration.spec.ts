@@ -323,7 +323,7 @@ test("DB to API to storefront import new variant category filters and cart selec
   expect((await request.patch(`${api}/admin/catalog/products/${product.id}`,{headers,data:{publicationStatus:"PUBLISHED"}})).ok()).toBeTruthy();
   await page.setViewportSize({width:390,height:950});await page.goto(`/kategori/kirtasiye?brand=workflow-browser&attribute=browser-color%3Ablue`);
   await expect(page.getByRole("heading",{name:"Akış doğrulama defteri",exact:true})).toBeVisible();
-  await expect(page.getByLabel("Marka",{exact:true})).toHaveValue("workflow-browser");
+  await expect(page.getByRole("combobox",{name:"Marka",exact:true})).toHaveValue("workflow-browser");
   await expect(page.getByRole("heading",{name:"Compact TR Klavye",exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({path:"test-results/n30-category-filters.png",fullPage:true});

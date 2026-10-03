@@ -31,6 +31,13 @@ public class StaffAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        // Cookies are shared across localhost ports. A valid staff session must
+        // not replace the customer principal on storefront requests.
+        return !SessionAuthenticationFilter.isStaffRequest(request);
+    }
+
+    @Override
     protected void doFilterInternal(
         HttpServletRequest request,
         HttpServletResponse response,

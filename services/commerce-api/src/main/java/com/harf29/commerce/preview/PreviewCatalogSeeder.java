@@ -1,6 +1,7 @@
 package com.harf29.commerce.preview;
 
 import java.math.BigDecimal;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -14,14 +15,24 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(prefix = "preview.catalog", name = "seed", havingValue = "true")
 public class PreviewCatalogSeeder implements ApplicationRunner {
     private final JdbcTemplate jdbc;
+    private final boolean seedOnce;
 
-    public PreviewCatalogSeeder(JdbcTemplate jdbc) {
+    public PreviewCatalogSeeder(JdbcTemplate jdbc, @Value("${preview.catalog.seed-once:false}") boolean seedOnce) {
         this.jdbc = jdbc;
+        this.seedOnce = seedOnce;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        // Marker and seed commit together. Restarts must preserve local edits,
+        // archived products and changed stock, even if the catalog is now empty.
+        if (seedOnce && jdbc.update("""
+            insert into platform_metadata(metadata_key, metadata_value)
+            values ('local_preview_catalog_seed', 'preview-v3')
+            on conflict (metadata_key) do nothing
+            """) == 0) return;
+
         long electronics = category("elektronik", "Elektronik", 10);
         long home = category("ev-yasam", "Ev & Yaşam", 20);
         long stationery = category("kirtasiye", "Kırtasiye", 30);
