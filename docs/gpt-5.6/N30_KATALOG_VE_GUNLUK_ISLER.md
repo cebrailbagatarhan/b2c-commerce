@@ -1,0 +1,45 @@
+# N30 — Katalog ve günlük işler
+
+2 Ekim 2026. PR #41, taban main `ab0607a8accd129fe4162f7e2d0bd8ae11e5c26d`. Canlıya alma talimatı yok; geliştirme ve izole CI kapsamıdır.
+
+## Kullanım
+
+- **Ürünler → Varyantlar → Yeni varyant oluştur:** seçenekleri ara/seç veya yeni özellik/seçenek tanımla. Aynı özellikten tek seçenek, en fazla altı özellik. SKU ve barkod metindir. Yeni varyant varsayılan pasiftir. Ürünün tek mevcut satış birimi devralınır. Karma birimli ürünler ve Netsis kaynaklı ürün/SKU kayıtları değiştirilmez.
+- **Ürünler → Excel / CSV ile toplu aktar:** şablonu indir, 1–200 satır ve en fazla 2 MB dosya seç, önce önizle. Yeni SKU için ad/adres/kategori/marka gerekir; yeni ürün taslak açılır. Mevcut manuel SKU için barkod/fiyat/stok/KDV güncellenir; kategori/marka/açıklama boş bırakılır. Boş barkod mevcut barkodu temizler; önizleme bunu gösterir. Fiyat/KDV iki, stok üç ondalık basamak; binlik ayırıcı yok. Excel SKU/barkod hücreleri metin olmalıdır. Formüller ve karmaşık hücreler reddedilir.
+- Önizleme oluşturan personel tarafından 30 dakika içinde uygulanabilir. Onaydan önce eski/yeni değerler ve hatalar görünür. Bir hata, süre aşımı, eski SKU sürümü veya DB çakışması varsa tüm aktarım geri alınır. Aynı onayın tekrar gönderilmesi ikinci kez uygulamaz. Dosya yüklemek yayınlama işlemi değildir.
+- **Kategori/arama:** kategoriye bağlı gerçek marka ve özellik seçenekleri, fiyat ve sıralama URL'de tutulur; sayfa geçişinde kaybolmaz. API modunda filtreler bütün katalogda çalışır. Demo kategori görünümü önceki fixture akışını korur. Elasticsearch'ün mevcut yazım toleransına ek olarak SQL yedeği de en az üç karakterli ürün adı aramalarında trigram benzerliği kullanır. Kısa sorgular ve `%`/`_` karakterleri joker olarak genişletilmez. SKU/barkod tam eşleşmesi önce gelir.
+- **Ürün detayı:** fiyatlı, aktif varyant seçimi fiyatı, stok durumunu, görünen SKU/barkodu ve sepete eklenen SKU'yu birlikte değiştirir. İlk seçim stoklu varyanttır; tükenen seçenek görülebilir ama sepete eklenemez.
+- **Panel özeti → Günlük iş listesi:** içerik ekibine fotoğraf/fiyat eksikleri, depoya aktif rezervasyonlardan sonra beş birim ve altı stok, desteğe ödenmiş/gönderilmemiş siparişler ve yeni iadeler gösterilir. Yönetim tüm grupları görür. Sayılar tüm ilgili kayıtları, örnek listeler ilk beş kaydı kapsar. Yenileme düğmesi güncel sayıları getirir; hata sıfır iş gibi gösterilmez.
+
+## Veri ve sınırlar
+
+V17 önizleme tablosunu ekler, V18 PostgreSQL `pg_trgm` uzantısını etkinleştirir. Önceki migration dosyaları değişmez. Migration kullanıcısının uzantı kurma yetkisi staging hazırlığında doğrulanmalıdır. Uzantı önceden başka şemada kurulmuşsa `public` şemasıyla uyum staging'de kontrol edilir. [PostgreSQL pg_trgm](https://www.postgresql.org/docs/current/pgtrgm.html).
+
+İçe aktarım tüm veriyi tek transaction'da işler; ürün/SKU kilitleri sabit sırada alınır. Önizleme başka personele gösterilmez. Rol/CSRF backend'de denetlenir. Katalog audit, arama outbox ve commit sonrası cache temizliği korunur. Barkod çakışmaları önizleme/uygulama sırasında kontrol edilir; katalog genelinde yeni bir benzersiz barkod DB kısıtı eklenmez. SKU ve ürün adresi DB benzersizlik kısıtları geçerlidir.
+
+Aktarım, mevcut SKU ticari alanlarını güncelleme ve tek SKU'lu yeni taslak ürün oluşturma kapsamındadır. Var olan ürüne yeni seçenekli SKU için varyant ekranı kullanılır; ambalaj birim dönüşümü ve Netsis'e yazma yapılmaz. Önizleme kayıtları bu sürümde otomatik silinmez. Gerçek ödeme/Netsis/kargo/e-posta sağlayıcısı kabulü ve canlı geçiş kapıları ayrı kalır.
+
+## Doğrulama
+
+İlk varyant oluşturma commit'i `757678fc9f5cfe65fe0256c46bfe130ba7d09b51`, Platform CI 37027127109 altı işte başarılı.
+
+İlk birleşik çalışma (`3ffb22ff3166a31e679a09d48839aada365637cc`, CI 37030326266) 107 Java/PostgreSQL testini hatasız geçirdi. OpenAPI, mağaza typecheck/build/browser ve volume/backup-restore işleri başarılı. Panel browser dosyasındaki CJS/ESM test yükleme hatası ile kategori seçim kutularındaki erişilebilir ad eksikliği düzeltildi. Sonraki kontrolde günlük iş listesi eklendiği için eski panel fixture/istek beklentileri güncellendi ve uyarı seçicileri ilgili ekranla sınırlandı. 320 px aktarım ekranındaki dosya girişinin grid taşması giderildi. Nihai kabul aşağıdaki başarılı çalışmayla tamamlandı.
+
+3 Ekim 2026'da Railway admin/API/storefront servislerinde yalnız `/__manual_release_only__/**` watch pattern'i yeniden okundu. Servis ayarı, deployment ve üretim veritabanı değiştirilmedi.
+
+
+3 Ekim 2026 nihai kod: `4ee7aabccbbb5c2118409988c06701347417d994`.
+[Platform CI 37109004725](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/37109004725) altı işte başarılı:
+
+| Kanıt | Sonuç |
+|---|---|
+| Java / PostgreSQL Testcontainers | 107 test, 0 hata, 0 atlama |
+| Panel Playwright | 54 test |
+| Mağaza Playwright | 20 test |
+| Gerçek DB → API → mağaza | 9 test |
+| OpenAPI üretim/typecheck, iki Next.js build/typecheck | Başarılı |
+| PostgreSQL volume ve izole backup/restore | Başarılı |
+
+Aktarımda önizlemenin kataloğa yazmaması, taslak açılışı, tekrarlı onay, başka personel/CSRF/rol engeli, eski sürüm/süre aşımı, hatalı sayılar/ERP/mükerrer satır ve son satırdaki DB hatasında önceki satırın rollback'i doğrulandı. Yazım toleransı, kategori kapsamı, pasif varyant/taslak görünmezliği ve rol bazlı iş grupları PostgreSQL üzerinde sınandı. Gerçek API ile import → yayınlanan test ürünü → yeni seçenekli SKU → kategori filtresi → seçili SKU'nun sepete gönderilmesi geçti.
+
+CI artifact `admin-browser-review` (11269365789) içindeki 320/1440 px aktarım ve günlük iş ekranları; `n07-n12-db-api-storefront` içindeki 390 px kategori/varyant görüntüleri incelendi. Bu veriler sentetik CI verileridir. Son kanıt commit'i yalnız belgelerdir; doğrulanan uygulama kodunu değiştirmez. Canlı deployment, üretim migration veya gerçek sağlayıcı işlemi yapılmadı.

@@ -1,12 +1,14 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
-## 2 Ekim 2026 — N30 katalog ve günlük operasyon geliştirmeleri
+## 3 Ekim 2026 — N30 katalog ve günlük operasyon paketi tamamlandı
 
-Kullanıcının beş geliştirme onayı kapsamındadır. N29 ticaret uzlaştırması PR #23 ile main’e alındı (`ab0607a8accd129fe4162f7e2d0bd8ae11e5c26d`). Bu dal buradan başlar. Canlı deployment açık talimat gelene kadar kapalıdır.
+Kullanıcının onayladığı beş geliştirmeden N29 ticaret uzlaştırması PR #23 ile tamamlanmıştı. PR #41 kalan paketi `ab0607a8accd129fe4162f7e2d0bd8ae11e5c26d` tabanında tamamlar: seçeneklerden manuel varyant oluşturma, önizlemeli Excel/CSV aktarımı, SQL yedeğinde yazım toleransı, bütün katalogda kategori/marka/özellik/fiyat filtreleri, ürün detayında seçili SKU ile alışveriş ve personele yetkisine göre günlük iş listesi. [Kullanım, veri sınırları ve kanıtlar](N30_KATALOG_VE_GUNLUK_ISLER.md).
 
-İlk bölüm: manuel ürüne seçenek kimliklerinden yeni varyant oluşturma ve yeni özellik/seçenek tanımlama. Mevcut tanımlar değiştirilmez; ürün kilidi altında aynı kombinasyon (pasif dahil) tekrarlanamaz. Tek ürün satış birimi devralınır; ambalaj dönüşümü uydurulmaz. 1–6 özellik, SKU/barkod, para/hassasiyet, kaynak/rol/CSRF kontrolleri, audit/outbox/cache korunur. Yeni kayıt panelde varsayılan pasiftir. Java eşzamanlı oluşturma ve 320/1440 px başarısız formu koruma senaryoları eklendi; CI bekleniyor.
+Aktarım 1–200 satır/2 MB; personel sahipliği ve 30 dakika süre, tam transaction/rollback, sürüm kontrolü ve tekrar güvenli onay içerir. Yeni ürün taslaktır. SKU/barkod baştaki sıfırları korur. Netsis kaynakları, satış birimi, audit/outbox/cache ve backend rol/CSRF sınırları korunur. Yeni V17/V18 migration'ları eklenir; eski migration'lar değiştirilmez. Gerçek Netsis/ödeme/kargo/e-posta kabulü tamamlandı sayılmaz.
 
-Sonraki bölümler: önizlemeli aktarım, ürün bulma ve günlük iş listesi. Tamamlanmamış bölüm başarılı kabul edilmez; test kanıtları bölüm ilerledikçe eklenecek.
+Doğrulanan kod `4ee7aabccbbb5c2118409988c06701347417d994`; [Platform CI 37109004725](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/37109004725) altı işte başarılı: 107 Java/PostgreSQL (0 hata/atlama), 54 panel, 20 mağaza ve 9 gerçek DB→API→browser testi. OpenAPI/typecheck/build, veritabanı kalıcılığı/restore geçti. 320/1440 px panel ve 390 px mağaza görüntüleri incelendi. İlk kontrollerde bulunan test modül yükleme/fixture/uyarı seçici sorunları, filtre erişilebilir adları ve dar ekran aktarım taşması giderildi.
+
+3 Ekim Railway admin/API/storefront watchPatterns yeniden `/__manual_release_only__/**` olarak doğrulandı. Canlı deployment ve üretim migration yapılmadı. Son kanıt commit'i yalnız belgelerdir. Güncel kod `main` üzerinden alınır; paylaşılan geçmiş force-push ile değiştirilmez. Ambalaj dönüşümü, global barkod benzersizliği ve önizleme saklama temizliği bu pakette yeni davranış olarak uygulanmadı; ayrıntılar N30 belgesindedir.
 
 ## 2 Ekim 2026 — N29 eski ticaret dalının güncel kodla uzlaştırılması
 
