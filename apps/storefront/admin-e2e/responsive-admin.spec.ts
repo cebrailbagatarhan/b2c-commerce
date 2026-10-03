@@ -11,6 +11,7 @@ for (const width of [320, 390, 1440]) {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith("auth/logout")) return route.fulfill({ status: 503, json: { error: "Çıkış geçici olarak kullanılamıyor." } });
       if (path.endsWith("auth/me")) return route.fulfill({ json: { id: 1, email: "long.support.account.for.mobile.regression@example.test", roles: ["SUPPORT"] } });
+      if (path.endsWith("work-queue")) return route.fulfill({ json: { computedAt: "2026-10-03T08:00:00Z", groups: [] } });
       if (path.endsWith("overview")) return route.fulfill({ json: { membersTotal: 0, membersVerified: 0, activeMembers7d: 0, logins7d: 0, paidOrders7d: 0, revenue7d: 0, paidOrders30d: 0, revenue30d: 0 } });
       return route.fulfill({ json: [] });
     });

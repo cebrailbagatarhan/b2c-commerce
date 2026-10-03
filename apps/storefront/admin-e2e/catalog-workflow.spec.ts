@@ -23,7 +23,7 @@ for(const width of [320,1440]) {
     state.invalid=false;await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
     await expect(page.getByText("0000129",{exact:true})).toBeVisible();
     await page.getByRole("checkbox").check();state.conflict=true;await page.getByRole("button",{name:"Onaylanan aktarımı uygula"}).click();
-    await expect(page.getByRole("alert")).toContainText("Önizleme değişti");await expect(page.getByText("Satır 2 · 000SKU")).toBeVisible();
+    await expect(page.locator(".catalog-import-screen").getByRole("alert")).toContainText("Önizleme değişti");await expect(page.getByText("Satır 2 · 000SKU")).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:`test-results/import-preview-${width}.png`,fullPage:true});
     state.conflict=false;await page.getByRole("button",{name:"Onaylanan aktarımı uygula"}).click();
@@ -43,7 +43,7 @@ test("Excel template accepts text codes and rejects numeric barcode",async({page
   const state=await mock(page);await page.goto("/urunler/aktarim");
   const {Workbook}=createRequire(resolve(__dirname,"../../admin/package.json"))("exceljs");const workbook=new Workbook();const sheet=workbook.addWorksheet("Urunler");sheet.addRow(header.split(";"));sheet.addRow(["000SKU",129,"12.50","2","20","Yeni defter","yeni-defter","kirtasiye","29 Harf",""]);
   await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(await workbook.xlsx.writeBuffer())});await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
-  await expect(page.getByRole("alert")).toContainText("metin olarak girin");expect(state.rows).toHaveLength(0);
+  await expect(page.locator(".catalog-import-screen").getByRole("alert")).toContainText("metin olarak girin");expect(state.rows).toHaveLength(0);
   sheet.getCell("B2").value="0000129";
   await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(await workbook.xlsx.writeBuffer())});await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
   await expect(page.getByText("0000129",{exact:true})).toBeVisible();expect(state.rows[0].skuCode).toBe("000SKU");
