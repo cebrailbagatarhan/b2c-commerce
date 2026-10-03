@@ -52,6 +52,8 @@ Normal açılış hazır imajları kullanır; derlemeyi tekrarlamaz. İlk kurulu
 
 Arama PostgreSQL yedeğini kullanır; Redis ve Elasticsearch kurulması gerekmez. Panelden yüklenen medya PostgreSQL'dedir; S3 hesabı gerektirmez. Mağaza görselleri aynı adres üzerinden sunulur, Docker içi servis adı tarayıcıya taşınmaz. HTTP için yalnız bu Compose dosyasında yerel cookie ayarları vardır; üretim HTTPS varsayılanları korunur.
 
+Aynı tarayıcıda panel ve müşteri hesabı birlikte açık kalabilir. API istek türüne göre doğru oturumu seçer; birinden çıkış yapmak diğer oturumu sonlandırmaz.
+
 Mevcut `Dockerfile.railway` dosyaları standart Docker dosyalarıdır; adlarında Railway geçmesi bir Railway bağlantısı veya hesabı gerektirmez. Aynı kod kullanılır, ikinci bir site kopyası oluşturulmaz. `infra/compose.dev.yml` ile daha önce oluşturulmuş veritabanı bu kurulumun ayrı volume'una otomatik taşınmaz.
 
 ## Doğrulama
