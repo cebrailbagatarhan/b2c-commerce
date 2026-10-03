@@ -441,7 +441,8 @@ class OperationsAnalyticsIntegrationTests {
     void orderDetailsNotesAssignmentAndSearchAreStaffOnlyAndVersioned() throws Exception {
         Cookie admin=login();Cookie buyer=buyerCookie(buyerId());
         String url="/api/v1/admin/orders/ord_ops_0";
-        mvc.perform(get(url).cookie(buyer)).andExpect(status().isForbidden());
+        // A customer cookie does not authenticate a staff endpoint.
+        mvc.perform(get(url).cookie(buyer)).andExpect(status().isUnauthorized());
         mvc.perform(get(url).cookie(admin)).andExpect(status().isOk());
         mvc.perform(get("/api/v1/admin/order-search?q=ord_ops_0&status=PAID").cookie(admin)).andExpect(status().isOk());
         assertThat(orderOps.search("ord_ops_0","PAID",null,null,0).total()).isEqualTo(1);
