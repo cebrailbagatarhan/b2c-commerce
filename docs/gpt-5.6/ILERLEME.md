@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 3 Ekim 2026 — Railway gerektirmeyen bilgisayar kurulumu
+
+Kullanıcının "Railway olmadan bilgisayarda çalışacak hale getir" isteği için mağaza, yönetim paneli, API ve PostgreSQL'i açan `compose.local.yml`; Windows `baslat.cmd`/PowerShell ve macOS/Linux `baslat.sh` başlatıcıları eklendi. [Yerel kullanım](../development/YEREL_KULLANIM.md). Host Node/Java, bulut hesabı ve canlı parola gerektirmez. Sentetik ürünler bir kez yüklenir; tekrar açılışta değişiklikler korunur. Yerel rastgele parolalar Git/build dışında, veri PostgreSQL volume'undadır. Kayıp parola dosyasında mevcut volume korunarak durulur; uzak Docker context'i kabul edilmez.
+
+Yerel media adresi tarayıcıda Docker DNS adına dönüşüyordu; aynı-origin BFF adresi ve sunucu API adresi önceliği düzeltildi. `platform_metadata` içinde transaction ile seed işareti kullanılır; yeni migration veya eski migration değişikliği yoktur. Yalnız yerel HTTP cookie/preview ayarları açılır; dış sağlayıcılar kapalıdır. Gerçek ödeme/Netsis/kargo/e-posta kabulü değildir. Canlı deployment yapılmaz.
+
+Doğrulama sürüyor: Bash sözdizimi ve Docker bulunmadığında anlaşılır hata doğrulandı. Çalışma ortamında Docker yok; runtime kabulü yeni `Local computer stack` CI işiyle temiz Docker build, gerçek DB/API/browser ve container yeniden oluşturma üzerinden alınacak. PostgreSQL seeder regresyon testi, Windows PowerShell 5.1 parser kontrolü ve mevcut Platform CI bu değişikliğe dahildir. Tamamlanan CI/commit kanıtı bu kayda eklenecek.
+
 ## 3 Ekim 2026 — N30 katalog ve günlük operasyon paketi tamamlandı
 
 Kullanıcının onayladığı beş geliştirmeden N29 ticaret uzlaştırması PR #23 ile tamamlanmıştı. PR #41 kalan paketi `ab0607a8accd129fe4162f7e2d0bd8ae11e5c26d` tabanında tamamlar: seçeneklerden manuel varyant oluşturma, önizlemeli Excel/CSV aktarımı, SQL yedeğinde yazım toleransı, bütün katalogda kategori/marka/özellik/fiyat filtreleri, ürün detayında seçili SKU ile alışveriş ve personele yetkisine göre günlük iş listesi. [Kullanım, veri sınırları ve kanıtlar](N30_KATALOG_VE_GUNLUK_ISLER.md).

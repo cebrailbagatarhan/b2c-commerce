@@ -12,6 +12,7 @@ target/
 test-results/
 playwright-report/
 coverage/
+/.local/
 /.codex/
 /.cursor/
 /.idea/

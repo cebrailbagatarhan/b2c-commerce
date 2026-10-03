@@ -115,6 +115,7 @@ account:
 preview:
   catalog:
     seed: ${PREVIEW_CATALOG_SEED:false}
+    seed-once: ${PREVIEW_CATALOG_SEED_ONCE:false}
 
 
 pricing:

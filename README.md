@@ -19,7 +19,28 @@
 
 Güncel bütünleşmiş kod `main` dalındadır. [Kayıpsız çekme ve dal çalışma akışı](docs/development/GIT_CALISMA_AKISI.md), yeni klonlama, mevcut kopya ve ayrışmış yerel commit durumlarını açıklar. `main`e birleştirme canlı yayın izni değildir; kullanıcı açıkça istemeden deployment yapılmaz.
 
-## Yerel geliştirme
+## Railway olmadan bilgisayarda açma
+
+Bilgisayarda **Docker Desktop** kurulu ve açık olsun (Linux: Docker Engine + Compose). Node.js, Java, PostgreSQL veya Railway hesabını ayrıca kurman gerekmez. Repo ZIP olarak indirilmişse önce klasöre çıkart.
+
+- **Windows:** `baslat.cmd` dosyasına çift tıkla.
+- **macOS / Linux:** proje klasöründe `bash baslat.sh` çalıştır.
+
+İlk açılış uygulamayı derler ve internetten bağımlılıkları indirir. Sonraki açılışlar bilgisayardaki hazır uygulamayı kullanır. Hazır olduğunda:
+
+| Açılacak yer | Adres |
+|---|---|
+| Mağaza | http://localhost:3000 |
+| Yönetim paneli | http://localhost:3001 |
+| Yönetici giriş bilgileri | Proje klasöründeki `.local/YONETICI.txt` |
+
+Parola ilk kurulumda rastgele oluşturulur. 28 örnek ürün gelir; panelden kendi ürünlerini ve fotoğraflarını ekleyebilirsin. Durdurup açınca veriler korunur. Müşteri hesabı denemesinde `deneme@example.test` gibi bir adres kullanılır. Gerçek ödeme, e-posta, Netsis ve kargo servisi bağlanmaz.
+
+Durdurma: Windows `baslat.cmd durdur`; macOS/Linux `bash baslat.sh durdur`. GitHub'dan yeni kod çektikten sonra `baslat.cmd guncelle` / `bash baslat.sh guncelle` uygulamayı yeniden derler ve mevcut veriyi kullanır.
+
+[Adım adım yerel kullanım ve sorun giderme](docs/development/YEREL_KULLANIM.md). Bu kurulum yalnız bilgisayarda çalışır; canlı yayın yapmaz.
+
+## Kaynak kodla yerel geliştirme
 
 Gereksinimler: Node.js sürümü uygulamaların `.nvmrc` dosyalarında, JDK 25, Docker Compose. Maven Wrapper repoda bulunur. Komutlar repo kökünden çalıştırılır.
 

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 const allowedMethods = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
-  const baseUrl = process.env.COMMERCE_API_BASE_URL;
+  const baseUrl = process.env.COMMERCE_API_SERVER_URL ?? process.env.COMMERCE_API_BASE_URL;
   if (!baseUrl) {
     return Response.json({ error: "commerce_api_not_configured" }, { status: 503 });
   }
