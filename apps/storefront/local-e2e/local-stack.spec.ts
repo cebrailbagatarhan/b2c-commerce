@@ -42,6 +42,7 @@ test("local Docker: staff login, uploaded photo, real catalog, customer and cart
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: "test-results/local-product-mobile.png", fullPage: true });
   await page.getByRole("button", { name: "Sepete ekle", exact: true }).first().click();
+  await expect(page.getByText("Ürün sepetine eklendi.")).toBeVisible();
   await page.goto("/sepet");
   await expect(page.getByText("Bilgisayar deneme ürünü").first()).toBeVisible();
 
