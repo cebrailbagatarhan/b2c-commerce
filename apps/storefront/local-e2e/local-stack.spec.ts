@@ -53,6 +53,13 @@ test("local Docker: staff login, uploaded photo, real catalog, customer and cart
   await page.getByLabel("Parola").fill(`Local-${randomUUID()}`);
   await page.getByRole("button", { name: "Hesap oluştur" }).click();
   await expect(page).toHaveURL(/\/hesabim\?new=1/);
+  await expect(page.getByText(email)).toBeVisible();
+  const customer = await request.get("http://127.0.0.1:3000/api/account/me");
+  expect(customer.ok()).toBeTruthy();
+  expect((await customer.json()).email).toBe(email);
+  const staff = await request.get(admin + "/api/admin/auth/me");
+  expect(staff.ok()).toBeTruthy();
+  expect((await staff.json()).email).toBe("yonetici@example.test");
   await page.goto("/sepet");
   await expect(page.getByText("Bilgisayar deneme ürünü").first()).toBeVisible();
   await context.storageState({ path: local + "browser-state.json" });
@@ -70,6 +77,9 @@ test("local Docker: recreated containers preserve product, image, account, cart 
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBeTruthy();
   await page.goto("http://127.0.0.1:3000/hesabim");
   await expect(page.getByText(saved.email)).toBeVisible();
+  const staff = await context.request.get(admin + "/api/admin/auth/me");
+  expect(staff.ok()).toBeTruthy();
+  expect((await staff.json()).email).toBe("yonetici@example.test");
   await page.goto("http://127.0.0.1:3000/sepet");
   await expect(page.getByText("Bilgisayar deneme ürünü").first()).toBeVisible();
   await page.screenshot({ path: "test-results/local-restarted-cart.png", fullPage: true });
