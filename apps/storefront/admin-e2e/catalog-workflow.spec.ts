@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { test,expect,type Page } from "@playwright/test";
 const header="skuCode;barcode;publicPrice;stockQuantity;vatRate;name;slug;categorySlug;brandName;description";
 async function mock(page:Page){
@@ -40,7 +41,7 @@ for(const width of [320,1440]) {
 }
 test("Excel template accepts text codes and rejects numeric barcode",async({page})=>{
   const state=await mock(page);await page.goto("/urunler/aktarim");
-  const {Workbook}=createRequire(new URL("../../admin/package.json",import.meta.url))("exceljs");const workbook=new Workbook();const sheet=workbook.addWorksheet("Urunler");sheet.addRow(header.split(";"));sheet.addRow(["000SKU",129,"12.50","2","20","Yeni defter","yeni-defter","kirtasiye","29 Harf",""]);
+  const {Workbook}=createRequire(resolve(__dirname,"../../admin/package.json"))("exceljs");const workbook=new Workbook();const sheet=workbook.addWorksheet("Urunler");sheet.addRow(header.split(";"));sheet.addRow(["000SKU",129,"12.50","2","20","Yeni defter","yeni-defter","kirtasiye","29 Harf",""]);
   await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(await workbook.xlsx.writeBuffer())});await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
   await expect(page.getByRole("alert")).toContainText("metin olarak girin");expect(state.rows).toHaveLength(0);
   sheet.getCell("B2").value="0000129";
