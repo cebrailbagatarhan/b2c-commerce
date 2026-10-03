@@ -327,3 +327,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 .daily-work-grid article {min-width:0;border:1px solid #dce4ec;border-radius:12px;padding:18px;overflow-wrap:anywhere;}
 .daily-work-grid h3 {margin-top:0;}.daily-work-grid ul {padding-left:20px;}.daily-work-grid li {margin:8px 0;}
 .daily-work-count {font-size:30px;color:#176452;}
+/* File controls must shrink inside the nested import grid on narrow screens. */
+.catalog-import-screen, .catalog-import-screen .admin-section { grid-template-columns: minmax(0, 1fr); }
+.catalog-import-screen .admin-section { min-width: 0; }
+.import-actions label { flex: 1 1 240px; grid-template-columns: minmax(0, 1fr); }
+.import-actions input { width: 100%; min-width: 0; }
