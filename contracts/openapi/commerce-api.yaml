@@ -1816,6 +1816,345 @@ paths:
           description: Oturum yok.
         '403':
           description: Personel rolü yok.
+  /api/v1/account/orders:
+    get:
+      operationId: listCustomerOrders
+      summary: Oturum sahibinin siparişleri (özet).
+      responses:
+        "200":
+          description: Siparişler, yeniden eskiye.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccountOrderSummary" }
+        "401": { description: Müşteri oturumu yok. }
+  /api/v1/account/orders/{orderKey}/cancel:
+    post:
+      operationId: cancelCustomerOrder
+      summary: Ödeme bekleyen, sevk edilmemiş sipariş sahibinin siparişini iptal et.
+      description: Müşteri oturumu ve X-CSRF-Token zorunludur.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: İptal sonrası güncel sipariş.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountOrderDetail" }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş yok veya başka kullanıcıya ait. }
+        "409": { description: Yalnız ödeme bekleyen sipariş iptal edilebilir; sevk edilmiş sipariş iptal edilemez. }
+  /api/v1/operations/orders/{orderKey}/shipments:
+    put:
+      operationId: upsertOrderShipment
+      summary: Operasyon sistemi paket/kargo kaydını oluşturur veya günceller.
+      description: Personel oturumu değil, X-Operations-Token başlığı gerekir (sabit zamanlı karşılaştırma). Token yapılandırılmamışsa 503 döner. Ödemesi alınmamış sipariş için paket kaydı yapılamaz (409).
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-Operations-Token
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShipmentInput" }
+      responses:
+        "200":
+          description: Güncel sipariş detayı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountOrderDetail" }
+        "400": { description: Geçersiz paket bilgisi, durum veya https olmayan takip URL'si. }
+        "401": { description: X-Operations-Token eksik veya geçersiz. }
+        "404": { description: Sipariş bulunamadı. }
+        "409": { description: Sipariş ödenmemiş, iptal edilmiş veya süresi dolmuş. }
+        "503": { description: Operasyon API'si yapılandırılmadı. }
+  /api/v1/admin/catalog/products:
+    get:
+      operationId: listAdminCatalogProducts
+      summary: Son güncellenen ürünler (basit liste; filtreli arama için /products/search).
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 250 }
+      responses:
+        "200":
+          description: Ürün satırları.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminCatalogProductRow" }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Personel rolü yetkisiz. }
+    post:
+      operationId: createAdminCatalogProduct
+      summary: Panelde yeni ürün (ADMIN kaynaklı) oluştur.
+      description: ADMIN, MANAGEMENT veya CONTENT oturumu ve X-CSRF-Token zorunludur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminCatalogProductInput" }
+      responses:
+        "200":
+          description: Oluşturulan ürün.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminCatalogProductRow" }
+        "400": { description: Geçersiz alan, kategori bulunamadı veya slug/SKU/barkod biçimi hatalı. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "409": { description: Slug veya SKU zaten kullanılıyor. }
+  /api/v1/admin/catalog/products/{productId}:
+    patch:
+      operationId: updateAdminCatalogProduct
+      summary: Ürünü kısmen güncelle; yalnız gönderilen alanlar değişir.
+      description: ADMIN, MANAGEMENT veya CONTENT oturumu ve X-CSRF-Token zorunludur. Netsis kaynaklı ürünün SKU/barkod/fiyat/stok alanları panelden değiştirilemez (409).
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminCatalogProductPatch" }
+      responses:
+        "200":
+          description: Güncel ürün.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminCatalogProductRow" }
+        "400": { description: Geçersiz alan. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "404": { description: Ürün bulunamadı. }
+        "409": { description: Netsis kaynaklı alan değişikliği veya slug/SKU çakışması. }
+  /api/v1/admin/catalog/categories:
+    get:
+      operationId: listAdminCatalogCategories
+      summary: Ürün formu için aktif kategoriler.
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur.
+      responses:
+        "200":
+          description: Kategoriler.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminCatalogCategory" }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Personel rolü yetkisiz. }
+  /api/v1/admin/catalog/sync:
+    get:
+      operationId: getCatalogSyncStatus
+      summary: Netsis katalog senkron durumu ve son 20 çalıştırma.
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur. Adapter yapılandırılmamışsa configured=false döner; sahte veri çekilmez.
+      responses:
+        "200":
+          description: Durum.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogSyncStatus" }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Personel rolü yetkisiz. }
+    post:
+      operationId: enqueueCatalogSync
+      summary: Kalıcı job kuyruğuna katalog senkronizasyonu ekle.
+      description: Yalnız ADMIN veya MANAGEMENT; X-CSRF-Token zorunludur. Aynı tür aktif job varsa mevcut job döner.
+      parameters:
+        - in: query
+          name: mode
+          schema: { type: string, enum: [FULL, DELTA], default: DELTA }
+      responses:
+        "200":
+          description: Kuyruğa alınan job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogSyncEnqueueResult" }
+        "400": { description: Sync modu FULL veya DELTA olmalı. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "409": { description: Netsis bağlantısı yapılandırılmadı. }
+  /api/v1/admin/campaigns:
+    get:
+      operationId: listAdminCampaigns
+      summary: Kampanyalar ve bağlı kupon bilgisi.
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur.
+      responses:
+        "200":
+          description: Kampanyalar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminCampaign" }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Personel rolü yetkisiz. }
+    post:
+      operationId: createAdminCampaign
+      summary: Kampanya (ve isteğe bağlı kupon) oluştur.
+      description: ADMIN, MANAGEMENT veya CONTENT oturumu ve X-CSRF-Token zorunludur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminCampaignInput" }
+      responses:
+        "200":
+          description: Oluşturulan kampanya.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminCampaign" }
+        "400": { description: Geçersiz slug, durum, hedef, tarih aralığı veya kupon alanı. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "409": { description: Kampanya slug'ı veya kupon kodu zaten kullanılıyor. }
+  /api/v1/admin/campaigns/{campaignId}:
+    put:
+      operationId: updateAdminCampaign
+      summary: Kampanyayı tamamen güncelle.
+      description: ADMIN, MANAGEMENT veya CONTENT oturumu ve X-CSRF-Token zorunludur.
+      parameters:
+        - in: path
+          name: campaignId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminCampaignInput" }
+      responses:
+        "200":
+          description: Güncel kampanya.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminCampaign" }
+        "400": { description: Geçersiz alan. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "404": { description: Kampanya bulunamadı. }
+        "409": { description: Kampanya slug'ı veya kupon kodu başka kayıtta kullanılıyor. }
+  /api/v1/marketing/campaigns/active:
+    get:
+      operationId: listActiveCampaigns
+      summary: Herkese açık, şu an geçerli kampanyalar (en fazla 6).
+      description: Kimlik doğrulaması gerekmez. Hedefe göre sıralanır (ürün, kategori, tümü).
+      parameters:
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: product
+          schema: { type: string }
+      responses:
+        "200":
+          description: Aktif kampanyalar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PublicCampaign" }
+  /api/v1/admin/catalog/products/{productId}/media:
+    get:
+      operationId: listProductMedia
+      summary: Ürünün panelden yüklenen ve harici medya kayıtları.
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur.
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Medya kayıtları.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ManagedMedia" }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Personel rolü yetkisiz. }
+        "404": { description: Ürün bulunamadı. }
+    post:
+      operationId: uploadProductMedia
+      summary: Belirli slota görsel (JPEG/PNG, slot 0-2) veya video (slot 0) yükle; slottaki mevcut medya değişir.
+      description: ADMIN, MANAGEMENT veya CONTENT oturumu ve X-CSRF-Token zorunludur. Görsel en fazla 10 MB ve 40 megapiksel, video en fazla 25 MB.
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, kind]
+              properties:
+                file: { type: string, format: binary }
+                kind: { type: string, enum: [IMAGE, VIDEO] }
+                sortOrder: { type: integer, minimum: 0, maximum: 2, default: 0 }
+                altText: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Kaydedilen medya.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedMedia" }
+        "400": { description: Geçersiz tür, slot veya okunamayan dosya. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "404": { description: Ürün bulunamadı. }
+        "413": { description: Dosya boyut sınırını aşıyor. }
+        "422": { description: Medya işlenemedi veya sınırları aşıyor. }
+  /api/v1/admin/catalog/media/{mediaId}:
+    delete:
+      operationId: deleteProductMedia
+      summary: Panelden yüklenen medyayı sil.
+      description: ADMIN, MANAGEMENT veya CONTENT oturumu ve X-CSRF-Token zorunludur.
+      parameters:
+        - in: path
+          name: mediaId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Silindi. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "404": { description: Medya bulunamadı. }
+  /api/v1/catalog/media/{mediaId}:
+    get:
+      operationId: readCatalogMedia
+      summary: Optimize edilmiş ürün medyasının ikili içeriği.
+      description: Kimlik doğrulaması gerekmez. Cache-Control public, 6 saat.
+      parameters:
+        - in: path
+          name: mediaId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Medya baytları; Content-Type kayıtlı medya türüdür.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            video/mp4: { schema: { type: string, format: binary } }
+        "404": { description: Medya bulunamadı. }
 components:
   schemas:
     CatalogImportRow:
@@ -3363,3 +3702,148 @@ components:
               updatedAt: { type: string, format: date-time }
         cancellationAllowed: { type: boolean }
         invoice: { $ref: "#/components/schemas/InvoiceCustomerStatus" }
+    AccountOrderSummary:
+      type: object
+      required: [orderKey, status, currency, grandTotal, createdAt, updatedAt]
+      properties:
+        orderKey: { type: string }
+        status: { type: string }
+        fulfilmentStatus: { type: string }
+        currency: { type: string }
+        grandTotal: { type: number }
+        paidAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ShipmentInput:
+      type: object
+      required: [packageKey, carrierName, status]
+      properties:
+        packageKey: { type: string, maxLength: 64 }
+        carrierName: { type: string, maxLength: 120 }
+        trackingNumber: { type: [string, "null"], maxLength: 180, description: SHIPPED ve DELIVERED için zorunlu. }
+        trackingUrl: { type: [string, "null"], maxLength: 500, description: Yalnız https URL. }
+        status: { type: string, enum: [PREPARING, SHIPPED, DELIVERED, CANCELLED] }
+    AdminCatalogProductInput:
+      type: object
+      required: [name, slug, brandName, categorySlug, skuCode, publicPrice, stockQuantity, published]
+      properties:
+        name: { type: string, maxLength: 320 }
+        slug: { type: string, description: Küçük harf, rakam ve tire. }
+        description: { type: [string, "null"] }
+        brandName: { type: string, maxLength: 255 }
+        categorySlug: { type: string, maxLength: 180 }
+        skuCode: { type: string }
+        barcode: { type: [string, "null"], maxLength: 96 }
+        publicPrice: { type: number, minimum: 0 }
+        stockQuantity: { type: number, minimum: 0 }
+        vatRate: { type: [number, "null"], minimum: 0, maximum: 100, description: Boşsa 20. }
+        published: { type: boolean }
+    AdminCatalogProductPatch:
+      type: object
+      description: Gönderilmeyen alanlar değişmez.
+      properties:
+        name: { type: string, maxLength: 320 }
+        slug: { type: string }
+        description: { type: string }
+        brandName: { type: string, maxLength: 255 }
+        categorySlug: { type: string, maxLength: 180 }
+        skuCode: { type: string }
+        barcode: { type: string, maxLength: 96 }
+        publicPrice: { type: number, minimum: 0 }
+        stockQuantity: { type: number, minimum: 0 }
+        vatRate: { type: number, minimum: 0, maximum: 100 }
+        publicationStatus: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+        active: { type: boolean }
+    AdminCatalogCategory:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: { type: integer, format: int64 }
+        slug: { type: string }
+        name: { type: string }
+    CatalogSyncRun:
+      type: object
+      required: [id, source, mode, status, seenCount, createdCount, updatedCount, unchangedCount, staleCount, failedCount, startedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        source: { type: string }
+        mode: { type: string, enum: [FULL, DELTA] }
+        status: { type: string, enum: [RUNNING, SUCCEEDED, FAILED] }
+        watermark: { type: [string, "null"] }
+        seenCount: { type: integer }
+        createdCount: { type: integer }
+        updatedCount: { type: integer }
+        unchangedCount: { type: integer }
+        staleCount: { type: integer }
+        failedCount: { type: integer }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, "null"], format: date-time }
+        errorMessage: { type: [string, "null"] }
+    CatalogSyncStatus:
+      type: object
+      required: [source, configured, note, recentRuns]
+      properties:
+        source: { type: string }
+        configured: { type: boolean }
+        note: { type: string }
+        recentRuns:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogSyncRun" }
+    CatalogSyncEnqueueResult:
+      type: object
+      required: [jobId, mode, source]
+      properties:
+        jobId: { type: integer, format: int64 }
+        mode: { type: string, enum: [FULL, DELTA] }
+        source: { type: string }
+    AdminCampaignInput:
+      type: object
+      required: [name, slug, status, targetScope, startsAt, endsAt]
+      properties:
+        name: { type: string }
+        slug: { type: string }
+        status: { type: string }
+        bannerText: { type: [string, "null"] }
+        targetScope: { type: string, enum: [ALL, CATEGORY, PRODUCT] }
+        targetKey: { type: [string, "null"], description: CATEGORY/PRODUCT hedefinde kategori veya ürün slug'ı; zorunlu. }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        couponCode: { type: [string, "null"] }
+        discountType: { type: [string, "null"], enum: [PERCENT, FIXED, null], description: Kupon varsa zorunlu. }
+        discountValue: { type: [number, "null"], exclusiveMinimum: 0, description: PERCENT için en fazla 100. }
+        maxUses: { type: [integer, "null"], minimum: 1 }
+    AdminCampaign:
+      type: object
+      required: [id, name, slug, status, targetScope, startsAt, endsAt, usedCount, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        slug: { type: string }
+        status: { type: string }
+        bannerText: { type: [string, "null"] }
+        targetScope: { type: string, enum: [ALL, CATEGORY, PRODUCT] }
+        targetKey: { type: [string, "null"] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        couponCode: { type: [string, "null"] }
+        discountType: { type: [string, "null"] }
+        discountValue: { type: [number, "null"] }
+        maxUses: { type: [integer, "null"] }
+        usedCount: { type: integer }
+        couponActive: { type: [boolean, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PublicCampaign:
+      type: object
+      required: [slug, name, targetScope, startsAt, endsAt]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        bannerText: { type: [string, "null"] }
+        targetScope: { type: string, enum: [ALL, CATEGORY, PRODUCT] }
+        targetKey: { type: [string, "null"] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        couponCode: { type: [string, "null"] }
+        discountType: { type: [string, "null"] }
+        discountValue: { type: [number, "null"] }

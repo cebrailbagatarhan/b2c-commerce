@@ -46,7 +46,17 @@ public class NotificationQueueService {
 
     @Transactional
     public int recoverStale() {
-        return jdbc.update("""
+        int dead = jdbc.update("""
+            update notification_outbox
+            set status = 'DEAD',
+                locked_at = null,
+                last_error = coalesce(last_error, 'worker interrupted before completion'),
+                updated_at = now()
+            where status = 'PROCESSING'
+              and locked_at < now() - interval '5 minutes'
+              and attempts >= ?
+            """, Math.max(1, properties.getMaxAttempts()));
+        int retry = jdbc.update("""
             update notification_outbox
             set status = 'RETRY',
                 available_at = now(),
@@ -56,6 +66,19 @@ public class NotificationQueueService {
             where status = 'PROCESSING'
               and locked_at < now() - interval '5 minutes'
             """);
+        return dead + retry;
+    }
+
+    private static final java.util.regex.Pattern EMAIL =
+        java.util.regex.Pattern.compile("[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+");
+
+    /** Error text safe to persist: class name plus message with e-mail addresses masked, length-capped. */
+    public static String sanitizeError(Throwable error) {
+        String message = error.getMessage();
+        String text = error.getClass().getSimpleName()
+            + (message == null || message.isBlank() ? "" : ": " + message);
+        text = EMAIL.matcher(text).replaceAll("[email]");
+        return text.length() <= 500 ? text : text.substring(0, 500);
     }
 
     private OffsetDateTime now() {

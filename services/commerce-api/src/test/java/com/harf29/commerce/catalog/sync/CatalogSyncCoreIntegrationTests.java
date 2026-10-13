@@ -370,6 +370,86 @@ class CatalogSyncCoreIntegrationTests {
         assertThat(recovered.attempts()).isEqualTo(2);
     }
 
+    @Test
+    void oneBadProductDoesNotBlockOthersAndHoldsBackTheWatermark() {
+        FakeCatalogGateway gateway = FakeCatalogGateway.single(
+            "fake-netsis",
+            List.of(
+                product("ERP-BAD", "Tutarlı", 5, "80.00", "3.000"),
+                product("ERP-OK", "Normal", 1, "10.00", "1.000")
+            ),
+            "W-1"
+        );
+        CatalogSyncService service = service(gateway);
+        service.sync(CatalogSyncMode.FULL);
+
+        gateway.setSinglePage(
+            List.of(
+                product("ERP-BAD", "Aynı Revision Farklı Veri", 5, "99.00", "3.000"),
+                product("ERP-OK", "Normal", 2, "12.00", "7.000")
+            ),
+            "W-2"
+        );
+
+        assertThatThrownBy(() -> service.sync(CatalogSyncMode.DELTA))
+            .isInstanceOf(CatalogSyncException.class)
+            .hasMessageContaining("Conflicting product payload");
+
+        // The healthy product was still updated.
+        assertThat(jdbc.queryForObject(
+            "select public_price from catalog_skus where erp_sku_id = 'ERP-SKU-ERP-OK'", BigDecimal.class
+        )).isEqualByComparingTo("12.00");
+        // The failure is recorded and the run is FAILED, so the watermark is not advanced.
+        assertThat(jdbc.queryForObject(
+            "select count(*) from catalog_sync_records where operation = 'ERROR' and external_id = 'ERP-BAD'",
+            Integer.class
+        )).isEqualTo(1);
+        assertThat(runs.lastSuccessfulWatermark("fake-netsis")).contains("W-1");
+
+        // The next DELTA starts from the old watermark and re-reads the failed product.
+        gateway.setSinglePage(List.of(product("ERP-BAD", "Düzeltildi", 6, "99.00", "3.000")), "W-3");
+        CatalogSyncResult retried = service.sync(CatalogSyncMode.DELTA);
+        assertThat(gateway.lastRequest().watermark()).isEqualTo("W-1");
+        assertThat(retried.watermark()).isEqualTo("W-3");
+    }
+
+    @Test
+    void exhaustedStaleJobBecomesDeadAndHeartbeatKeepsLeaseAlive() {
+        long exhausted = jobs.enqueue("test-exhausted", "k1", "{}", 1, Instant.now());
+        jobs.claimNext("test-exhausted", "w1").orElseThrow();
+        jdbc.update("update durable_jobs set locked_at = now() - interval '10 minutes' where id = ?", exhausted);
+        jobs.recoverStale("test-exhausted", java.time.Duration.ofSeconds(60));
+        assertThat(jobs.find(exhausted).orElseThrow().status()).isEqualTo("DEAD");
+
+        long leased = jobs.enqueue("test-lease", "k2", "{}", 5, Instant.now());
+        jobs.claimNext("test-lease", "w1").orElseThrow();
+        jdbc.update("update durable_jobs set locked_at = now() - interval '10 minutes' where id = ?", leased);
+        assertThat(jobs.extendLease(leased, "w1")).isTrue();
+        assertThat(jobs.extendLease(leased, "other")).isFalse();
+        jobs.recoverStale("test-lease", java.time.Duration.ofSeconds(60));
+        assertThat(jobs.find(leased).orElseThrow().status()).isEqualTo("RUNNING");
+    }
+
+    @Test
+    void workerSurvivesLosingJobOwnershipDuringALongSync() {
+        FakeCatalogGateway gateway = FakeCatalogGateway.single(
+            "fake-netsis",
+            List.of(product("ERP-LOST", "Kayıp", 1, "10.00", "1.000")),
+            "W-L"
+        );
+        CatalogSyncService stealing = new CatalogSyncService(gateway, writer, runs) {
+            @Override
+            public CatalogSyncResult sync(CatalogSyncMode mode) {
+                jdbc.update("update durable_jobs set status = 'READY', locked_by = null, locked_at = null");
+                return super.sync(mode);
+            }
+        };
+        CatalogSyncJobWorker worker = new CatalogSyncJobWorker(jobs, stealing, 120, 1, 10);
+        new CatalogSyncJobService(jobs).enqueue(CatalogSyncMode.FULL);
+
+        assertThat(worker.runOnce("worker-a")).isTrue();
+    }
+
     private CatalogSyncService service(CatalogGateway gateway) {
         return new CatalogSyncService(gateway, writer, runs);
     }

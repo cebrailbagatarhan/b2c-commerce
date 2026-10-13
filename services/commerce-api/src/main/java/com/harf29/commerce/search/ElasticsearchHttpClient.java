@@ -125,7 +125,8 @@ public class ElasticsearchHttpClient {
             }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new SearchEngineUnavailableException(
-                    "Elasticsearch returned HTTP " + response.statusCode() + " for " + request.uri()
+                    "Elasticsearch returned HTTP " + response.statusCode() + " for " + request.uri(),
+                    response.statusCode() >= 500 || response.statusCode() == 429
                 );
             }
             if (response.body() == null || response.body().isBlank()) {

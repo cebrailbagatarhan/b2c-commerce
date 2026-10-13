@@ -132,4 +132,32 @@ class NotificationOutboxIntegrationTests {
         assertThat(dead.status()).isEqualTo("DEAD");
         assertThat(dead.attempts()).isEqualTo(3);
     }
+
+    @Test
+    void staleProcessingRowWithExhaustedAttemptsBecomesDeadInsteadOfRetrying() {
+        outbox.enqueue("event-stale-dead", null, "customer@example.test", "ORDER_PAID", "{}");
+        jdbc.update("""
+            update notification_outbox
+            set status = 'PROCESSING', attempts = 3, locked_at = now() - interval '10 minutes'
+            """);
+
+        assertThat(queue.recoverStale()).isEqualTo(1);
+
+        assertThat(outbox.recent(10).getFirst().status()).isEqualTo("DEAD");
+        assertThat(queue.claim()).isNull();
+    }
+
+    @Test
+    void persistedErrorsMaskEmailAddressesAndAreLengthCapped() {
+        String text = NotificationQueueService.sanitizeError(new IllegalStateException(
+            "550 5.1.1 <customer@example.test> rejected; also other.person+tag@mail.example.org"
+        ));
+        assertThat(text).startsWith("IllegalStateException: ")
+            .doesNotContain("customer@example.test")
+            .doesNotContain("other.person")
+            .contains("[email]");
+
+        assertThat(NotificationQueueService.sanitizeError(new RuntimeException("x".repeat(5000))).length())
+            .isLessThanOrEqualTo(500);
+    }
 }
