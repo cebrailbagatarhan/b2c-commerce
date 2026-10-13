@@ -93,9 +93,15 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const quality = params.get("quality") ?? "ALL";
-    const initial = { source: "ALL", publication: "ALL", category: "", quality: Object.hasOwn(catalogQuality, quality) ? quality : "ALL" };
+    const publicationParam = params.get("publication") ?? "ALL";
+    const initial = {
+      source: "ALL",
+      publication: ["DRAFT", "PUBLISHED", "ARCHIVED"].includes(publicationParam) ? publicationParam : "ALL",
+      category: "",
+      quality: Object.hasOwn(catalogQuality, quality) ? quality : "ALL",
+    };
     const q = params.get("q") ?? "";
-    if (q || initial.quality !== "ALL") { setProductQuery(q); setFilterDraft(initial); setFilters({ q, ...initial }); }
+    if (q || initial.quality !== "ALL" || initial.publication !== "ALL") { setProductQuery(q); setFilterDraft(initial); setFilters({ q, ...initial }); }
   }, []);
 
   useEffect(() => {

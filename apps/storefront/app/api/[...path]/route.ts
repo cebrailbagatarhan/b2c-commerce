@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { setClientForwardedFor } from "@/lib/upstream-headers";
+import { setClientForwardedFor, setRequestId } from "@/lib/upstream-headers";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   headers.delete("forwarded");
   headers.delete("x-real-ip");
   setClientForwardedFor(headers, request.headers);
+  setRequestId(headers, request.headers);
 
   const method = request.method.toUpperCase();
   const response = await fetch(upstreamUrl, {

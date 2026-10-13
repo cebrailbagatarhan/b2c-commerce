@@ -26,4 +26,8 @@ COPY --from=build /workspace/services/commerce-api/target/commerce-api-0.0.1-SNA
 
 EXPOSE 8081
 
+# curl is installed above. Liveness only: it must not flap when Redis/mail/Elasticsearch are down.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${API_PORT:-${PORT:-8081}}/actuator/health/liveness" || exit 1
+
 ENTRYPOINT ["java", "-jar", "/app/commerce-api.jar"]

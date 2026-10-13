@@ -2049,7 +2049,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
         - in: query
           name: page
           schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
@@ -2085,7 +2085,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
       responses:
         '200':
           description: Filtreli ürünler ve toplam kayıt sayısı.
@@ -2332,6 +2332,64 @@ paths:
           description: Oturum yok.
         '403':
           description: Personel rolü yok.
+  /api/v1/admin/catalog-health:
+    get:
+      operationId: getCatalogHealth
+      summary: Yayındaki ürünler için veri kalitesi kurallarına göre sayılar (yalnız okunur).
+      description: 'ADMIN, MANAGEMENT, CONTENT. Her kuralın sayısı /api/v1/admin/catalog/products/search
+        süzgeçleriyle (publication=PUBLISHED + quality=<code>) aynıdır; href ürün listesine götürür.'
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogHealthReport'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Rol yetersiz.
+  /api/v1/admin/system-health:
+    get:
+      operationId: getSystemHealth
+      summary: Kuyruk, outbox, senkronizasyon ve uzlaştırma sağlığı (ok/warning/critical).
+      description: 'ADMIN ve MANAGEMENT. Eşikler system-health.* ortam değişkenleriyle ayarlanır.
+        Kişisel veri veya iş yükü içermez.'
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemHealthReport'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Rol yetersiz.
+  /api/v1/admin/system-health/{kind}/{id}/requeue:
+    post:
+      operationId: requeueDeadItem
+      summary: DEAD durumundaki bir kaydı yeniden kuyruğa alır (yalnız ADMIN, denetim kaydı yazılır).
+      description: 'İdempotent: kayıt DEAD değilse requeued=false döner ve denetim kaydı yazılmaz.
+        Aynı iş için etkin kayıt varsa 409. E-posta bildirimleri için /notifications/{id}/retry kullanılır.'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [durable-jobs, search-outbox, stock-alert-events] } }
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: İşlendi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequeueResult'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: ADMIN rolü veya CSRF belirteci yok.
+        '404':
+          description: Kayıt veya tür bulunamadı.
+        '409':
+          description: Aynı iş için zaten etkin bir kayıt var.
   /api/v1/account/orders:
     get:
       operationId: listCustomerOrders
@@ -2673,6 +2731,66 @@ paths:
         "404": { description: Medya bulunamadı. }
 components:
   schemas:
+    CatalogHealthRule:
+      type: object
+      required: [code, title, description, severity, count, publication, quality, href]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        description: { type: string }
+        severity: { type: string, enum: [high, medium, low] }
+        count: { type: integer, format: int64 }
+        publication: { type: string }
+        quality: { type: string }
+        href: { type: string }
+    CatalogHealthReport:
+      type: object
+      required: [computedAt, publishedProducts, totalIssues, rules]
+      properties:
+        computedAt: { type: string, format: date-time }
+        publishedProducts: { type: integer, format: int64 }
+        totalIssues: { type: integer, format: int64 }
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/CatalogHealthRule' }
+    SystemHealthCheck:
+      type: object
+      required: [key, title, status, metrics, message, href]
+      properties:
+        key: { type: string, enum: [durable_jobs, catalog_sync, search_outbox, notification_outbox, stock_alert_events, reservation_expiry, payment_reconciliation] }
+        title: { type: string }
+        status: { type: string, enum: [ok, warning, critical] }
+        metrics: { type: object, additionalProperties: { type: integer, format: int64 } }
+        message: { type: string }
+        href: { type: string }
+    SystemHealthDeadItem:
+      type: object
+      required: [kind, id, label, attempts]
+      properties:
+        kind: { type: string, enum: [durable-jobs, search-outbox, stock-alert-events] }
+        id: { type: integer, format: int64 }
+        label: { type: string }
+        attempts: { type: integer }
+        lastError: { type: [string, 'null'], maxLength: 200 }
+        at: { type: [string, 'null'], format: date-time }
+    SystemHealthReport:
+      type: object
+      required: [overall, computedAt, checks, deadItems]
+      properties:
+        overall: { type: string, enum: [ok, warning, critical] }
+        computedAt: { type: string, format: date-time }
+        checks:
+          type: array
+          items: { $ref: '#/components/schemas/SystemHealthCheck' }
+        deadItems:
+          type: array
+          items: { $ref: '#/components/schemas/SystemHealthDeadItem' }
+    RequeueResult:
+      type: object
+      required: [requeued, status]
+      properties:
+        requeued: { type: boolean }
+        status: { type: string }
     CatalogImportRow:
       type: object
       required:
