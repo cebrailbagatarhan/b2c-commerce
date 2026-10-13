@@ -838,6 +838,7 @@ paths:
         "401": { description: Müşteri oturumu yok. }
         "403": { description: CSRF doğrulaması başarısız. }
         "409": { description: Adres, kupon, fiyat veya stok doğrulaması başarısız. }
+        "429": { description: Çok fazla geçersiz kupon denemesi; Retry-After başlığı bekleme süresini verir. }
   /api/v1/checkout/terms:
     post:
       operationId: acceptCheckoutTerms

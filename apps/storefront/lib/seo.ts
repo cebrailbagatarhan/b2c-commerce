@@ -29,6 +29,18 @@ export function canonicalUrl(path: string, env: EnvLike = process.env): string |
   return base + (normalized === "/" ? "" : normalized.replace(/\/+$/, ""));
 }
 
+/** Percent-encodes a slug exactly once (route params may arrive encoded or decoded). */
+export function encodeSlug(slug: string): string {
+  let decoded = slug;
+  try { decoded = decodeURIComponent(slug); } catch { /* keep as is */ }
+  return encodeURIComponent(decoded);
+}
+
+/** Canonical URL for `/<section>/<slug>`; the single place that encodes slugs for canonicals and the sitemap. */
+export function slugCanonicalUrl(section: string, slug: string, env: EnvLike = process.env): string | null {
+  return canonicalUrl(`/${section}/${encodeSlug(slug)}`, env);
+}
+
 /** Absolute URL for an asset path or URL; relative paths resolve against the site origin. */
 export function absoluteUrl(value: string | null | undefined, env: EnvLike = process.env): string | undefined {
   if (!value) return undefined;
@@ -177,8 +189,8 @@ export function sitemapEntries(source: SitemapSource, env: EnvLike = process.env
     ...entry("/"),
     ...entry("/firsatlar"),
     ...entry("/yardim"),
-    ...source.categories.flatMap((c) => entry("/kategori/" + encodeURIComponent(c.slug), c.updatedAt)),
-    ...source.products.flatMap((p) => entry("/urun/" + encodeURIComponent(p.slug), p.updatedAt)),
-    ...source.campaigns.flatMap((c) => entry("/firsatlar/" + encodeURIComponent(c.slug))),
+    ...source.categories.flatMap((c) => entry("/kategori/" + encodeSlug(c.slug), c.updatedAt)),
+    ...source.products.flatMap((p) => entry("/urun/" + encodeSlug(p.slug), p.updatedAt)),
+    ...source.campaigns.flatMap((c) => entry("/firsatlar/" + encodeSlug(c.slug))),
   ];
 }

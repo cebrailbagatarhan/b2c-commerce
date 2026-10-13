@@ -116,6 +116,11 @@ class AccountSecurityPrivacyIntegrationTests {
         registerAndVerify("keep@example.test", "StrongPass-123");
         String current = login("keep@example.test", "StrongPass-123");
         String other = login("keep@example.test", "StrongPass-123");
+        long keepId = jdbc.queryForObject("select id from customer_accounts where email = 'keep@example.test'", Long.class);
+        jdbc.update("""
+            insert into customer_account_tokens(account_id, purpose, token_hash, expires_at)
+            values (?, 'PASSWORD_RESET', repeat('d', 64), now() + interval '1 hour')
+            """, keepId);
 
         mvc.perform(csrf(post("/api/v1/account/password/change"), current)
             .content("{\"currentPassword\":\"StrongPass-123\",\"newPassword\":\"NewStrongPass-456\"}"))
@@ -123,6 +128,9 @@ class AccountSecurityPrivacyIntegrationTests {
 
         mvc.perform(get("/api/v1/account/me").cookie(sessionCookie(current))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/account/me").cookie(sessionCookie(other))).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject(
+            "select count(*) from customer_account_tokens where account_id = ? and purpose = 'PASSWORD_RESET' and consumed_at is null",
+            Long.class, keepId)).isZero();
         assertThat(jdbc.queryForObject(
             "select count(*) from notification_outbox where template_key = 'PASSWORD_CHANGED'", Long.class
         )).isEqualTo(1L);
@@ -213,7 +221,9 @@ class AccountSecurityPrivacyIntegrationTests {
         assertThat(result.getResponse().getHeader("Content-Disposition")).contains("attachment");
         String body = result.getResponse().getContentAsString();
         assertThat(body).contains("exp-a@example.test", "Alice Adres", "ord_exp_alice", "n09-test-urun");
+        assertThat(body).contains("Snapshot Alıcı", "Alice Fatura A.Ş.", "checkoutDrafts");
         assertThat(body).doesNotContain("exp-b@example.test", "Bob Gizli Adres", "ord_exp_bob")
+            .doesNotContain("Bob Fatura A.Ş.")
             .doesNotContain("password").doesNotContain("$2a$").doesNotContain("token_hash")
             .doesNotContain("tokenHash").doesNotContain("internal");
 
@@ -244,7 +254,11 @@ class AccountSecurityPrivacyIntegrationTests {
             """, Long.class, orderId);
         mvc.perform(csrf(post("/api/v1/account/delete"), session).content("{\"password\":\"StrongPass-123\"}"))
             .andExpect(status().isConflict());
-        jdbc.update("update return_requests set status = 'REJECTED' where id = ?", returnId);
+        jdbc.update("update return_requests set status = 'APPROVED' where id = ?", returnId);
+        mvc.perform(csrf(post("/api/v1/account/delete"), session).content("{\"password\":\"StrongPass-123\"}"))
+            .andExpect(status().isConflict());
+        // RECEIVED is terminal (no refund flow yet), so it must not block erasure forever.
+        jdbc.update("update return_requests set status = 'RECEIVED' where id = ?", returnId);
 
         MvcResult deleted = mvc.perform(csrf(post("/api/v1/account/delete"), session)
             .content("{\"password\":\"StrongPass-123\"}")).andExpect(status().isNoContent()).andReturn();
@@ -354,6 +368,23 @@ class AccountSecurityPrivacyIntegrationTests {
         jdbc.update("insert into customer_favorites(account_id, product_id) select ?, id from catalog_products", accountId);
     }
 
+    @Test
+    void couponGuessesOnCheckoutDeliveryShareTheSameBucketsAsQuote() throws Exception {
+        registerAndVerify("shared@example.test", "StrongPass-123");
+        String session = login("shared@example.test", "StrongPass-123");
+        String guess = "{\"lines\":[{\"skuCode\":\"N09-SKU-1\",\"quantity\":1}],\"couponCode\":\"GUESS%d\"}";
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/v1/pricing/quote").cookie(sessionCookie(session))
+                .contentType(MediaType.APPLICATION_JSON).content(guess.formatted(i))).andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/v1/pricing/quote").cookie(sessionCookie(session))
+            .contentType(MediaType.APPLICATION_JSON).content(guess.formatted(3))).andExpect(status().isTooManyRequests());
+        // The same buckets are now blocked, so the checkout path is refused before evaluating the coupon.
+        mvc.perform(csrf(put("/api/v1/checkout/delivery"), session)
+            .content("{\"shippingMethod\":\"STANDARD\",\"couponCode\":\"GUESS9\"}"))
+            .andExpect(status().isTooManyRequests());
+    }
+
     private long order(long accountId, String orderKey, String status, String fulfilment, String total) {
         Long cartId = jdbc.queryForObject("""
             insert into commerce_carts(customer_account_id, status) values (?, 'ABANDONED') returning id
@@ -368,14 +399,16 @@ class AccountSecurityPrivacyIntegrationTests {
             insert into commerce_orders(
                 order_key, account_id, checkout_draft_id, idempotency_key, status, fulfilment_status, currency,
                 merchandise_gross, discount, shipping_gross, net_total, vat_total, grand_total, shipping_method,
-                shipping_address_snapshot, billing_address_snapshot, terms_version, terms_accepted_at,
-                quote_fingerprint, reservation_expires_at, paid_at)
+                shipping_address_snapshot, billing_address_snapshot, billing_profile_snapshot, terms_version,
+                terms_accepted_at, quote_fingerprint, reservation_expires_at, paid_at)
             values (?, ?, ?, ?, ?, ?, 'TRY', ?, 0, 0, ?, 0, ?, 'STANDARD',
-                '{"recipientName":"Snapshot Alıcı"}'::jsonb, '{}'::jsonb, 'terms-v1', now(),
+                '{"recipientName":"Snapshot Alıcı"}'::jsonb, '{}'::jsonb,
+                ('{"type":"BUSINESS","companyName":"' || ? || '"}')::jsonb, 'terms-v1', now(),
                 repeat('b', 64), now() + interval '15 minutes', now())
             returning id
             """, Long.class, orderKey, accountId, draftId, "idem-" + orderKey, status, fulfilment,
-            new BigDecimal(total), new BigDecimal(total), new BigDecimal(total));
+            new BigDecimal(total), new BigDecimal(total), new BigDecimal(total),
+            orderKey.contains("bob") ? "Bob Fatura A.Ş." : "Alice Fatura A.Ş.");
     }
 
     private void seedPublicProduct() {

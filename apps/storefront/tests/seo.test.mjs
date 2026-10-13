@@ -4,6 +4,8 @@ import {
   absoluteUrl,
   breadcrumbJsonLd,
   canonicalUrl,
+  encodeSlug,
+  slugCanonicalUrl,
   indexingEnabled,
   jsonLdString,
   productJsonLd,
@@ -97,4 +99,12 @@ test("sitemap lists static, category, product and campaign URLs", () => {
   assert.ok(urls.includes("https://www.example.test/firsatlar/haftalik"));
   assert.ok(entries.find((e) => e.url.endsWith("/urun/a%20b")).lastModified instanceof Date);
   assert.deepEqual(sitemapEntries({ categories: [], products: [], campaigns: [] }, {}), []);
+});
+
+test("canonical URLs and sitemap encode slugs identically", () => {
+  assert.equal(encodeSlug("a b"), "a%20b");
+  assert.equal(encodeSlug("a%20b"), "a%20b");
+  assert.equal(slugCanonicalUrl("urun", "çanta", on), "https://www.example.test/urun/%C3%A7anta");
+  const sitemapUrl = sitemapEntries({ categories: [], products: [{ slug: "çanta", updatedAt: null }], campaigns: [] }, on).find((e) => e.url.includes("/urun/")).url;
+  assert.equal(sitemapUrl, slugCanonicalUrl("urun", "çanta", on));
 });

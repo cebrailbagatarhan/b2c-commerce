@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { canonicalUrl, truncate } from "@/lib/seo";
+import { slugCanonicalUrl, truncate } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { StoreHeader } from "../../components/store-header";
 import { StoreProductCard } from "../../components/store-product-card";
@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const result = await loadCollection(slug, 0);
   if (!result) return { title: "Koleksiyon bulunamadı", robots: { index: false, follow: false } };
-  const canonical = canonicalUrl(`/firsatlar/${slug}`);
+  const canonical = slugCanonicalUrl("firsatlar", slug);
   const description = truncate(result.collection.bannerText) || undefined;
   return {
     title: result.collection.name,

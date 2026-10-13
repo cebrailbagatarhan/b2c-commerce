@@ -22,8 +22,16 @@ public class PreviewStaffAccessSeeder implements CommandLineRunner {
         if (!previewMode) return;
 
         staff.list().stream()
-            .filter(account -> isDemoEmail(account.normalizedEmail()))
+            .filter(PreviewStaffAccessSeeder::shouldGrantFullAccess)
             .forEach(account -> staff.ensureFullAccessRoles(account.id()));
+    }
+
+    /**
+     * Demo accounts get full access only while they are untouched (version 0). Any edit made through
+     * staff management bumps the version, so deliberate role changes are not undone on every restart.
+     */
+    static boolean shouldGrantFullAccess(StaffRepository.StaffAccount account) {
+        return isDemoEmail(account.normalizedEmail()) && account.version() == 0;
     }
 
     static boolean isDemoEmail(String email) {
