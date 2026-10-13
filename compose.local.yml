@@ -41,6 +41,9 @@ services:
       STAFF_COOKIE_SECURE: "false"
       STAFF_SESSION_COOKIE_NAME: 29harf_local_staff
       CHECKOUT_TERMS_VERSION: local-demo-v1
+      # Demo odeme saglayicisi (gercek para cekilmez); yalniz ACCOUNT_PREVIEW_MODE ile calisir.
+      PAYMENT_PROVIDER: fake
+      PAYMENT_FAKE_WEBHOOK_SECRET: ${HARF_LOCAL_PAYMENT_SECRET:?Yerel baslatma dosyasini kullanin}
       NETSIS_DRIVER: disabled
       CATALOG_SYNC_WORKER_ENABLED: "false"
       CATALOG_CACHE_ENABLED: "false"
