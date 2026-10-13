@@ -99,7 +99,8 @@ public class AccountController {
         LoginResult login = accounts.login(
             request.email(),
             request.password(),
-            clientKey(http)
+            clientKey(http),
+            http.getHeader(HttpHeaders.USER_AGENT)
         );
         response.addHeader(
             HttpHeaders.SET_COOKIE,
@@ -249,10 +250,10 @@ public class AccountController {
     }
 
     @ExceptionHandler(AccountRateLimitException.class)
-    ResponseEntity<Map<String, String>> rateLimited() {
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-            .body(Map.of("error", "Too many attempts. Try again later."));
+    ResponseEntity<Map<String, String>> rateLimited(AccountRateLimitException exception) {
+        return AccountRateLimitResponses.tooManyRequests(exception);
     }
+
 
     private ResponseCookie cookie(
         String name,

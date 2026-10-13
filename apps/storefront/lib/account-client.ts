@@ -4,6 +4,18 @@ export type PublicAccount = {
   id: number;
   email: string;
   emailVerified: boolean;
+  fullName: string | null;
+  phone: string | null;
+  version: number;
+};
+
+export type AccountSession = {
+  id: number;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  device: string | null;
+  current: boolean;
 };
 
 export type CustomerAddress = {

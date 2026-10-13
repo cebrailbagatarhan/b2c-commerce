@@ -63,7 +63,7 @@ public class PricingService {
         Coupon coupon = CouponRepository.normalize(couponCode) == null
             ? null
             : coupons.findEligible(couponCode)
-                .orElseThrow(() -> new PricingException("Kupon geçersiz veya süresi dolmuş."));
+                .orElseThrow(() -> new InvalidCouponException("Kupon geçersiz veya süresi dolmuş."));
 
         List<Boolean> eligibleLines = new ArrayList<>();
         BigDecimal eligibleGross = money(BigDecimal.ZERO);
@@ -76,7 +76,7 @@ public class PricingService {
             }
         }
         if (coupon != null && eligibleGross.signum() == 0) {
-            throw new PricingException("Kupon bu sepetteki ürünlerde geçerli değil.");
+            throw new InvalidCouponException("Kupon bu sepetteki ürünlerde geçerli değil.");
         }
 
         BigDecimal discount = couponDiscount(coupon, eligibleGross);

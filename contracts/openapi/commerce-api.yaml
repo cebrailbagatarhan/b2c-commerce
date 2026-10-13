@@ -535,6 +535,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/PricingQuote"
         "400": { description: Ürün, stok, adet veya kupon doğrulaması başarısız. }
+        "429":
+          description: >-
+            Geçersiz kupon denemesi limiti aşıldı (güvenilir istemci adresi ve girişliyse hesap bazlı).
+            Yalnızca geçersiz kupon denemeleri sayılır; kuponsuz veya geçerli kuponlu teklifler sınırlanmaz.
+          headers:
+            Retry-After:
+              description: Kısıtın kalkmasına kalan saniye.
+              schema: { type: integer }
   /api/v1/search/suggest:
     get:
       operationId: suggestPublicCatalog
@@ -1019,6 +1027,132 @@ paths:
       responses:
         "204": { description: Parola değiştirildi ve mevcut sessionlar iptal edildi. }
         "400": { description: Token geçersiz, kullanılmış veya süresi dolmuş. }
+  /api/v1/account/password/change:
+    post:
+      operationId: changeCustomerPassword
+      summary: Oturumdaki müşterinin parolasını değiştirir.
+      description: >-
+        Mevcut parola doğrulanır. Başarılı olursa bu oturum dışındaki tüm oturumlar iptal edilir,
+        "parolanız değiştirildi" bildirimi outbox'a yazılır ve denetim olayı kaydedilir.
+        Hesap ve istemci adresi bazında rate limit uygulanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordChangeRequest" }
+      responses:
+        "204": { description: Parola değişti; diğer oturumlar kapatıldı. }
+        "400": { description: Yeni parola politikaya uymuyor veya mevcut parolayla aynı. }
+        "403": { description: Mevcut parola hatalı. }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
+  /api/v1/account/profile:
+    put:
+      operationId: updateCustomerProfile
+      summary: Ad soyad ve telefon günceller (e-posta değişikliği kapsam dışıdır).
+      description: İyimser sürüm kontrolü uygular; eski `version` 409 döndürür. Boş değer alanı temizler.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileUpdateRequest" }
+      responses:
+        "200":
+          description: Güncel hesap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicAccount" }
+        "400": { description: Ad veya telefon geçersiz. }
+        "409": { description: Profil başka bir yerde değişmiş (version eski). }
+  /api/v1/account/sessions:
+    get:
+      operationId: listCustomerSessions
+      summary: Müşterinin açık oturumlarını listeler.
+      description: Yalnızca kaba "Tarayıcı · İşletim sistemi" etiketi tutulur; IP adresi saklanmaz.
+      responses:
+        "200":
+          description: Aktif oturumlar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccountSession" }
+  /api/v1/account/sessions/{id}:
+    delete:
+      operationId: revokeCustomerSession
+      summary: Müşterinin kendi oturumlarından birini kapatır.
+      description: Mevcut oturum kapatılırsa session cookie de temizlenir.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Oturum kapatıldı. }
+        "404": { description: Oturum yok, zaten kapalı veya başka bir hesaba ait. }
+  /api/v1/account/sessions/revoke-others:
+    post:
+      operationId: revokeOtherCustomerSessions
+      summary: Mevcut oturum dışındaki tüm oturumları kapatır.
+      responses:
+        "200":
+          description: Kapatılan oturum sayısı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer }
+  /api/v1/account/data-export:
+    get:
+      operationId: exportCustomerData
+      summary: KVKK veri erişimi - müşterinin kendi kişisel verilerini JSON olarak indirir.
+      description: >-
+        Hesap profili, adresler, favoriler, sipariş özetleri (anahtar, tarih, tutar, onaylanan şartlar),
+        iade talepleri ve onaylar. Parola/oturum/token özetleri, iç notlar, personel verisi ve başka
+        müşterilere ait veri asla dahil edilmez. Rate limit uygulanır.
+      responses:
+        "200":
+          description: JSON dosyası (Content-Disposition attachment).
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerDataExport" }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
+  /api/v1/account/delete:
+    post:
+      operationId: deleteCustomerAccount
+      summary: KVKK silme - parola onayıyla hesabı anonimleştirir.
+      description: >-
+        Ödemesi bekleyen (AWAITING_PAYMENT), incelenen (PAYMENT_REVIEW) veya ödenmiş ama teslim edilmemiş
+        (fulfilment_status DELIVERED/CANCELLED dışında) siparişi ya da SUBMITTED/APPROVED/RECEIVED durumunda
+        iade talebi olan hesap silinemez (409). Aksi halde tek işlemde tüm oturumlar iptal edilir; adresler,
+        favoriler, sepet/checkout taslakları, bekleyen token'lar ve stok haberci abonelikleri silinir;
+        bildirim outbox kayıtları ve müşteri erişim olayları temizlenir; hesap satırı DELETED durumuna alınıp
+        e-posta geri döndürülemez benzersiz bir yer tutucuyla değiştirilir, ad/telefon temizlenir ve parola
+        geçersiz kılınır. Sipariş, sipariş satırı, fatura hazırlık kayıtları ve sipariş anı adres/fatura
+        snapshot'ları yasal saklama gereği değiştirilmeden korunur. Aynı e-posta sonradan yeni hesap olarak
+        kaydedilebilir; eski siparişler yeni hesaba bağlanmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountDeleteRequest" }
+      responses:
+        "204": { description: Hesap silindi ve session cookie temizlendi. }
+        "403": { description: Parola hatalı. }
+        "409": { description: Açık sipariş veya iade talebi nedeniyle hesap şimdi silinemez. }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
   /api/v1/account/addresses:
     get:
       operationId: listCustomerAddresses
@@ -3421,11 +3555,54 @@ components:
         token: { type: string }
     PublicAccount:
       type: object
-      required: [id, email, emailVerified]
+      required: [id, email, emailVerified, version]
       properties:
         id: { type: integer, format: int64 }
         email: { type: string, format: email }
         emailVerified: { type: boolean }
+        fullName: { type: [string, "null"], maxLength: 180 }
+        phone: { type: [string, "null"], description: "+90 5XXXXXXXXX biçiminde." }
+        version: { type: integer, description: Profil güncellemesinde gönderilen iyimser sürüm. }
+    PasswordChangeRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128 }
+        newPassword: { type: string, minLength: 10, maxLength: 128 }
+    ProfileUpdateRequest:
+      type: object
+      required: [version]
+      properties:
+        fullName: { type: [string, "null"], maxLength: 180 }
+        phone: { type: [string, "null"] }
+        version: { type: integer }
+    AccountSession:
+      type: object
+      required: [id, createdAt, lastSeenAt, expiresAt, current]
+      properties:
+        id: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        device: { type: [string, "null"], description: Kaba "Tarayıcı · İşletim sistemi" etiketi. }
+        current: { type: boolean }
+    AccountDeleteRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+    CustomerDataExport:
+      type: object
+      required: [exportVersion, generatedAt, account, addresses, favorites, orders, returnRequests, consents]
+      properties:
+        exportVersion: { type: string }
+        generatedAt: { type: string, format: date-time }
+        account: { type: object, additionalProperties: true }
+        addresses: { type: array, items: { type: object, additionalProperties: true } }
+        favorites: { type: array, items: { type: object, additionalProperties: true } }
+        orders: { type: array, items: { type: object, additionalProperties: true } }
+        returnRequests: { type: array, items: { type: object, additionalProperties: true } }
+        consents: { type: array, items: { type: object, additionalProperties: true } }
     RegisterRequest:
       type: object
       required: [email, password]
