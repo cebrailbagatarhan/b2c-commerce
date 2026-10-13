@@ -38,6 +38,11 @@ public class NotificationTemplateService {
                     + link("/hesap/parola-yenile", string(payload, "token"))
                     + "\n\nBu isteği sen yapmadıysan e-postayı yok sayabilirsin."
             );
+            case "PASSWORD_CHANGED" -> new RenderedNotification(
+                "29 Harf AVM parolan değiştirildi",
+                "Hesabının parolası az önce değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"
+                    + "Bu değişikliği sen yapmadıysan hemen parolanı yenile ve bizimle iletişime geç."
+            );
             case "ORDER_CREATED" -> order(
                 payload,
                 "Siparişin oluşturuldu",
@@ -78,6 +83,14 @@ public class NotificationTemplateService {
                 "Siparişin teslim edildi",
                 "Paket teslim edildi."
             );
+            case "STOCK_BACK_IN" -> new RenderedNotification(
+                "Aradığın ürün tekrar stokta · " + string(payload, "productName"),
+                string(payload, "productName") + " tekrar stokta.\n\n"
+                    + plainLink("/urun/" + URLEncoder.encode(
+                        string(payload, "productSlug"), StandardCharsets.UTF_8))
+                    + "\n\nStoklar sınırlı olabilir. Bu bildirim yalnızca bir kez gönderilir; "
+                    + "hesabındaki \"Stok habercilerim\" bölümünden yeni haber isteyebilirsin."
+            );
             default -> throw new IllegalArgumentException(
                 "Bilinmeyen bildirim şablonu: " + item.templateKey()
             );
@@ -100,6 +113,13 @@ public class NotificationTemplateService {
         Object tracking = payload.get("trackingNumber");
         if (tracking == null || tracking.toString().isBlank()) return prefix;
         return prefix + "\nTakip numarası: " + tracking;
+    }
+
+    private String plainLink(String path) {
+        if (!mail.getStorefrontBaseUrl().startsWith("https://")) {
+            throw new IllegalStateException("Storefront base URL yapılandırılmadı.");
+        }
+        return mail.getStorefrontBaseUrl().replaceAll("/+$", "") + path;
     }
 
     private String link(String path, String token) {

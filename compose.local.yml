@@ -49,6 +49,7 @@ services:
       CATALOG_MEDIA_ENABLED: "false"
       ACCOUNT_MAIL_ENABLED: "false"
       NOTIFICATION_WORKER_ENABLED: "false"
+      STOCK_ALERT_WORKER_ENABLED: "false"
     ports: ["127.0.0.1:8081:8081"]
     depends_on:
       postgres:

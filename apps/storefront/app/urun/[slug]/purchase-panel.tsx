@@ -6,6 +6,7 @@ import { useCart } from "@/app/cart/cart-provider";
 import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
 import { CompareButton } from "@/app/components/comparison-selection";
 import { FavoriteButton } from "@/app/components/favorite-button";
+import { StockAlertButton } from "@/app/components/stock-alert-button";
 
 export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
   const { addItem, busy, error } = useCart();
@@ -59,6 +60,7 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
           {added && <><span>Ürün sepetine eklendi.</span><a href="/sepet">Sepete git →</a></>}
           {(localError || error) && <span>{localError || error}</span>}
         </div>
+        {apiMode && !inStock && chosenProduct.skuCode && <StockAlertButton key={chosenProduct.skuCode} slug={product.slug} skuCode={chosenProduct.skuCode} />}
         <FavoriteButton slug={product.slug} />
         <CompareButton product={product} />
         <div className="product-buy__info">

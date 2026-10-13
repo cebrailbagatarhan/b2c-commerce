@@ -50,6 +50,13 @@ public class PublicCatalogController {
         return ResponseEntity.ok(catalog.products(page, size));
     }
 
+    @GetMapping("/sitemap")
+    public ResponseEntity<PublicCatalogSitemap> sitemap() {
+        return ResponseEntity.ok()
+            .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePublic())
+            .body(catalog.sitemap());
+    }
+
     @GetMapping("/products/{slug}")
     public ResponseEntity<PublicCatalogProduct> product(@PathVariable String slug) {
         return catalog.product(slug)

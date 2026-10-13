@@ -15,6 +15,11 @@ public class AccountProperties {
     private int loginEmailMaxAttempts = 20;
     private int resetMaxAttempts = 5;
     private int registerMaxAttempts = 5;
+    private int passwordChangeMaxAttempts = 5;
+    private int exportMaxAttempts = 3;
+    private int deleteMaxAttempts = 5;
+    private int couponFailureMaxAttempts = 10;
+    private int couponFailureAccountMaxAttempts = 20;
     private long rateWindowMinutes = 15;
     private long rateBlockMinutes = 15;
 
@@ -40,6 +45,16 @@ public class AccountProperties {
     public void setResetMaxAttempts(int resetMaxAttempts) { this.resetMaxAttempts = resetMaxAttempts; }
     public int getRegisterMaxAttempts() { return registerMaxAttempts; }
     public void setRegisterMaxAttempts(int registerMaxAttempts) { this.registerMaxAttempts = registerMaxAttempts; }
+    public int getPasswordChangeMaxAttempts() { return passwordChangeMaxAttempts; }
+    public void setPasswordChangeMaxAttempts(int value) { this.passwordChangeMaxAttempts = value; }
+    public int getExportMaxAttempts() { return exportMaxAttempts; }
+    public void setExportMaxAttempts(int value) { this.exportMaxAttempts = value; }
+    public int getDeleteMaxAttempts() { return deleteMaxAttempts; }
+    public void setDeleteMaxAttempts(int value) { this.deleteMaxAttempts = value; }
+    public int getCouponFailureMaxAttempts() { return couponFailureMaxAttempts; }
+    public void setCouponFailureMaxAttempts(int value) { this.couponFailureMaxAttempts = value; }
+    public int getCouponFailureAccountMaxAttempts() { return couponFailureAccountMaxAttempts; }
+    public void setCouponFailureAccountMaxAttempts(int value) { this.couponFailureAccountMaxAttempts = value; }
     public long getRateWindowMinutes() { return rateWindowMinutes; }
     public void setRateWindowMinutes(long rateWindowMinutes) { this.rateWindowMinutes = rateWindowMinutes; }
     public long getRateBlockMinutes() { return rateBlockMinutes; }

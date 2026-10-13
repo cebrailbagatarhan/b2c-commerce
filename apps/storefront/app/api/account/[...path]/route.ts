@@ -40,6 +40,11 @@ async function proxy(
   const responseHeaders = new Headers();
   const upstreamContentType = upstream.headers.get("content-type");
   if (upstreamContentType) responseHeaders.set("content-type", upstreamContentType);
+  // Needed for the KVKK data export download and for rate-limit feedback.
+  for (const name of ["content-disposition", "retry-after", "cache-control"]) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
   appendSetCookies(upstream.headers, responseHeaders);
 
   return new NextResponse(upstream.body, {

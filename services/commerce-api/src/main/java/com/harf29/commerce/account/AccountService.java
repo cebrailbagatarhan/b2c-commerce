@@ -111,6 +111,10 @@ public class AccountService {
     }
 
     public LoginResult login(String email, String password, String clientKey) {
+        return login(email, password, clientKey, null);
+    }
+
+    public LoginResult login(String email, String password, String clientKey, String userAgent) {
         String normalized = AccountValidation.normalizedEmail(email);
         rateLimits.consume(
             "login",
@@ -157,7 +161,9 @@ public class AccountService {
         rateLimits.clear("login-email", normalized);
         String sessionToken = tokens.randomToken();
         Instant expiresAt = Instant.now().plus(properties.getSessionTtlHours(), ChronoUnit.HOURS);
-        sessions.create(account.id(), tokens.sha256(sessionToken), expiresAt);
+        sessions.create(
+            account.id(), tokens.sha256(sessionToken), expiresAt, UserAgentSummary.of(userAgent)
+        );
         accessEvents.record(
             account.id(),
             tokens.sha256(normalized),
@@ -269,7 +275,10 @@ public class AccountService {
     }
 
     private PublicAccount publicAccount(CustomerAccount account) {
-        return new PublicAccount(account.id(), account.email(), account.verified());
+        return new PublicAccount(
+            account.id(), account.email(), account.verified(),
+            account.fullName(), account.phone(), account.version()
+        );
     }
 
     private String clientHash(String clientKey) {
@@ -284,7 +293,10 @@ public class AccountService {
         return token;
     }
 
-    public record PublicAccount(long id, String email, boolean emailVerified) {}
+    public record PublicAccount(
+        long id, String email, boolean emailVerified,
+        String fullName, String phone, int version
+    ) {}
     public record RegistrationResult(PublicAccount account, String testVerificationToken) {}
     public record LoginResult(PublicAccount account, String sessionToken, Instant expiresAt) {}
     public record PasswordResetRequestResult(boolean accepted, String testResetToken) {}

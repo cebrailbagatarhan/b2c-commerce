@@ -55,6 +55,45 @@ public class PublicCatalogRepository {
         return categories().stream().filter(category -> category.slug().equals(slug)).findFirst();
     }
 
+    /** Upper bound keeps the response small; the sitemap protocol allows 50,000 URLs per file. */
+    public static final int SITEMAP_PRODUCT_LIMIT = 40000;
+
+    public PublicCatalogSitemap sitemap() {
+        List<PublicCatalogSitemap.Entry> categoryEntries = jdbc.query("""
+            select c.slug, max(greatest(c.updated_at, p.updated_at)) as updated_at
+            from catalog_categories c
+            join catalog_product_categories pc on pc.category_id = c.id
+            join catalog_products p on p.id = pc.product_id
+            where c.is_active = true
+              and p.is_active = true
+              and p.publication_status = 'PUBLISHED'
+              and p.published_at <= now()
+              and exists (
+                select 1 from catalog_skus s
+                where s.product_id = p.id and s.is_active = true and s.public_price is not null
+              )
+            group by c.id, c.slug
+            order by c.slug
+            """,
+            (rs, rowNum) -> new PublicCatalogSitemap.Entry(
+                rs.getString("slug"), rs.getObject("updated_at", java.time.OffsetDateTime.class)));
+        List<PublicCatalogSitemap.Entry> productEntries = jdbc.query("""
+            select p.slug, greatest(p.updated_at, max(s.updated_at)) as updated_at
+            from catalog_products p
+            join catalog_skus s on s.product_id = p.id and s.is_active = true and s.public_price is not null
+            where p.is_active = true
+              and p.publication_status = 'PUBLISHED'
+              and p.published_at <= now()
+            group by p.id, p.slug, p.updated_at
+            order by p.slug
+            limit ?
+            """,
+            (rs, rowNum) -> new PublicCatalogSitemap.Entry(
+                rs.getString("slug"), rs.getObject("updated_at", java.time.OffsetDateTime.class)),
+            SITEMAP_PRODUCT_LIMIT);
+        return new PublicCatalogSitemap(categoryEntries, productEntries);
+    }
+
     public PublicCatalogPage products(int page, int size) {
         return page(null, page, size);
     }

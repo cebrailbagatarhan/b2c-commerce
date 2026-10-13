@@ -49,6 +49,21 @@ public final class AccountValidation {
         );
     }
 
+    /** Optional profile phone: blank clears it, otherwise a normalized +90 mobile number. */
+    public static String optionalPhone(String value) {
+        return value == null || value.isBlank() ? null : normalizedTurkishMobile(value);
+    }
+
+    /** Optional display name: blank clears it; control characters and over-long names are rejected. */
+    public static String optionalFullName(String value) {
+        if (value == null || value.isBlank()) return null;
+        String trimmed = value.trim().replaceAll("\\s+", " ");
+        if (trimmed.length() > 180 || trimmed.codePoints().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("Invalid fullName.");
+        }
+        return trimmed;
+    }
+
     private static String normalizedTurkishMobile(String value) {
         if (value == null || value.isBlank() || !value.matches("[0-9+() .-]+")) {
             throw new IllegalArgumentException("Invalid phone.");

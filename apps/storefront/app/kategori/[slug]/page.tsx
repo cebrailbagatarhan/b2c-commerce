@@ -3,13 +3,35 @@ import type { CatalogFilterValues } from "@/app/components/catalog-filter-fields
 import { loadEditorial } from "@/lib/editorial";
 import { CategoryPhoto } from "@/app/components/category-photo";
 import { categoryPhoto } from "@/lib/category-photos";
+import { cache } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { JsonLd } from "@/app/components/json-ld";
+import { breadcrumbJsonLd, canonicalUrl, truncate } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
 import { CampaignStrip } from "@/app/components/campaign-strip";
 import { loadActiveCampaigns, loadCategoryCatalog } from "@/lib/catalog-data";
 
 export const dynamic = "force-dynamic";
+
+const getCategory = cache(loadCategoryCatalog);
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const catalog = await getCategory(slug, 0, 24);
+  // Missing categories redirect to search: no canonical, no indexing.
+  if (!catalog) return { title: "Kategori bulunamadı", robots: { index: false, follow: false } };
+  // Filtered/paginated URLs (query params) canonicalize to the clean category URL.
+  const canonical = canonicalUrl(`/kategori/${slug}`);
+  const description = truncate(catalog.category.description);
+  return {
+    title: catalog.category.name,
+    description,
+    ...(canonical ? { alternates: { canonical } } : {}),
+    openGraph: { type: "website", title: catalog.category.name, description, ...(canonical ? { url: canonical } : {}) },
+  };
+}
 
 export default async function CategoryPage({
   params,
@@ -37,6 +59,10 @@ export default async function CategoryPage({
   return (
     <>
       <StoreHeader />
+      <JsonLd data={breadcrumbJsonLd([
+        { name: "Ana sayfa", path: "/" },
+        { name: catalog.category.name, path: `/kategori/${slug}` },
+      ])} />
       <main id="main-content" className="catalog-page">
         <div className="storefront__notice">
           <strong>{"Test mağazası"}</strong>

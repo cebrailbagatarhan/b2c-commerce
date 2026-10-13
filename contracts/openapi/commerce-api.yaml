@@ -443,6 +443,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/PublicCatalogPage"
         "400": { description: Geçersiz pagination. }
+  /api/v1/catalog/sitemap:
+    get:
+      operationId: getPublicCatalogSitemap
+      summary: Sitemap için yalnız yayınlanmış kategori ve ürün slug'larını ve son değişiklik zamanını döndürür.
+      description: Fiyat, stok veya barkod içermez. Ürün listesi 40.000 kayıtla sınırlıdır; Cache-Control public, max-age=300.
+      responses:
+        "200":
+          description: Public sitemap girdileri.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCatalogSitemap"
   /api/v1/catalog/products/{slug}:
     get:
       operationId: getPublicCatalogProduct
@@ -535,6 +547,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/PricingQuote"
         "400": { description: Ürün, stok, adet veya kupon doğrulaması başarısız. }
+        "429":
+          description: >-
+            Geçersiz kupon denemesi limiti aşıldı (güvenilir istemci adresi ve girişliyse hesap bazlı).
+            Yalnızca geçersiz kupon denemeleri sayılır; kuponsuz veya geçerli kuponlu teklifler sınırlanmaz.
+          headers:
+            Retry-After:
+              description: Kısıtın kalkmasına kalan saniye.
+              schema: { type: integer }
   /api/v1/search/suggest:
     get:
       operationId: suggestPublicCatalog
@@ -785,6 +805,156 @@ paths:
       responses:
         "204": { description: Oturum kapatıldı. }
         "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/admin/auth/password:
+    post:
+      operationId: changeStaffPassword
+      summary: Oturumdaki personelin parolasını değiştirir; diğer oturumları kapatır ve zorunlu değişim bayrağını temizler.
+      description: mustChangePassword true iken yalnızca me, logout ve bu uç çağrılabilir (diğerleri 403, code=PASSWORD_CHANGE_REQUIRED).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffPasswordChangeRequest" }
+      responses:
+        "204": { description: Parola değiştirildi. }
+        "400": { description: Mevcut parola hatalı veya yeni parola politikaya uymuyor. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "429": { description: Çok fazla deneme. }
+  /api/v1/admin/staff:
+    get:
+      operationId: listStaffAccounts
+      summary: Personel hesaplarını sayfalı listeler (yalnız ADMIN).
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, DISABLED] } }
+        - { name: role, in: query, schema: { $ref: "#/components/schemas/StaffRole" } }
+        - { name: q, in: query, description: E-posta veya ad araması., schema: { type: string, maxLength: 120 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        "200":
+          description: Personel sayfası.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccountPage" }
+        "400": { description: Geçersiz filtre. }
+        "403": { description: ADMIN rolü gerekir. }
+    post:
+      operationId: createStaffAccount
+      summary: Personel hesabı oluşturur; ilk girişte parola değişimi zorunludur (yalnız ADMIN).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffCreateRequest" }
+      responses:
+        "201":
+          description: Hesap oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccount" }
+        "400": { description: Geçersiz e-posta, rol veya parola. }
+        "403": { description: ADMIN rolü veya CSRF gerekir. }
+        "409": { description: E-posta zaten kayıtlı. }
+  /api/v1/admin/staff/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getStaffAccount
+      summary: Personel hesabı ayrıntısını döndürür (yalnız ADMIN).
+      responses:
+        "200":
+          description: Personel hesabı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccount" }
+        "403": { description: ADMIN rolü gerekir. }
+        "404": { description: Personel bulunamadı. }
+    patch:
+      operationId: updateStaffAccount
+      summary: Ad ve rolleri sürüm kontrolüyle günceller (yalnız ADMIN).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffUpdateRequest" }
+      responses:
+        "200":
+          description: Güncellenen hesap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccount" }
+        "400": { description: Geçersiz rol veya istek. }
+        "403": { description: ADMIN rolü veya CSRF gerekir. }
+        "404": { description: Personel bulunamadı. }
+        "409": { description: Sürüm eski, kendi ADMIN rolü kaldırılamaz veya son aktif ADMIN korunmalı. }
+  /api/v1/admin/staff/{id}/deactivate:
+    post:
+      operationId: deactivateStaffAccount
+      summary: Hesabı devre dışı bırakır ve tüm oturumlarını anında kapatır (yalnız ADMIN).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Devre dışı hesap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccount" }
+        "403": { description: ADMIN rolü veya CSRF gerekir. }
+        "404": { description: Personel bulunamadı. }
+        "409": { description: Kendi hesap veya son aktif ADMIN devre dışı bırakılamaz. }
+  /api/v1/admin/staff/{id}/reactivate:
+    post:
+      operationId: reactivateStaffAccount
+      summary: Devre dışı hesabı yeniden etkinleştirir (yalnız ADMIN).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Etkin hesap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccount" }
+        "403": { description: ADMIN rolü veya CSRF gerekir. }
+        "404": { description: Personel bulunamadı. }
+  /api/v1/admin/staff/{id}/reset-password:
+    post:
+      operationId: resetStaffPassword
+      summary: Geçici parola üretir, değişim zorunlu kılar, oturumları kapatır (yalnız ADMIN).
+      description: Geçici parola yanıtta yalnızca bir kez döner; saklanmaz ve audit kaydına yazılmaz.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Geçici parola.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffPasswordResetResult" }
+        "403": { description: ADMIN rolü veya CSRF gerekir. }
+        "404": { description: Personel bulunamadı. }
+        "409": { description: Kendi parolanız bu uçla sıfırlanamaz. }
+  /api/v1/admin/audit-events:
+    get:
+      operationId: listAuditEvents
+      summary: Yönetici denetim kayıtlarını sayfalı listeler (ADMIN, MANAGEMENT).
+      description: Gün sınırları Europe/Istanbul saatine göredir. Parola/token benzeri anahtarlar metadata içinden çıkarılır.
+      parameters:
+        - { name: actorId, in: query, schema: { type: integer, format: int64 } }
+        - { name: actor, in: query, description: İşlemi yapanın e-posta araması., schema: { type: string, maxLength: 120 } }
+        - { name: action, in: query, description: İşlem öneki (büyük/küçük harf duyarsız)., schema: { type: string, maxLength: 96 } }
+        - { name: targetType, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Denetim kayıtları.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditEventPage" }
+        "400": { description: Başlangıç tarihi bitişten sonra. }
+        "403": { description: ADMIN veya MANAGEMENT rolü gerekir. }
   /api/v1/admin/overview:
     get:
       operationId: getOperationsOverview
@@ -1019,6 +1189,132 @@ paths:
       responses:
         "204": { description: Parola değiştirildi ve mevcut sessionlar iptal edildi. }
         "400": { description: Token geçersiz, kullanılmış veya süresi dolmuş. }
+  /api/v1/account/password/change:
+    post:
+      operationId: changeCustomerPassword
+      summary: Oturumdaki müşterinin parolasını değiştirir.
+      description: >-
+        Mevcut parola doğrulanır. Başarılı olursa bu oturum dışındaki tüm oturumlar iptal edilir,
+        "parolanız değiştirildi" bildirimi outbox'a yazılır ve denetim olayı kaydedilir.
+        Hesap ve istemci adresi bazında rate limit uygulanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordChangeRequest" }
+      responses:
+        "204": { description: Parola değişti; diğer oturumlar kapatıldı. }
+        "400": { description: Yeni parola politikaya uymuyor veya mevcut parolayla aynı. }
+        "403": { description: Mevcut parola hatalı. }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
+  /api/v1/account/profile:
+    put:
+      operationId: updateCustomerProfile
+      summary: Ad soyad ve telefon günceller (e-posta değişikliği kapsam dışıdır).
+      description: İyimser sürüm kontrolü uygular; eski `version` 409 döndürür. Boş değer alanı temizler.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileUpdateRequest" }
+      responses:
+        "200":
+          description: Güncel hesap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicAccount" }
+        "400": { description: Ad veya telefon geçersiz. }
+        "409": { description: Profil başka bir yerde değişmiş (version eski). }
+  /api/v1/account/sessions:
+    get:
+      operationId: listCustomerSessions
+      summary: Müşterinin açık oturumlarını listeler.
+      description: Yalnızca kaba "Tarayıcı · İşletim sistemi" etiketi tutulur; IP adresi saklanmaz.
+      responses:
+        "200":
+          description: Aktif oturumlar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccountSession" }
+  /api/v1/account/sessions/{id}:
+    delete:
+      operationId: revokeCustomerSession
+      summary: Müşterinin kendi oturumlarından birini kapatır.
+      description: Mevcut oturum kapatılırsa session cookie de temizlenir.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Oturum kapatıldı. }
+        "404": { description: Oturum yok, zaten kapalı veya başka bir hesaba ait. }
+  /api/v1/account/sessions/revoke-others:
+    post:
+      operationId: revokeOtherCustomerSessions
+      summary: Mevcut oturum dışındaki tüm oturumları kapatır.
+      responses:
+        "200":
+          description: Kapatılan oturum sayısı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer }
+  /api/v1/account/data-export:
+    get:
+      operationId: exportCustomerData
+      summary: KVKK veri erişimi - müşterinin kendi kişisel verilerini JSON olarak indirir.
+      description: >-
+        Hesap profili, adresler, favoriler, sipariş özetleri (anahtar, tarih, tutar, onaylanan şartlar),
+        iade talepleri ve onaylar. Parola/oturum/token özetleri, iç notlar, personel verisi ve başka
+        müşterilere ait veri asla dahil edilmez. Rate limit uygulanır.
+      responses:
+        "200":
+          description: JSON dosyası (Content-Disposition attachment).
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerDataExport" }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
+  /api/v1/account/delete:
+    post:
+      operationId: deleteCustomerAccount
+      summary: KVKK silme - parola onayıyla hesabı anonimleştirir.
+      description: >-
+        Ödemesi bekleyen (AWAITING_PAYMENT), incelenen (PAYMENT_REVIEW) veya ödenmiş ama teslim edilmemiş
+        (fulfilment_status DELIVERED/CANCELLED dışında) siparişi ya da SUBMITTED/APPROVED/RECEIVED durumunda
+        iade talebi olan hesap silinemez (409). Aksi halde tek işlemde tüm oturumlar iptal edilir; adresler,
+        favoriler, sepet/checkout taslakları, bekleyen token'lar ve stok haberci abonelikleri silinir;
+        bildirim outbox kayıtları ve müşteri erişim olayları temizlenir; hesap satırı DELETED durumuna alınıp
+        e-posta geri döndürülemez benzersiz bir yer tutucuyla değiştirilir, ad/telefon temizlenir ve parola
+        geçersiz kılınır. Sipariş, sipariş satırı, fatura hazırlık kayıtları ve sipariş anı adres/fatura
+        snapshot'ları yasal saklama gereği değiştirilmeden korunur. Aynı e-posta sonradan yeni hesap olarak
+        kaydedilebilir; eski siparişler yeni hesaba bağlanmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountDeleteRequest" }
+      responses:
+        "204": { description: Hesap silindi ve session cookie temizlendi. }
+        "403": { description: Parola hatalı. }
+        "409": { description: Açık sipariş veya iade talebi nedeniyle hesap şimdi silinemez. }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
   /api/v1/account/addresses:
     get:
       operationId: listCustomerAddresses
@@ -1119,6 +1415,53 @@ paths:
           schema: { type: string }
       responses:
         "204": { description: Favori kaldırıldı veya zaten yoktu. }
+  /api/v1/account/stock-alerts:
+    get:
+      operationId: listStockAlerts
+      summary: Oturum sahibinin aktif "gelince haber ver" abonelikleri.
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin ACTIVE abonelikleri (en yeni önce).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StockAlert" }
+        "401": { description: Oturum yok. }
+  /api/v1/account/stock-alerts/{skuCode}:
+    put:
+      operationId: subscribeStockAlert
+      summary: Tükenmiş SKU için stok haberi iste (idempotent).
+      description: >-
+        Yalnız giriş yapmış, e-postası doğrulanmış müşteri. SKU yayında ve stokta yoksa kabul edilir.
+        Stok sıfırdan pozitife geçince tek bir e-posta bildirimi kuyruğa alınır ve abonelik NOTIFIED olur.
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Abonelik oluşturuldu veya zaten aktifti.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockAlert" }
+        "401": { description: Oturum yok. }
+        "404": { description: SKU yok veya ürün yayında değil. }
+        "409": { description: SKU şu anda stokta ya da hesap başına aktif abonelik sınırına ulaşıldı. }
+        "429": { description: Oran sınırı aşıldı. }
+    delete:
+      operationId: cancelStockAlert
+      summary: Stok haberini iptal et (idempotent; başkasının aboneliğine dokunmaz).
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Abonelik iptal edildi veya zaten aktif değildi. }
+        "401": { description: Oturum yok. }
+        "429": { description: Oran sınırı aşıldı. }
   /api/v1/admin/invoices:
     get:
       operationId: listInvoicePreparations
@@ -3310,11 +3653,96 @@ components:
       properties:
         id: { type: integer, format: int64 }
         email: { type: string, format: email }
+        displayName: { type: [string, "null"] }
+        mustChangePassword: { type: boolean }
         roles:
           type: array
           items:
             type: string
             enum: [ADMIN, MANAGEMENT, SUPPORT, WAREHOUSE, CONTENT]
+    StaffRole:
+      type: string
+      enum: [ADMIN, MANAGEMENT, SUPPORT, WAREHOUSE, CONTENT]
+    StaffPasswordChangeRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128 }
+        newPassword: { type: string, minLength: 10, maxLength: 128 }
+    StaffCreateRequest:
+      type: object
+      required: [email, roles, password]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        displayName: { type: [string, "null"], maxLength: 120 }
+        roles:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/StaffRole" }
+        password: { type: string, minLength: 10, maxLength: 128 }
+    StaffUpdateRequest:
+      type: object
+      required: [roles, version]
+      properties:
+        displayName: { type: [string, "null"], maxLength: 120 }
+        roles:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/StaffRole" }
+        version: { type: integer, format: int64, minimum: 0 }
+    StaffAccount:
+      type: object
+      required: [id, email, status, roles, mustChangePassword, version, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        displayName: { type: [string, "null"] }
+        status: { type: string, enum: [ACTIVE, DISABLED] }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/StaffRole" }
+        mustChangePassword: { type: boolean }
+        version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    StaffAccountPage:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/StaffAccount" }
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer, format: int64 }
+    StaffPasswordResetResult:
+      type: object
+      required: [staff, temporaryPassword]
+      properties:
+        staff: { $ref: "#/components/schemas/StaffAccount" }
+        temporaryPassword: { type: string, description: Yalnızca bu yanıtta gösterilir. }
+    AuditEvent:
+      type: object
+      required: [id, action, metadata, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        actorId: { type: [integer, "null"], format: int64 }
+        actorEmail: { type: [string, "null"] }
+        action: { type: string }
+        targetType: { type: [string, "null"] }
+        targetKey: { type: [string, "null"] }
+        metadata: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+    AuditEventPage:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AuditEvent" }
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer, format: int64 }
     OperationsOverview:
       type: object
       required: [membersTotal, membersVerified, activeMembers7d, logins7d, paidOrders7d, revenue7d, paidOrders30d, revenue30d]
@@ -3421,11 +3849,54 @@ components:
         token: { type: string }
     PublicAccount:
       type: object
-      required: [id, email, emailVerified]
+      required: [id, email, emailVerified, version]
       properties:
         id: { type: integer, format: int64 }
         email: { type: string, format: email }
         emailVerified: { type: boolean }
+        fullName: { type: [string, "null"], maxLength: 180 }
+        phone: { type: [string, "null"], description: "+90 5XXXXXXXXX biçiminde." }
+        version: { type: integer, description: Profil güncellemesinde gönderilen iyimser sürüm. }
+    PasswordChangeRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128 }
+        newPassword: { type: string, minLength: 10, maxLength: 128 }
+    ProfileUpdateRequest:
+      type: object
+      required: [version]
+      properties:
+        fullName: { type: [string, "null"], maxLength: 180 }
+        phone: { type: [string, "null"] }
+        version: { type: integer }
+    AccountSession:
+      type: object
+      required: [id, createdAt, lastSeenAt, expiresAt, current]
+      properties:
+        id: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        device: { type: [string, "null"], description: Kaba "Tarayıcı · İşletim sistemi" etiketi. }
+        current: { type: boolean }
+    AccountDeleteRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+    CustomerDataExport:
+      type: object
+      required: [exportVersion, generatedAt, account, addresses, favorites, orders, returnRequests, consents]
+      properties:
+        exportVersion: { type: string }
+        generatedAt: { type: string, format: date-time }
+        account: { type: object, additionalProperties: true }
+        addresses: { type: array, items: { type: object, additionalProperties: true } }
+        favorites: { type: array, items: { type: object, additionalProperties: true } }
+        orders: { type: array, items: { type: object, additionalProperties: true } }
+        returnRequests: { type: array, items: { type: object, additionalProperties: true } }
+        consents: { type: array, items: { type: object, additionalProperties: true } }
     RegisterRequest:
       type: object
       required: [email, password]
@@ -3514,6 +3985,31 @@ components:
         name: { type: string }
         parentSlug: { type: [string, "null"] }
         productCount: { type: integer, minimum: 0 }
+    PublicCatalogSitemapEntry:
+      type: object
+      required: [slug, updatedAt]
+      properties:
+        slug: { type: string }
+        updatedAt: { type: string, format: date-time }
+    PublicCatalogSitemap:
+      type: object
+      required: [categories, products]
+      properties:
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/PublicCatalogSitemapEntry" }
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/PublicCatalogSitemapEntry" }
+    StockAlert:
+      type: object
+      required: [skuCode, variantKey, productName, productSlug, createdAt]
+      properties:
+        skuCode: { type: string }
+        variantKey: { type: string }
+        productName: { type: string }
+        productSlug: { type: string }
+        createdAt: { type: string, format: date-time }
     PublicCatalogProductSummary:
       type: object
       required: [slug, categorySlug, name, publicPrice, currency]

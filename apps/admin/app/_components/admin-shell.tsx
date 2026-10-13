@@ -26,6 +26,46 @@ export function AdminAccess({ section, children }: { section: AdminSectionId; ch
   return children;
 }
 
+function ForcedPasswordChange({ staff, onChanged, onLogout }: { staff: Staff; onChanged: () => void; onLogout: () => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    if (next.length < 10 || next.length > 128) { setMessage("Yeni parola 10-128 karakter olmalıdır."); return; }
+    if (next !== again) { setMessage("Yeni parola tekrarı eşleşmiyor."); return; }
+    setBusy(true);
+    try {
+      await adminMutation<void>("auth/password", { currentPassword: current, newPassword: next });
+      setCurrent(""); setNext(""); setAgain("");
+      onChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Parola değiştirilemedi.");
+    } finally { setBusy(false); }
+  }
+  return (
+    <main className="admin-shell admin-login-shell">
+      <section className="admin-login-card">
+        <BrandLogo />
+        <p className="eyebrow">29 HARF AVM · PERSONEL</p>
+        <h1>Parolanızı değiştirin</h1>
+        <p>{staff.email} hesabı geçici parola ile açıldı. Devam etmek için kendi parolanızı belirleyin.</p>
+        {message && <div className="admin-alert" role="alert">{message}</div>}
+        <form onSubmit={submit}>
+          <label><span>Geçici / mevcut parola</span><input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></label>
+          <label><span>Yeni parola (en az 10 karakter)</span><input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={next} onChange={(e) => setNext(e.target.value)} required /></label>
+          <label><span>Yeni parola (tekrar)</span><input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={again} onChange={(e) => setAgain(e.target.value)} required /></label>
+          <button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Parolayı değiştir"}</button>
+        </form>
+        <button type="button" className="table-action" onClick={onLogout} disabled={busy}>Çıkış</button>
+      </section>
+    </main>
+  );
+}
+
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [staff, setStaff] = useState<Staff | null>(null);
@@ -99,6 +139,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <small>Bu alan yetkili 29 Harf personeli içindir. Erişim için yöneticinizle görüşün.</small>
       </section>
     </main>
+  );
+
+  if (staff.mustChangePassword) return (
+    <ForcedPasswordChange
+      staff={staff}
+      onChanged={() => { void adminGet<Staff>("auth/me").then(setStaff).catch(() => setStaff(null)); }}
+      onLogout={() => void logout()}
+    />
   );
 
   const visibleSections = adminSections.filter((item) => canAccess(staff, item.id));
