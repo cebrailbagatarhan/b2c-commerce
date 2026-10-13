@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { appendSetCookies, setClientForwardedFor } from "../../../../lib/upstream-headers";
+import { appendSetCookies, setClientForwardedFor, setRequestId } from "../../../../lib/upstream-headers";
 
 function apiBase() {
   return (
@@ -30,6 +30,7 @@ async function proxy(
   const csrf = request.headers.get("x-csrf-token");
   if (csrf) headers.set("x-csrf-token", csrf);
   setClientForwardedFor(headers, request.headers);
+  setRequestId(headers, request.headers);
 
   const body =
     request.method === "GET" || request.method === "HEAD"

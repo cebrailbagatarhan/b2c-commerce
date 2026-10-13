@@ -3,6 +3,7 @@ import type { Staff } from "./admin-client";
 export const adminSections = [
   { id: "overview", href: "/", label: "Özet", description: "Üye ve satış görünümü", roles: [] },
   { id: "products", href: "/urunler", label: "Ürünler", description: "Ürün, görsel ve katalog yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
+  { id: "catalogHealth", href: "/katalog-sagligi", label: "Katalog sağlığı", description: "Eksik görsel, fiyat, barkod ve veri kalitesi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "editorial", href: "/vitrin", label: "Vitrin", description: "Kategori ve ana sayfa tasarımı", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "photos", href: "/fotograflar", label: "Fotoğraflar", description: "Toplu fotoğraf ve kapak yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "campaigns", href: "/kampanyalar", label: "Kampanyalar", description: "Kampanya ve kupon yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
@@ -14,6 +15,7 @@ export const adminSections = [
   { id: "sales", href: "/satis-tahmini", label: "Satış tahmini", description: "Ciro ve sipariş tahminleri", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "demand", href: "/stok-talep", label: "Stok / talep", description: "Ürün talebi ve stok kapsama süresi", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE"] },
   { id: "staff", href: "/personel", label: "Personel", description: "Personel hesapları ve roller", roles: ["ADMIN"] },
+  { id: "systemHealth", href: "/sistem-durumu", label: "Sistem durumu", description: "İş kuyrukları, senkronizasyon ve uzlaştırma", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "audit", href: "/denetim", label: "Denetim kaydı", description: "Yönetici işlem geçmişi", roles: ["ADMIN", "MANAGEMENT"] },
 ] as const;
 

@@ -40,6 +40,8 @@ Durdurma: Windows `baslat.cmd durdur`; macOS/Linux `bash baslat.sh durdur`. GitH
 
 [Adım adım yerel kullanım ve sorun giderme](docs/development/YEREL_KULLANIM.md). Bu kurulum yalnız bilgisayarda çalışır; canlı yayın yapmaz.
 
+[Ortam değişkenleri ve canlıda açık olması gereken worker'lar](docs/development/ORTAM_DEGISKENLERI.md).
+
 ## Kaynak kodla yerel geliştirme
 
 Gereksinimler: Node.js sürümü uygulamaların `.nvmrc` dosyalarında, JDK 25, Docker Compose. Maven Wrapper repoda bulunur. Komutlar repo kökünden çalıştırılır.

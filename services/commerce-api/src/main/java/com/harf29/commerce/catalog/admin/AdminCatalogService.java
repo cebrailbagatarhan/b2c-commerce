@@ -39,6 +39,9 @@ public class AdminCatalogService {
         this.audit = audit;
     }
 
+    /** Product names longer than this are flagged by the "LONG_NAME" quality filter. */
+    public static final int LONG_NAME_THRESHOLD = 120;
+
     private static final String PRODUCT_SQL = """
             select p.id,
                    p.source_kind,
@@ -172,6 +175,10 @@ public class AdminCatalogService {
             case "MISSING_IMAGE" -> " and r.missing_image";
             case "MISSING_DESCRIPTION" -> " and nullif(trim(r.description), '') is null";
             case "NO_STOCK" -> " and r.no_stock";
+            case "MISSING_CATEGORY" -> " and not exists (select 1 from catalog_product_categories pc where pc.product_id = r.id)";
+            case "MISSING_PRICE" -> " and not exists (select 1 from catalog_skus s where s.product_id = r.id and s.is_active and s.public_price > 0)";
+            case "LONG_NAME" -> " and char_length(r.name) > " + LONG_NAME_THRESHOLD;
+            case "NO_STOCK_ACTIVE" -> " and r.is_active and r.no_stock";
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz ürün kontrolü.");
         });
         String from = " from (" + PRODUCT_SQL + ") r" + where;

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { DailyWork } from "./daily-work";
+import { HealthCards } from "./health-cards";
 import { type Overview } from "../../lib/admin-client";
 import { AdminLoadState, useAdminData } from "./admin-data";
 import { money } from "./admin-format";
@@ -35,6 +36,7 @@ export function OverviewScreen() {
   const sections = adminSections.filter((item) => item.id !== "overview" && canAccess(staff, item.id));
   return <>
     <DailyWork />
+    <HealthCards />
     {canAccess(staff, "members") ? <OverviewData /> : <section className="admin-section"><div className="admin-section-heading"><div><span>29 Harf AVM</span><h1>Çalışma alanınız</h1></div></div><p className="admin-note">İşlem yapmak için bir bölüm seçin.</p></section>}
     <div className="admin-shortcuts" aria-label="Bölüm kısayolları">
       {sections.map((item) => <Link href={item.href} key={item.id} prefetch={false}><strong>{item.label}</strong><span>{item.description}</span></Link>)}

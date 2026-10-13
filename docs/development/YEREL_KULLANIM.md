@@ -46,6 +46,8 @@ Normal açılış hazır imajları kullanır; derlemeyi tekrarlamaz. İlk kurulu
 - **Parola dosyası kayıp:** Eski `.local` klasörünü geri yükle. Volume'u silerek çözmeye çalışma.
 - **Sayfada eski kod:** GitHub'dan güncel kodu çektikten sonra `guncelle` çalıştır; yalnız `baslat` mevcut derlemeyi kullanır.
 
+Canlı ortam için değişken listesi, worker kontrol listesi ve gözlemlenebilirlik ayarları: [Ortam değişkenleri](ORTAM_DEGISKENLERI.md).
+
 ## Teknik sınırlar
 
 `compose.local.yml` dört servis başlatır; PostgreSQL hazır olunca API, API migration/başlangıç işi bitince mağaza ve panel açılır. Sağlık denetimleri [Docker Compose servis bağımlılıklarını](https://docs.docker.com/compose/how-tos/startup-order/) kullanır. Uygulama portları `127.0.0.1` üzerinde yayınlanır. Uzak Docker context'i kabul edilmez; bilgisayar dışına deployment yapılmaz.
