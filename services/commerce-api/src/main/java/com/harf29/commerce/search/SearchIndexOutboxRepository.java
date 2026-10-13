@@ -27,7 +27,21 @@ public class SearchIndexOutboxRepository {
     }
 
     public int recoverStale(Duration lockTimeout) {
-        return jdbc.update("""
+        int dead = jdbc.update("""
+            update search_index_outbox
+            set status = 'DEAD',
+                locked_at = null,
+                locked_by = null,
+                finished_at = now(),
+                updated_at = now(),
+                last_error = coalesce(last_error, 'Worker lock expired after final attempt')
+            where status = 'RUNNING'
+              and attempts >= max_attempts
+              and locked_at < now() - (? * interval '1 millisecond')
+            """,
+            lockTimeout.toMillis()
+        );
+        int recovered = jdbc.update("""
             update search_index_outbox
             set status = 'READY',
                 available_at = now(),
@@ -40,6 +54,33 @@ public class SearchIndexOutboxRepository {
             """,
             lockTimeout.toMillis()
         );
+        return dead + recovered;
+    }
+
+    /**
+     * Returns a claimed event to READY after a transient engine outage without consuming
+     * an attempt, so updates are applied once Elasticsearch is back.
+     */
+    public void release(SearchIndexOutboxEntry entry, String workerId, Throwable error, Duration backoff) {
+        int updated = jdbc.update("""
+            update search_index_outbox
+            set status = 'READY',
+                attempts = greatest(0, attempts - 1),
+                available_at = now() + (? * interval '1 millisecond'),
+                locked_at = null,
+                locked_by = null,
+                last_error = ?,
+                updated_at = now()
+            where id = ? and status = 'RUNNING' and locked_by = ?
+            """,
+            backoff.toMillis(),
+            truncate(error.getMessage()),
+            entry.id(),
+            workerId
+        );
+        if (updated != 1) {
+            throw new IllegalStateException("Search outbox release lost ownership.");
+        }
     }
 
     public Optional<SearchIndexOutboxEntry> claimNext(String workerId) {

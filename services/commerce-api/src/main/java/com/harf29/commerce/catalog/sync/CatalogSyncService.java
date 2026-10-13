@@ -2,10 +2,14 @@ package com.harf29.commerce.catalog.sync;
 
 import java.util.HashSet;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class CatalogSyncService {
+    private static final Logger log = LoggerFactory.getLogger(CatalogSyncService.class);
+
     private final CatalogGateway gateway;
     private final CatalogProjectionWriter projectionWriter;
     private final CatalogSyncRunRepository runs;
@@ -37,6 +41,7 @@ public class CatalogSyncService {
                 );
             }
 
+            RuntimeException firstFailure = null;
             String cursor = null;
             Set<String> visitedCursors = new HashSet<>();
 
@@ -53,8 +58,19 @@ public class CatalogSyncService {
                         counters.add(outcome);
                     } catch (RuntimeException exception) {
                         counters.markFailed();
-                        runs.recordError(runId, "PRODUCT", snapshot.erpProductId(), exception);
-                        throw exception;
+                        // Isolate the bad product: keep syncing the rest, but never advance the
+                        // watermark or reconcile, and fail the run at the end so it is retried.
+                        log.warn("Catalog sync run {} could not apply product [{}]: {}",
+                            runId, snapshot.erpProductId(), exception.getClass().getSimpleName());
+                        try {
+                            runs.recordError(runId, "PRODUCT", snapshot.erpProductId(), exception);
+                        } catch (RuntimeException recordFailure) {
+                            log.warn("Catalog sync run {} could not record error for product [{}].",
+                                runId, snapshot.erpProductId());
+                        }
+                        if (firstFailure == null) {
+                            firstFailure = exception;
+                        }
                     }
                 }
 
@@ -71,6 +87,17 @@ public class CatalogSyncService {
                     throw new CatalogSyncException("Catalog gateway cursor loop detected: " + nextCursor);
                 }
                 cursor = nextCursor;
+            }
+
+            if (counters.failed() > 0) {
+                // The failed run keeps its starting watermark (only SUCCEEDED runs advance it),
+                // so the next DELTA re-reads the failed products. FULL reconciliation is skipped
+                // because a failed product must not be treated as absent from the ERP.
+                throw new CatalogSyncException(
+                    counters.failed() + " product(s) failed during catalog sync for source [" + source
+                        + "]; first error: " + firstFailure.getMessage(),
+                    firstFailure
+                );
             }
 
             if (mode == CatalogSyncMode.FULL) {
