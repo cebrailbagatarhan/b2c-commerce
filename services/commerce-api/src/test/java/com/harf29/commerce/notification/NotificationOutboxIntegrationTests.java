@@ -73,7 +73,7 @@ class NotificationOutboxIntegrationTests {
 
         jdbc.update("""
             update notification_outbox
-            set available_at = now() - interval '1 second'
+            set available_at = now() - interval '1 hour'
             where id = ?
             """, first.id());
 
@@ -122,7 +122,7 @@ class NotificationOutboxIntegrationTests {
             if (attempt < 3) {
                 jdbc.update("""
                     update notification_outbox
-                    set available_at = now() - interval '1 second'
+                    set available_at = now() - interval '1 hour'
                     where id = ?
                     """, item.id());
             }
