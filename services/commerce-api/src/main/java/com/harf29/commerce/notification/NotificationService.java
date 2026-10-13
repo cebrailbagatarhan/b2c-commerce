@@ -45,6 +45,16 @@ public class NotificationService {
         );
     }
 
+    public void enqueuePasswordChanged(long accountId, String email) {
+        outbox.enqueue(
+            "PASSWORD_CHANGED:" + accountId + ":" + java.util.UUID.randomUUID(),
+            accountId,
+            email,
+            "PASSWORD_CHANGED",
+            "{}"
+        );
+    }
+
     public void enqueueOrderEvent(
         long orderId,
         String templateKey,
@@ -55,7 +65,7 @@ public class NotificationService {
             select o.account_id, a.email, o.order_key
             from commerce_orders o
             join customer_accounts a on a.id = o.account_id
-            where o.id = ?
+            where o.id = ? and a.status <> 'DELETED'
             """,
             (rs, rowNum) -> new OrderRecipient(
                 rs.getLong("account_id"),

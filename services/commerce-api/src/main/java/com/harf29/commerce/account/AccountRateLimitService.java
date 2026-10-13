@@ -30,7 +30,26 @@ public class AccountRateLimitService {
         boolean blocked = Boolean.TRUE.equals(attemptsTransaction.execute(status ->
             recordAttempt(scope, subject, maxAttempts)
         ));
-        if (blocked) throw new AccountRateLimitException();
+        if (blocked) throw new AccountRateLimitException(retryAfterSeconds(scope, subject));
+    }
+
+    /** Throws when the subject is currently blocked, without counting a new attempt. */
+    public void assertNotBlocked(String scope, String subject) {
+        long retryAfter = retryAfterSeconds(scope, subject);
+        if (retryAfter > 0) throw new AccountRateLimitException(retryAfter);
+    }
+
+    /** Seconds until the block on this subject is lifted, or 0 when it is not blocked. */
+    public long retryAfterSeconds(String scope, String subject) {
+        Long seconds = jdbc.query("""
+            select ceil(extract(epoch from (blocked_until - now())))::bigint as seconds
+            from customer_auth_rate_limits
+            where scope_key = ? and blocked_until > now()
+            """,
+            (rs, rowNum) -> rs.getLong("seconds"),
+            tokens.sha256(scope + ":" + subject)
+        ).stream().findFirst().orElse(0L);
+        return seconds;
     }
 
     private boolean recordAttempt(String scope, String subject, int maxAttempts) {

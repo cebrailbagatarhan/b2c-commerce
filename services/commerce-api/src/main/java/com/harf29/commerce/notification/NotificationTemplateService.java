@@ -38,6 +38,11 @@ public class NotificationTemplateService {
                     + link("/hesap/parola-yenile", string(payload, "token"))
                     + "\n\nBu isteği sen yapmadıysan e-postayı yok sayabilirsin."
             );
+            case "PASSWORD_CHANGED" -> new RenderedNotification(
+                "29 Harf AVM parolan değiştirildi",
+                "Hesabının parolası az önce değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"
+                    + "Bu değişikliği sen yapmadıysan hemen parolanı yenile ve bizimle iletişime geç."
+            );
             case "ORDER_CREATED" -> order(
                 payload,
                 "Siparişin oluşturuldu",
