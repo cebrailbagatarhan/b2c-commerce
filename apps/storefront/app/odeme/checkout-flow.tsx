@@ -10,6 +10,14 @@ import {
   type BillingProfile,
 } from "@/lib/checkout-client";
 
+import {
+  goToPayment,
+  paymentConfig,
+  prepareOrder,
+  startPayment,
+  type PaymentConfig,
+} from "@/lib/payment-client";
+
 import { BillingProfileFields } from "./billing-profile-fields";
 
 function money(value: number | null | undefined) {
@@ -41,6 +49,7 @@ export function CheckoutFlow() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [payment, setPayment] = useState<PaymentConfig>({ provider: "disabled", enabled: false, demo: false });
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   const load = useCallback(async () => {
@@ -82,7 +91,26 @@ export function CheckoutFlow() {
 
   useEffect(() => {
     void load();
+    void paymentConfig().then(setPayment);
   }, [load]);
+
+  async function beginPayment() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const order = await prepareOrder();
+      const started = await startPayment(order.orderKey);
+      goToPayment(started.redirectUrl);
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      if (status === 401) {
+        window.location.href = "/hesap/giris?next=/odeme";
+        return;
+      }
+      setMessage(error instanceof Error ? error.message : "Ödeme başlatılamadı.");
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (message) errorRef.current?.focus();
@@ -365,9 +393,33 @@ export function CheckoutFlow() {
               </div>
             )}
 
-            <Button size="lg" disabled>
-              Gerçek ödeme henüz kapalı
-            </Button>
+            {payment.enabled && payment.demo ? (
+              <>
+                <div className="checkout-blocker" role="note">
+                  <strong>Demo ödeme — gerçek para çekilmez</strong>
+                  <p>Bu ortamda ödeme demo sağlayıcıyla simüle edilir. Kart bilgisi istenmez.</p>
+                </div>
+                <Button
+                  size="lg"
+                  disabled={busy || !checkout.termsAccepted || !checkout.readyForPayment}
+                  onClick={() => void beginPayment()}
+                >
+                  {busy ? "Yönlendiriliyor…" : "Demo ödemeye geç"}
+                </Button>
+              </>
+            ) : payment.enabled ? (
+              <Button
+                size="lg"
+                disabled={busy || !checkout.termsAccepted || !checkout.readyForPayment}
+                onClick={() => void beginPayment()}
+              >
+                {busy ? "Yönlendiriliyor…" : "Güvenli ödemeye geç"}
+              </Button>
+            ) : (
+              <Button size="lg" disabled>
+                Gerçek ödeme henüz kapalı
+              </Button>
+            )}
           </section>
         )}
       </section>

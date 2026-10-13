@@ -150,6 +150,15 @@ order:
       batch-size: ${ORDER_RESERVATION_EXPIRY_BATCH_SIZE:50}
 
 
+payment:
+  # disabled (default) | fake. "fake" is a demo provider (no real money) and refuses to start
+  # unless account.preview-mode=true and no production profile is active.
+  provider: ${PAYMENT_PROVIDER:disabled}
+  fake:
+    webhook-secret: ${PAYMENT_FAKE_WEBHOOK_SECRET:}
+    max-skew-seconds: ${PAYMENT_FAKE_MAX_SKEW_SECONDS:300}
+
+
 order-history:
   operations-token: ${ORDER_HISTORY_OPERATIONS_TOKEN:}
 

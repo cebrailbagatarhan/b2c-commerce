@@ -99,6 +99,57 @@ public class PaymentAttemptRepository {
             """, provider, providerAttemptId, captureReference, attemptId);
     }
 
+    public PaymentAttempt createNext(
+        String attemptKey,
+        long orderId,
+        int attemptNo,
+        BigDecimal amount,
+        String currency
+    ) {
+        return jdbc.queryForObject("""
+            insert into payment_attempts(
+                attempt_key, order_id, attempt_no, provider, status, amount, currency
+            )
+            values (?, ?, ?, 'UNASSIGNED', 'CREATED', ?, ?)
+            returning id, attempt_key, order_id, attempt_no, provider, provider_attempt_id,
+                      status, amount, currency, capture_reference, failure_code,
+                      failure_message, created_at, updated_at
+            """, this::map, attemptKey, orderId, attemptNo, amount, currency);
+    }
+
+    public void assignSession(long attemptId, String provider, String providerAttemptId) {
+        jdbc.update("""
+            update payment_attempts
+            set provider = ?,
+                provider_attempt_id = coalesce(provider_attempt_id, ?),
+                status = case when status = 'CREATED' then 'PENDING_PROVIDER' else status end,
+                updated_at = now()
+            where id = ?
+            """, provider, providerAttemptId, attemptId);
+    }
+
+    public List<PaymentAttempt> listByOrder(long orderId) {
+        return jdbc.query("""
+            select id, attempt_key, order_id, attempt_no, provider, provider_attempt_id,
+                   status, amount, currency, capture_reference, failure_code,
+                   failure_message, created_at, updated_at
+            from payment_attempts
+            where order_id = ?
+            order by attempt_no
+            """, this::map, orderId);
+    }
+
+    public void markCancelled(long attemptId, String code, String message) {
+        jdbc.update("""
+            update payment_attempts
+            set status = 'CANCELLED',
+                failure_code = ?,
+                failure_message = ?,
+                updated_at = now()
+            where id = ?
+            """, code, message, attemptId);
+    }
+
     public void markFailed(long attemptId, String code, String message) {
         jdbc.update("""
             update payment_attempts

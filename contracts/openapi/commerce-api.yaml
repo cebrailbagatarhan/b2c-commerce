@@ -702,6 +702,93 @@ paths:
         "401": { description: Müşteri oturumu yok. }
         "404": { description: Sipariş yok veya başka kullanıcıya ait. }
 
+  /api/v1/orders/{orderKey}/payment:
+    post:
+      operationId: startOrderPayment
+      summary: Müşterinin kendi ödeme bekleyen siparişi için barındırılan ödeme oturumunu başlatır veya açık denemeyi yeniden kullanır.
+      description: >
+        Kart verisi uygulamaya hiç uğramaz. Yanıttaki redirectUrl müşteriyi ödeme sağlayıcısına (demo modunda demo sayfasına)
+        yönlendirir. Tarayıcı dönüşü siparişi ödendi yapmaz; yalnız imzası doğrulanmış sağlayıcı bildirimi yapar.
+        Sağlayıcı kapalıyken 409 döner.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Ödeme oturumu (açık deneme varsa aynı deneme).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartedPayment" }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş yok veya başka kullanıcıya ait. }
+        "409": { description: Ödeme sağlayıcısı kapalı, sipariş ödeme beklemiyor/süresi doldu veya zaten ödendi. }
+  /api/v1/orders/{orderKey}/payment/demo-outcome:
+    post:
+      operationId: submitDemoPaymentOutcome
+      summary: Yalnız demo sağlayıcı etkinken demo sonucu seçer; demo sağlayıcı imzalı webhook gönderir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DemoPaymentOutcomeRequest" }
+      responses:
+        "200":
+          description: Webhook işlendi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DemoPaymentResult" }
+        "400": { description: Geçersiz sonuç. }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "404": { description: Demo sağlayıcı kapalı veya sipariş yok. }
+        "409": { description: Ödeme önce başlatılmalı. }
+  /api/v1/payments/config:
+    get:
+      operationId: getPaymentConfig
+      summary: Etkin ödeme sağlayıcı modunu döndürür (disabled | fake).
+      responses:
+        "200":
+          description: Sağlayıcı modu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentConfig" }
+  /api/v1/payments/webhooks/{provider}:
+    post:
+      operationId: receivePaymentWebhook
+      summary: Sağlayıcı bildirimi; oturum gerektirmez, sağlayıcı imzası ham gövde üzerinden doğrulanır.
+      description: >
+        Aynı provider + provider_event_id ikinci kez gelirse 200 ve duplicate=true döner (etkisiz).
+        İmza geçersizse 401, gövde anlaşılamazsa 400, sağlayıcı kapalı/bilinmiyorsa 404.
+        Tutar veya para birimi uyuşmazlığı siparişi ödendi yapmaz, uzlaştırmaya alır.
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Bildirim alındı (yeni veya tekrar).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentWebhookAck" }
+        "400": { description: Gövde anlaşılamadı. }
+        "401": { description: İmza doğrulanamadı. }
+        "404": { description: Sağlayıcı etkin değil. }
+        "409": { description: Domain çakışması; sağlayıcı yeniden deneyebilir. }
+
   /api/v1/checkout:
     get:
       operationId: getCheckoutDraft
@@ -1462,6 +1549,92 @@ paths:
         "204": { description: Abonelik iptal edildi veya zaten aktif değildi. }
         "401": { description: Oturum yok. }
         "429": { description: Oran sınırı aşıldı. }
+  /api/v1/admin/payments/reconciliation:
+    get:
+      operationId: listPaymentReconciliation
+      summary: PAYMENT_REVIEW veya açık uzlaştırma kaydı olan siparişleri listeler (ADMIN, MANAGEMENT, SUPPORT).
+      parameters:
+        - in: query
+          name: state
+          schema: { type: string, enum: [open, resolved, all], default: open }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Uzlaştırma kayıtları.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationPage" }
+        "400": { description: Geçersiz durum filtresi. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/payments/reconciliation/{orderKey}:
+    get:
+      operationId: getPaymentReconciliationDetail
+      summary: Sipariş ödeme denemeleri, uzlaştırma kayıtları ve sağlayıcı olayları (adres/PII içermez).
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Uzlaştırma ayrıntısı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationDetail" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/payments/reconciliation/{orderKey}/retry:
+    post:
+      operationId: retryPaymentReconciliation
+      summary: Sağlayıcı durumunu yeniden sorgular ve normal bildirim hattından geçirir (idempotent; ADMIN, MANAGEMENT). Denetim kaydı yazar.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sorgu sonucu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationRetryResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Sağlayıcı kapalı veya başlatılmış deneme yok. }
+        "502": { description: Sağlayıcı sorgulanamadı. }
+  /api/v1/admin/payments/reconciliation/{orderKey}/resolve:
+    post:
+      operationId: resolvePaymentReconciliation
+      summary: Açık uzlaştırma kayıtlarını zorunlu notla çözüldü işaretler (ADMIN, MANAGEMENT). Denetim kaydı yazar.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentReconciliationResolveRequest" }
+      responses:
+        "200":
+          description: Çözülen kayıt sayısı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationResolveResult" }
+        "400": { description: Not eksik veya çok kısa/uzun. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Çözülecek açık kayıt yok. }
   /api/v1/admin/invoices:
     get:
       operationId: listInvoicePreparations
@@ -3465,6 +3638,140 @@ components:
         quantity: { type: number, exclusiveMinimum: 0 }
         unitGross: { type: number, minimum: 0 }
         gross: { type: number, minimum: 0 }
+    PaymentConfig:
+      type: object
+      required: [provider, enabled, demo]
+      properties:
+        provider: { type: string, description: "disabled | fake" }
+        enabled: { type: boolean }
+        demo: { type: boolean, description: "true yalnız demo sağlayıcıda; gerçek para çekilmez." }
+    StartedPayment:
+      type: object
+      required: [orderKey, paymentAttemptKey, provider, redirectUrl, demo, expiresAt]
+      properties:
+        orderKey: { type: string }
+        paymentAttemptKey: { type: string }
+        provider: { type: string }
+        redirectUrl: { type: string, description: "Aynı site yolu veya https sağlayıcı adresi." }
+        demo: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+    DemoPaymentOutcomeRequest:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [SUCCEEDED, FAILED, CANCELLED] }
+    DemoPaymentResult:
+      type: object
+      required: [outcome, duplicate]
+      properties:
+        outcome: { type: string }
+        duplicate: { type: boolean }
+    PaymentWebhookAck:
+      type: object
+      required: [received, duplicate]
+      properties:
+        received: { type: boolean }
+        duplicate: { type: boolean }
+    PaymentReconciliationItem:
+      type: object
+      required: [orderKey, orderStatus, grandTotal, currency, attemptKey, attemptStatus, provider, reason, jobAttempts, openedAt]
+      properties:
+        orderKey: { type: string }
+        orderStatus: { type: string }
+        grandTotal: { type: number }
+        currency: { type: string }
+        attemptKey: { type: string }
+        attemptStatus: { type: string }
+        provider: { type: string }
+        jobId: { type: [integer, "null"] }
+        reason: { type: string }
+        jobStatus: { type: [string, "null"] }
+        jobAttempts: { type: integer }
+        lastError: { type: [string, "null"] }
+        openedAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+    PaymentReconciliationPage:
+      type: object
+      required: [items, page, size, hasNext]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentReconciliationItem" }
+        page: { type: integer }
+        size: { type: integer }
+        hasNext: { type: boolean }
+    PaymentReconciliationDetail:
+      type: object
+      required: [order, attempts, jobs, events]
+      properties:
+        order:
+          type: object
+          additionalProperties: true
+        attempts:
+          type: array
+          items:
+            type: object
+            required: [attemptKey, attemptNo, provider, status, amount, currency]
+            properties:
+              attemptKey: { type: string }
+              attemptNo: { type: integer }
+              provider: { type: string }
+              status: { type: string }
+              amount: { type: number }
+              currency: { type: string }
+              captureReference: { type: [string, "null"] }
+              failureCode: { type: [string, "null"] }
+              createdAt: { type: string, format: date-time }
+              updatedAt: { type: string, format: date-time }
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [id, attemptKey, reason, status, attempts]
+            properties:
+              id: { type: integer }
+              attemptKey: { type: string }
+              reason: { type: string }
+              status: { type: string }
+              attempts: { type: integer }
+              lastError: { type: [string, "null"] }
+              createdAt: { type: string, format: date-time }
+              resolvedAt: { type: [string, "null"], format: date-time }
+              resolutionNote: { type: [string, "null"] }
+        events:
+          type: array
+          items:
+            type: object
+            required: [provider, providerEventId, source, status, receivedAt]
+            properties:
+              provider: { type: string }
+              providerEventId: { type: string }
+              source: { type: string, enum: [WEBHOOK, ADMIN_REQUERY] }
+              providerPaymentReference: { type: [string, "null"] }
+              status: { type: string, enum: [SUCCEEDED, FAILED, CANCELLED] }
+              amount: { type: [number, "null"] }
+              currency: { type: [string, "null"] }
+              outcome: { type: [string, "null"] }
+              receivedAt: { type: string, format: date-time }
+              processedAt: { type: [string, "null"], format: date-time }
+              attemptKey: { type: [string, "null"] }
+    PaymentReconciliationRetryResult:
+      type: object
+      required: [providerStatus, outcome, orderStatus]
+      properties:
+        providerStatus: { type: string, enum: [PENDING, SUCCEEDED, FAILED, CANCELLED, NOT_FOUND] }
+        outcome: { type: string }
+        orderStatus: { type: string }
+    PaymentReconciliationResolveRequest:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, minLength: 5, maxLength: 1000 }
+    PaymentReconciliationResolveResult:
+      type: object
+      required: [resolvedJobs]
+      properties:
+        resolvedJobs: { type: integer }
     PreparedOrder:
       type: object
       required:
