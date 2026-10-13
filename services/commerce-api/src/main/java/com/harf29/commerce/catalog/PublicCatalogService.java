@@ -26,6 +26,10 @@ public class PublicCatalogService {
             });
     }
 
+    public PublicCatalogSitemap sitemap() {
+        return repository.sitemap();
+    }
+
     public Optional<PublicCatalogCategory> category(String slug) {
         return categories().stream().filter(category -> category.slug().equals(slug)).findFirst();
     }

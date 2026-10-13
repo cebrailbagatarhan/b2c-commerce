@@ -1,9 +1,26 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { canonicalUrl, truncate } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { StoreHeader } from "../../components/store-header";
 import { StoreProductCard } from "../../components/store-product-card";
 import { loadCollection, campaignDate, discoveryPage } from "@/lib/discovery-data";
 export const dynamic = "force-dynamic";
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const result = await loadCollection(slug, 0);
+  if (!result) return { title: "Koleksiyon bulunamadı", robots: { index: false, follow: false } };
+  const canonical = canonicalUrl(`/firsatlar/${slug}`);
+  const description = truncate(result.collection.bannerText) || undefined;
+  return {
+    title: result.collection.name,
+    description,
+    ...(canonical ? { alternates: { canonical } } : {}),
+    openGraph: { type: "website", title: result.collection.name, description, ...(canonical ? { url: canonical } : {}) },
+    // Fixture/demo collections are never indexable.
+    ...(result.demo ? { robots: { index: false, follow: false } } : {}),
+  };
+}
 export default async function CollectionDetail({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { slug } = await params, page = discoveryPage((await searchParams).sayfa);
   const result = await loadCollection(slug, page); if (!result) notFound();

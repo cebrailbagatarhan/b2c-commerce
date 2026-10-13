@@ -1,4 +1,8 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { JsonLd } from "@/app/components/json-ld";
+import { absoluteUrl, breadcrumbJsonLd, canonicalUrl, productJsonLd, truncate } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
@@ -8,10 +12,35 @@ import { ProductGallery } from "./product-gallery";
 
 export const dynamic = "force-dynamic";
 
+const getCatalog = cache(loadProductCatalog);
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const catalog = await getCatalog(slug);
+  // Missing products redirect to search: emit no canonical and keep them out of the index.
+  if (!catalog) return { title: "Ürün bulunamadı", robots: { index: false, follow: false } };
+  const { product } = catalog;
+  const canonical = canonicalUrl(`/urun/${product.slug}`);
+  const image = absoluteUrl(product.imageUrl);
+  const description = truncate(product.shortDescription);
+  return {
+    title: product.name,
+    description,
+    ...(canonical ? { alternates: { canonical } } : {}),
+    openGraph: {
+      type: "website",
+      title: product.name,
+      description,
+      ...(canonical ? { url: canonical } : {}),
+      ...(image ? { images: [{ url: image, alt: product.imageAlt ?? product.name }] } : {}),
+    },
+  };
+}
+
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const catalog = await loadProductCatalog(slug);
+  const catalog = await getCatalog(slug);
   if (!catalog) redirect(`/arama?q=${encodeURIComponent(slug)}`);
 
   const { product, category, related } = catalog;
@@ -20,6 +49,20 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <>
       <StoreHeader />
+      {catalog.source === "api" && (
+        <>
+          <JsonLd data={productJsonLd({
+            slug: product.slug, name: product.name, shortDescription: product.shortDescription, brand: product.brand,
+            imageUrls: (product.images ?? []).map((image) => absoluteUrl(image.url)).filter((url): url is string => !!url),
+            variants: product.variants ?? [],
+          })} />
+          <JsonLd data={breadcrumbJsonLd([
+            { name: "Ana sayfa", path: "/" },
+            ...(category ? [{ name: category.name, path: `/kategori/${category.slug}` }] : []),
+            { name: product.name, path: `/urun/${product.slug}` },
+          ])} />
+        </>
+      )}
       <main id="main-content" className="product-page">
         <div className="storefront__notice">
           <strong>{"Test mağazası"}</strong>

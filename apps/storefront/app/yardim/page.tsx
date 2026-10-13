@@ -1,4 +1,7 @@
+import { canonicalUrl } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
+
+export const metadata = { title: "Yardım merkezi", ...(canonicalUrl("/yardim") ? { alternates: { canonical: canonicalUrl("/yardim")! } } : {}) };
 
 export default function HelpPage() {
   return (

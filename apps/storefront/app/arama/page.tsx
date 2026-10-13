@@ -4,6 +4,7 @@ import { CatalogFilterFields } from "@/app/components/catalog-filter-fields";
 import { loadSearchCatalog, loadSearchFacets } from "@/lib/catalog-data";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Ürün arama", robots: { index: false, follow: true } };
 
 type SearchParams = {
   q?: string;
