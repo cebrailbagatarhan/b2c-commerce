@@ -4,7 +4,35 @@ export type Staff = {
   id: number;
   email: string;
   roles: string[];
+  displayName?: string | null;
+  mustChangePassword?: boolean;
 };
+
+export type StaffRole = "ADMIN" | "MANAGEMENT" | "SUPPORT" | "WAREHOUSE" | "CONTENT";
+export type StaffMember = {
+  id: number;
+  email: string;
+  displayName: string | null;
+  status: "ACTIVE" | "DISABLED";
+  roles: StaffRole[];
+  mustChangePassword: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+export type StaffPage = { items: StaffMember[]; page: number; size: number; total: number };
+export type StaffResetResult = { staff: StaffMember; temporaryPassword: string };
+export type AuditEvent = {
+  id: number;
+  actorId: number | null;
+  actorEmail: string | null;
+  action: string;
+  targetType: string | null;
+  targetKey: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+};
+export type AuditPage = { items: AuditEvent[]; page: number; size: number; total: number };
 
 export type Overview = {
   membersTotal: number;

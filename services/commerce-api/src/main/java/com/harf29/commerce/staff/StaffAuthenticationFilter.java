@@ -16,6 +16,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class StaffAuthenticationFilter extends OncePerRequestFilter {
+    private static final java.util.Set<String> MUST_CHANGE_ALLOWED = java.util.Set.of(
+        "/api/v1/admin/auth/me",
+        "/api/v1/admin/auth/logout",
+        "/api/v1/admin/auth/password"
+    );
     private final StaffSessionRepository sessions;
     private final StaffProperties properties;
     private final TokenCodec tokens;
@@ -49,7 +54,17 @@ public class StaffAuthenticationFilter extends OncePerRequestFilter {
                 properties.getSessionCookieName()
             );
             if (raw != null && !raw.isBlank()) {
-                sessions.authenticate(tokens.sha256(raw)).ifPresent(principal -> {
+                var found = sessions.authenticate(tokens.sha256(raw));
+                if (found.isPresent() && found.get().mustChangePassword()
+                    && !MUST_CHANGE_ALLOWED.contains(request.getRequestURI())) {
+                    // A forced password change blocks every other admin API until completed.
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write(
+                        "{\"error\":\"Devam etmeden önce parolanızı değiştirin.\",\"code\":\"PASSWORD_CHANGE_REQUIRED\"}");
+                    return;
+                }
+                found.ifPresent(principal -> {
                     var authorities = new ArrayList<SimpleGrantedAuthority>();
                     authorities.add(new SimpleGrantedAuthority("ROLE_STAFF"));
                     principal.roles().forEach(role ->
