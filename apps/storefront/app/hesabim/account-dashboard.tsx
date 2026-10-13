@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "@29harf/ui";
 import styles from "./account-dashboard.module.css";
+import { StockAlertsSection } from "./stock-alerts-section";
 import {
   accountGet,
   accountMutation,
@@ -271,6 +272,8 @@ export function AccountDashboard() {
           {favorites.length === 0 && <div className="account-empty">Henüz favori ürün yok. Ürün detayından kalp ikonuyla ekleyebilirsin.</div>}
         </div>
       </section>
+
+      <StockAlertsSection />
     </div>
   );
 }

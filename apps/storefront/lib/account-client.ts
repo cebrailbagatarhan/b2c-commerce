@@ -33,6 +33,14 @@ export type FavoriteProduct = {
   imageAlt: string | null;
 };
 
+export type StockAlertItem = {
+  skuCode: string;
+  variantKey: string;
+  productName: string;
+  productSlug: string;
+  createdAt: string;
+};
+
 export type OrderSummary = {
   orderKey: string;
   status: "AWAITING_PAYMENT" | "PAID" | "EXPIRED" | "CANCELLED" | "PAYMENT_REVIEW";

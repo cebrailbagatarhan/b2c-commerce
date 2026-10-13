@@ -154,6 +154,15 @@ order-history:
   operations-token: ${ORDER_HISTORY_OPERATIONS_TOKEN:}
 
 
+stock-alert:
+  worker-enabled: ${STOCK_ALERT_WORKER_ENABLED:false}
+  worker-delay-ms: ${STOCK_ALERT_WORKER_DELAY_MS:5000}
+  batch-size: ${STOCK_ALERT_BATCH_SIZE:20}
+  max-active-per-account: ${STOCK_ALERT_MAX_ACTIVE_PER_ACCOUNT:50}
+  max-requests-per-window: ${STOCK_ALERT_MAX_REQUESTS_PER_WINDOW:30}
+  max-attempts: ${STOCK_ALERT_MAX_ATTEMPTS:8}
+  lease-seconds: ${STOCK_ALERT_LEASE_SECONDS:120}
+
 notification:
   worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}
   worker-delay-ms: ${NOTIFICATION_WORKER_DELAY_MS:5000}
