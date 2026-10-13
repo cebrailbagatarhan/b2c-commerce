@@ -1,8 +1,9 @@
+import { canonicalUrl } from "@/lib/seo";
 import Link from "next/link";
 import { StoreHeader } from "../components/store-header";
 import { loadCollections, campaignDate, discoveryPage } from "@/lib/discovery-data";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Haftanın fırsatları | 29 Harf AVM" };
+export const metadata = { title: "Haftanın fırsatları", ...(canonicalUrl("/firsatlar") ? { alternates: { canonical: canonicalUrl("/firsatlar")! } } : {}) };
 export default async function CollectionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams, phase = params.donem === "yakinda" ? "UPCOMING" : "CURRENT", page = discoveryPage(params.sayfa);
   const result = await loadCollections(phase, page);

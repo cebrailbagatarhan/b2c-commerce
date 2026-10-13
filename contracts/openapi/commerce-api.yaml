@@ -443,6 +443,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/PublicCatalogPage"
         "400": { description: Geçersiz pagination. }
+  /api/v1/catalog/sitemap:
+    get:
+      operationId: getPublicCatalogSitemap
+      summary: Sitemap için yalnız yayınlanmış kategori ve ürün slug'larını ve son değişiklik zamanını döndürür.
+      description: Fiyat, stok veya barkod içermez. Ürün listesi 40.000 kayıtla sınırlıdır; Cache-Control public, max-age=300.
+      responses:
+        "200":
+          description: Public sitemap girdileri.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCatalogSitemap"
   /api/v1/catalog/products/{slug}:
     get:
       operationId: getPublicCatalogProduct
@@ -3514,6 +3526,22 @@ components:
         name: { type: string }
         parentSlug: { type: [string, "null"] }
         productCount: { type: integer, minimum: 0 }
+    PublicCatalogSitemapEntry:
+      type: object
+      required: [slug, updatedAt]
+      properties:
+        slug: { type: string }
+        updatedAt: { type: string, format: date-time }
+    PublicCatalogSitemap:
+      type: object
+      required: [categories, products]
+      properties:
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/PublicCatalogSitemapEntry" }
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/PublicCatalogSitemapEntry" }
     PublicCatalogProductSummary:
       type: object
       required: [slug, categorySlug, name, publicPrice, currency]

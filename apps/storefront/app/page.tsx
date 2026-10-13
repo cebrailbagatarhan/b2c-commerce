@@ -1,3 +1,5 @@
+import { JsonLd } from "@/app/components/json-ld";
+import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { loadEditorial } from "@/lib/editorial";
 import { Fragment, type ReactNode } from "react";
 import { StoreHeader } from "@/app/components/store-header";
@@ -67,6 +69,8 @@ daily: (daily.length > 0 && <section className="market-section" aria-labelledby=
   return (
     <>
       <StoreHeader />
+      <JsonLd data={organizationJsonLd()} />
+      <JsonLd data={websiteJsonLd()} />
       <main id="main-content" className="storefront">
         <div className="storefront__notice" role="status">
           <strong>{"Test mağazası"}</strong>
