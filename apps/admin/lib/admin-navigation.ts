@@ -13,6 +13,8 @@ export const adminSections = [
   { id: "notifications", href: "/bildirimler", label: "Bildirimler", description: "E-posta teslimatı ve yeniden deneme", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "sales", href: "/satis-tahmini", label: "Satış tahmini", description: "Ciro ve sipariş tahminleri", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "demand", href: "/stok-talep", label: "Stok / talep", description: "Ürün talebi ve stok kapsama süresi", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE"] },
+  { id: "staff", href: "/personel", label: "Personel", description: "Personel hesapları ve roller", roles: ["ADMIN"] },
+  { id: "audit", href: "/denetim", label: "Denetim kaydı", description: "Yönetici işlem geçmişi", roles: ["ADMIN", "MANAGEMENT"] },
 ] as const;
 
 export type AdminSectionId = typeof adminSections[number]["id"];

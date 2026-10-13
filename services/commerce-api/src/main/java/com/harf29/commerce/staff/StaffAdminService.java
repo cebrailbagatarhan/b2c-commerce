@@ -1,0 +1,247 @@
+package com.harf29.commerce.staff;
+
+import com.harf29.commerce.account.AccountValidation;
+import java.security.SecureRandom;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Staff account administration. Every mutation runs in one transaction that also writes the audit
+ * event; audit metadata never contains passwords or hashes. The "at least one active ADMIN" and
+ * self-protection guards are evaluated while holding row locks on all ADMIN accounts.
+ */
+@Service
+public class StaffAdminService {
+    private static final String TEMP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final StaffRepository staff;
+    private final StaffSessionRepository sessions;
+    private final StaffAuditRepository audit;
+    private final PasswordEncoder passwords;
+
+    public StaffAdminService(
+        StaffRepository staff,
+        StaffSessionRepository sessions,
+        StaffAuditRepository audit,
+        PasswordEncoder passwords
+    ) {
+        this.staff = staff;
+        this.sessions = sessions;
+        this.audit = audit;
+        this.passwords = passwords;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<StaffView> list(String status, String role, String query, int page, int size) {
+        String normalizedStatus = status == null || status.isBlank() ? null : status.trim().toUpperCase(Locale.ROOT);
+        if (normalizedStatus != null && !Set.of("ACTIVE", "DISABLED").contains(normalizedStatus)) {
+            throw bad("Geçersiz durum filtresi.");
+        }
+        String normalizedRole = role == null || role.isBlank() ? null : role.trim().toUpperCase(Locale.ROOT);
+        if (normalizedRole != null && !StaffRepository.ALL_ROLES.contains(normalizedRole)) {
+            throw bad("Geçersiz rol filtresi.");
+        }
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        int safePage = Math.max(page, 0);
+        StaffRepository.Page result = staff.search(normalizedStatus, normalizedRole, query, safePage, safeSize);
+        List<StaffView> items = result.rows().stream().map(this::view).toList();
+        return new PageResult<>(items, safePage, safeSize, result.total());
+    }
+
+    @Transactional(readOnly = true)
+    public StaffView get(long id) {
+        return view(staff.findById(id).orElseThrow(StaffAdminService::notFound));
+    }
+
+    @Transactional
+    public StaffView create(long actorId, CreateInput input) {
+        if (input == null) throw bad("İstek gövdesi gerekli.");
+        String email = normalizeEmail(input.email());
+        String displayName = displayName(input.displayName());
+        Set<String> roles = roles(input.roles());
+        validatePassword(input.password());
+        if (staff.findByNormalizedEmail(email).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu e-posta ile kayıtlı bir personel var.");
+        }
+        long id = staff.insert(email, displayName, passwords.encode(input.password()), true);
+        staff.replaceRoles(id, roles);
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("changed", List.of("email", "displayName", "roles", "password"));
+        meta.put("email", email);
+        meta.put("rolesAfter", roles);
+        meta.put("mustChangePassword", true);
+        audit.record(actorId, "STAFF_ACCOUNT_CREATE", "STAFF_ACCOUNT", Long.toString(id), meta);
+        return get(id);
+    }
+
+    @Transactional
+    public StaffView update(long actorId, long id, UpdateInput input) {
+        if (input == null || input.version() == null) throw bad("Sürüm bilgisi gerekli.");
+        Set<String> newRoles = roles(input.roles());
+        String newName = displayName(input.displayName());
+        staff.lockForAdminGuard(id);
+        StaffRepository.StaffAccount account = staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        if (account.version() != input.version()) throw stale();
+
+        Set<String> oldRoles = staff.roles(id);
+        boolean rolesChanged = !oldRoles.equals(newRoles);
+        boolean nameChanged = !java.util.Objects.equals(account.displayName(), newName);
+        if (!rolesChanged && !nameChanged) return view(account);
+
+        if (rolesChanged && oldRoles.contains("ADMIN") && !newRoles.contains("ADMIN")) {
+            if (id == actorId) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Kendi ADMIN rolünüzü kaldıramazsınız.");
+            }
+            requireAnotherActiveAdmin(id, "ACTIVE".equals(account.status()));
+        }
+        if (!staff.updateProfile(id, newName, input.version())) throw stale();
+        List<String> changed = new ArrayList<>();
+        Map<String, Object> meta = new LinkedHashMap<>();
+        if (nameChanged) changed.add("displayName");
+        if (rolesChanged) {
+            staff.replaceRoles(id, newRoles);
+            changed.add("roles");
+            meta.put("rolesBefore", new TreeSet<>(oldRoles));
+            meta.put("rolesAfter", new TreeSet<>(newRoles));
+        }
+        meta.put("changed", changed);
+        audit.record(actorId, "STAFF_ACCOUNT_UPDATE", "STAFF_ACCOUNT", Long.toString(id), meta);
+        return get(id);
+    }
+
+    @Transactional
+    public StaffView deactivate(long actorId, long id) {
+        staff.lockForAdminGuard(id);
+        StaffRepository.StaffAccount account = staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        if (id == actorId) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Kendi hesabınızı devre dışı bırakamazsınız.");
+        }
+        if ("DISABLED".equals(account.status())) return view(account);
+        if (staff.roles(id).contains("ADMIN")) requireAnotherActiveAdmin(id, true);
+        staff.setStatus(id, "DISABLED");
+        int revoked = sessions.revokeAll(id);
+        audit.record(actorId, "STAFF_ACCOUNT_DEACTIVATE", "STAFF_ACCOUNT", Long.toString(id),
+            Map.of("changed", List.of("status"), "statusBefore", "ACTIVE", "statusAfter", "DISABLED",
+                "sessionsRevoked", revoked));
+        return get(id);
+    }
+
+    @Transactional
+    public StaffView reactivate(long actorId, long id) {
+        staff.lockForAdminGuard(id);
+        StaffRepository.StaffAccount account = staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        if ("ACTIVE".equals(account.status())) return view(account);
+        staff.setStatus(id, "ACTIVE");
+        audit.record(actorId, "STAFF_ACCOUNT_REACTIVATE", "STAFF_ACCOUNT", Long.toString(id),
+            Map.of("changed", List.of("status"), "statusBefore", "DISABLED", "statusAfter", "ACTIVE"));
+        return get(id);
+    }
+
+    /** Sets a new random temporary password; the plaintext is returned once and never stored. */
+    @Transactional
+    public ResetResult resetPassword(long actorId, long id) {
+        staff.lockForAdminGuard(id);
+        staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        if (id == actorId) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Kendi parolanızı sıfırlayamazsınız; parola değiştirme ekranını kullanın.");
+        }
+        String temporary = temporaryPassword();
+        staff.setPassword(id, passwords.encode(temporary), true);
+        int revoked = sessions.revokeAll(id);
+        audit.record(actorId, "STAFF_PASSWORD_RESET", "STAFF_ACCOUNT", Long.toString(id),
+            Map.of("changed", List.of("password"), "mustChangePassword", true, "sessionsRevoked", revoked));
+        return new ResetResult(get(id), temporary);
+    }
+
+    /** Caller holds the admin row locks; verifies that some other active ADMIN would remain. */
+    private void requireAnotherActiveAdmin(long id, boolean targetActive) {
+        if (!targetActive) return; // an inactive admin does not count toward the active total
+        if (staff.countActiveAdminsExcluding(id) < 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Sistemde en az bir aktif ADMIN hesabı kalmalıdır.");
+        }
+    }
+
+    private StaffView view(StaffRepository.StaffAccount account) {
+        return new StaffView(
+            account.id(), account.email(), account.displayName(), account.status(),
+            new TreeSet<>(staff.roles(account.id())), account.mustChangePassword(), account.version(),
+            account.createdAt(), account.updatedAt()
+        );
+    }
+
+    private static String normalizeEmail(String email) {
+        try {
+            return AccountValidation.normalizedEmail(email);
+        } catch (IllegalArgumentException e) {
+            throw bad("Geçerli bir e-posta adresi girin.");
+        }
+    }
+
+    private static String displayName(String value) {
+        if (value == null || value.isBlank()) return null;
+        String trimmed = value.trim();
+        if (trimmed.length() > 120) throw bad("Ad en fazla 120 karakter olabilir.");
+        return trimmed;
+    }
+
+    private static Set<String> roles(List<String> input) {
+        if (input == null || input.isEmpty()) throw bad("En az bir rol seçin.");
+        Set<String> result = new TreeSet<>();
+        for (String raw : input) {
+            String role = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
+            if (!StaffRepository.ALL_ROLES.contains(role)) throw bad("Geçersiz rol: " + role);
+            result.add(role);
+        }
+        return result;
+    }
+
+    private static void validatePassword(String password) {
+        try {
+            AccountValidation.password(password);
+        } catch (IllegalArgumentException e) {
+            throw bad("Parola 10-128 karakter olmalıdır.");
+        }
+    }
+
+    private static String temporaryPassword() {
+        StringBuilder sb = new StringBuilder(20);
+        for (int i = 0; i < 20; i++) sb.append(TEMP_ALPHABET.charAt(RANDOM.nextInt(TEMP_ALPHABET.length())));
+        return sb.toString();
+    }
+
+    private static ResponseStatusException bad(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Personel bulunamadı.");
+    }
+
+    private static ResponseStatusException stale() {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+            "Kayıt başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.");
+    }
+
+    public record CreateInput(String email, String displayName, List<String> roles, String password) {}
+    public record UpdateInput(String displayName, List<String> roles, Long version) {}
+    public record StaffView(
+        long id, String email, String displayName, String status, Set<String> roles,
+        boolean mustChangePassword, long version, OffsetDateTime createdAt, OffsetDateTime updatedAt
+    ) {}
+    public record ResetResult(StaffView staff, String temporaryPassword) {}
+    public record PageResult<T>(List<T> items, int page, int size, long total) {}
+}

@@ -81,6 +81,22 @@ public class StaffController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/password")
+    public ResponseEntity<Void> changePassword(
+        @AuthenticationPrincipal StaffPrincipal principal,
+        @RequestBody PasswordChangeRequest request,
+        HttpServletRequest http
+    ) {
+        String raw = SessionAuthenticationFilter.cookie(http, properties.getSessionCookieName());
+        service.changePassword(principal, raw, request.currentPassword(), request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<Map<String, String>> invalid(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
+    }
+
     @ExceptionHandler(AccountRateLimitException.class)
     ResponseEntity<Map<String, String>> rateLimited(AccountRateLimitException exception) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -108,4 +124,5 @@ public class StaffController {
     }
 
     public record LoginRequest(String email, String password) {}
+    public record PasswordChangeRequest(String currentPassword, String newPassword) {}
 }
