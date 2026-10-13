@@ -1131,6 +1131,53 @@ paths:
           schema: { type: string }
       responses:
         "204": { description: Favori kaldırıldı veya zaten yoktu. }
+  /api/v1/account/stock-alerts:
+    get:
+      operationId: listStockAlerts
+      summary: Oturum sahibinin aktif "gelince haber ver" abonelikleri.
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin ACTIVE abonelikleri (en yeni önce).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StockAlert" }
+        "401": { description: Oturum yok. }
+  /api/v1/account/stock-alerts/{skuCode}:
+    put:
+      operationId: subscribeStockAlert
+      summary: Tükenmiş SKU için stok haberi iste (idempotent).
+      description: >-
+        Yalnız giriş yapmış, e-postası doğrulanmış müşteri. SKU yayında ve stokta yoksa kabul edilir.
+        Stok sıfırdan pozitife geçince tek bir e-posta bildirimi kuyruğa alınır ve abonelik NOTIFIED olur.
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Abonelik oluşturuldu veya zaten aktifti.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockAlert" }
+        "401": { description: Oturum yok. }
+        "404": { description: SKU yok veya ürün yayında değil. }
+        "409": { description: SKU şu anda stokta ya da hesap başına aktif abonelik sınırına ulaşıldı. }
+        "429": { description: Oran sınırı aşıldı. }
+    delete:
+      operationId: cancelStockAlert
+      summary: Stok haberini iptal et (idempotent; başkasının aboneliğine dokunmaz).
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Abonelik iptal edildi veya zaten aktif değildi. }
+        "401": { description: Oturum yok. }
+        "429": { description: Oran sınırı aşıldı. }
   /api/v1/admin/invoices:
     get:
       operationId: listInvoicePreparations
@@ -3542,6 +3589,15 @@ components:
         products:
           type: array
           items: { $ref: "#/components/schemas/PublicCatalogSitemapEntry" }
+    StockAlert:
+      type: object
+      required: [skuCode, variantKey, productName, productSlug, createdAt]
+      properties:
+        skuCode: { type: string }
+        variantKey: { type: string }
+        productName: { type: string }
+        productSlug: { type: string }
+        createdAt: { type: string, format: date-time }
     PublicCatalogProductSummary:
       type: object
       required: [slug, categorySlug, name, publicPrice, currency]
