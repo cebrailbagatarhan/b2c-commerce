@@ -1,5 +1,6 @@
 package com.harf29.commerce.staff;
 
+import com.harf29.commerce.security.ClientAddressResolver;
 import com.harf29.commerce.account.AccountCsrfFilter;
 import com.harf29.commerce.account.AccountRateLimitException;
 import com.harf29.commerce.account.SessionAuthenticationFilter;
@@ -26,10 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class StaffController {
     private final StaffService service;
     private final StaffProperties properties;
+    private final ClientAddressResolver clientAddresses;
 
-    public StaffController(StaffService service, StaffProperties properties) {
+    public StaffController(StaffService service, StaffProperties properties,
+                           ClientAddressResolver clientAddresses) {
         this.service = service;
         this.properties = properties;
+        this.clientAddresses = clientAddresses;
     }
 
     @PostMapping("/login")
@@ -90,11 +94,7 @@ public class StaffController {
     }
 
     private String clientKey(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        String ip = forwarded == null || forwarded.isBlank()
-            ? request.getRemoteAddr()
-            : forwarded.split(",")[0].trim();
-        return ip == null || ip.isBlank() ? "unknown" : ip;
+        return clientAddresses.resolve(request);
     }
 
     private ResponseCookie cookie(String name, String value, Duration maxAge) {
