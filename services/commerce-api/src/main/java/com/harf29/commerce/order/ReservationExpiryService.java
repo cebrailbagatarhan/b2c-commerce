@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import com.harf29.commerce.orderhistory.OrderHistoryRepository;
 import com.harf29.commerce.checkout.CheckoutDraftRepository;
 import com.harf29.commerce.notification.NotificationService;
+import com.harf29.commerce.pricing.PricingService;
 import java.util.Map;
 import java.time.ZoneOffset;
 import org.springframework.stereotype.Service;
@@ -16,19 +17,22 @@ public class ReservationExpiryService {
     private final OrderHistoryRepository history;
     private final CheckoutDraftRepository drafts;
     private final NotificationService notifications;
+    private final PricingService pricing;
 
     public ReservationExpiryService(
         InventoryReservationRepository reservations,
         OrderRepository orders,
         OrderHistoryRepository history,
         CheckoutDraftRepository drafts,
-        NotificationService notifications
+        NotificationService notifications,
+        PricingService pricing
     ) {
         this.reservations = reservations;
         this.orders = orders;
         this.history = history;
         this.drafts = drafts;
         this.notifications = notifications;
+        this.pricing = pricing;
     }
 
     @Transactional
@@ -40,6 +44,7 @@ public class ReservationExpiryService {
         for (long orderId : orderIds) {
             reservations.expireAllHeld(orderId, now);
             orders.markExpired(orderId);
+            pricing.releaseCoupon("order:" + orders.lock(orderId).orderKey());
             history.addEvent(
                 orderId,
                 "RESERVATION_EXPIRED",

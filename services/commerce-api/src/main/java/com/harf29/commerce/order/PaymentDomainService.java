@@ -118,7 +118,7 @@ public class PaymentDomainService {
                 providerAttemptId,
                 captureReference
             );
-            orders.markPaymentReview(order.id(), now);
+            boolean movedToReview = orders.markPaymentReview(order.id(), now);
             reconciliation.enqueue(order.id(), attempt.id(), LATE_PAYMENT_REASON);
             history.addEvent(
                 order.id(),
@@ -127,12 +127,14 @@ public class PaymentDomainService {
                 "Ödeme rezervasyon süresi sonrasında geldi; operasyon kontrolüne alındı.",
                 "{}"
             );
-            notifications.enqueueOrderEvent(
-                order.id(),
-                "ORDER_PAYMENT_REVIEW",
-                "PAYMENT_REVIEW",
-                Map.of("amount", attempt.amount(), "currency", attempt.currency())
-            );
+            if (movedToReview) {
+                notifications.enqueueOrderEvent(
+                    order.id(),
+                    "ORDER_PAYMENT_REVIEW",
+                    "PAYMENT_REVIEW",
+                    Map.of("amount", attempt.amount(), "currency", attempt.currency())
+                );
+            }
             closeCheckoutAndClearCart(order.checkoutDraftId(), now);
         }
 

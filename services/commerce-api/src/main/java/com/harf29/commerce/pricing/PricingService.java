@@ -112,6 +112,10 @@ public class PricingService {
         );
     }
 
+    public boolean releaseCoupon(String redemptionKey) {
+        return coupons.release(redemptionKey);
+    }
+
     public Coupon consumeCoupon(String couponCode, String redemptionKey) {
         return coupons.consume(couponCode, redemptionKey);
     }

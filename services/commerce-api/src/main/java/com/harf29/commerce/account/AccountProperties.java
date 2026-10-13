@@ -12,6 +12,7 @@ public class AccountProperties {
     private long verificationTtlMinutes = 30;
     private long passwordResetTtlMinutes = 20;
     private int loginMaxAttempts = 6;
+    private int loginEmailMaxAttempts = 20;
     private int resetMaxAttempts = 5;
     private int registerMaxAttempts = 5;
     private long rateWindowMinutes = 15;
@@ -33,6 +34,8 @@ public class AccountProperties {
     public void setPasswordResetTtlMinutes(long passwordResetTtlMinutes) { this.passwordResetTtlMinutes = passwordResetTtlMinutes; }
     public int getLoginMaxAttempts() { return loginMaxAttempts; }
     public void setLoginMaxAttempts(int loginMaxAttempts) { this.loginMaxAttempts = loginMaxAttempts; }
+    public int getLoginEmailMaxAttempts() { return loginEmailMaxAttempts; }
+    public void setLoginEmailMaxAttempts(int loginEmailMaxAttempts) { this.loginEmailMaxAttempts = loginEmailMaxAttempts; }
     public int getResetMaxAttempts() { return resetMaxAttempts; }
     public void setResetMaxAttempts(int resetMaxAttempts) { this.resetMaxAttempts = resetMaxAttempts; }
     public int getRegisterMaxAttempts() { return registerMaxAttempts; }

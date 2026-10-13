@@ -16,6 +16,8 @@ public class StaffService {
     private final StaffProperties properties;
     private final PasswordEncoder passwords;
     private final TokenCodec tokens;
+    // Hash of a random value at the encoder's own cost; used only to equalize login timing.
+    private final String dummyPasswordHash;
     private final AccountRateLimitService rateLimits;
 
     public StaffService(
@@ -32,6 +34,7 @@ public class StaffService {
         this.audit = audit;
         this.properties = properties;
         this.passwords = passwords;
+        this.dummyPasswordHash = passwords.encode(java.util.UUID.randomUUID().toString());
         this.tokens = tokens;
         this.rateLimits = rateLimits;
     }
@@ -43,12 +46,19 @@ public class StaffService {
             normalized + ":" + (clientKey == null ? "unknown" : clientKey),
             properties.getLoginMaxAttempts()
         );
-        StaffRepository.StaffAccount account = staff.findByNormalizedEmail(normalized)
-            .orElseThrow(() -> new StaffAuthenticationException("Geçersiz personel bilgileri."));
+        rateLimits.consume("staff-login-email", normalized, properties.getLoginEmailMaxAttempts());
+        StaffRepository.StaffAccount account = staff.findByNormalizedEmail(normalized).orElse(null);
+        if (account == null) {
+            // Same bcrypt cost as a real check, so response time does not reveal unknown emails.
+            passwords.matches(password == null ? "" : password, dummyPasswordHash);
+            throw new StaffAuthenticationException("Geçersiz personel bilgileri.");
+        }
 
-        if (!"ACTIVE".equals(account.status())
-            || password == null
-            || !passwords.matches(password, account.passwordHash())) {
+        boolean passwordMatches = passwords.matches(
+            password == null ? "" : password,
+            account.passwordHash()
+        );
+        if (!"ACTIVE".equals(account.status()) || password == null || !passwordMatches) {
             throw new StaffAuthenticationException("Geçersiz personel bilgileri.");
         }
 
@@ -60,6 +70,7 @@ public class StaffService {
             "staff-login",
             normalized + ":" + (clientKey == null ? "unknown" : clientKey)
         );
+        rateLimits.clear("staff-login-email", normalized);
         Set<String> roles = staff.roles(account.id());
         audit.record(account.id(), "STAFF_LOGIN", "STAFF_ACCOUNT", Long.toString(account.id()), java.util.Map.of());
 

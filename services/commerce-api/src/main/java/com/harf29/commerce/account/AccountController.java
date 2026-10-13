@@ -1,5 +1,6 @@
 package com.harf29.commerce.account;
 
+import com.harf29.commerce.security.ClientAddressResolver;
 import com.harf29.commerce.account.AccountService.LoginResult;
 import com.harf29.commerce.account.AccountService.PasswordResetRequestResult;
 import com.harf29.commerce.account.AccountService.PublicAccount;
@@ -35,19 +36,22 @@ public class AccountController {
     private final CustomerFavoriteRepository favorites;
     private final TokenCodec tokens;
     private final AccountProperties properties;
+    private final ClientAddressResolver clientAddresses;
 
     public AccountController(
         AccountService accounts,
         CustomerAddressRepository addresses,
         CustomerFavoriteRepository favorites,
         TokenCodec tokens,
-        AccountProperties properties
+        AccountProperties properties,
+        ClientAddressResolver clientAddresses
     ) {
         this.accounts = accounts;
         this.addresses = addresses;
         this.favorites = favorites;
         this.tokens = tokens;
         this.properties = properties;
+        this.clientAddresses = clientAddresses;
     }
 
     @GetMapping("/csrf")
@@ -266,11 +270,7 @@ public class AccountController {
     }
 
     private String clientKey(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        String ip = forwarded == null || forwarded.isBlank()
-            ? request.getRemoteAddr()
-            : forwarded.split(",")[0].trim();
-        return ip == null || ip.isBlank() ? "unknown" : ip;
+        return clientAddresses.resolve(request);
     }
 
     public record RegisterRequest(String email, String password) {}

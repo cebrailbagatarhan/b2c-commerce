@@ -1,5 +1,20 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 13 Ekim 2026 — Repo incelemesi bulgularının düzeltilmesi
+
+Kullanıcı isteğiyle repo üç bölümde (backend iş mantığı; güvenlik/migration/OpenAPI; ön yüz/BFF/altyapı) incelendi, bulgular kodda doğrulandı ve üç ayrı dalda düzeltilip `main`'e birleştirildi.
+
+- Güvenlik: giriş hız sınırı artık istemcinin yazdığı `X-Forwarded-For` ile atlatılamaz. Başlık yalnız güvenilir proxy'den (`COMMERCE_TRUSTED_PROXIES`, varsayılan loopback/özel ağlar) gelirse dikkate alınır; BFF'ler yalnız en sağdaki adresi iletir. Müşteri ve personel girişine yalnız e-postaya bağlı ikinci sayaç eklendi (varsayılan 20/30). Kayıtsız e-postada da bcrypt çalışır; yanıt süresi hesap varlığını ele vermez.
+- BFF: birden çok `Set-Cookie` ayrı ayrı iletilir; admin media hata yanıtları önbelleğe alınmaz; `next start` Railway `PORT` değişkenine uyar (admin yerelde 3001). Kullanılmayan `apps/storefront/start-railway.sh` kaldırıldı.
+- Sipariş: `ReservationExpiryScheduledWorker` süresi dolan ödenmemiş siparişleri kapatır (`ORDER_RESERVATION_EXPIRY_WORKER_ENABLED`, varsayılan açık; SKIP LOCKED ile çok instance güvenli). İptal/süre dolumunda kupon kullanımı bir kez iade edilir (V19 `pricing_coupon_redemptions.released_at`). Paket kaydı yalnız `PAID` siparişe ve satır kilidiyle yapılır, aksi 409. `PAID` sipariş `PAYMENT_REVIEW`'a düşürülmez. Ödemede düşen stok arama outbox'ına yazılır.
+- Worker'lar: durable job kilidi çalışma süresince yenilenir; sahiplik kaybı worker'ı çökertmez; deneme hakkı biten bayat işler DEAD olur. Tek bozuk ERP ürünü diğer ürünlerin senkronunu durdurmaz; hata kaydedilir, DELTA watermark ilerlemez. Bildirim `last_error` e-posta adreslerini maskeler. Elasticsearch kapalı/erişilemezken arama olayları deneme hakkı yakmadan bekletilir.
+- OpenAPI: controller'larda olup sözleşmede olmayan 13 yol (19 operasyon) eklendi.
+- Test: `NotificationOutboxIntegrationTests` JVM ile Postgres konteyneri arasındaki saat farkında kırılıyordu; zaman geri çekme payı 1 saniyeden 1 saate çıkarıldı.
+
+Doğrulama: yerelde JDK 27 + Docker Desktop ile tüm commerce-api paketi 132 test, 0 hata/atlama; storefront/admin `tsc --noEmit` temiz; OpenAPI generate/typecheck geçti. GitHub Actions ve browser kabulü bu kayıtta iddia edilmez.
+
+Açık kalan: ödemede yerelde düşülen stok, sipariş Netsis'e aktarılmadan gelen ERP stok senkronuyla ezilebilir (fazla satış riski). Doğru çözüm Netsis'te stoğu hangi belge tipinin düşürdüğüne bağlı olduğundan uydurulmadı; Netsis sipariş aktarımı kararıyla birlikte ele alınmalı. Kupon kodu denemesine hız sınırı ve gönderilmiş ama `sent` işaretlenemeyen bildirimin nadir tekrar gönderimi de açıktır. Canlı deployment ve üretim migration yapılmadı.
+
 ## 3 Ekim 2026 — Railway gerektirmeyen bilgisayar kurulumu
 
 Kullanıcının "Railway olmadan bilgisayarda çalışacak hale getir" isteği için mağaza, yönetim paneli, API ve PostgreSQL'i açan `compose.local.yml`; Windows `baslat.cmd`/PowerShell ve macOS/Linux `baslat.sh` başlatıcıları eklendi. [Yerel kullanım](../development/YEREL_KULLANIM.md). Host Node/Java, bulut hesabı ve canlı parola gerektirmez. Sentetik ürünler bir kez yüklenir; tekrar açılışta değişiklikler korunur. Yerel rastgele parolalar Git/build dışında, veri PostgreSQL volume'undadır. Kayıp parola dosyasında mevcut volume korunarak durulur; uzak Docker context'i kabul edilmez.

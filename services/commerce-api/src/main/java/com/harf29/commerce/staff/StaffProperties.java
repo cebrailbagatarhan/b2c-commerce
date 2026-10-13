@@ -10,6 +10,7 @@ public class StaffProperties {
     private boolean cookieSecure = true;
     private int sessionTtlHours = 12;
     private int loginMaxAttempts = 8;
+    private int loginEmailMaxAttempts = 30;
     private String bootstrapEmail = "";
     private String bootstrapPassword = "";
     private boolean bootstrapResetExistingPassword;
@@ -22,6 +23,8 @@ public class StaffProperties {
     public void setSessionTtlHours(int value) { this.sessionTtlHours = value; }
     public int getLoginMaxAttempts() { return loginMaxAttempts; }
     public void setLoginMaxAttempts(int value) { this.loginMaxAttempts = value; }
+    public int getLoginEmailMaxAttempts() { return loginEmailMaxAttempts; }
+    public void setLoginEmailMaxAttempts(int value) { this.loginEmailMaxAttempts = value; }
     public String getBootstrapEmail() { return bootstrapEmail; }
     public void setBootstrapEmail(String value) { this.bootstrapEmail = value == null ? "" : value.trim(); }
     public String getBootstrapPassword() { return bootstrapPassword; }

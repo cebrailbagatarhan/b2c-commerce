@@ -61,8 +61,30 @@ public class DurableJobQueue {
         return existing;
     }
 
+    /**
+     * Recovers jobs whose worker stopped heartbeating. Jobs that already used all attempts are
+     * moved to DEAD instead of being retried forever; the rest return to READY.
+     *
+     * @return number of jobs touched (recovered + declared dead)
+     */
     public int recoverStale(String jobType, Duration lockTimeout) {
-        return jdbc.update("""
+        int dead = jdbc.update("""
+            update durable_jobs
+            set status = 'DEAD',
+                locked_at = null,
+                locked_by = null,
+                finished_at = now(),
+                updated_at = now(),
+                last_error = coalesce(last_error, 'Worker lock expired after final attempt')
+            where job_type = ?
+              and status = 'RUNNING'
+              and attempts >= max_attempts
+              and locked_at < now() - (? * interval '1 millisecond')
+            """,
+            jobType,
+            lockTimeout.toMillis()
+        );
+        int recovered = jdbc.update("""
             update durable_jobs
             set status = 'READY',
                 available_at = now(),
@@ -77,6 +99,22 @@ public class DurableJobQueue {
             jobType,
             lockTimeout.toMillis()
         );
+        return dead + recovered;
+    }
+
+    /**
+     * Lease heartbeat. Returns false when this worker no longer owns the job.
+     */
+    public boolean extendLease(long id, String workerId) {
+        return jdbc.update("""
+            update durable_jobs
+            set locked_at = now(),
+                updated_at = now()
+            where id = ? and status = 'RUNNING' and locked_by = ?
+            """,
+            id,
+            workerId
+        ) == 1;
     }
 
     public Optional<DurableJob> claimNext(String jobType, String workerId) {
