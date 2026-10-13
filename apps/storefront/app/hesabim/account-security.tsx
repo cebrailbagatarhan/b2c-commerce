@@ -206,10 +206,10 @@ export function AccountSecurity({
           <h3>Profil bilgileri</h3>
           <label><span>E-posta</span><input value={account.email} readOnly aria-describedby="eposta-notu" /></label>
           <p id="eposta-notu" className={styles.hint}>E-posta adresi şu an buradan değiştirilemez.</p>
-          <label><span>Ad soyad</span>
+          <label><span>Profil adı soyadı</span>
             <input autoComplete="name" maxLength={180} value={profileName}
               onChange={(e) => setProfileName(e.target.value)} /></label>
-          <label><span>Telefon (+90 sonrası 10 hane)</span>
+          <label><span>Cep numarası (+90 sonrası 10 hane)</span>
             <input type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="5XXXXXXXXX"
               pattern="5[0-9]{9}|" value={profilePhone}
               onChange={(e) => setProfilePhone(phoneDigits(e.target.value))} /></label>
@@ -240,7 +240,7 @@ export function AccountSecurity({
           <Status notice={sessionNotice} />
           <div className={styles.actions}>
             <Button variant="secondary" onClick={revokeOthers} disabled={sessions.filter((s) => !s.current).length === 0}>
-              Diğer tüm cihazlardan çıkış yap
+              Diğer tüm cihazlardaki oturumları kapat
             </Button>
           </div>
         </div>
