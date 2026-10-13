@@ -41,6 +41,7 @@ class CustomerAccountSecurityIntegrationTests {
         registry.add("account.session-cookie-name", () -> "29harf_session");
         registry.add("account.cookie-secure", () -> "false");
         registry.add("account.login-max-attempts", () -> "3");
+        registry.add("account.login-email-max-attempts", () -> "5");
         registry.add("account.register-max-attempts", () -> "10");
         registry.add("account.reset-max-attempts", () -> "10");
     }
@@ -284,6 +285,35 @@ class CustomerAccountSecurityIntegrationTests {
                     {"email":"rate-limit@example.test","password":"WrongPassword-123"}
                     """)
         ).andExpect(status().isTooManyRequests());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions failedLoginFrom(String remote, String forwarded) throws Exception {
+        var request = post("/api/v1/account/login")
+            .cookie(csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"email":"spoof@example.test","password":"WrongPassword-123"}
+                """)
+            .with(r -> { r.setRemoteAddr(remote); return r; });
+        if (forwarded != null) request.header("X-Forwarded-For", forwarded);
+        return mvc.perform(request);
+    }
+
+    @Test
+    void spoofedForwardedForFromUntrustedPeerDoesNotBypassLoginLimit() throws Exception {
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            failedLoginFrom("203.0.113.9", "198.51.100." + attempt).andExpect(status().isUnauthorized());
+        }
+        failedLoginFrom("203.0.113.9", "198.51.100.200").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void perEmailBucketBlocksRotatingClientAddresses() throws Exception {
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            failedLoginFrom("203.0.113." + attempt, null).andExpect(status().isUnauthorized());
+        }
+        failedLoginFrom("203.0.113.100", null).andExpect(status().isTooManyRequests());
     }
 
     @Test

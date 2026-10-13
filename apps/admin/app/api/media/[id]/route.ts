@@ -23,7 +23,10 @@ export async function GET(
   if (type) headers.set("content-type", type);
   const length = upstream.headers.get("content-length");
   if (length) headers.set("content-length", length);
-  headers.set("cache-control", "public, max-age=21600");
+  headers.set(
+    "cache-control",
+    upstream.ok ? "public, max-age=21600" : "no-store",
+  );
 
   return new NextResponse(upstream.body, {
     status: upstream.status,

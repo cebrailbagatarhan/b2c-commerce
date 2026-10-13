@@ -15,6 +15,8 @@ public class AccountService {
     private final CustomerAccountRepository accounts;
     private final CustomerSessionRepository sessions;
     private final AccountTokenRepository accountTokens;
+    // Hash of a random value at the encoder's own cost; used only to equalize login timing.
+    private final String dummyPasswordHash;
     private final AccountRateLimitService rateLimits;
     private final PasswordEncoder passwords;
     private final TokenCodec tokens;
@@ -38,6 +40,7 @@ public class AccountService {
         this.accountTokens = accountTokens;
         this.rateLimits = rateLimits;
         this.passwords = passwords;
+        this.dummyPasswordHash = passwords.encode(java.util.UUID.randomUUID().toString());
         this.tokens = tokens;
         this.properties = properties;
         this.notifications = notifications;
@@ -114,9 +117,12 @@ public class AccountService {
             normalized + ":" + clientKey,
             properties.getLoginMaxAttempts()
         );
+        rateLimits.consume("login-email", normalized, properties.getLoginEmailMaxAttempts());
 
         Optional<CustomerAccount> found = accounts.findByNormalizedEmail(normalized);
         if (found.isEmpty()) {
+            // Same bcrypt cost as a real check, so response time does not reveal unknown emails.
+            passwords.matches(password == null ? "" : password, dummyPasswordHash);
             accessEvents.record(
                 null,
                 tokens.sha256(normalized),
@@ -127,7 +133,8 @@ public class AccountService {
         }
 
         CustomerAccount account = found.orElseThrow();
-        if (!"ACTIVE".equals(account.status()) || !passwords.matches(password, account.passwordHash())) {
+        boolean passwordMatches = passwords.matches(password, account.passwordHash());
+        if (!"ACTIVE".equals(account.status()) || !passwordMatches) {
             accessEvents.record(
                 account.id(),
                 tokens.sha256(normalized),
@@ -147,6 +154,7 @@ public class AccountService {
         }
 
         rateLimits.clear("login", normalized + ":" + clientKey);
+        rateLimits.clear("login-email", normalized);
         String sessionToken = tokens.randomToken();
         Instant expiresAt = Instant.now().plus(properties.getSessionTtlHours(), ChronoUnit.HOURS);
         sessions.create(account.id(), tokens.sha256(sessionToken), expiresAt);

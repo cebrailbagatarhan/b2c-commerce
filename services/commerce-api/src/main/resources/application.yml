@@ -103,6 +103,7 @@ account:
   verification-ttl-minutes: ${ACCOUNT_VERIFICATION_TTL_MINUTES:30}
   password-reset-ttl-minutes: ${ACCOUNT_PASSWORD_RESET_TTL_MINUTES:20}
   login-max-attempts: ${ACCOUNT_LOGIN_MAX_ATTEMPTS:6}
+  login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
   register-max-attempts: ${ACCOUNT_REGISTER_MAX_ATTEMPTS:5}
   rate-window-minutes: ${ACCOUNT_RATE_WINDOW_MINUTES:15}
@@ -162,6 +163,12 @@ staff:
   cookie-secure: ${STAFF_COOKIE_SECURE:true}
   session-ttl-hours: ${STAFF_SESSION_TTL_HOURS:12}
   login-max-attempts: ${STAFF_LOGIN_MAX_ATTEMPTS:8}
+  login-email-max-attempts: ${STAFF_LOGIN_EMAIL_MAX_ATTEMPTS:30}
   bootstrap-email: ${STAFF_BOOTSTRAP_EMAIL:}
   bootstrap-password: ${STAFF_BOOTSTRAP_PASSWORD:}
   bootstrap-reset-existing-password: ${STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD:false}
+
+commerce:
+  security:
+    # X-Forwarded-For is honored only from these peers (CIDR list). Default: loopback and private ranges.
+    trusted-proxies: ${COMMERCE_TRUSTED_PROXIES:127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16,fc00::/7,fe80::/10}
