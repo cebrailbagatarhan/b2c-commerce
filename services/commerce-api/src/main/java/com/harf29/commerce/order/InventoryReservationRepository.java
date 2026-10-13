@@ -10,8 +10,14 @@ import org.springframework.stereotype.Repository;
 public class InventoryReservationRepository {
     private final JdbcTemplate jdbc;
 
-    public InventoryReservationRepository(JdbcTemplate jdbc) {
+    private final com.harf29.commerce.search.SearchIndexOutboxRepository searchOutbox;
+
+    public InventoryReservationRepository(
+        JdbcTemplate jdbc,
+        com.harf29.commerce.search.SearchIndexOutboxRepository searchOutbox
+    ) {
         this.jdbc = jdbc;
+        this.searchOutbox = searchOutbox;
     }
 
     public void reserve(
@@ -116,6 +122,14 @@ public class InventoryReservationRepository {
                     org.springframework.http.HttpStatus.CONFLICT,
                     "Rezervasyon tüketilirken stok değişti."
                 );
+            }
+            Long productId = jdbc.queryForObject(
+                "select product_id from catalog_skus where id = ?",
+                Long.class,
+                reservation.skuId()
+            );
+            if (productId != null) {
+                searchOutbox.enqueue(productId);
             }
         }
 

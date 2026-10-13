@@ -23,6 +23,7 @@ public class OrderHistoryService {
     private final CheckoutDraftRepository drafts;
     private final NotificationService notifications;
     private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
+    private final com.harf29.commerce.pricing.PricingService pricing;
 
     public OrderHistoryService(
         OrderHistoryRepository repository,
@@ -30,7 +31,8 @@ public class OrderHistoryService {
         ObjectMapper json,
         CheckoutDraftRepository drafts,
         NotificationService notifications,
-        com.harf29.commerce.invoicing.InvoicePreparationService invoices
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices,
+        com.harf29.commerce.pricing.PricingService pricing
     ) {
         this.repository = repository;
         this.properties = properties;
@@ -38,6 +40,7 @@ public class OrderHistoryService {
         this.drafts = drafts;
         this.notifications = notifications;
         this.invoices = invoices;
+        this.pricing = pricing;
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +75,7 @@ public class OrderHistoryService {
         }
 
         repository.cancelUnpaid(order.id());
+        pricing.releaseCoupon("order:" + order.orderKey());
         drafts.close(repository.checkoutDraftId(order.id()), OffsetDateTime.now(ZoneOffset.UTC));
         repository.addEvent(
             order.id(),
@@ -98,13 +102,13 @@ public class OrderHistoryService {
         ShipmentInput input
     ) {
         requireOperations(operationsToken);
-        OrderSummaryRow order = repository.findByKey(orderKey)
+        OrderSummaryRow order = repository.lockByKey(orderKey)
             .orElseThrow(() -> new OrderHistoryException(HttpStatus.NOT_FOUND, "Sipariş bulunamadı."));
 
-        if ("CANCELLED".equals(order.status()) || "EXPIRED".equals(order.status())) {
+        if (!"PAID".equals(order.status())) {
             throw new OrderHistoryException(
                 HttpStatus.CONFLICT,
-                "İptal veya süresi dolmuş siparişe paket eklenemez."
+                "Yalnız ödemesi tamamlanmış siparişe paket eklenebilir."
             );
         }
 

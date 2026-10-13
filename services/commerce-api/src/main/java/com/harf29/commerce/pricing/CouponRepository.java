@@ -112,6 +112,28 @@ public class CouponRepository {
         );
     }
 
+    /**
+     * Releases a previously consumed coupon use exactly once. Safe to call repeatedly
+     * (cancel/expire races, retries): only the call that flips released_at decrements.
+     */
+    @Transactional
+    public boolean release(String redemptionKey) {
+        if (redemptionKey == null || redemptionKey.isBlank()) return false;
+        List<Long> couponIds = jdbc.query("""
+            update pricing_coupon_redemptions
+            set released_at = now()
+            where redemption_key = ? and released_at is null
+            returning coupon_id
+            """, (rs, rowNum) -> rs.getLong(1), redemptionKey);
+        if (couponIds.isEmpty()) return false;
+        jdbc.update("""
+            update pricing_coupons
+            set used_count = greatest(used_count - 1, 0), updated_at = now()
+            where id = ?
+            """, couponIds.get(0));
+        return true;
+    }
+
     private Optional<String> redemptionCouponCode(String redemptionKey) {
         List<String> rows = jdbc.query("""
             select c.code

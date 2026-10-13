@@ -218,12 +218,13 @@ public class OrderRepository {
             """, orderId);
     }
 
-    public void markPaymentReview(long orderId, OffsetDateTime paidAt) {
-        jdbc.update("""
+    /** Never downgrades PAID; returns false when the order was left untouched. */
+    public boolean markPaymentReview(long orderId, OffsetDateTime paidAt) {
+        return jdbc.update("""
             update commerce_orders
             set status = 'PAYMENT_REVIEW', paid_at = coalesce(paid_at, ?), updated_at = now()
-            where id = ?
-            """, paidAt, orderId);
+            where id = ? and status in ('AWAITING_PAYMENT', 'EXPIRED', 'CANCELLED', 'PAYMENT_REVIEW')
+            """, paidAt, orderId) > 0;
     }
 
     private Optional<OrderRow> query(String sql, Object... args) {
