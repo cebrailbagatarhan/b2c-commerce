@@ -17,6 +17,14 @@ export function setClientForwardedFor(target: Headers, source: Headers) {
   target.delete("x-forwarded-for");
   const client = clientForwardedFor(source);
   if (client) target.set("x-forwarded-for", client);
+  setUserAgent(target, source);
+}
+
+/** Forward the browser User-Agent (capped) so the API can label sessions/devices. */
+export function setUserAgent(target: Headers, source: Headers) {
+  target.delete("user-agent");
+  const agent = source.get("user-agent")?.trim();
+  if (agent) target.set("user-agent", agent.slice(0, 512));
 }
 
 /** Copy every upstream Set-Cookie (they cannot be merged into one header value). */

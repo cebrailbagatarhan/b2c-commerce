@@ -36,6 +36,18 @@ public class AccountTokenRepository {
         );
     }
 
+    /** Invalidates every still-pending token of a purpose (e.g. reset links after a password change). */
+    public int consumeAllPending(long accountId, String purpose) {
+        return jdbc.update("""
+            update customer_account_tokens
+            set consumed_at = now()
+            where account_id = ? and purpose = ? and consumed_at is null
+            """,
+            accountId,
+            purpose
+        );
+    }
+
     @Transactional
     public Optional<Long> consume(String purpose, String tokenHash) {
         List<Long> ids = jdbc.query("""

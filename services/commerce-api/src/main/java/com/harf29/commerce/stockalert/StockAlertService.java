@@ -65,7 +65,8 @@ public class StockAlertService {
         // between the out-of-stock check and the insert without seeing this subscription.
         SkuRow sku = jdbc.query("""
             select s.id, s.sku_code, s.variant_key, s.is_active as sku_active, s.stock_quantity,
-                   p.name, p.slug, p.is_active as product_active, p.publication_status
+                   p.name, p.slug, p.is_active as product_active, p.publication_status,
+                   (p.published_at is not null and p.published_at <= now()) as visible
             from catalog_skus s
             join catalog_products p on p.id = s.product_id
             where s.sku_code = ?
@@ -80,12 +81,14 @@ public class StockAlertService {
                 rs.getString("name"),
                 rs.getString("slug"),
                 rs.getBoolean("product_active"),
-                rs.getString("publication_status")
+                rs.getString("publication_status"),
+                rs.getBoolean("visible")
             ),
             skuCode == null ? "" : skuCode.trim()
         ).stream().findFirst().orElseThrow(StockAlertService::notFound);
 
-        if (!sku.productActive() || !"PUBLISHED".equals(sku.publicationStatus()) || !sku.skuActive()) {
+        if (!sku.productActive() || !"PUBLISHED".equals(sku.publicationStatus()) || !sku.visible()
+            || !sku.skuActive()) {
             throw notFound();
         }
 
@@ -162,6 +165,7 @@ public class StockAlertService {
         String productName,
         String slug,
         boolean productActive,
-        String publicationStatus
+        String publicationStatus,
+        boolean visible
     ) {}
 }

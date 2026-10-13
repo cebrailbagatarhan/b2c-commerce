@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/app/components/json-ld";
-import { absoluteUrl, breadcrumbJsonLd, canonicalUrl, productJsonLd, truncate } from "@/lib/seo";
+import { absoluteUrl, breadcrumbJsonLd, slugCanonicalUrl, productJsonLd, truncate } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Missing products redirect to search: emit no canonical and keep them out of the index.
   if (!catalog) return { title: "Ürün bulunamadı", robots: { index: false, follow: false } };
   const { product } = catalog;
-  const canonical = canonicalUrl(`/urun/${product.slug}`);
+  const canonical = slugCanonicalUrl("urun", product.slug);
   const image = absoluteUrl(product.imageUrl);
   const description = truncate(product.shortDescription);
   return {

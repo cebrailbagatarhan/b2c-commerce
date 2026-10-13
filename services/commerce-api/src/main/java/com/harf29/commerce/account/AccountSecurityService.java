@@ -20,6 +20,7 @@ public class AccountSecurityService {
     private final AccountProperties properties;
     private final NotificationService notifications;
     private final CustomerAccessEventRepository accessEvents;
+    private final AccountTokenRepository accountTokens;
 
     public AccountSecurityService(
         CustomerAccountRepository accounts,
@@ -29,7 +30,8 @@ public class AccountSecurityService {
         TokenCodec tokens,
         AccountProperties properties,
         NotificationService notifications,
-        CustomerAccessEventRepository accessEvents
+        CustomerAccessEventRepository accessEvents,
+        AccountTokenRepository accountTokens
     ) {
         this.accounts = accounts;
         this.sessions = sessions;
@@ -39,6 +41,7 @@ public class AccountSecurityService {
         this.properties = properties;
         this.notifications = notifications;
         this.accessEvents = accessEvents;
+        this.accountTokens = accountTokens;
     }
 
     /**
@@ -68,6 +71,8 @@ public class AccountSecurityService {
         }
 
         accounts.updatePassword(accountId, passwords.encode(newPassword));
+        // A reset link issued before the change must not work afterwards.
+        accountTokens.consumeAllPending(accountId, "PASSWORD_RESET");
         if (currentSessionToken == null || currentSessionToken.isBlank()) {
             sessions.revokeAll(accountId);
         } else {

@@ -63,6 +63,28 @@ class PublicCatalogSitemapIntegrationTests {
         assertThat(body.toLowerCase()).doesNotContain("fiyat1").doesNotContain("cost_price");
     }
 
+    @Test
+    void sitemapIncludesActiveAncestorsOfCategoriesWithPublishedProducts() throws Exception {
+        long root = category("sm-kok");
+        long middle = category("sm-orta");
+        long inactiveMiddle = category("sm-pasif-orta");
+        long leaf = category("sm-yaprak");
+        long viaInactive = category("sm-pasif-alt");
+        category("sm-bos-kok");
+        jdbc.update("update catalog_categories set parent_id = ? where id = ?", root, middle);
+        jdbc.update("update catalog_categories set parent_id = ? where id = ?", middle, leaf);
+        jdbc.update("update catalog_categories set parent_id = ?, is_active = false where id = ?", root, inactiveMiddle);
+        jdbc.update("update catalog_categories set parent_id = ? where id = ?", inactiveMiddle, viaInactive);
+        long p1 = product("sm-yaprak-urun", "PUBLISHED", true, "-1 minute", leaf);
+        sku(p1, "SM-A1", "10.00", true);
+        long p2 = product("sm-pasif-alt-urun", "PUBLISHED", true, "-1 minute", viaInactive);
+        sku(p2, "SM-A2", "10.00", true);
+
+        String body = mvc.perform(get("/api/v1/catalog/sitemap")).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("\"slug\":\"sm-yaprak\"", "\"slug\":\"sm-orta\"", "\"slug\":\"sm-kok\"");
+        assertThat(body).doesNotContain("sm-pasif-orta", "sm-bos-kok");
+    }
+
     private long category(String slug) {
         return jdbc.queryForObject(
             "insert into catalog_categories(slug, name, sort_order, is_active) values (?, ?, 1, true) returning id",

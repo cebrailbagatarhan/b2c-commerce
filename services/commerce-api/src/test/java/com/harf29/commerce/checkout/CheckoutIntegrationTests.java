@@ -44,6 +44,8 @@ class CheckoutIntegrationTests {
         registry.add("cart.cookie-secure", () -> "false");
         registry.add("checkout.terms-version", () -> "terms-test-v1");
         registry.add("checkout.draft-ttl-hours", () -> "24");
+        registry.add("account.coupon-failure-max-attempts", () -> "3");
+        registry.add("account.coupon-failure-account-max-attempts", () -> "3");
     }
 
     @Autowired MockMvc mvc;
@@ -227,6 +229,52 @@ class CheckoutIntegrationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(new AddressSelection(ownerAddressId, ownerAddressId)))
         ).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void invalidCouponGuessesOnDeliveryAreRateLimitedButCouponlessAreNot() throws Exception {
+        Session session = registerVerifyAndLogin("coupon-guess@example.test", "CheckoutPass-123");
+        long addressId = createAddress(session);
+        mvc.perform(
+            post("/api/v1/cart/items")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new CartItem("CHECKOUT-SKU-1", 1)))
+        ).andExpect(status().isOk());
+        mvc.perform(
+            put("/api/v1/checkout/addresses")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new AddressSelection(addressId, addressId)))
+        ).andExpect(status().isOk());
+
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(
+                put("/api/v1/checkout/delivery")
+                    .cookie(sessionCookie(session), csrfCookie())
+                    .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(new DeliverySelection("STANDARD", "GUESS" + i)))
+            ).andExpect(status().isConflict());
+        }
+        MvcResult limited = mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", "GUESS99")))
+        ).andExpect(status().isTooManyRequests()).andReturn();
+        assertThat(limited.getResponse().getHeader("Retry-After")).isNotBlank();
+
+        mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", null)))
+        ).andExpect(status().isOk());
     }
 
     private long createAddress(Session session) throws Exception {

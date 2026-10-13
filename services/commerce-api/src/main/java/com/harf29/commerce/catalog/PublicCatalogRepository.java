@@ -60,18 +60,31 @@ public class PublicCatalogRepository {
 
     public PublicCatalogSitemap sitemap() {
         List<PublicCatalogSitemap.Entry> categoryEntries = jdbc.query("""
-            select c.slug, max(greatest(c.updated_at, p.updated_at)) as updated_at
-            from catalog_categories c
-            join catalog_product_categories pc on pc.category_id = c.id
-            join catalog_products p on p.id = pc.product_id
-            where c.is_active = true
-              and p.is_active = true
-              and p.publication_status = 'PUBLISHED'
-              and p.published_at <= now()
-              and exists (
-                select 1 from catalog_skus s
-                where s.product_id = p.id and s.is_active = true and s.public_price is not null
-              )
+            with recursive hit as (
+                select c.id, c.parent_id, max(greatest(c.updated_at, p.updated_at)) as updated_at
+                from catalog_categories c
+                join catalog_product_categories pc on pc.category_id = c.id
+                join catalog_products p on p.id = pc.product_id
+                where c.is_active = true
+                  and p.is_active = true
+                  and p.publication_status = 'PUBLISHED'
+                  and p.published_at <= now()
+                  and exists (
+                    select 1 from catalog_skus s
+                    where s.product_id = p.id and s.is_active = true and s.public_price is not null
+                  )
+                group by c.id, c.parent_id
+            ), tree as (
+                select id, parent_id, updated_at from hit
+                union
+                select c.id, c.parent_id, t.updated_at
+                from catalog_categories c
+                join tree t on c.id = t.parent_id
+                where c.is_active = true
+            )
+            select c.slug, max(t.updated_at) as updated_at
+            from tree t
+            join catalog_categories c on c.id = t.id
             group by c.id, c.slug
             order by c.slug
             """,

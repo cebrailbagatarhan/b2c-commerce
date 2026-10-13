@@ -258,6 +258,35 @@ class StockAlertIntegrationTests {
     }
 
     @Test
+    void scheduledProductIsNotSubscribableAndEventWaitsUntilItBecomesVisible() throws Exception {
+        long sku = sku("SCHED-1", 0, productId);
+        String alice = login("sched@example.test");
+        subscribe(alice, "SCHED-1").andExpect(status().isOk());
+
+        long scheduled = product("p-sched", "PUBLISHED", true);
+        sku("SCHED-2", 0, scheduled);
+        jdbc.update("update catalog_products set published_at = now() + interval '1 hour' where id = ?", scheduled);
+        subscribe(alice, "SCHED-2").andExpect(status().isNotFound());
+
+        // Product becomes scheduled-in-the-future after the subscription exists; restock fires the event.
+        jdbc.update("update catalog_products set published_at = now() + interval '1 hour' where id = ?", productId);
+        jdbc.update("update catalog_skus set stock_quantity = 5, updated_at = now() where id = ?", sku);
+        assertThat(pendingEvents()).isEqualTo(1);
+        assertThat(worker.runOnce()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from notification_outbox", Long.class)).isZero();
+        assertThat(activeCount()).isEqualTo(1);
+        // Parked (not lost) until the schedule elapses.
+        assertThat(pendingEvents()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select available_at > now() + interval '50 minutes' from stock_alert_events",
+            Boolean.class)).isTrue();
+
+        jdbc.update("update catalog_products set published_at = now() - interval '1 minute' where id = ?", productId);
+        jdbc.update("update stock_alert_events set available_at = now() - interval '1 second'");
+        assertThat(worker.runOnce()).isEqualTo(1);
+        assertThat(activeCount()).isZero();
+    }
+
+    @Test
     void cancelledSubscriptionsAreNeverNotified() throws Exception {
         long sku = sku("CANCEL-1", 0, productId);
         String alice = login("cancel-a@example.test");

@@ -60,6 +60,8 @@ class StaffManagementIntegrationTests {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired StaffBootstrapSeeder bootstrapSeeder;
+    @Autowired StaffProperties staffProperties;
 
     @BeforeEach
     void reset() {
@@ -78,6 +80,44 @@ class StaffManagementIntegrationTests {
             where role not in ('ADMIN','MANAGEMENT')
               and staff_account_id = (select id from staff_accounts where normalized_email = ?)
             """, ADMIN_EMAIL);
+    }
+
+    @Test
+    void bootstrapSeederDoesNotReAddRolesButBreakGlassResetRestoresAuditsAndRevokes() throws Exception {
+        long id = jdbc.queryForObject("select id from staff_accounts where normalized_email = ?", Long.class, ADMIN_EMAIL);
+        jdbc.update("delete from staff_account_roles where staff_account_id = ? and role = 'MANAGEMENT'", id);
+        bootstrapSeeder.run();
+        assertThat(jdbc.queryForList("select role from staff_account_roles where staff_account_id = ?",
+            String.class, id)).containsExactly("ADMIN");
+        assertThat(jdbc.queryForObject("select count(*) from staff_audit_events", Long.class)).isZero();
+
+        Cookie session = login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        jdbc.update("update staff_accounts set password_hash = ?, status = 'DISABLED' where id = ?",
+            passwordEncoder.encode("SomethingElseEntirely-9"), id);
+        staffProperties.setBootstrapResetExistingPassword(true);
+        try {
+            bootstrapSeeder.run();
+            assertThat(passwordEncoder.matches(ADMIN_PASSWORD, jdbc.queryForObject(
+                "select password_hash from staff_accounts where id = ?", String.class, id))).isTrue();
+            assertThat(jdbc.queryForObject("select status from staff_accounts where id = ?", String.class, id))
+                .isEqualTo("ACTIVE");
+            assertThat(jdbc.queryForList("select role from staff_account_roles where staff_account_id = ?",
+                String.class, id)).contains("ADMIN", "MANAGEMENT");
+            assertThat(jdbc.queryForObject(
+                "select count(*) from staff_audit_events where action = 'STAFF_BOOTSTRAP_RESET'", Long.class))
+                .isEqualTo(1L);
+            assertThat(jdbc.queryForObject(
+                "select count(*) from staff_sessions where staff_account_id = ? and revoked_at is null", Long.class, id))
+                .isZero();
+            // Idempotent while the password already matches: no further audit rows.
+            bootstrapSeeder.run();
+            assertThat(jdbc.queryForObject(
+                "select count(*) from staff_audit_events where action = 'STAFF_BOOTSTRAP_RESET'", Long.class))
+                .isEqualTo(1L);
+        } finally {
+            staffProperties.setBootstrapResetExistingPassword(false);
+        }
+        assertThat(session).isNotNull();
     }
 
     @Test
