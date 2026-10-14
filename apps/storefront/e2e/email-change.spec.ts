@@ -44,7 +44,7 @@ test("account security: e-mail change form asks for the password, shows the pend
   await form.getByLabel("Onay için mevcut şifren").fill("StrongPass-123");
   await form.getByRole("button", { name: "Değişiklik iste" }).click();
 
-  await expect(form.getByRole("status").first()).toContainText("İsteğin alındı");
+  await expect(form.getByRole("status").filter({ hasText: "İsteğin alındı" })).toBeVisible();
   await expect(form).toContainText("y***@example.test adresine değişiklik bekliyor");
   expect(requests.find((r) => r.path === "email-change" && r.method === "POST")?.body)
     .toEqual({ currentPassword: "StrongPass-123", newEmail: "yeni@example.test" });
