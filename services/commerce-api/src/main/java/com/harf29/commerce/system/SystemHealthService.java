@@ -38,14 +38,17 @@ public class SystemHealthService {
     private final SystemHealthProperties props;
     private final StaffAuditRepository audit;
     private final boolean syncWorkerEnabled;
+    private final com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway;
     private final AtomicReference<Cached> cache = new AtomicReference<>();
 
     public SystemHealthService(
         JdbcTemplate jdbc,
         SystemHealthProperties props,
         StaffAuditRepository audit,
-        @Value("${catalog.sync.worker.enabled:false}") boolean syncWorkerEnabled
+        @Value("${catalog.sync.worker.enabled:false}") boolean syncWorkerEnabled,
+        com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway
     ) {
+        this.orderExportGateway = orderExportGateway;
         this.jdbc = jdbc;
         this.props = props;
         this.audit = audit;
@@ -73,7 +76,8 @@ public class SystemHealthService {
             notificationOutbox(),
             stockAlerts(),
             reservationExpiry(),
-            paymentReconciliation()
+            paymentReconciliation(),
+            orderExport()
         );
         Level overall = checks.stream().map(Check::status).max(Enum::compareTo).orElse(Level.ok);
         return new Report(overall, OffsetDateTime.now(), checks, deadItems());
@@ -173,6 +177,30 @@ public class SystemHealthService {
         );
         return new Check("payment_reconciliation", "Ödeme uzlaştırma", level, metrics,
             metrics.get("open") + " açık, " + metrics.get("dead") + " başarısız (DEAD) uzlaştırma işi.", "/odeme-uzlastirma");
+    }
+
+    private Check orderExport() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status in ('PENDING','FAILED')) as pending,
+                   count(*) filter (where status = 'IN_PROGRESS') as running,
+                   count(*) filter (where status = 'DEAD') as dead,
+                   coalesce(floor(extract(epoch from now() - min(next_attempt_at)
+                     filter (where status in ('PENDING','FAILED') and next_attempt_at <= now()))), 0) as oldest
+            from order_export_jobs
+            """);
+        Map<String, Long> metrics = metrics(row, "pending", "running", "dead", "oldest");
+        boolean connected = orderExportGateway.enabled();
+        Level backlog = worst(
+            byCount(metrics.get("pending"), props.backlogWarning(), props.backlogCritical()),
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        // Without an ERP connection every paid order legitimately waits; that must not page as critical.
+        if (!connected && backlog.compareTo(Level.warning) > 0) backlog = Level.warning;
+        Level level = worst(byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()), backlog);
+        String message = metrics.get("pending") + " bekleyen, " + metrics.get("running") + " çalışıyor, "
+            + metrics.get("dead") + " başarısız (DEAD) sipariş aktarımı"
+            + (connected ? "." : "; ERP bağlantısı yapılandırılmadı.");
+        return new Check("order_export", "ERP sipariş aktarımı", level, metrics, message, "/erp-aktarim");
     }
 
     private Check catalogSync() {

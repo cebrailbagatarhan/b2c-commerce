@@ -100,6 +100,8 @@ export type OrderShipment = {
 
 export type OrderDetail = {
   invoice?: { status: string; documentAvailable: boolean; message: string };
+  /** Neutral processing notice; never carries ERP references or errors. */
+  processing?: { state: "RECEIVED" | "PROCESSING"; message: string } | null;
   order: OrderSummary;
   lines: OrderLine[];
   events: OrderEvent[];

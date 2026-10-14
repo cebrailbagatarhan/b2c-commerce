@@ -24,6 +24,7 @@ public class OrderHistoryService {
     private final NotificationService notifications;
     private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
     private final com.harf29.commerce.pricing.PricingService pricing;
+    private final com.harf29.commerce.orderexport.OrderExportService orderExports;
 
     public OrderHistoryService(
         OrderHistoryRepository repository,
@@ -32,8 +33,10 @@ public class OrderHistoryService {
         CheckoutDraftRepository drafts,
         NotificationService notifications,
         com.harf29.commerce.invoicing.InvoicePreparationService invoices,
-        com.harf29.commerce.pricing.PricingService pricing
+        com.harf29.commerce.pricing.PricingService pricing,
+        com.harf29.commerce.orderexport.OrderExportService orderExports
     ) {
+        this.orderExports = orderExports;
         this.repository = repository;
         this.properties = properties;
         this.json = json;
@@ -167,7 +170,8 @@ public class OrderHistoryService {
             events,
             shipments,
             cancellationAllowed,
-            invoices.customerStatus(order.id())
+            invoices.customerStatus(order.id()),
+            orderExports.customerNotice(order.id(), order.status())
         );
     }
 
@@ -280,7 +284,8 @@ public class OrderHistoryService {
         List<OrderHistoryRepository.OrderEventRow> events,
         List<OrderHistoryRepository.ShipmentRow> shipments,
         boolean cancellationAllowed,
-        com.harf29.commerce.invoicing.InvoicePreparationService.CustomerStatus invoice
+        com.harf29.commerce.invoicing.InvoicePreparationService.CustomerStatus invoice,
+        com.harf29.commerce.orderexport.OrderExportService.CustomerNotice processing
     ) {}
 
     public record ShipmentInput(

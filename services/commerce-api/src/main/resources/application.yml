@@ -169,6 +169,18 @@ order-history:
   operations-token: ${ORDER_HISTORY_OPERATIONS_TOKEN:}
 
 
+order-export:
+  # disabled (default) | fake. "fake" is an in-memory demo ERP and refuses to start unless
+  # account.preview-mode=true and no production profile is active. A real Netsis adapter is open.
+  provider: ${ORDER_EXPORT_PROVIDER:disabled}
+  worker-enabled: ${ORDER_EXPORT_WORKER_ENABLED:false}
+  worker-delay-ms: ${ORDER_EXPORT_WORKER_DELAY_MS:5000}
+  batch-size: ${ORDER_EXPORT_BATCH_SIZE:10}
+  max-attempts: ${ORDER_EXPORT_MAX_ATTEMPTS:10}
+  lease-seconds: ${ORDER_EXPORT_LEASE_SECONDS:120}
+  backoff-base-seconds: ${ORDER_EXPORT_BACKOFF_BASE_SECONDS:30}
+  backoff-max-seconds: ${ORDER_EXPORT_BACKOFF_MAX_SECONDS:3600}
+
 stock-alert:
   worker-enabled: ${STOCK_ALERT_WORKER_ENABLED:false}
   worker-delay-ms: ${STOCK_ALERT_WORKER_DELAY_MS:5000}
