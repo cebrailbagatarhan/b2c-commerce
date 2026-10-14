@@ -304,7 +304,8 @@ public class PublicCatalogRepository {
 
     private List<PublicCatalogVariant> variants(long productId) {
         List<VariantRow> rows = jdbc.query("""
-            select id, variant_key, sku_code, barcode, public_price, currency, stock_quantity
+            select id, variant_key, sku_code, barcode, public_price, currency, stock_quantity,
+                   sale_unit, package_quantity
             from catalog_skus
             where product_id = ?
               and is_active = true
@@ -318,7 +319,9 @@ public class PublicCatalogRepository {
                 rs.getString("barcode"),
                 rs.getBigDecimal("public_price"),
                 rs.getString("currency"),
-                rs.getBigDecimal("stock_quantity")
+                rs.getBigDecimal("stock_quantity"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             ),
             productId
         );
@@ -331,7 +334,9 @@ public class PublicCatalogRepository {
             row.currency(),
             row.stockQuantity(),
             variantOptions(row.id()),
-            skuImages(row.id())
+            skuImages(row.id()),
+            row.saleUnit(),
+            row.packageQuantity()
         )).toList();
     }
 
@@ -385,6 +390,8 @@ public class PublicCatalogRepository {
         String barcode,
         BigDecimal publicPrice,
         String currency,
-        BigDecimal stockQuantity
+        BigDecimal stockQuantity,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 }

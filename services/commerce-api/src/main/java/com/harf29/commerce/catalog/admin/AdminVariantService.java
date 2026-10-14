@@ -34,10 +34,18 @@ public class AdminVariantService {
     public record Product(long id, String name, String sourceKind) {}
     public record Variant(long id, long version, String sourceKind, String variantKey, String options,
                           String skuCode, String barcode, String unit, BigDecimal publicPrice,
-                          BigDecimal stockQuantity, BigDecimal vatRate, boolean active) {}
+                          BigDecimal stockQuantity, BigDecimal vatRate, boolean active,
+                          String saleUnit, BigDecimal packageQuantity) {}
     public record Page(Product product, List<Variant> items, long total, int page, int size) {}
     public record Edit(Long version, String skuCode, String barcode, BigDecimal publicPrice,
-                       BigDecimal stockQuantity, BigDecimal vatRate, Boolean active) {}
+                       BigDecimal stockQuantity, BigDecimal vatRate, Boolean active,
+                       String saleUnit, BigDecimal packageQuantity) {
+        /** Pre-unit-policy shape: the sale unit and package quantity stay as they are. */
+        public Edit(Long version, String skuCode, String barcode, BigDecimal publicPrice,
+                    BigDecimal stockQuantity, BigDecimal vatRate, Boolean active) {
+            this(version, skuCode, barcode, publicPrice, stockQuantity, vatRate, active, null, null);
+        }
+    }
 
     private static final String SELECT = """
         select s.*, coalesce((
@@ -53,7 +61,8 @@ public class AdminVariantService {
         rs.getLong("id"), rs.getLong("management_version"), rs.getString("source_kind"),
         rs.getString("variant_key"), rs.getString("options"), rs.getString("sku_code"),
         rs.getString("barcode"), rs.getString("unit"), rs.getBigDecimal("public_price"),
-        rs.getBigDecimal("stock_quantity"), rs.getBigDecimal("vat_rate"), rs.getBoolean("is_active"));
+        rs.getBigDecimal("stock_quantity"), rs.getBigDecimal("vat_rate"), rs.getBoolean("is_active"),
+        rs.getString("sale_unit"), rs.getBigDecimal("package_quantity"));
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page list(long productId, String query, String state, int page, int size) {
@@ -89,11 +98,18 @@ public class AdminVariantService {
         BigDecimal price = input.publicPrice() == null ? null : decimal(input.publicPrice(), 2, new BigDecimal("999999999999.99"), "Satış fiyatı");
         BigDecimal stock = decimal(input.stockQuantity(), 3, new BigDecimal("99999999999.999"), "Stok");
         BigDecimal vat = decimal(input.vatRate(), 2, new BigDecimal("100"), "KDV");
+        SaleUnit unit = input.saleUnit() == null ? SaleUnit.parse(current.saleUnit()) : SaleUnit.parse(input.saleUnit());
+        boolean unitChanged = !unit.name().equals(current.saleUnit());
+        if (unitChanged && unit.packaged() && input.packageQuantity() == null)
+            throw bad("Paket birimine geçerken paket adedini de girin.");
+        BigDecimal packageQuantity = input.packageQuantity() == null && !unitChanged
+            ? current.packageQuantity() : unit.packageQuantity(input.packageQuantity());
+        BarcodePackageGuard.check(jdbc, barcode, unit, packageQuantity, skuId);
         jdbc.update("""
             update catalog_skus set sku_code = ?, barcode = ?, public_price = ?, stock_quantity = ?,
-                vat_rate = ?, is_active = ?, updated_at = now()
+                vat_rate = ?, is_active = ?, sale_unit = ?, package_quantity = ?, updated_at = now()
             where id = ? and product_id = ?
-            """, sku, barcode, price, stock, vat, input.active(), skuId, productId);
+            """, sku, barcode, price, stock, vat, input.active(), unit.name(), packageQuantity, skuId, productId);
         jdbc.update("update catalog_products set updated_at = now() where id = ?", productId);
         anomalies.record(CatalogAnomalyRecorder.Source.ADMIN_EDIT, null, new CatalogAnomalyRecorder.Change(
             skuId, null, current.publicPrice(), price, current.stockQuantity(), stock, null,
@@ -102,7 +118,8 @@ public class AdminVariantService {
         cache.invalidateAfterCommit();
         Variant updated = find(productId, skuId, false);
         audit.record(staffId, "CATALOG_VARIANT_UPDATE", "CATALOG_SKU", String.valueOf(skuId),
-            Map.of("productId", productId, "version", updated.version(), "active", updated.active()));
+            Map.of("productId", productId, "version", updated.version(), "active", updated.active(),
+                "saleUnit", updated.saleUnit(), "packageQuantity", updated.packageQuantity().toPlainString()));
         return updated;
     }
 

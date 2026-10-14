@@ -146,6 +146,11 @@ export type AdminProduct = {
   updatedAt: string;
   skuCount: number;
   qualityIssues: string[];
+  /** SKU the legacy product form edits and its optimistic version (sent back as skuVersion). */
+  primarySkuId?: number | null;
+  primarySkuVersion?: number | null;
+  saleUnit?: string | null;
+  packageQuantity?: number | null;
 };
 
 export type AdminProductPage = { items: AdminProduct[]; total: number; page: number; size: number };

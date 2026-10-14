@@ -29,3 +29,15 @@ Doğrulanan kod `3df206f701d84ac974e858b0766c1f6ba0c8ae2d`; [Platform CI 3696884
 ## Sonraki kapsam
 
 K1: özellik/option kimliklerine bağlı yeni varyant oluşturma, kombinasyon benzersizliği, birim/ambalaj politikası ve eski ürün düzenlemesinin sürümlü API'ye taşınması. Ardından K2 doğrulanabilir barkod etiketi ve K3 önizlemeli import. Bu teslim tam K1 veya gerçek satış açılışı kabulü değildir.
+
+## 14 Ekim 2026 — Birim/paket politikası ve sürümlü eski PATCH (5. tur, N24 K1)
+
+Teslim edilen: V38 migration `catalog_skus.sale_unit` (ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE) ve `package_quantity` (NUMERIC(14,3), >0) ekler. KUTU/PAKET/KOLI dışındaki birimlerde paket adedi DB check ile 1'dir; "12'li kutu" = KUTU + 12. ERP'nin serbest metin `unit` alanı değiştirilmez ve yeniden yorumlanmaz; bilinen ERP birim kodları (AD, KT, KG, GR, LT, MT…) `sale_unit` için eşlenir, bilinmeyen ADET kalır, ERP paket birimi için dönüşüm uydurulmaz (adet 1).
+
+Aynı barkod iki farklı birim/paket adedine bağlanamaz: servis kontrolü okunur 409 verir, V38 trigger'ı (advisory lock'lu) yarışta son otoritedir. Trigger yalnız manuel (ADMIN) yazımı denetler, ERP senkronunu bloke etmez ancak ERP satırlarıyla da karşılaştırır. Aynı barkod + aynı paket içeriği eski "yinelenen barkod" kalite uyarısı olarak kalır.
+
+Varyant API'si (`GET/PUT/POST .../variants`) `saleUnit` ve `packageQuantity` taşır; alanlar gönderilmezse eski istemci uyumludur (PUT'ta mevcut politika korunur, POST'ta ADET/1). Pakete geçerken adet zorunludur. Seçenek kombinasyonu benzersizliği `unique(product_id, variant_key)` ile DB'de zaten korunur; yarışta kaybeden 409 ve Türkçe mesaj alır. Eski ürün PATCH'i isteğe bağlı `skuVersion` kabul eder (ürün satırında `primarySkuId`/`primarySkuVersion`); sürüm uyuşmazsa 409. Birden fazla varyantı olan üründe sürümsüz SKU/barkod/fiyat/stok yazımı reddedilir; tek SKU'lu ürün geriye uyumludur. Panel ürün formu sürümü gönderir.
+
+Mağaza: ürün detayında seçenek listesi ve "Satış birimi" satırı, sepet satırında "Satış birimi" gösterilir (ADET sessiz kalır). Panel: varyant oluşturma ve düzenleme formunda birim seçici ve paket adedi.
+
+Kalan: sipariş satırı snapshot'ına birim/paket adedi eklenmedi (mevcut siparişler değişmedi); paket ↔ adet stok dönüşümü yok (stok SKU'nun kendi biriminde sayılır); toplu import birim sütunu yok; V38 ve yeni Java entegrasyon testleri Docker olmayan ortamda yerelde çalıştırılamadı, CI'da doğrulanmalı.

@@ -81,6 +81,7 @@ public class CartRepository {
                    b.name as brand_name, ci.quantity, ci.observed_unit_price,
                    ci.observed_stock_quantity, s.public_price as current_unit_price,
                    s.stock_quantity as current_stock_quantity, s.currency,
+                   s.sale_unit, s.package_quantity,
                    (
                      s.is_active = true
                      and p.is_active = true
@@ -111,6 +112,7 @@ public class CartRepository {
                    b.name as brand_name, ci.quantity, ci.observed_unit_price,
                    ci.observed_stock_quantity, s.public_price as current_unit_price,
                    s.stock_quantity as current_stock_quantity, s.currency,
+                   s.sale_unit, s.package_quantity,
                    (
                      s.is_active = true
                      and p.is_active = true
@@ -240,7 +242,9 @@ public class CartRepository {
             rs.getBigDecimal("current_stock_quantity"),
             rs.getString("currency"),
             rs.getBoolean("sellable"),
-            rs.getString("image_url")
+            rs.getString("image_url"),
+            rs.getString("sale_unit"),
+            rs.getBigDecimal("package_quantity")
         );
     }
 
@@ -269,6 +273,8 @@ public class CartRepository {
         BigDecimal currentStockQuantity,
         String currency,
         boolean sellable,
-        String imageUrl
+        String imageUrl,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 }

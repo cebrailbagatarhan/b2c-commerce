@@ -8,6 +8,7 @@ import { CompareButton } from "@/app/components/comparison-selection";
 import { FavoriteButton } from "@/app/components/favorite-button";
 import { StockAlertButton } from "@/app/components/stock-alert-button";
 import { PriceAlertButton } from "@/app/components/price-alert-button";
+import { saleUnitLabel } from "@/lib/sale-unit";
 
 export function ProductPurchasePanel({ product, children }: { product: DemoProduct; children?: ReactNode }) {
   const { addItem, busy, error } = useCart();
@@ -18,6 +19,7 @@ export function ProductPurchasePanel({ product, children }: { product: DemoProdu
   const selected = variants.find(v => v.skuCode === selectedSku);
   const chosenProduct = selected ? { ...product, skuCode: selected.skuCode, priceMinor: selected.priceMinor, stockQuantity: selected.stockQuantity } : product;
   const price = formatDemoPrice(chosenProduct.priceMinor);
+  const unitText = saleUnitLabel(selected?.saleUnit, selected?.packageQuantity);
   const apiMode = product.source === "api";
   const inStock = (chosenProduct.stockQuantity ?? 0) >= 1;
   const cartReady = apiMode && Boolean(chosenProduct.skuCode) && inStock;
@@ -41,10 +43,11 @@ export function ProductPurchasePanel({ product, children }: { product: DemoProdu
         <p>{product.shortDescription}</p>
         {variants.length > 1 && <label className="product-variant-picker">Seçenek
           <select aria-label="Ürün seçeneği" value={selectedSku} disabled={busy} onChange={e => { setSelectedSku(e.target.value); setAdded(false); setLocalError(""); }}>
-            {variants.map(v => <option key={v.skuCode} value={v.skuCode}>{v.label} · {formatDemoPrice(v.priceMinor)}{v.stockQuantity < 1 ? " · Tükendi" : ""}</option>)}
+            {variants.map(v => <option key={v.skuCode} value={v.skuCode}>{v.label}{saleUnitLabel(v.saleUnit, v.packageQuantity) ? ` · ${saleUnitLabel(v.saleUnit, v.packageQuantity)}` : ""} · {formatDemoPrice(v.priceMinor)}{v.stockQuantity < 1 ? " · Tükendi" : ""}</option>)}
           </select>
         </label>}
         <p className="product-selected-code" aria-live="polite">Ürün kodu: {chosenProduct.skuCode ?? product.slug}{selected?.barcode ? ` · Barkod: ${selected.barcode}` : ""}</p>
+        {unitText && <p className="product-selected-unit">Satış birimi: <strong>{unitText}</strong></p>}
         <div className="product-buy__price">
           <small>{apiMode ? "Katalog fiyatı" : "Demo fiyat"}</small>
           <strong>{price}</strong>

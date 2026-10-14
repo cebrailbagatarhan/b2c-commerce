@@ -26,7 +26,14 @@ public class AdminVariantCreationService {
     public record Option(long id,long attributeId,String attributeCode,String attributeName,String optionCode,String optionLabel) {}
     public record OptionInput(String attributeCode,String attributeName,String optionCode,String optionLabel) {}
     public record Create(List<Long> optionIds,String skuCode,String barcode,BigDecimal publicPrice,
-        BigDecimal stockQuantity,BigDecimal vatRate,Boolean active) {}
+        BigDecimal stockQuantity,BigDecimal vatRate,Boolean active,
+        String saleUnit,BigDecimal packageQuantity) {
+        /** Pre-unit-policy shape: a single ADET unit. */
+        public Create(List<Long> optionIds,String skuCode,String barcode,BigDecimal publicPrice,
+            BigDecimal stockQuantity,BigDecimal vatRate,Boolean active) {
+            this(optionIds,skuCode,barcode,publicPrice,stockQuantity,vatRate,active,null,null);
+        }
+    }
 
     private void manual(long productId) {
         String source=jdbc.query("select source_kind from catalog_products where id=? for update",(rs,n)->rs.getString(1),productId)
@@ -72,9 +79,12 @@ public class AdminVariantCreationService {
         BigDecimal price=input.publicPrice()==null?null:AdminVariantService.decimal(input.publicPrice(),2,new BigDecimal("999999999999.99"),"Fiyat");
         BigDecimal stock=AdminVariantService.decimal(input.stockQuantity(),3,new BigDecimal("99999999999.999"),"Stok");
         BigDecimal vat=AdminVariantService.decimal(input.vatRate(),2,new BigDecimal("100"),"KDV");
-        // A product has one selling unit policy. Do not guess package conversions.
-        List<String> units=jdbc.query("select distinct unit from catalog_skus where product_id=?",(rs,n)->rs.getString(1),productId);
-        if(units.size()!=1) throw error(HttpStatus.CONFLICT,"Ürünün satış birimi tek değil; önce birim eşlemesi netleştirilmeli.");
+        SaleUnit unit=input.saleUnit()==null?SaleUnit.ADET:SaleUnit.parse(input.saleUnit());
+        BigDecimal packageQuantity=unit.packageQuantity(input.packageQuantity());
+        BarcodePackageGuard.check(jdbc,barcode,unit,packageQuantity,0);
+        // The ERP free-text unit column is informational only for manual rows; sale_unit is the policy.
+        List<String> legacyUnits=jdbc.query("select distinct unit from catalog_skus where product_id=?",(rs,n)->rs.getString(1),productId);
+        String legacyUnit=legacyUnits.size()==1?legacyUnits.getFirst():"AD";
         String marks=String.join(",",Collections.nCopies(input.optionIds().size(),"?"));
         var opts=jdbc.query("select o.id,o.attribute_id from catalog_attribute_options o join catalog_attributes a on a.id=o.attribute_id where a.data_type='OPTION' and o.id in ("+marks+") order by o.attribute_id",
             (rs,n)->new long[]{rs.getLong(1),rs.getLong(2)},input.optionIds().toArray());
@@ -85,13 +95,13 @@ public class AdminVariantCreationService {
         if(duplicate!=null&&duplicate>0) throw error(HttpStatus.CONFLICT,"Bu seçenek kombinasyonu zaten var; pasif kayıtları da kontrol edin.");
         String key="options:"+opts.stream().map(o->o[1]+"="+o[0]).collect(Collectors.joining(","));
         Long id=jdbc.queryForObject("""
-            insert into catalog_skus(product_id,erp_sku_id,sku_code,variant_key,barcode,unit,public_price,stock_quantity,vat_rate,is_active,source_kind)
-            values (?,?,?,?,?,?,?,?,?,?,'ADMIN') returning id
-            """,Long.class,productId,"ADMIN-SKU-"+UUID.randomUUID(),sku,key,barcode,units.getFirst(),price,stock,vat,input.active());
+            insert into catalog_skus(product_id,erp_sku_id,sku_code,variant_key,barcode,unit,public_price,stock_quantity,vat_rate,is_active,source_kind,sale_unit,package_quantity)
+            values (?,?,?,?,?,?,?,?,?,?,'ADMIN',?,?) returning id
+            """,Long.class,productId,"ADMIN-SKU-"+UUID.randomUUID(),sku,key,barcode,legacyUnit,price,stock,vat,input.active(),unit.name(),packageQuantity);
         for(var option:opts) jdbc.update("insert into catalog_sku_option_values(sku_id,attribute_id,option_id) values (?,?,?)",id,option[1],option[0]);
         jdbc.update("update catalog_products set updated_at=now() where id=?",productId);
         search.enqueue(productId);cache.invalidateAfterCommit();
-        audit.record(staffId,"CATALOG_VARIANT_CREATE","CATALOG_SKU",String.valueOf(id),Map.of("productId",productId));
+        audit.record(staffId,"CATALOG_VARIANT_CREATE","CATALOG_SKU",String.valueOf(id),Map.of("productId",productId,"saleUnit",unit.name(),"packageQuantity",packageQuantity.toPlainString()));
         return variants.detail(productId,id);
     }
     private static String code(String s) {

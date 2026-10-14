@@ -42,7 +42,7 @@ export type DemoProduct = {
   videoDurationMs?: number;
   stockQuantity?: number;
   skuCode?: string;
-  variants?: Array<{ skuCode: string; barcode: string | null; label: string; priceMinor: number; stockQuantity: number }>;
+  variants?: Array<{ skuCode: string; barcode: string | null; label: string; priceMinor: number; stockQuantity: number; saleUnit?: string | null; packageQuantity?: number | null }>;
 
 };
 
