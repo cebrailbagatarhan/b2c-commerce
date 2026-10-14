@@ -12,7 +12,7 @@ Kullanıcının "işleri sen ver, Sonnet ajanlarını çalıştırmaya devam et"
 
 Birleştirmede sistem durumu 14 kontrol oldu. Constructor kargo, onay ve fatura bağımlılıklarını birlikte alır. Ortam belgesi, `application.yml`, admin proxy ve admin CSS çakışmaları iki taraf korunarak çözüldü. Depo testinde isteklerin gelmesini beklemeden okunan iki kontrol düzeltildi.
 
-Doğrulama: yerelde birleşmeden etkilenen backend sınıfları (sistem durumu, kargo, fatura, etiket, sipariş geçmişi, depo) geçti. Bir koşu Docker konteyner başlatma hatasıyla düştü, yeniden çalıştırınca geçti. Storefront/admin `tsc` ve admin `next build` temiz; Node 24 ile admin Playwright 147/147 ve admin unit 31/31. CI_SONUCU Gerçek kargo, e-fatura, e-posta sağlayıcısı ve canlı deployment yok.
+Doğrulama: yerelde birleşmeden etkilenen backend sınıfları (sistem durumu, kargo, fatura, etiket, sipariş geçmişi, depo) geçti. Bir koşu Docker konteyner başlatma hatasıyla düştü, yeniden çalıştırınca geçti. Storefront/admin `tsc` ve admin `next build` temiz; Node 24 ile admin Playwright 147/147 ve admin unit 31/31. [PR #46](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/pull/46) CI'ında (`ce7f961`, [Platform CI 38629108766](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/38629108766)) sekiz işin tamamı başarılı: commerce-api Java/PostgreSQL, admin, storefront, DB→API→mağaza, kontrat, PostgreSQL kalıcılık, yerel kurulum ve Windows başlatıcı. Gerçek kargo, e-fatura, e-posta sağlayıcısı ve canlı deployment yok.
 
 ## 15 Ekim 2026 — 3. dalga: fiyat alarmı, tamamlayıcı ürünler, raporlar, anomali, para iadesi iskeleti, onaylar, kalite
 
