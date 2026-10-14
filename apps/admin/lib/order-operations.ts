@@ -2,8 +2,8 @@ export const orderStatus: Record<string,string> = { PAID: "Ödendi", AWAITING_PA
 export const returnStatus: Record<string,string> = { SUBMITTED: "İnceleme bekliyor", APPROVED: "Onaylandı", REJECTED: "Reddedildi", RECEIVED: "Teslim alındı", WITHDRAWN: "Geri çekildi" };
 export const returnReason: Record<string,string> = { DAMAGED: "Hasarlı ürün", WRONG_ITEM: "Yanlış ürün", NOT_AS_EXPECTED: "Beklentimi karşılamadı", OTHER: "Diğer" };
 export type ReturnRequest = { returnKey:string; orderKey:string; reason:string; comment:string; status:string; version:number; refundStatus:string; refundEnabled:boolean; createdAt:string; lines:{lineNo:number;productName:string;skuCode:string;quantity:number}[]; events:{status:string;actorType:string;message:string;createdAt:string}[] };
-export type OrderPage = {items:{orderKey:string;email:string;status:string;fulfilmentStatus:string;grandTotal:number;createdAt:string}[];total:number;page:number;size:number};
-export type ReturnQueue = {items:{returnKey:string;orderKey:string;status:string;reason:string;createdAt:string}[];total:number;page:number;size:number};
+export type OrderPage = {items:{orderKey:string;email:string;status:string;fulfilmentStatus:string;grandTotal:number;createdAt:string;assigneeEmail?:string|null;assignmentVersion?:number}[];total:number;page:number;size:number};
+export type ReturnQueue = {items:{returnKey:string;orderKey:string;status:string;reason:string;createdAt:string;version?:number}[];total:number;page:number;size:number};
 export type OrderOperations = {
  customerEmail:string;
  detail:{order:{orderKey:string;status:string;fulfilmentStatus:string;grandTotal:number;createdAt:string};lines:{lineNo:number;productName:string;skuCode:string;quantity:number;gross:number}[];events:{eventType:string;message:string;actorType:string;createdAt:string}[];shipments:{id:number;carrierName:string;trackingNumber:string|null;status:string}[];invoice:{message:string}};
