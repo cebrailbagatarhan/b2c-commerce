@@ -39,6 +39,7 @@ public class SystemHealthService {
     private final StaffAuditRepository audit;
     private final boolean syncWorkerEnabled;
     private final com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway;
+    private final com.harf29.commerce.approval.ApprovalProperties approvalProperties;
     private final AtomicReference<Cached> cache = new AtomicReference<>();
 
     public SystemHealthService(
@@ -46,8 +47,10 @@ public class SystemHealthService {
         SystemHealthProperties props,
         StaffAuditRepository audit,
         @Value("${catalog.sync.worker.enabled:false}") boolean syncWorkerEnabled,
-        com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway
+        com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway,
+        com.harf29.commerce.approval.ApprovalProperties approvalProperties
     ) {
+        this.approvalProperties = approvalProperties;
         this.orderExportGateway = orderExportGateway;
         this.jdbc = jdbc;
         this.props = props;
@@ -77,7 +80,9 @@ public class SystemHealthService {
             stockAlerts(),
             reservationExpiry(),
             paymentReconciliation(),
-            orderExport()
+            orderExport(),
+            refunds(),
+            approvals()
         );
         Level overall = checks.stream().map(Check::status).max(Enum::compareTo).orElse(Level.ok);
         return new Report(overall, OffsetDateTime.now(), checks, deadItems());
@@ -201,6 +206,39 @@ public class SystemHealthService {
             + metrics.get("dead") + " başarısız (DEAD) sipariş aktarımı"
             + (connected ? "." : "; ERP bağlantısı yapılandırılmadı.");
         return new Check("order_export", "ERP sipariş aktarımı", level, metrics, message, "/erp-aktarim");
+    }
+
+    private Check refunds() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status in ('REQUESTED','SUBMITTED') and not needs_attention) as open,
+                   count(*) filter (where needs_attention) as attention,
+                   coalesce(floor(extract(epoch from now() - min(created_at)
+                     filter (where status in ('REQUESTED','SUBMITTED') and created_at <= now() - interval '5 minutes'))), 0) as oldest
+            from payment_refunds
+            """);
+        Map<String, Long> metrics = metrics(row, "open", "attention", "oldest");
+        Level level = worst(
+            metrics.get("attention") > 0 ? Level.critical : Level.ok,
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        return new Check("refunds", "İade ödemeleri", level, metrics,
+            metrics.get("open") + " işlemde, " + metrics.get("attention") + " elle inceleme bekliyor.", "/iadeler");
+    }
+
+    private Check approvals() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status = 'PENDING' and expires_at > now()) as pending,
+                   count(*) filter (where status = 'PENDING' and expires_at > now()
+                                      and requested_at < now() - (? * interval '1 hour')) as stale,
+                   coalesce(floor(extract(epoch from now() - min(requested_at)
+                     filter (where status = 'PENDING' and expires_at > now()))), 0) as oldest
+            from approval_requests
+            """, approvalProperties.getStaleWarningHours());
+        Map<String, Long> metrics = metrics(row, "pending", "stale", "oldest");
+        Level level = metrics.get("stale") > 0 ? Level.warning : Level.ok;
+        return new Check("approvals", "Onay bekleyenler", level, metrics,
+            metrics.get("pending") + " onay bekliyor, " + metrics.get("stale") + " tanesi "
+                + approvalProperties.getStaleWarningHours() + " saatten uzun süredir bekliyor.", "/onaylar");
     }
 
     private Check catalogSync() {

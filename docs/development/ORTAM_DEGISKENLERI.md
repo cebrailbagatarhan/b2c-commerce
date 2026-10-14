@@ -103,6 +103,13 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ORDER_EXPORT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi; süresi dolan iş "sonuç belirsiz" sayılıp yeniden gönderilmeden önce ERP'de dış anahtarla sorgulanır | hayır |
 | `ORDER_EXPORT_BACKOFF_BASE_SECONDS` | `30` | hayır | Üstel geri çekilmenin ilk beklemesi (her denemede ikiye katlanır) | hayır |
 | `ORDER_EXPORT_BACKOFF_MAX_SECONDS` | `3600` | hayır | Geri çekilme üst sınırı | hayır |
+| `PAYMENT_REFUND_WORKER_ENABLED` | `false` | gerçek sağlayıcı bağlanınca **evet** | İade işçisi: yeniden deneme, zaman aşımı sonrası sağlayıcıda anahtarla sorgulama, PENDING iadeleri yoklama. İstek anında gönderim her durumda eşzamanlıdır; sağlayıcı `disabled` iken işçi hiçbir şey yapmaz | hayır |
+| `PAYMENT_REFUND_MAX_ATTEMPTS` | `12` | hayır | Sonra iade `needs_attention` olur, otomatik deneme durur; `/iadeler/<kod>` geçmişinden yetkili "Yeniden dene" yapar | hayır |
+| `PAYMENT_REFUND_LEASE_SECONDS` / `_BACKOFF_BASE_SECONDS` / `_BACKOFF_MAX_SECONDS` / `_PENDING_POLL_SECONDS` / `_BATCH_SIZE` | `120` / `30` / `3600` / `60` / `10` | hayır | İade işçisi kilit süresi, üstel bekleme ve bekleyen iadeleri yoklama aralığı | hayır |
+| `APPROVAL_REFUND_THRESHOLD` | `1000.00` | **iş kararı: işletme onaylamalı** | Bu tutarın (TRY) üzerindeki iade ikinci bir ADMIN/MANAGEMENT onayı bekler; iyi niyet iadeleri tutardan bağımsız her zaman onay ister | hayır |
+| `APPROVAL_EXPIRY_HOURS` | `48` | hayır | Açık onay talebi bu süre sonunda `EXPIRED` olur ve uygulanmaz | hayır |
+| `APPROVAL_STAFF_ACTIONS_ENABLED` | `false` | tek ADMIN'li kurulumda `false` | `true` iken personel parola sıfırlama ve ADMIN rolü verme anında uygulanmaz, onaya düşer. En az iki ADMIN/MANAGEMENT hesabı olmadan açmayın (kendi talebini onaylayamaz) | hayır |
+| `APPROVAL_STALE_WARNING_HOURS` | `24` | hayır | Bu süreden uzun bekleyen onaylar `/sistem-durumu` "Onay bekleyenler" kartında uyarı verir | hayır |
 
 ### Hesap, e-posta, sepet, ödeme akışı
 

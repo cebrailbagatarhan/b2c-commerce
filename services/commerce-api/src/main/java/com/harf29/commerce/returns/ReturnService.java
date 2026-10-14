@@ -134,8 +134,21 @@ public class ReturnService {
                 var events=jdbc.query("select status,actor_type,message,created_at from return_request_events where request_id=? order by id",
                     (er,k)->new Event(er.getString(1),er.getString(2),er.getString(3),er.getObject(4,OffsetDateTime.class)),id);
                 return new ReturnView(rs.getString("return_key"),rs.getString("order_key"),rs.getString("reason"),rs.getString("customer_comment"),status,rs.getInt("version"),
-                    "RECEIVED".equals(status)?"WAITING_PROVIDER":"NOT_STARTED",false,rs.getObject("created_at",OffsetDateTime.class),lines,events);
+                    refundStatus(id,status),false,rs.getObject("created_at",OffsetDateTime.class),lines,events);
             },returnKey).stream().findFirst().orElseThrow(()->missing());
+    }
+    /** Customer-facing, provider-neutral refund state derived from payment_refunds. */
+    private String refundStatus(long returnId,String status) {
+        var counts=jdbc.queryForMap("""
+            select count(*) filter (where status in ('REQUESTED','PENDING_APPROVAL','SUBMITTED')) as open_count,
+                   count(*) filter (where status='SUCCEEDED') as done_count,
+                   count(*) filter (where status='FAILED') as failed_count
+            from payment_refunds where return_request_id=?
+            """,returnId);
+        if(((Number)counts.get("open_count")).longValue()>0) return "PROCESSING";
+        if(((Number)counts.get("done_count")).longValue()>0) return "REFUNDED";
+        if(((Number)counts.get("failed_count")).longValue()>0) return "PROCESSING";
+        return "RECEIVED".equals(status)?"WAITING_PROVIDER":"NOT_STARTED";
     }
     @Transactional(readOnly=true)
     public Queue queue(String status,int page) {

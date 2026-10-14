@@ -163,6 +163,29 @@ payment:
   fake:
     webhook-secret: ${PAYMENT_FAKE_WEBHOOK_SECRET:}
     max-skew-seconds: ${PAYMENT_FAKE_MAX_SKEW_SECONDS:300}
+  refund:
+    # Retry / timeout-recovery / polling worker for refunds. Off by default like the other workers;
+    # the request path still submits synchronously. It does nothing while the gateway is disabled.
+    worker-enabled: ${PAYMENT_REFUND_WORKER_ENABLED:false}
+    batch-size: ${PAYMENT_REFUND_BATCH_SIZE:10}
+    max-attempts: ${PAYMENT_REFUND_MAX_ATTEMPTS:12}
+    lease-seconds: ${PAYMENT_REFUND_LEASE_SECONDS:120}
+    backoff-base-seconds: ${PAYMENT_REFUND_BACKOFF_BASE_SECONDS:30}
+    backoff-max-seconds: ${PAYMENT_REFUND_BACKOFF_MAX_SECONDS:3600}
+    pending-poll-seconds: ${PAYMENT_REFUND_PENDING_POLL_SECONDS:60}
+
+approval:
+  # Four-eyes approvals. Open requests expire after this many hours.
+  expiry-hours: ${APPROVAL_EXPIRY_HOURS:48}
+  # Refunds above this amount (TRY) need approval; goodwill refunds always do.
+  # DEFAULT IS A PLACEHOLDER business decision to be confirmed by the shop owner.
+  refund-threshold: ${APPROVAL_REFUND_THRESHOLD:1000.00}
+  # When true, admin password reset and escalation to ADMIN create a pending approval instead of
+  # executing. Disabled by default so a single-admin installation cannot lock itself out.
+  staff-actions-enabled: ${APPROVAL_STAFF_ACTIONS_ENABLED:false}
+  # Pending requests older than this raise a system-health warning.
+  stale-warning-hours: ${APPROVAL_STALE_WARNING_HOURS:24}
+  expiry-worker-delay-ms: ${APPROVAL_EXPIRY_WORKER_DELAY_MS:60000}
 
 
 order-history:

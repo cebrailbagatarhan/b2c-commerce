@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 public class DisabledPaymentGateway implements PaymentGateway {
     public static final String ID = "disabled";
     static final String MESSAGE = "Gerçek ödeme henüz kapalı.";
+    static final String REFUND_MESSAGE = "Para iadesi sağlayıcısı henüz kapalı; iade ödemesi yapılamaz.";
 
     @Override
     public String providerId() {
@@ -26,6 +27,18 @@ public class DisabledPaymentGateway implements PaymentGateway {
     @Override
     public NormalizedPaymentEvent verifyAndParse(byte[] rawBody, Map<String, String> headers) {
         throw new PaymentException(HttpStatus.NOT_FOUND, "Ödeme sağlayıcısı etkin değil.");
+    }
+
+    @Override
+    public RefundResult refund(
+        String captureReference, java.math.BigDecimal amount, String currency, String idempotencyKey
+    ) {
+        throw new PaymentException(HttpStatus.CONFLICT, REFUND_MESSAGE);
+    }
+
+    @Override
+    public ProviderRefundState queryRefund(String idempotencyKey) {
+        throw new PaymentException(HttpStatus.CONFLICT, REFUND_MESSAGE);
     }
 
     @Override

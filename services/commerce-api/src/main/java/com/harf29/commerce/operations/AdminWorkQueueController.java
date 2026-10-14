@@ -48,8 +48,14 @@ public class AdminWorkQueueController {
                 jdbc.query("select order_key "+where+" order by created_at,id limit 5",(rs,n)->new Item(rs.getString(1),"/siparisler/"+rs.getString(1)))));
             groups.add(new Group("returns","İnceleme bekleyen iadeler","Yeni gelen iade talepleri.",count("select count(*) from return_requests where status='SUBMITTED'"),"/iadeler",List.of()));
         }
+        if(staff.roles().stream().anyMatch(r->r.equals("ADMIN")||r.equals("MANAGEMENT"))) {
+            String where="from approval_requests where status='PENDING' and expires_at>now()";
+            groups.add(new Group("approvals","Onay bekleyenler","İkinci kişinin onayını bekleyen iade ve personel işlemleri. En eski 5 kayıt gösterilir.",count("select count(*) "+where),"/onaylar",
+                jdbc.query("select type,amount,currency "+where+" order by requested_at,id limit 5",(rs,n)->new Item(approvalLabel(rs.getString("type"))+(rs.getBigDecimal("amount")==null?"":" · "+rs.getBigDecimal("amount").toPlainString()+" "+rs.getString("currency")),"/onaylar"))));
+        }
         return new Queue(OffsetDateTime.now(),List.copyOf(groups));
     }
+    private static String approvalLabel(String type){return switch(type){case "REFUND"->"Para iadesi";case "STAFF_PASSWORD_RESET"->"Personel parola sıfırlama";case "STAFF_ROLE_ESCALATION"->"Personel rol yükseltme";default->type;};}
     private boolean allowed(StaffPrincipal staff,String role){return staff.roles().stream().anyMatch(r->r.equals("ADMIN")||r.equals("MANAGEMENT")||r.equals(role));}
     private long count(String sql){return jdbc.queryForObject(sql,Long.class);}
 }
