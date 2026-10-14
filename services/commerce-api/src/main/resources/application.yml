@@ -280,6 +280,15 @@ product-qa:
   max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
   max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}
 
+# Field web vitals (RUM, N20): anonymous hourly histograms, see V40__web_vitals.sql.
+webvitals:
+  enabled: ${WEB_VITALS_ENABLED:true}
+  max-requests-per-minute-per-client: ${WEB_VITALS_MAX_REQUESTS_PER_MINUTE_PER_CLIENT:30}
+  max-requests-per-minute-global: ${WEB_VITALS_MAX_REQUESTS_PER_MINUTE_GLOBAL:3000}
+  retention:
+    enabled: ${WEB_VITALS_RETENTION_ENABLED:true}
+    days: ${WEB_VITALS_RETENTION_DAYS:30}
+
 mail:
   provider: ${MAIL_PROVIDER:smtp}
   dev-mailbox-size: ${MAIL_DEV_MAILBOX_SIZE:100}
