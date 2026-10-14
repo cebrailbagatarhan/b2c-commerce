@@ -1,5 +1,18 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 14 Ekim 2026 — 1. dalga: hata düzeltmeleri, ödeme iskeleti, mağaza ve yönetim eklemeleri
+
+13 Ekim'deki dört yönlü incelemenin (yeni özellik ×2, eksik, hata) bulguları kullanıcı isteğiyle üç dalgada uygulanıyor; bu kayıt 1. dalgadır. Durum tablosu da güncellendi; yeni `KISMEN` durumu "Durumlar" bölümünde tanımlıdır.
+
+- **Hatalar:** personel parolası sıfırlanınca geçici parola artık ekranda kalır (önceden yeniden yükleme ile kayboluyordu). Kupon deneme sınırı ödeme adımındaki kupon girişini de kapsar (`PUT /checkout/delivery` 429 + `Retry-After`). BFF'ler User-Agent iletir; oturum listesi cihazları ayırt eder. RECEIVED iade hesap silmeyi engellemez (yalnız SUBMITTED/APPROVED). Stok habercisi `published_at` ileri tarihli ürünü bildirmez; olay yayın anına ertelenir. Açılış seeder'ları paneldeki rol değişikliklerini ezmez; açık parola sıfırlama denetim kaydı yazar ve oturumları kapatır. KVKK dökümü sipariş adres/fatura snapshot'larını ve checkout taslaklarını içerir; parola değişimi bekleyen sıfırlama bağlantılarını geçersiz kılar. Canonical ve sitemap aynı slug kodlamasını kullanır; sitemap üst kategorileri de içerir.
+- **Ödeme iskeleti (N14 iç hazırlık, V23):** sağlayıcıdan bağımsız `PaymentGateway`; varsayılan `PAYMENT_PROVIDER=disabled` hiçbir ödeme almaz. `POST /api/v1/payments/webhooks/{provider}` imza doğrular, olayları `payment_provider_events` ile tekilleştirir (ham payload saklanmaz), tutar/para birimi uyuşmazlığını PAID yerine uzlaştırmaya gönderir. Demo sağlayıcı (`fake`) yalnız `ACCOUNT_PREVIEW_MODE=true` ve üretim profili yokken açılır; imza biçimi bize aittir, gerçek sağlayıcı formatı değildir. Yerel kurulum demo sağlayıcıyla uçtan uca sipariş tamamlayabilir; CI ve üretim `disabled`. Mağazada `/odeme/demo` ve yalnız backend PAID deyince "ödendi" gösteren `/odeme/sonuc`. Admin `/odeme-uzlastirma`: geç/uyuşmayan ödemeler, "Yeniden dene" ve notlu "Çözüldü", denetim kaydıyla.
+- **Mağaza:** başlık aramasında otomatik tamamlama (mevcut `/api/v1/search/suggest`, ARIA combobox), "Son baktıkların" (yalnız slug'lar tarayıcıda; fiyat/stok her zaman API'den), ürün ve sepette teslimat/iade bilgi kutusu (yapılandırılmamış süre gösterilmez: `PRICING_DISPATCH_MIN/MAX_BUSINESS_DAYS`), sipariş detayında "Tekrar sipariş ver" (`POST /api/v1/cart/reorder/{orderKey}`, güncel fiyat/stok), paylaş/WhatsApp, rota düzeyinde `error.tsx` ve `global-error.tsx`. Ürün, arama, sepet ve Hesabım'da `loading.tsx` akış sırasında içeriğin gizli kopyasını DOM'da bırakıp Playwright seçicilerini kararsızlaştırdığı için kaldırıldı; sipariş detayı ve sipariş takibinde kalır.
+- **Yönetim ve gözlemlenebilirlik:** `/katalog-sagligi` (fotoğrafsız, fiyatsız, kategorisiz, barkodsuz/çift barkod, stoksuz, açıklamasız, uzun ad; sayılar ürün listesi filtresiyle aynıdır). `/sistem-durumu`: iş kuyrukları, katalog senkronu, arama/bildirim/stok habercisi kuyrukları, süresi geçen rezervasyonlar ve ödeme uzlaştırma; DEAD kayıtları ADMIN denetimli yeniden kuyruğa alır. `/actuator/prometheus` yalnız `METRICS_TOKEN` ile (tanımsızsa 404). Üretim profilinde ECS JSON log; `X-Request-Id` BFF'den API loglarına taşınır; üç `Dockerfile.railway` HEALTHCHECK içerir. Tüm ortam değişkenleri ve canlı worker kontrol listesi: [ORTAM_DEGISKENLERI.md](../development/ORTAM_DEGISKENLERI.md).
+
+Birleştirmede ürün sayfasında paylaş düğmesinin eski canonical yardımcısını kullanması tip kontrolünde yakalanıp düzeltildi.
+
+Doğrulama: [PR #43](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/pull/43) CI'ında dokuz işin tamamı başarılı — commerce-api 195 Java/PostgreSQL testi (0 hata/atlama), admin 54, storefront 24 ve DB→API→mağaza 9 Playwright testi, kontrat, PostgreSQL kalıcılık, yerel kurulum, Windows başlatıcı ve canlı genel inceleme. Yerelde storefront/admin `tsc` ve `next build` temiz, storefront unit testleri Node 24 ile 29/29. İlk CI turunda iki test düzeltildi: admin ana pano artık sağlık kartlarını yüklediği için beklenen istek listesi güncellendi; canlı inceleme testi canlı site yeni sürüme geçene kadar eski arama kutusu rolünü de kabul eder. Gerçek ödeme sağlayıcısı, Netsis ve canlı deployment yok; yeni admin ekranları tarayıcıda elle denenmedi.
+
 ## 13 Ekim 2026 — SEO, personel yönetimi, stok habercisi ve hesap güvenliği
 
 Kullanıcı isteğiyle dış servis bilgisi gerektirmeyen dört eksik iş paralel geliştirildi ve `main`'e alındı. N19 ve N20 kartlarının tam kabulü (N15–N18 bağlantıları, performans ölçümü) bu teslimle tamamlanmış sayılmaz.
@@ -179,6 +192,7 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 - DIS_BAGIMLILIK: yalnız gerçek dış servis/işletme bilgisi bekleyen bölüm.
 - INCELEMEDE: uygulama var, gerekli inceleme/temel dala geçiş sürüyor.
 - TAMAMLANDI: kod ve kabul kanıtı temel dalda mevcut.
+- KISMEN: dış bilgi gerektirmeyen bölüm temel dalda; kalan kabul ölçütü dış servise veya sonraki işe bağlı (ayrıntı ilgili kayıtta).
 
 ## Görevler
 
@@ -198,14 +212,14 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N11 | P0 | Misafir ve kullanıcı sepeti | N07, N09, N10 | TAMAMLANDI |
 | N12 | P0 | Checkout ekranları | N11 | TAMAMLANDI |
 | N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | TAMAMLANDI |
-| N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | BEKLIYOR |
-| N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | BEKLIYOR |
-| N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | BEKLIYOR |
-| N17 | P0 | Satır bazlı iade ve geri ödeme | N14, N16 | BEKLIYOR |
-| N18 | P0 | Bildirimler ve kalıcı arka plan işleri | N09, N13 | BEKLIYOR |
-| N19 | P0 | 29 Harf yönetim paneli | N02, N04, N09, N13 | BEKLIYOR |
-| N20 | P0 | SEO, performans ve erişilebilirlik | N07, N08, N12, N16 | BEKLIYOR |
-| N21 | P0 | Veri geçişi, yedekleme ve yayın operasyonu | N06, N14, N15, N17, N18, N19 | BEKLIYOR |
+| N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | KISMEN — sağlayıcıdan bağımsız iskelet, imzalı webhook ve demo sağlayıcı var; gerçek sağlayıcı/3DS DIS_BAGIMLILIK |
+| N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | DIS_BAGIMLILIK — N06 bekliyor; fatura hazırlığı (V13) yapıldı |
+| N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | KISMEN — sipariş geçmişi, iptal, paket/takip kaydı, tekrar sipariş var; taşıyıcı API'si yok |
+| N17 | P0 | Satır bazlı iade ve geri ödeme | N14, N16 | KISMEN — iade talebi ve fiziksel kabul var; parasal refund N14'e bağlı |
+| N18 | P0 | Bildirimler ve kalıcı arka plan işleri | N09, N13 | KISMEN — outbox, retry, dead-letter, şablonlar var; gerçek e-posta EXT testi yok |
+| N19 | P0 | 29 Harf yönetim paneli | N02, N04, N09, N13 | KISMEN — roller, personel, denetim, katalog, sipariş, iade, uzlaştırma, sağlık ekranları var; N15 bağlantısı eksik |
+| N20 | P0 | SEO, performans ve erişilebilirlik | N07, N08, N12, N16 | KISMEN — SEO tamam; performans ölçümü ve a11y taraması yok |
+| N21 | P0 | Veri geçişi, yedekleme ve yayın operasyonu | N06, N14, N15, N17, N18, N19 | KISMEN — runbook, restore provası, metrik/log/healthcheck var; alarm kuralları ve staging yok |
 | N22 | P0 | Uçtan uca satış açılışı | N06, N08, N14, N15, N16, N17, N18, N19, N20, N21 | BEKLIYOR |
 | N23 | P1 | Satış sonrası büyüme | N22 | BEKLIYOR |
 
