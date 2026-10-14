@@ -10,6 +10,8 @@ const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Ko
 const order = { orderKey: "TEST-29", accountId: 29, email: "customer@example.test", status: "PAID", fulfilmentStatus: "PENDING", currency: "TRY", grandTotal: 129.9, createdAt: TIME, paidAt: TIME };
 const question = { id: 5, key: "11111111-1111-4111-8111-111111111111", productId: 9, productSlug: "test-urunu", productName: "Test ürünü", question: "Garanti süresi kaç yıl?", askerDisplay: "A*** Y.", status: "PENDING", reason: null, createdAt: TIME, publishedAt: null, moderatedAt: null, answer: null };
 
+const review = { id: 7, key: "33333333-3333-4333-8333-333333333333", productId: 9, productSlug: "test-urunu", productName: "Test ürünü", rating: 4, title: "Memnun kaldım", body: "Ürün beklentimi karşıladı, kargo hızlıydı.", reviewerDisplay: "A*** Y.", status: "PENDING", reason: null, createdAt: TIME, publishedAt: null, moderatedAt: null, skuCode: "00129", orderKey: "TEST-29", fullyRefunded: false, countsTowardRating: false, reply: null };
+
 async function mockAdmin(page: Page) {
   await page.route("**/api/csrf", (route) => route.fulfill({ json: { token: "test-only" } }));
   await page.route("**/api/admin/**", (route) => {
@@ -33,6 +35,7 @@ async function mockAdmin(page: Page) {
     if (path.startsWith("fulfilment/queue")) return json({ total: 1, page: 0, size: 25, items: [{ orderKey: "ORD-1", taskStatus: "BEKLIYOR", assigneeStaffId: null, assigneeEmail: null, version: 0, paidAt: TIME, lineCount: 2, unitCount: 3, pickedUnits: 0 }] });
     if (path === "fulfilment/pick-lists") return json([]);
     if (path.startsWith("product-questions")) return json({ items: [question], page: 0, size: 25, totalItems: 1, counts: { PENDING: 1, PUBLISHED: 0, REJECTED: 0, HIDDEN: 0 } });
+    if (path.startsWith("product-reviews")) return json({ items: [review], page: 0, size: 25, totalItems: 1, counts: { PENDING: 1, PUBLISHED: 0, REJECTED: 0, HIDDEN: 0 } });
     if (path === "staff/2") return json(staffMember);
     if (path.startsWith("audit-events")) return json({ items: [{ id: 1, actorId: 1, actorEmail: "staff@example.test", action: "STAFF_CREATED", targetType: "STAFF_ACCOUNT", targetKey: "2", metadata: { reason: "test" }, createdAt: TIME }], page: 0, size: 50, total: 1 });
     if (path.startsWith("payments/reconciliation")) return json({ items: [{ orderKey: "ORD-PAY-1", orderStatus: "PAYMENT_REVIEW", grandTotal: 129.9, currency: "TRY", attemptKey: "att-1", attemptStatus: "CAPTURED", provider: "fake", jobId: 11, reason: "MANUAL_REVIEW", jobStatus: "DEAD", jobAttempts: 3, lastError: null, openedAt: TIME, resolvedAt: null }], page: 0, size: 50, hasNext: false });
@@ -52,6 +55,7 @@ const pages: [string, string][] = [
   ["/sistem-durumu", "Sistem durumu"],
   ["/depo", "Depo toplama kuyruğu"],
   ["/soru-cevap", "Soru & Cevap"],
+  ["/degerlendirmeler", "Değerlendirmeler"],
   ["/personel/2", "Depo Personeli"],
   ["/denetim", "Denetim kaydı"],
   ["/odeme-uzlastirma", "Ödeme uzlaştırma"],
