@@ -39,6 +39,13 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `SYSTEM_HEALTH_SYNC_FAILED_WARNING` | `1` | hayır | Son 24 saatte başarısız senkron sayısı uyarı | hayır |
 | `SYSTEM_HEALTH_SYNC_FAILED_CRITICAL` | `5` | hayır | Aynısı kritik | hayır |
 | `SYSTEM_HEALTH_CACHE_SECONDS` | `15` | hayır | Metrik/gauge okumaları için rapor önbellek süresi | hayır |
+| `CATALOG_ANOMALY_ENABLED` | `true` | hayır | Stok/fiyat anomali kaydı (`/veri-uyarilari`). `false` kayıt yazmayı durdurur, senkronizasyonu etkilemez | hayır |
+| `CATALOG_ANOMALY_STOCK_DROP_PERCENT` | `70` | hayır | Stok düşüşü anomalisi: yüzde eşiği (`STOCK_DROP`, yüzde VE birim eşiği birlikte aşılmalı; sıfıra düşüş KRİTİK) | hayır |
+| `CATALOG_ANOMALY_STOCK_DROP_MIN_UNITS` | `20` | hayır | Stok düşüşü anomalisi: en az düşen adet | hayır |
+| `CATALOG_ANOMALY_STOCK_JUMP_PERCENT` | `300` | hayır | Stok sıçraması (`STOCK_JUMP`): yüzde eşiği (önceki stok 0 ise yalnız birim eşiği) | hayır |
+| `CATALOG_ANOMALY_STOCK_JUMP_MIN_UNITS` | `100` | hayır | Stok sıçraması: en az artan adet | hayır |
+| `CATALOG_ANOMALY_PRICE_CHANGE_PERCENT` | `30` | hayır | Fiyat değişimi (`PRICE_INCREASE`/`PRICE_DROP`) uyarı eşiği (yüzde, her iki yön) | hayır |
+| `CATALOG_ANOMALY_PRICE_CRITICAL_PERCENT` | `70` | hayır | Fiyat değişimi KRİTİK eşiği (yüzde). Fiyatın 0'a/boşa çekilmesi her zaman KRİTİK | hayır |
 
 **Metrik uç noktası tasarımı.** Railway yalnız servis portunu yönlendirir ve sağlık kontrolü ana porta gider; ayrı yönetim portu (`management.server.port`) sağlık uç noktalarını da taşıyacağından platform kontrolünü bozardı. Bu yüzden `/actuator/prometheus` ana portta kalır ama `MetricsAccessFilter` ile **Bearer token olmadan kapalıdır** (token yoksa 404, yanlışsa 401). Mağaza ve panel BFF'leri yalnız `/api/**` yolunu proxy'ler, tarayıcı bu uca erişemez. Toplayıcıyı (Prometheus/Grafana Agent) mümkünse Railway özel ağından çalıştır ve token'ı secret olarak ver. `/actuator/health` (liveness/readiness) açık kalır. Metrik etiketleri sabit kümedir (`check`, `metric`); kimlik, e-posta veya içerik etiket olmaz.
 

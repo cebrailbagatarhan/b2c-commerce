@@ -17,8 +17,19 @@ public record CatalogSkuSnapshot(
     boolean active,
     long sourceRevision,
     String externalVersion,
-    Instant sourceUpdatedAt
+    Instant sourceUpdatedAt,
+    /** Raw ERP stock when it was negative (stored as 0); null otherwise. Used for anomaly records only. */
+    BigDecimal reportedNegativeStock
 ) {
+    public CatalogSkuSnapshot(
+        String erpSkuId, String skuCode, String variantKey, String barcode, String unit, String currency,
+        BigDecimal vatRate, BigDecimal publicPrice, BigDecimal compareAtPrice, BigDecimal stockQuantity,
+        boolean active, long sourceRevision, String externalVersion, Instant sourceUpdatedAt
+    ) {
+        this(erpSkuId, skuCode, variantKey, barcode, unit, currency, vatRate, publicPrice, compareAtPrice,
+            stockQuantity, active, sourceRevision, externalVersion, sourceUpdatedAt, null);
+    }
+
     public CatalogSkuSnapshot {
         requireText(erpSkuId, "erpSkuId");
         requireText(skuCode, "skuCode");
@@ -37,8 +48,13 @@ public record CatalogSkuSnapshot(
         if (compareAtPrice != null && compareAtPrice.signum() < 0) {
             throw new IllegalArgumentException("compareAtPrice cannot be negative.");
         }
-        if (stockQuantity == null || stockQuantity.signum() < 0) {
-            throw new IllegalArgumentException("stockQuantity cannot be negative.");
+        if (stockQuantity == null) {
+            throw new IllegalArgumentException("stockQuantity is required.");
+        }
+        if (stockQuantity.signum() < 0) {
+            // ERP stock can legitimately go negative (oversold); the public projection never does.
+            reportedNegativeStock = stockQuantity;
+            stockQuantity = BigDecimal.ZERO;
         }
         if (sourceRevision < 0) {
             throw new IllegalArgumentException("sourceRevision cannot be negative.");

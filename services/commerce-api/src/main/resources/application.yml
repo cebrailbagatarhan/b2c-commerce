@@ -40,6 +40,14 @@ netsis:
   driver: ${NETSIS_DRIVER:disabled}
 
 catalog:
+  anomaly:
+    enabled: ${CATALOG_ANOMALY_ENABLED:true}
+    stock-drop-percent: ${CATALOG_ANOMALY_STOCK_DROP_PERCENT:70}
+    stock-drop-min-units: ${CATALOG_ANOMALY_STOCK_DROP_MIN_UNITS:20}
+    stock-jump-percent: ${CATALOG_ANOMALY_STOCK_JUMP_PERCENT:300}
+    stock-jump-min-units: ${CATALOG_ANOMALY_STOCK_JUMP_MIN_UNITS:100}
+    price-change-percent: ${CATALOG_ANOMALY_PRICE_CHANGE_PERCENT:30}
+    price-critical-percent: ${CATALOG_ANOMALY_PRICE_CRITICAL_PERCENT:70}
   cache:
     enabled: ${CATALOG_CACHE_ENABLED:false}
     ttl-seconds: ${CATALOG_CACHE_TTL_SECONDS:300}

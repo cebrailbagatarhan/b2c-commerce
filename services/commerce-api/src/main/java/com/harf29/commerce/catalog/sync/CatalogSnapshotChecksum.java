@@ -22,7 +22,7 @@ final class CatalogSnapshotChecksum {
     }
 
     static String sku(CatalogSkuSnapshot snapshot) {
-        return sha256(
+        String[] values = {
             snapshot.erpSkuId(),
             snapshot.skuCode(),
             snapshot.variantKey(),
@@ -34,7 +34,14 @@ final class CatalogSnapshotChecksum {
             decimal(snapshot.compareAtPrice()),
             decimal(snapshot.stockQuantity()),
             Boolean.toString(snapshot.active())
-        );
+        };
+        // A negative ERP stock (stored as 0) must still register as a change; absent otherwise,
+        // so existing checksums stay valid.
+        if (snapshot.reportedNegativeStock() != null) {
+            values = java.util.Arrays.copyOf(values, values.length + 1);
+            values[values.length - 1] = "negative:" + decimal(snapshot.reportedNegativeStock());
+        }
+        return sha256(values);
     }
 
     static String slug(String name, String externalId) {

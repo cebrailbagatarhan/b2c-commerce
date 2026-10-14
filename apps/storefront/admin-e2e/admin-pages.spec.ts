@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Isolated UI responses; no production staff credentials or mutations.
+const reportMeta = { from: "2026-09-01", to: "2026-09-30", group: "day", timeZone: "Europe/Istanbul", top: 10 };
+const emptyDimension = (dimension: string) => ({ meta: reportMeta, dimension, gross: 0, groupCount: 0, rows: [] });
 async function mockAdmin(page: Page, roles = ["ADMIN"], authenticated = true) {
   const state = { roles, authenticated, expired: false, failedOrders: false, retried: false, requests: [] as string[] };
   const member = { accountId: 29, email: "customer@example.test", status: "ACTIVE", emailVerifiedAt: "2026-09-01T10:00:00Z", createdAt: "2026-09-01T10:00:00Z", lastLoginAt: null, failedLogin30d: 0, paidOrders: 1, paidRevenue: 129.90 };
@@ -28,6 +30,14 @@ async function mockAdmin(page: Page, roles = ["ADMIN"], authenticated = true) {
       "order-exports": { items: [], page: 0, size: 50, hasNext: false, counts: { PENDING: 0, IN_PROGRESS: 0, FAILED: 0, DEAD: 0, EXPORTED: 0 }, gatewayEnabled: false },
       "analytics/sales-forecast": { dataQuality: "INSUFFICIENT", method: "TEST", sampleDays: 1, paidOrdersInSample: 1, actualRevenue7d: 129.90, actualRevenueSample: 129.90, forecastRevenue7d: null, forecastRevenue30d: null, forecastOrders7d: null, note: "Test tahmini" },
       "analytics/demand-forecast": [],
+      "analytics/catalog-anomalies/summary": { unreviewedCritical: 0, unreviewedWarning: 0, unreviewedTotal: 0, oldestUnreviewedCritical: null },
+      "analytics/catalog-anomalies": { items: [], total: 0, page: 0, size: 25 },
+      "analytics/sales-report/overview": { meta: reportMeta, totals: { orders: 0, merchandise: 0, discount: 0, shipping: 0, net: 0, tax: 0, gross: 0, averageOrderValue: 0, averageNetOrderValue: 0 }, series: [], customers: { newCustomers: 0, returningCustomers: 0, total: 0 }, excludedOrders: {} },
+      "analytics/sales-report/categories": emptyDimension("category"),
+      "analytics/sales-report/brands": emptyDimension("brand"),
+      "analytics/sales-report/products": emptyDimension("product"),
+      "analytics/sales-report/coupons": { meta: reportMeta, paidOrders: 0, couponOrders: 0, couponOrderSharePercent: 0, totalDiscount: 0, rows: [] },
+      "analytics/sales-report/returns": { meta: reportMeta, dimension: "product", soldQuantity: 0, returnedQuantity: 0, returnRatePercent: 0, rows: [] },
     };
     if (!(path in responses)) return route.fulfill({ status: 404, json: { error: "Unexpected test endpoint" } });
     return route.fulfill({ json: responses[path] });
@@ -82,7 +92,7 @@ test("all sections have their own URL and load only their data", async ({ page }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Üye ve satış görünümü" })).toBeVisible();
-  await expect.poll(() => [...state.requests].sort()).toEqual(["auth/me", "catalog-health", "overview", "system-health", "work-queue"]);
+  await expect.poll(() => [...state.requests].sort()).toEqual(["analytics/catalog-anomalies/summary", "auth/me", "catalog-health", "overview", "system-health", "work-queue"]);
   const routes = [
     ["Ürünler", "/urunler", "Ürünler", ["catalog/products/search", "catalog/categories", "catalog/sync"]],
     ["Kampanyalar", "/kampanyalar", "Kampanyalar", ["campaigns", "catalog/categories", "catalog/products"]],
@@ -92,6 +102,8 @@ test("all sections have their own URL and load only their data", async ({ page }
     ["Bildirimler", "/bildirimler", "E-posta teslimat durumu", ["notifications"]],
     ["Satış tahmini", "/satis-tahmini", "Ödenmiş siparişlerden ağırlıklı hareketli ortalama", ["analytics/sales-forecast"]],
     ["Stok / talep", "/stok-talep", "SKU bazında talep ve stok kapsama süresi", ["analytics/demand-forecast"]],
+    ["Satış raporları", "/raporlar", "Satış raporları", ["analytics/sales-report/overview", "analytics/sales-report/categories", "analytics/sales-report/brands", "analytics/sales-report/products", "analytics/sales-report/coupons", "analytics/sales-report/returns"]],
+    ["Veri uyarıları", "/veri-uyarilari", "Stok ve fiyat uyarıları", ["analytics/catalog-anomalies"]],
   ] as const;
   for (const [label, url, heading, endpoints] of routes) {
     state.requests.length = 0;
@@ -115,8 +127,8 @@ for (const [role, visible, blocked] of [
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Yönetim bölümleri" });
     await expect(nav.getByRole("link", { name: visible, exact: true })).toBeVisible();
-    if (role === "CONTENT") await expect.poll(() => [...state.requests].sort()).toEqual(["auth/me", "catalog-health", "work-queue"]);
-    if (role === "WAREHOUSE") await expect.poll(() => [...state.requests].sort()).toEqual(["auth/me", "work-queue"]);
+    if (role === "CONTENT") await expect.poll(() => [...state.requests].sort()).toEqual(["analytics/catalog-anomalies/summary", "auth/me", "catalog-health", "work-queue"]);
+    if (role === "WAREHOUSE") await expect.poll(() => [...state.requests].sort()).toEqual(["analytics/catalog-anomalies/summary", "auth/me", "work-queue"]);
     if (blocked) {
       await expect(nav.locator(`a[href="${blocked}"]`)).toHaveCount(0);
       state.requests.length = 0;
