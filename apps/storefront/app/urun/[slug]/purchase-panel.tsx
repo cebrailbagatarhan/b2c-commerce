@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@29harf/ui";
 import { useCart } from "@/app/cart/cart-provider";
 import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
@@ -8,7 +8,7 @@ import { CompareButton } from "@/app/components/comparison-selection";
 import { FavoriteButton } from "@/app/components/favorite-button";
 import { StockAlertButton } from "@/app/components/stock-alert-button";
 
-export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
+export function ProductPurchasePanel({ product, children }: { product: DemoProduct; children?: ReactNode }) {
   const { addItem, busy, error } = useCart();
   const [added, setAdded] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -68,6 +68,7 @@ export function ProductPurchasePanel({ product }: { product: DemoProduct }) {
           <div><strong>Fiyat</strong><span>Kargo dahil toplamı sepetinde görebilirsin</span></div>
           <div><strong>Ödeme</strong><span>Bu test ortamında gerçek ödeme alınmaz</span></div>
         </div>
+        {children}
       </aside>
       <div className="mobile-buybar">
         <div><small>{apiMode ? "Katalog fiyatı" : "Demo fiyat"}</small><strong>{price}</strong></div>

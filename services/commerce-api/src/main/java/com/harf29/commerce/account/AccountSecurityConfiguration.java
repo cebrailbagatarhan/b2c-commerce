@@ -44,6 +44,7 @@ public class AccountSecurityConfiguration {
                 .requestMatchers("/api/v1/catalog/**").permitAll()
                 .requestMatchers("/api/v1/search/**").permitAll()
                 .requestMatchers("/api/v1/pricing/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/cart/reorder/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/cart/**", "/api/v1/cart").permitAll()
                 .requestMatchers("/api/v1/checkout/**", "/api/v1/checkout").hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/orders/**", "/api/v1/orders").hasRole("CUSTOMER")

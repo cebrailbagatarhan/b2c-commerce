@@ -91,3 +91,42 @@ export async function cartMutation(
   });
   return decode(response);
 }
+
+export type ReorderOutcome = {
+  skuCode: string;
+  productName: string;
+  requested: number;
+  quantity: number;
+  reason: "UNAVAILABLE" | "OUT_OF_STOCK" | "STOCK_LIMITED" | "LINE_LIMIT" | "CART_FULL" | null;
+};
+
+export type ReorderResult = {
+  added: ReorderOutcome[];
+  reduced: ReorderOutcome[];
+  skipped: ReorderOutcome[];
+  cart: ServerCart;
+};
+
+/** Adds a past order's SKUs to the current cart at current prices and stock (server decides). */
+export async function reorderToCart(orderKey: string): Promise<ReorderResult> {
+  const token = await csrfToken();
+  const response = await fetch(`/api/cart/reorder/${encodeURIComponent(orderKey)}`, {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: { "X-CSRF-Token": token },
+  });
+  if (!response.ok) {
+    let message = "Ürünler sepete eklenemedi. Lütfen biraz sonra tekrar dene.";
+    if (response.status === 401) message = "Oturumun sona ermiş. Lütfen yeniden giriş yap.";
+    else if (response.status === 404) message = "Sipariş bulunamadı.";
+    else {
+      try {
+        const payload = await response.json() as { error?: string };
+        if (payload.error) message = payload.error;
+      } catch {}
+    }
+    throw new Error(message);
+  }
+  return await response.json() as ReorderResult;
+}

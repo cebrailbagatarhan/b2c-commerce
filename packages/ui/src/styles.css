@@ -142,6 +142,7 @@
 }
 .h29-header__brand { text-decoration: none; }
 .h29-search {
+  position: relative;
   min-height: 48px;
   display: flex;
   align-items: center;
@@ -348,3 +349,32 @@
 }
 
 .h29-header__cart{position:relative}.h29-header__cart-badge{min-width:18px;height:18px;display:inline-grid;place-items:center;padding:0 5px;border-radius:999px;background:var(--h29-color-accent-700);color:#fff;font-size:9px;line-height:1}
+
+/* Search suggestions (combobox listbox) */
+.h29-search__list {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto 0;
+  z-index: 40;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--h29-color-surface);
+  border: 1px solid var(--h29-color-line);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(32, 32, 57, .16);
+}
+.h29-search__list[hidden] { display: none; }
+.h29-search__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--h29-color-ink);
+  font: 500 14px/1.4 var(--h29-font-sans);
+  cursor: pointer;
+}
+.h29-search__option svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--h29-color-muted); }
+.h29-search__option span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h29-search__option[data-active="true"] { background: var(--h29-color-brand-100); }

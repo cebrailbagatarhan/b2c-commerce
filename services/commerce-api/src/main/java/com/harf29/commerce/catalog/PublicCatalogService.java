@@ -52,6 +52,10 @@ public class PublicCatalogService {
         });
     }
 
+    public List<PublicCatalogProductSummary> productsBySlugs(List<String> slugs) {
+        return repository.productsBySlugs(slugs);
+    }
+
     public Optional<PublicCatalogProduct> product(String slug) {
         String key = "product:" + slug;
         Optional<PublicCatalogProduct> cached = cache.get(key, PublicCatalogProduct.class);

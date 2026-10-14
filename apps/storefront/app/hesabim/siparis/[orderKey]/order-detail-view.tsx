@@ -7,6 +7,7 @@ import {
   accountMutation,
   type OrderDetail,
 } from "@/lib/account-client";
+import { ReorderPanel } from "./reorder-panel";
 
 function money(value: number) {
   return new Intl.NumberFormat("tr-TR", {
@@ -139,6 +140,8 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
           {detail.events.length === 0 && <li><strong>Henüz hareket kaydı yok.</strong></li>}
         </ol>
       </section>
+
+      <ReorderPanel orderKey={orderKey} />
 
       <section className="account-section"><h2>İade işlemleri</h2><a href={`/hesabim/siparis/${encodeURIComponent(orderKey)}/iade`}>İade talebi oluştur veya taleplerimi takip et →</a></section>
 

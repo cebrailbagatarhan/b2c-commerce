@@ -4,13 +4,16 @@ import { useState } from "react";
 import { BrandLogo } from "./brand-logo";
 import { Button } from "./button";
 import { Drawer } from "./dialog";
-import { CartIcon, HeartIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
+import { CartIcon, HeartIcon, MenuIcon, UserIcon } from "./icons";
+import { SearchBox, type SearchSuggestFn } from "./search-box";
 
 export type HeaderLink = { label: string; href: string };
 
 export type HeaderProps = {
   categories?: HeaderLink[];
   cartCount?: number;
+  /** Optional autocomplete source; omit for a plain search form. */
+  suggestSearch?: SearchSuggestFn;
 };
 
 const defaults: HeaderLink[] = [
@@ -30,7 +33,7 @@ const defaults: HeaderLink[] = [
   { label: "Pet Shop", href: "/kategori/pet-shop" },
 ];
 
-export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
+export function Header({ categories = defaults, cartCount = 0, suggestSearch }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
 
@@ -48,11 +51,7 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
           <a className="h29-header__brand" href="/" aria-label="29 Harf AVM ana sayfa">
             <BrandLogo />
           </a>
-          <form className="h29-search" action="/arama" method="get" role="search">
-            <label className="h29-visually-hidden" htmlFor="h29-global-search">Ürün, kategori veya marka ara</label>
-            <input id="h29-global-search" name="q" type="search" placeholder="Ürün, kategori veya marka ara" />
-            <button type="submit" aria-label="Ara"><SearchIcon /></button>
-          </form>
+          <SearchBox suggest={suggestSearch} />
           <nav className="h29-header__actions" aria-label="Hesap işlemleri">
             <a href="/hesabim" aria-label="Hesabım"><UserIcon /><span><small>Giriş / hesap</small>Hesabım</span></a>
             <a href="/hesabim#favoriler" aria-label="Favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>

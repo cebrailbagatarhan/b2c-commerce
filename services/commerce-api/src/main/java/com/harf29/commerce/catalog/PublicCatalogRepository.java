@@ -169,13 +169,30 @@ public class PublicCatalogRepository {
         return page(categorySlug, null, page, size);
     }
 
+    /** Published, currently sellable products for the given slugs, in request order; others are dropped. */
+    public List<PublicCatalogProductSummary> productsBySlugs(List<String> slugs) {
+        if (slugs.isEmpty()) return List.of();
+        PublicCatalogPage found = page(null, null, slugs, 0, slugs.size());
+        java.util.Map<String, PublicCatalogProductSummary> bySlug = new java.util.HashMap<>();
+        found.items().forEach(item -> bySlug.put(item.slug(), item));
+        return slugs.stream().map(bySlug::get).filter(java.util.Objects::nonNull).toList();
+    }
+
     private PublicCatalogPage page(String categorySlug, String productSlug, int page, int size) {
+        return page(categorySlug, productSlug, null, page, size);
+    }
+
+    private PublicCatalogPage page(String categorySlug, String productSlug, List<String> slugs, int page, int size) {
         long offset = (long) page * size;
         String categoryPredicate = categorySlug == null ? "" : " and primary_category.slug = ? ";
         if (productSlug != null) categoryPredicate += " and p.slug = ? ";
+        if (slugs != null) {
+            categoryPredicate += " and p.slug in (" + String.join(",", java.util.Collections.nCopies(slugs.size(), "?")) + ") ";
+        }
         List<Object> args = new ArrayList<>();
         if (categorySlug != null) args.add(categorySlug);
         if (productSlug != null) args.add(productSlug);
+        if (slugs != null) args.addAll(slugs);
 
         String from = """
             from catalog_products p
