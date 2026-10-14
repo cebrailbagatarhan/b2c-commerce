@@ -332,3 +332,5 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 .catalog-import-screen .admin-section { min-width: 0; }
 .import-actions label { flex: 1 1 240px; grid-template-columns: minmax(0, 1fr); }
 .import-actions input { width: 100%; min-width: 0; }
+
+.canned-picker{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.canned-picker label{display:grid;gap:6px;min-width:0;flex:1 1 200px}.canned-picker select{width:100%;min-height:42px;padding:10px;border:1px solid var(--h29-color-line,#ddd);border-radius:8px;background:white;color:inherit;font:inherit}.member-timeline section{display:grid;gap:8px}.member-timeline li .table-action{margin:6px 8px 0 0}

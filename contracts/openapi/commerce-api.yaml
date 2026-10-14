@@ -1156,6 +1156,251 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AdminMemberDetail" }
         "404": { description: Üye bulunamadı. }
+  /api/v1/admin/members/{accountId}/timeline:
+    get:
+      operationId: getAdminMemberTimeline
+      summary: Müşteri için birleşik, yeniden eskiye sayfalı destek zaman çizelgesi.
+      description: ADMIN/MANAGEMENT/SUPPORT. Hesap olayları (girişler günlük özetlenir), sipariş/kargo, iade geçişleri, bildirim (yalnız şablon ve durum), stok habercisi ve destek notları. Hash, token, IP ve not/bildirim içeriği döndürülmez.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Zaman çizelgesi sayfası.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerTimelinePage" }
+        "400": { description: Sayfa veya boyut geçersiz. }
+        "403": { description: Personel rolü yetersiz. }
+        "404": { description: Üye bulunamadı. }
+  /api/v1/admin/members/{accountId}/support-notes:
+    get:
+      operationId: listCustomerSupportNotes
+      summary: Müşterinin silinmemiş iç destek notları.
+      description: ADMIN/MANAGEMENT/SUPPORT. Notlar müşteriye gösterilmez ve KVKK dökümüne girmez.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Notlar (yeniden eskiye).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CustomerSupportNote" }
+        "403": { description: Personel rolü yetersiz. }
+        "404": { description: Üye bulunamadı. }
+    post:
+      operationId: addCustomerSupportNote
+      summary: Müşteriye iç destek notu ekler (requestKey ile tekrar güvenli).
+      description: ADMIN/MANAGEMENT/SUPPORT. İsteğe bağlı orderKey müşterinin kendi siparişi olmalıdır. Denetim kaydı yalnız kimlik içerir.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerSupportNoteInput" }
+      responses:
+        "201":
+          description: Not (aynı anahtar ve metinle tekrar aynı notu döndürür).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerSupportNote" }
+        "400": { description: Geçersiz alan veya sipariş müşteriye ait değil. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Üye bulunamadı. }
+        "409": { description: İstek anahtarı farklı metinle kullanılmış veya hesap silinmiş. }
+  /api/v1/admin/support-notes/{noteId}:
+    patch:
+      operationId: editCustomerSupportNote
+      summary: Notu yalnız yazan personel, oluşturulduktan sonra 15 dakika içinde düzenler.
+      parameters:
+        - in: path
+          name: noteId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "200":
+          description: Güncel not.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerSupportNote" }
+        "400": { description: Geçersiz metin. }
+        "403": { description: Yazan personel değil veya CSRF hatası. }
+        "404": { description: Not yok veya silinmiş. }
+        "409": { description: 15 dakikalık düzenleme süresi dolmuş. }
+    delete:
+      operationId: deleteCustomerSupportNote
+      summary: Notu yumuşak siler (yalnız ADMIN, denetlenir).
+      parameters:
+        - in: path
+          name: noteId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Silindi. }
+        "403": { description: Yalnız ADMIN veya CSRF hatası. }
+        "404": { description: Not yok veya zaten silinmiş. }
+  /api/v1/admin/members/{accountId}/support-messages:
+    post:
+      operationId: queueCustomerSupportMessage
+      summary: Müşteriye destek mesajını bildirim kuyruğuna alır (teslim edildiği anlamına gelmez).
+      description: ADMIN/MANAGEMENT/SUPPORT. Mevcut notification_outbox üzerinden SUPPORT_MESSAGE şablonu; requestKey ile tekrar güvenli. Denetim kaydı yalnız kimlik içerir.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestKey, body]
+              properties:
+                requestKey: { type: string, format: uuid }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+                cannedReplyId: { type: integer, format: int64, nullable: true }
+      responses:
+        "202":
+          description: Kuyruğa alındı (duplicate=true ise aynı anahtarla zaten alınmıştı).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notificationId, status, duplicate]
+                properties:
+                  notificationId: { type: integer, format: int64 }
+                  status: { type: string }
+                  duplicate: { type: boolean }
+        "400": { description: Geçersiz alan. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Üye bulunamadı. }
+        "409": { description: İstek anahtarı farklı mesajla kullanılmış veya hesap etkin değil. }
+  /api/v1/admin/support/canned-replies:
+    get:
+      operationId: listCannedReplies
+      summary: Hazır yanıtlar; SUPPORT yalnız etkin olanları görür.
+      responses:
+        "200":
+          description: Şablonlar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CannedReply" }
+        "403": { description: Personel rolü yetersiz. }
+    post:
+      operationId: createCannedReply
+      summary: Hazır yanıt oluşturur (yalnız ADMIN/MANAGEMENT).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CannedReplyInput" }
+      responses:
+        "201":
+          description: Oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CannedReply" }
+        "400": { description: Geçersiz alan. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/support/canned-replies/{id}:
+    put:
+      operationId: updateCannedReply
+      summary: Hazır yanıtı sürüm kontrolüyle günceller (yalnız ADMIN/MANAGEMENT).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CannedReplyInput" }
+      responses:
+        "200":
+          description: Güncellendi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CannedReply" }
+        "400": { description: Geçersiz alan veya sürüm eksik. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Şablon yok. }
+        "409": { description: Sürüm çakışması. }
+    delete:
+      operationId: deleteCannedReply
+      summary: Hazır yanıtı siler (yalnız ADMIN/MANAGEMENT).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Silindi. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Şablon yok. }
+  /api/v1/admin/support/canned-replies/{id}/render:
+    post:
+      operationId: renderCannedReply
+      summary: Şablonu sunucuda güvenli alanlarla doldurur; kaydetmez veya göndermez.
+      description: Yalnız musteriAdi, siparisNo, siparisDurumu, takipNo, personelAdi doldurulur. Bilinmeyen veya verisi olmayan alanlar metinde kalır ve unresolved içinde bildirilir.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accountId: { type: integer, format: int64, nullable: true }
+                orderKey: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Doldurulmuş düz metin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text, unresolved]
+                properties:
+                  text: { type: string }
+                  unresolved: { type: array, items: { type: string } }
+        "400": { description: Sipariş müşteriye ait değil. }
+        "403": { description: Personel rolü yetersiz. }
+        "404": { description: Şablon, üye veya sipariş yok. }
+        "409": { description: Şablon pasif. }
   /api/v1/admin/orders:
     get:
       operationId: listAdminOrders
@@ -3239,6 +3484,63 @@ paths:
         "404": { description: Medya bulunamadı. }
 components:
   schemas:
+    CustomerTimelineItem:
+      type: object
+      required: [type, group, time, summary]
+      properties:
+        type: { type: string, description: "ACCOUNT_EVENT, LOGIN_SUMMARY, ORDER_CREATED, ORDER_PAID, ORDER_CANCELLED, ORDER_EXPIRED, SHIPMENT_SHIPPED, SHIPMENT_DELIVERED, RETURN_EVENT, NOTIFICATION, STOCK_ALERT_*, SUPPORT_NOTE" }
+        group: { type: string, enum: [ACCOUNT, ORDER, SHIPMENT, RETURN, NOTIFICATION, STOCK_ALERT, SUPPORT_NOTE, OTHER] }
+        time: { type: string, format: date-time }
+        summary: { type: string }
+        link: { type: string, nullable: true, description: "Yönetim paneli içi yol." }
+    CustomerTimelinePage:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CustomerTimelineItem" } }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+    CustomerSupportNote:
+      type: object
+      required: [id, accountId, body, createdAt, editable]
+      properties:
+        id: { type: integer, format: int64 }
+        accountId: { type: integer, format: int64 }
+        orderKey: { type: string, nullable: true }
+        authorName: { type: string, nullable: true }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: string, format: date-time, nullable: true }
+        editable: { type: boolean, description: "İstek yapan yazar ve 15 dakika dolmadıysa true." }
+    CustomerSupportNoteInput:
+      type: object
+      required: [requestKey, body]
+      properties:
+        requestKey: { type: string, format: uuid }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        orderKey: { type: string, nullable: true }
+    CannedReply:
+      type: object
+      required: [id, title, category, body, active, version, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        category: { type: string }
+        body: { type: string }
+        active: { type: boolean }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CannedReplyInput:
+      type: object
+      required: [title, category, body]
+      properties:
+        title: { type: string, maxLength: 120 }
+        category: { type: string, maxLength: 40 }
+        body: { type: string, maxLength: 2000 }
+        active: { type: boolean, default: true }
+        version: { type: integer, description: "Güncellemede zorunlu." }
     CatalogHealthRule:
       type: object
       required: [code, title, description, severity, count, publication, quality, href]
