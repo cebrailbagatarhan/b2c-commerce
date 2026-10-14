@@ -115,6 +115,13 @@ public class AccountPrivacyService {
                    paid_at as "paidAt", created_at as "createdAt"
             from commerce_orders where account_id = ? order by created_at, id
             """, accountId), "shippingAddress", "billingAddress", "billingProfile"));
+        // Metadata of the customer's own issued documents only; never the files themselves.
+        result.put("invoiceDocuments", jdbc.queryForList("""
+            select o.order_key as "orderKey", d.kind, d.status, d.document_number as "documentNumber",
+                   d.ettn::text as "ettn", d.issued_at as "issuedAt", d.created_at as "createdAt"
+            from invoice_documents d join commerce_orders o on o.id = d.order_id
+            where o.account_id = ? order by d.created_at, d.id
+            """, accountId));
         result.put("checkoutDrafts", parseJson(jdbc.queryForList("""
             select step, shipping_address_id as "shippingAddressId", billing_address_id as "billingAddressId",
                    shipping_method as "shippingMethod", coupon_code as "couponCode",

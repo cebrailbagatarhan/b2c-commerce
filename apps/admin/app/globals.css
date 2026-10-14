@@ -339,3 +339,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 .report-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}.report-filters label{display:grid;gap:6px;font-size:12px;font-weight:800}.report-filters input,.report-filters select{padding:9px;border:1px solid #c9bfe3;border-radius:8px;background:#fff;color:inherit;font:inherit}
 .report-chart{margin:16px 0}.report-chart figcaption{font-weight:800;margin-bottom:8px}.report-chart ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.report-chart li{display:grid;grid-template-columns:minmax(80px,180px) 1fr auto;gap:8px;align-items:center;font-size:12px}.report-chart-track{display:block;height:10px;border-radius:999px;background:#eee9f8}.report-chart-track>span{display:block;height:100%;border-radius:999px;background:#5140b8}.report-line{width:100%;max-height:200px;color:#5140b8}
 @media (max-width:480px){.report-chart li{grid-template-columns:1fr auto}.report-chart-track{grid-column:1/-1}}
+
+.invoice-correction { display: grid; gap: 12px; max-width: 520px; margin-top: 18px; padding: 16px; border: 1px solid #d9d0ee; border-radius: 12px; background: #faf8ff; }
+.invoice-correction label { display: grid; gap: 6px; font-size: 13px; }
+.invoice-correction input, .invoice-correction select, .invoice-correction textarea { padding: 10px; border: 1px solid #c9bfe3; border-radius: 8px; background: white; color: inherit; width: 100%; font: inherit; }
+.invoice-row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

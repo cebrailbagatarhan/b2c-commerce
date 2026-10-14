@@ -212,6 +212,20 @@ order-export:
   backoff-base-seconds: ${ORDER_EXPORT_BACKOFF_BASE_SECONDS:30}
   backoff-max-seconds: ${ORDER_EXPORT_BACKOFF_MAX_SECONDS:3600}
 
+invoicing:
+  # disabled (default) | fake. "fake" issues clearly marked DEMO / ÖRNEK — GEÇERSİZ BELGE documents in memory and refuses
+  # to start unless account.preview-mode=true and no production profile is active. No real e-fatura adapter exists yet.
+  provider: ${INVOICE_PROVIDER:disabled}
+  auto-issue: ${INVOICE_AUTO_ISSUE:false}
+  worker-enabled: ${INVOICE_WORKER_ENABLED:false}
+  worker-delay-ms: ${INVOICE_WORKER_DELAY_MS:5000}
+  batch-size: ${INVOICE_BATCH_SIZE:10}
+  max-attempts: ${INVOICE_MAX_ATTEMPTS:10}
+  lease-seconds: ${INVOICE_LEASE_SECONDS:120}
+  backoff-base-seconds: ${INVOICE_BACKOFF_BASE_SECONDS:30}
+  backoff-max-seconds: ${INVOICE_BACKOFF_MAX_SECONDS:3600}
+  max-document-bytes: ${INVOICE_MAX_DOCUMENT_BYTES:5242880}
+
 stock-alert:
   worker-enabled: ${STOCK_ALERT_WORKER_ENABLED:false}
   worker-delay-ms: ${STOCK_ALERT_WORKER_DELAY_MS:5000}

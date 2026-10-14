@@ -2553,6 +2553,125 @@ paths:
         "403": { description: Rol veya CSRF doğrulaması başarısız. }
         "404": { description: Sipariş bulunamadı. }
         "409": { description: Sipariş ödenmiş değil. }
+  /api/v1/admin/invoices/{orderKey}/issue:
+    post:
+      operationId: issueInvoice
+      summary: ADMIN/MANAGEMENT "Fatura kes". Belge işini kuyruğa alır (idempotent; siparişe tek SALE belgesi); sağlayıcı kapalıysa 409. İlk istek denetlenir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Kuyruğa alındı (changed=true) veya zaten vardı (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş bulunamadı. }
+        "409": { description: Sağlayıcı yapılandırılmadı, sipariş ödenmemiş, hazırlık yok veya fatura bilgisi eksik. }
+  /api/v1/admin/invoices/{orderKey}/retry:
+    post:
+      operationId: retryInvoice
+      summary: ADMIN/MANAGEMENT. FAILED/DEAD/REJECTED belgeyi hemen tekrar deneme sırasına alır; sonuç belirsizse önce sağlayıcı sorgulanır. Denetlenir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sıraya alındı (changed=true) veya durum değişmedi (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: Bu sipariş için fatura işi yok. }
+        "409": { description: Sağlayıcı yapılandırılmadı. }
+  /api/v1/admin/invoices/{orderKey}/document:
+    get:
+      operationId: downloadInvoiceDocumentStaff
+      summary: ADMIN/MANAGEMENT/SUPPORT düzenlenmiş fatura dosyasını indirir (PDF veya XML). no-store, attachment; her erişim denetlenir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: query
+          name: format
+          schema: { type: string, enum: [pdf, xml], default: pdf }
+      responses:
+        "200":
+          description: Belge baytları.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/xml:
+              schema: { type: string, format: binary }
+        "400": { description: Biçim geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Belge veya dosya yok. }
+        "409": { description: Fatura henüz düzenlenmedi. }
+        "502": { description: Dosya sağlayıcıdan alınamadı. }
+  /api/v1/admin/invoices/{orderKey}/billing-correction:
+    post:
+      operationId: correctInvoiceBillingProfile
+      summary: Yalnız ADMIN. Ödenmiş siparişin eksik/yanlış fatura bilgisini gerekçeyle düzeltir; yalnız fatura ISSUED olmadan önce. Kim/ne zaman/neden ve maskeli önce-sonra kaydedilir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceBillingCorrectionRequest" }
+      responses:
+        "200":
+          description: Düzeltildi (changed=true) veya aynı değerler (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceBillingCorrectionResult" }
+        "400": { description: Alanlar veya gerekçe geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: ADMIN rolü veya CSRF doğrulaması yok. }
+        "404": { description: Sipariş bulunamadı. }
+        "409": { description: Sipariş ödenmemiş, fatura düzenlenmiş/iptal veya şu anda düzenleniyor. }
+  /api/v1/account/orders/{orderKey}/invoice/document:
+    get:
+      operationId: downloadCustomerInvoiceDocument
+      summary: Müşteri yalnız kendi siparişinin düzenlenmiş fatura PDF'ini indirir. Başkasının/olmayan belge 404; sağlayıcı kapalıyken 404. no-store, attachment.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: PDF baytları.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { description: Müşteri oturumu yok. }
+        "404": { description: Belge yok, sahibi değil veya sağlayıcı kapalı. }
+        "502": { description: Dosya sağlayıcıdan alınamadı. }
   /api/v1/account/orders/{orderKey}:
     get:
       operationId: getCustomerOrderDetail
@@ -6525,15 +6644,15 @@ components:
       type: object
       required: [status, documentAvailable, message]
       properties:
-        status: { type: string, enum: [NOT_APPLICABLE, NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
-        documentAvailable: { type: boolean, const: false }
+        status: { type: string, enum: [NOT_APPLICABLE, NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER, PREPARING, ISSUED] }
+        documentAvailable: { type: boolean, description: "true only for an ISSUED document with a stored PDF while a provider is configured." }
         message: { type: string }
     InvoicePreparationOverview:
       type: object
       required: [providerConfigured, issuanceEnabled, message, items]
       properties:
-        providerConfigured: { type: boolean, const: false }
-        issuanceEnabled: { type: boolean, const: false }
+        providerConfigured: { type: boolean, description: "false while INVOICE_PROVIDER=disabled." }
+        issuanceEnabled: { type: boolean, description: "true when manual issue is possible (provider configured)." }
         message: { type: string }
         items:
           type: array
@@ -6549,6 +6668,37 @@ components:
               companyName: { type: [string, "null"] }
               status: { type: string, enum: [NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
               preparedAt: { type: [string, "null"], format: date-time }
+              documentStatus: { type: [string, "null"], enum: [PENDING, IN_PROGRESS, ISSUED, REJECTED, FAILED, DEAD, CANCELLED, null] }
+              documentNumber: { type: [string, "null"] }
+              ettn: { type: [string, "null"], format: uuid }
+              errorClass: { type: [string, "null"], description: "TRANSIENT, TIMEOUT, REJECTED, PROCESSING, PROVIDER_DISABLED, EXHAUSTED, INTERNAL ... (never raw provider text)." }
+              errorCode: { type: [string, "null"] }
+              attempts: { type: [integer, "null"] }
+              nextAttemptAt: { type: [string, "null"], format: date-time }
+              issuedAt: { type: [string, "null"], format: date-time }
+              triggerSource: { type: [string, "null"], enum: [AUTO, MANUAL, null] }
+    InvoiceActionResult:
+      type: object
+      required: [changed, status]
+      properties:
+        changed: { type: boolean, description: "false when the request was an idempotent repeat." }
+        status: { type: string }
+    InvoiceBillingCorrectionRequest:
+      type: object
+      required: [type, reason]
+      properties:
+        type: { type: string, enum: [INDIVIDUAL, BUSINESS] }
+        companyName: { type: [string, "null"], maxLength: 200 }
+        taxOffice: { type: [string, "null"], maxLength: 120 }
+        taxId: { type: [string, "null"], pattern: '^[0-9]{10,11}$' }
+        reason: { type: string, minLength: 10, maxLength: 1000 }
+    InvoiceBillingCorrectionResult:
+      type: object
+      required: [changed, changedFields, preparationStatus]
+      properties:
+        changed: { type: boolean }
+        changedFields: { type: array, items: { type: string, enum: [type, companyName, taxOffice, taxId] } }
+        preparationStatus: { type: string }
     OrderExportItem:
       type: object
       required: [id, orderKey, orderStatus, grandTotal, currency, externalKey, status, attempts, outcomeUnknown]
