@@ -481,6 +481,31 @@ paths:
                 $ref: "#/components/schemas/PublicCatalogProduct"
         "404":
           description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş.
+  /api/v1/catalog/products/{slug}/questions:
+    get:
+      operationId: listPublicProductQuestions
+      summary: Yayınlanmış ürünün moderasyondan geçmiş soru ve cevapları.
+      description: >-
+        Cevaplananlar önce (en yeni cevap başta). Soran kişi maskelenir ("A*** Y." veya "Müşteri");
+        e-posta, hesap numarası veya iç kimlik dönmez. Cevabın yazarı her zaman "29 Harf AVM"dir.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        "200":
+          description: Yalnız PUBLISHED sorular.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicProductQuestionPage" }
+        "404": { description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş. }
   /api/v1/search:
     get:
       operationId: searchPublicCatalog
@@ -1131,6 +1156,251 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AdminMemberDetail" }
         "404": { description: Üye bulunamadı. }
+  /api/v1/admin/members/{accountId}/timeline:
+    get:
+      operationId: getAdminMemberTimeline
+      summary: Müşteri için birleşik, yeniden eskiye sayfalı destek zaman çizelgesi.
+      description: ADMIN/MANAGEMENT/SUPPORT. Hesap olayları (girişler günlük özetlenir), sipariş/kargo, iade geçişleri, bildirim (yalnız şablon ve durum), stok habercisi ve destek notları. Hash, token, IP ve not/bildirim içeriği döndürülmez.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Zaman çizelgesi sayfası.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerTimelinePage" }
+        "400": { description: Sayfa veya boyut geçersiz. }
+        "403": { description: Personel rolü yetersiz. }
+        "404": { description: Üye bulunamadı. }
+  /api/v1/admin/members/{accountId}/support-notes:
+    get:
+      operationId: listCustomerSupportNotes
+      summary: Müşterinin silinmemiş iç destek notları.
+      description: ADMIN/MANAGEMENT/SUPPORT. Notlar müşteriye gösterilmez ve KVKK dökümüne girmez.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Notlar (yeniden eskiye).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CustomerSupportNote" }
+        "403": { description: Personel rolü yetersiz. }
+        "404": { description: Üye bulunamadı. }
+    post:
+      operationId: addCustomerSupportNote
+      summary: Müşteriye iç destek notu ekler (requestKey ile tekrar güvenli).
+      description: ADMIN/MANAGEMENT/SUPPORT. İsteğe bağlı orderKey müşterinin kendi siparişi olmalıdır. Denetim kaydı yalnız kimlik içerir.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerSupportNoteInput" }
+      responses:
+        "201":
+          description: Not (aynı anahtar ve metinle tekrar aynı notu döndürür).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerSupportNote" }
+        "400": { description: Geçersiz alan veya sipariş müşteriye ait değil. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Üye bulunamadı. }
+        "409": { description: İstek anahtarı farklı metinle kullanılmış veya hesap silinmiş. }
+  /api/v1/admin/support-notes/{noteId}:
+    patch:
+      operationId: editCustomerSupportNote
+      summary: Notu yalnız yazan personel, oluşturulduktan sonra 15 dakika içinde düzenler.
+      parameters:
+        - in: path
+          name: noteId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "200":
+          description: Güncel not.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerSupportNote" }
+        "400": { description: Geçersiz metin. }
+        "403": { description: Yazan personel değil veya CSRF hatası. }
+        "404": { description: Not yok veya silinmiş. }
+        "409": { description: 15 dakikalık düzenleme süresi dolmuş. }
+    delete:
+      operationId: deleteCustomerSupportNote
+      summary: Notu yumuşak siler (yalnız ADMIN, denetlenir).
+      parameters:
+        - in: path
+          name: noteId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Silindi. }
+        "403": { description: Yalnız ADMIN veya CSRF hatası. }
+        "404": { description: Not yok veya zaten silinmiş. }
+  /api/v1/admin/members/{accountId}/support-messages:
+    post:
+      operationId: queueCustomerSupportMessage
+      summary: Müşteriye destek mesajını bildirim kuyruğuna alır (teslim edildiği anlamına gelmez).
+      description: ADMIN/MANAGEMENT/SUPPORT. Mevcut notification_outbox üzerinden SUPPORT_MESSAGE şablonu; requestKey ile tekrar güvenli. Denetim kaydı yalnız kimlik içerir.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestKey, body]
+              properties:
+                requestKey: { type: string, format: uuid }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+                cannedReplyId: { type: integer, format: int64, nullable: true }
+      responses:
+        "202":
+          description: Kuyruğa alındı (duplicate=true ise aynı anahtarla zaten alınmıştı).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notificationId, status, duplicate]
+                properties:
+                  notificationId: { type: integer, format: int64 }
+                  status: { type: string }
+                  duplicate: { type: boolean }
+        "400": { description: Geçersiz alan. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Üye bulunamadı. }
+        "409": { description: İstek anahtarı farklı mesajla kullanılmış veya hesap etkin değil. }
+  /api/v1/admin/support/canned-replies:
+    get:
+      operationId: listCannedReplies
+      summary: Hazır yanıtlar; SUPPORT yalnız etkin olanları görür.
+      responses:
+        "200":
+          description: Şablonlar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CannedReply" }
+        "403": { description: Personel rolü yetersiz. }
+    post:
+      operationId: createCannedReply
+      summary: Hazır yanıt oluşturur (yalnız ADMIN/MANAGEMENT).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CannedReplyInput" }
+      responses:
+        "201":
+          description: Oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CannedReply" }
+        "400": { description: Geçersiz alan. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/support/canned-replies/{id}:
+    put:
+      operationId: updateCannedReply
+      summary: Hazır yanıtı sürüm kontrolüyle günceller (yalnız ADMIN/MANAGEMENT).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CannedReplyInput" }
+      responses:
+        "200":
+          description: Güncellendi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CannedReply" }
+        "400": { description: Geçersiz alan veya sürüm eksik. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Şablon yok. }
+        "409": { description: Sürüm çakışması. }
+    delete:
+      operationId: deleteCannedReply
+      summary: Hazır yanıtı siler (yalnız ADMIN/MANAGEMENT).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Silindi. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Şablon yok. }
+  /api/v1/admin/support/canned-replies/{id}/render:
+    post:
+      operationId: renderCannedReply
+      summary: Şablonu sunucuda güvenli alanlarla doldurur; kaydetmez veya göndermez.
+      description: Yalnız musteriAdi, siparisNo, siparisDurumu, takipNo, personelAdi doldurulur. Bilinmeyen veya verisi olmayan alanlar metinde kalır ve unresolved içinde bildirilir.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accountId: { type: integer, format: int64, nullable: true }
+                orderKey: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Doldurulmuş düz metin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text, unresolved]
+                properties:
+                  text: { type: string }
+                  unresolved: { type: array, items: { type: string } }
+        "400": { description: Sipariş müşteriye ait değil. }
+        "403": { description: Personel rolü yetersiz. }
+        "404": { description: Şablon, üye veya sipariş yok. }
+        "409": { description: Şablon pasif. }
   /api/v1/admin/orders:
     get:
       operationId: listAdminOrders
@@ -1595,6 +1865,199 @@ paths:
         "204": { description: Abonelik iptal edildi veya zaten aktif değildi. }
         "401": { description: Oturum yok. }
         "429": { description: Oran sınırı aşıldı. }
+  /api/v1/account/product-questions:
+    get:
+      operationId: listMyProductQuestions
+      summary: Oturum sahibinin kendi ürün soruları ve durumları.
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin soruları (en yeni önce).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductQuestionPage" }
+        "401": { description: Oturum yok. }
+    post:
+      operationId: askProductQuestion
+      summary: Ürüne soru sor (moderasyon sonrası yayımlanır; clientRequestId ile idempotent).
+      description: >-
+        Giriş yapmış, e-postası doğrulanmış müşteri. 10-1000 karakter; web adresi, e-posta ve
+        telefon numarası içeren sorular reddedilir. Hesap ve güvenilir istemci adresi başına hız
+        sınırı ile bekleyen soru sınırı vardır. Aynı hesap ve clientRequestId aynı soruyu döndürür (200).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AskProductQuestionRequest" }
+      responses:
+        "200":
+          description: Aynı clientRequestId ile daha önce kaydedilmiş soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductQuestion" }
+        "201":
+          description: Soru PENDING olarak kaydedildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductQuestion" }
+        "400": { description: Metin kuralları (uzunluk, bağlantı/e-posta/telefon) veya geçersiz istek numarası. }
+        "401": { description: Oturum yok. }
+        "403": { description: CSRF veya doğrulanmamış hesap. }
+        "404": { description: Ürün yok veya yayında değil. }
+        "409": { description: İstek numarası başka soru için kullanılmış, aynı soru zaten var veya bekleyen soru sınırı doldu. }
+        "429": { description: Oran sınırı aşıldı. }
+  /api/v1/admin/product-questions:
+    get:
+      operationId: listAdminProductQuestions
+      summary: Soru moderasyon kuyruğu (bekleyenler en eski önce).
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli. Soranın kimliği dönmez.
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [PENDING, PUBLISHED, REJECTED, HIDDEN] }
+        - in: query
+          name: productSlug
+          schema: { type: string }
+        - in: query
+          name: unanswered
+          schema: { type: boolean, default: false }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Kuyruk ve durum sayıları.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestionQueue" }
+        "400": { description: Geçersiz durum. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/product-questions/{id}:
+    get:
+      operationId: getAdminProductQuestion
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+        "404": { description: Soru yok. }
+  /api/v1/admin/product-questions/{id}/answer:
+    post:
+      operationId: answerAdminProductQuestion
+      summary: Soruyu "29 Harf AVM" adıyla yanıtla veya cevabı düzenle (önceki metin denetim kaydında kalır).
+      description: Yalnız PENDING veya PUBLISHED soru. CSRF korumalı.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer: { type: string, minLength: 2, maxLength: 2000 }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "400": { description: Cevap uzunluğu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: Soru reddedilmiş veya gizlenmiş. }
+  /api/v1/admin/product-questions/{id}/publish:
+    post:
+      operationId: publishAdminProductQuestion
+      summary: Soruyu yayımla (PENDING veya HIDDEN; idempotent).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: REJECTED soru yayımlanamaz. }
+  /api/v1/admin/product-questions/{id}/reject:
+    post:
+      operationId: rejectAdminProductQuestion
+      summary: Bekleyen soruyu gerekçeyle reddet (gerekçe soru sahibine gösterilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductQuestionReason" }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "400": { description: Gerekçe zorunlu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: Yalnız PENDING soru reddedilebilir. }
+  /api/v1/admin/product-questions/{id}/hide:
+    post:
+      operationId: hideAdminProductQuestion
+      summary: Yayımlanmış soruyu gizle (isteğe bağlı gerekçe; yeniden yayımlanabilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductQuestionReason" }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: Yalnız PUBLISHED soru gizlenebilir. }
   /api/v1/admin/payments/reconciliation:
     get:
       operationId: listPaymentReconciliation
@@ -1681,6 +2144,93 @@ paths:
         "403": { description: Rol yetersiz veya CSRF başarısız. }
         "404": { description: Sipariş yok. }
         "409": { description: Çözülecek açık kayıt yok. }
+  /api/v1/admin/order-exports:
+    get:
+      operationId: listOrderExports
+      summary: Ödenmiş siparişlerin ERP aktarım işleri; duruma ve sipariş/belge anahtarına göre süzülür (ADMIN, MANAGEMENT, SUPPORT salt okunur).
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [PENDING, IN_PROGRESS, EXPORTED, FAILED, DEAD] }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Aktarım işleri ve duruma göre sayılar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportPage" }
+        "400": { description: Geçersiz durum filtresi veya arama ifadesi. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/order-exports/{orderKey}:
+    get:
+      operationId: getOrderExport
+      summary: Tek siparişin ERP aktarım durumu; iş yoksa (ör. ödenmemiş sipariş) exists=false döner. Adres/PII içermez.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Aktarım ayrıntısı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportDetail" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/order-exports/{orderKey}/retry:
+    post:
+      operationId: retryOrderExport
+      summary: PENDING/FAILED/DEAD aktarım işini hemen yeniden denenecek hale getirir (idempotent; ADMIN, MANAGEMENT). Yalnız gerçek geçiş denetim kaydı yazar.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: changed=false ise iş zaten aktarılmış, çalışıyor veya sırada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya aktarım işi yok. }
+  /api/v1/admin/order-exports/{orderKey}/manual:
+    post:
+      operationId: markOrderExportedManually
+      summary: Olağanüstü durumda siparişi zorunlu ERP referansı ve notla elle aktarıldı işaretler (ADMIN, MANAGEMENT). Denetim kaydı yazar; aynı referansla tekrar çağrı etkisizdir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderExportManualRequest" }
+      responses:
+        "200":
+          description: Sonuç.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportActionResult" }
+        "400": { description: Referans veya not eksik/geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya aktarım işi yok. }
+        "409": { description: Aktarım işleniyor veya farklı referansla zaten aktarılmış. }
   /api/v1/admin/invoices:
     get:
       operationId: listInvoicePreparations
@@ -2075,6 +2625,163 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReturnTransition'
+  /api/v1/admin/order-search/export:
+    get:
+      operationId: exportAdminOrdersCsv
+      summary: Filtrelenmiş sipariş listesini CSV olarak indir.
+      description: ADMIN/MANAGEMENT/SUPPORT. En fazla 5000 satır; müşteri e-postası dışa aktarılmaz; işlem ORDERS_EXPORTED olarak denetlenir. Hücreler formül enjeksiyonuna karşı korunur.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+      responses:
+        "200": { description: "UTF-8 (BOM) noktalı virgülle ayrılmış CSV. X-Export-Count ve X-Export-Truncated başlıkları döner.", content: { text/csv: { schema: { type: string } } } }
+        "400": { description: Geçersiz filtre. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/assignable-staff:
+    get:
+      operationId: listAssignableStaff
+      description: ADMIN/MANAGEMENT/SUPPORT/WAREHOUSE. Aktif ve atanabilir rolü olan personel (id, e-posta, ad).
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StaffOption" } } } } }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/orders/bulk/assignment:
+    post:
+      operationId: bulkAssignOrders
+      summary: Siparişleri toplu olarak bir personele ata veya sorumluyu kaldır.
+      description: ADMIN/MANAGEMENT/SUPPORT; CSRF korumalı. En fazla 100 kayıt; her kayıt kendi transaction'ında işlenir, sürüm kontrolü yapılır, başarılı her kayıt ORDER_ASSIGNED_BULK ile denetlenir. Başka personele atanmış siparişi yalnız ADMIN/MANAGEMENT devralabilir. 200 yanıtında kayıt bazlı sonuç vardır.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BulkAssignInput" } } } }
+      responses:
+        "200": { description: Kayıt bazlı sonuç., content: { application/json: { schema: { $ref: "#/components/schemas/BulkResponse" } } } }
+        "400": { description: Boş, 100'den büyük veya yinelenen liste; atanamaz personel. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/returns/bulk/receive:
+    post:
+      operationId: bulkReceiveReturns
+      summary: Onaylı iadeleri toplu olarak "teslim alındı" yap.
+      description: ADMIN/MANAGEMENT/SUPPORT; CSRF korumalı. En fazla 100 kayıt; her kayıt ayrı transaction ve sürüm kontrolüyle işlenir, RETURN_RECEIVED denetim kaydı yazılır. Para iadesi veya stok değişikliği yapılmaz.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BulkReceiveInput" } } } }
+      responses:
+        "200": { description: Kayıt bazlı sonuç., content: { application/json: { schema: { $ref: "#/components/schemas/BulkResponse" } } } }
+        "400": { description: Boş, 100'den büyük veya yinelenen liste. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/fulfilment/queue:
+    get:
+      operationId: listFulfilmentQueue
+      summary: Depo toplama kuyruğu (ödenmiş, sevk edilmemiş siparişler).
+      description: ADMIN/MANAGEMENT/WAREHOUSE okuma+yazma, SUPPORT yalnız okuma. Stok miktarı değiştirilmez.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [BEKLIYOR, TOPLANIYOR, TOPLANDI, PAKETLENDI] } }
+        - { in: query, name: assignee, schema: { type: string, enum: [ME, UNASSIGNED] } }
+        - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 0, maximum: 100000 } }
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentQueue" } } } }
+        "400": { description: Geçersiz filtre. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/fulfilment/orders/{orderKey}:
+    get:
+      operationId: getFulfilmentTask
+      description: Sipariş satırları, toplanan miktarlar ve son okutmalar. ADMIN/MANAGEMENT/WAREHOUSE/SUPPORT.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/claim:
+    post:
+      operationId: claimFulfilmentTask
+      description: BEKLIYOR -> TOPLANIYOR. ADMIN/MANAGEMENT/WAREHOUSE, CSRF korumalı, sürüm zorunlu. Aynı personelin tekrarı idempotenttir; eşzamanlı ikinci personel 409 alır.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Sipariş uygun değil, başka personelde veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/release:
+    post:
+      operationId: releaseFulfilmentTask
+      description: TOPLANIYOR/TOPLANDI -> BEKLIYOR; okutmalar korunur. Sorumlu personel veya ADMIN/MANAGEMENT. PAKETLENDI bırakılamaz (409).
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Durum veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/scan:
+    post:
+      operationId: scanFulfilmentLine
+      description: SKU kodu veya katalog barkodu okutur. İstemci requestKey (UUID) ile idempotenttir; farklı içerikle aynı anahtar 409. Yanlış ürün 422, fazla toplama 409.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentScanInput" } } } }
+      responses:
+        "200": { description: Okutma kaydedildi veya aynı anahtarla tekrarlandı (replay=true)., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentScanResult" } } } }
+        "400": { description: Geçersiz kod, adet veya istek anahtarı. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Sorumlu değil, fazla toplama veya istek anahtarı çakışması. }
+        "422": { description: Okutulan kod bu siparişte yok (yanlış ürün). }
+  /api/v1/admin/fulfilment/orders/{orderKey}/scans/{scanId}/void:
+    post:
+      operationId: voidFulfilmentScan
+      description: Toplama sürerken sorumlu personelin bir okutmayı geri almasını sağlar (FULFILMENT_SCAN_VOIDED denetlenir).
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: scanId, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Okutma yok. }
+        "409": { description: Toplama durumunda veya sorumlu değil. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/complete-pick:
+    post:
+      operationId: completeFulfilmentPick
+      description: TOPLANIYOR -> TOPLANDI; tüm satırlar tam toplanmış olmalı.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Eksik ürün, durum veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/pack:
+    post:
+      operationId: packFulfilmentTask
+      description: TOPLANDI -> PAKETLENDI. Sonrasında mevcut sevkiyat girişi (yönetim sipariş ekranı) sunulur; kargo firması API'si çağrılmaz.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Durum veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/pick-lists:
+    get:
+      operationId: listPickLists
+      description: Son 25 toplama listesi. ADMIN/MANAGEMENT/WAREHOUSE/SUPPORT.
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PickListRow" } } } } }
+    post:
+      operationId: createPickList
+      description: En fazla 100 sipariş için toplu toplama listesi oluşturur; iptal/ödenmemiş/sevk edilmiş siparişler atlanır ve nedenleriyle döner. ADMIN/MANAGEMENT/WAREHOUSE, CSRF korumalı.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PickListCreateInput" } } } }
+      responses:
+        "200": { description: Oluşturuldu., content: { application/json: { schema: { $ref: "#/components/schemas/PickListCreated" } } } }
+        "400": { description: Boş, 100'den büyük veya uygun sipariş yok. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/fulfilment/pick-lists/{listKey}:
+    get:
+      operationId: getPickList
+      description: SKU bazında toplanmış miktarlar (depo konumu modeli yoktur). Liste oluşturulduktan sonra iptal edilen siparişler dışarıda bırakılır ve `dropped` içinde görünür. Yazdırma verisi olarak kullanılır.
+      parameters: [ { in: path, name: listKey, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { $ref: "#/components/schemas/PickList" } } } }
+        "404": { description: Liste yok. }
   /api/v1/admin/catalog/products/search:
     get:
       operationId: searchAdminCatalogProducts
@@ -2777,6 +3484,63 @@ paths:
         "404": { description: Medya bulunamadı. }
 components:
   schemas:
+    CustomerTimelineItem:
+      type: object
+      required: [type, group, time, summary]
+      properties:
+        type: { type: string, description: "ACCOUNT_EVENT, LOGIN_SUMMARY, ORDER_CREATED, ORDER_PAID, ORDER_CANCELLED, ORDER_EXPIRED, SHIPMENT_SHIPPED, SHIPMENT_DELIVERED, RETURN_EVENT, NOTIFICATION, STOCK_ALERT_*, SUPPORT_NOTE" }
+        group: { type: string, enum: [ACCOUNT, ORDER, SHIPMENT, RETURN, NOTIFICATION, STOCK_ALERT, SUPPORT_NOTE, OTHER] }
+        time: { type: string, format: date-time }
+        summary: { type: string }
+        link: { type: string, nullable: true, description: "Yönetim paneli içi yol." }
+    CustomerTimelinePage:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CustomerTimelineItem" } }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+    CustomerSupportNote:
+      type: object
+      required: [id, accountId, body, createdAt, editable]
+      properties:
+        id: { type: integer, format: int64 }
+        accountId: { type: integer, format: int64 }
+        orderKey: { type: string, nullable: true }
+        authorName: { type: string, nullable: true }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: string, format: date-time, nullable: true }
+        editable: { type: boolean, description: "İstek yapan yazar ve 15 dakika dolmadıysa true." }
+    CustomerSupportNoteInput:
+      type: object
+      required: [requestKey, body]
+      properties:
+        requestKey: { type: string, format: uuid }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        orderKey: { type: string, nullable: true }
+    CannedReply:
+      type: object
+      required: [id, title, category, body, active, version, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        category: { type: string }
+        body: { type: string }
+        active: { type: boolean }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CannedReplyInput:
+      type: object
+      required: [title, category, body]
+      properties:
+        title: { type: string, maxLength: 120 }
+        category: { type: string, maxLength: 40 }
+        body: { type: string, maxLength: 2000 }
+        active: { type: boolean, default: true }
+        version: { type: integer, description: "Güncellemede zorunlu." }
     CatalogHealthRule:
       type: object
       required: [code, title, description, severity, count, publication, quality, href]
@@ -2803,7 +3567,7 @@ components:
       type: object
       required: [key, title, status, metrics, message, href]
       properties:
-        key: { type: string, enum: [durable_jobs, catalog_sync, search_outbox, notification_outbox, stock_alert_events, reservation_expiry, payment_reconciliation] }
+        key: { type: string, enum: [durable_jobs, catalog_sync, search_outbox, notification_outbox, stock_alert_events, reservation_expiry, payment_reconciliation, order_export] }
         title: { type: string }
         status: { type: string, enum: [ok, warning, critical] }
         metrics: { type: object, additionalProperties: { type: integer, format: int64 } }
@@ -3633,6 +4397,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        assigneeEmail:
+          type: [string, "null"]
+        assignmentVersion:
+          type: integer
+          minimum: 0
     OrderAssignment:
       type: object
       required:
@@ -4501,6 +5270,113 @@ components:
         products:
           type: array
           items: { $ref: "#/components/schemas/PublicCatalogSitemapEntry" }
+    ProductQuestionStatus:
+      type: string
+      enum: [PENDING, PUBLISHED, REJECTED, HIDDEN]
+    ProductQuestionAnswer:
+      type: object
+      required: [author, body, answeredAt]
+      properties:
+        author: { type: string, description: Her zaman "29 Harf AVM". }
+        body: { type: string }
+        answeredAt: { type: string, format: date-time }
+    PublicProductQuestion:
+      type: object
+      required: [key, askerDisplay, question, askedAt]
+      properties:
+        key: { type: string, format: uuid }
+        askerDisplay: { type: string, description: Maskeli ad ("A*** Y.") veya "Müşteri". }
+        question: { type: string }
+        askedAt: { type: string, format: date-time }
+        answer:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductQuestionAnswer" }]
+    PublicProductQuestionPage:
+      type: object
+      required: [items, page, size, totalItems, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PublicProductQuestion" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        hasMore: { type: boolean }
+    AskProductQuestionRequest:
+      type: object
+      required: [productSlug, question, clientRequestId]
+      properties:
+        productSlug: { type: string }
+        question: { type: string, minLength: 10, maxLength: 1000 }
+        clientRequestId: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+    MyProductQuestion:
+      type: object
+      required: [key, productSlug, productName, question, status, askedAt]
+      properties:
+        key: { type: string, format: uuid }
+        productSlug: { type: string }
+        productName: { type: string }
+        question: { type: string }
+        status: { $ref: "#/components/schemas/ProductQuestionStatus" }
+        rejectReason: { type: string, nullable: true }
+        askedAt: { type: string, format: date-time }
+        answer:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductQuestionAnswer" }]
+    MyProductQuestionPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MyProductQuestion" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+    ProductQuestionReason:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 300 }
+    AdminProductQuestionAnswer:
+      type: object
+      required: [author, body, answeredAt]
+      properties:
+        author: { type: string }
+        body: { type: string }
+        answeredAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AdminProductQuestion:
+      type: object
+      required: [id, key, productId, productSlug, productName, question, askerDisplay, status, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        key: { type: string, format: uuid }
+        productId: { type: integer, format: int64 }
+        productSlug: { type: string }
+        productName: { type: string }
+        question: { type: string }
+        askerDisplay: { type: string }
+        status: { $ref: "#/components/schemas/ProductQuestionStatus" }
+        reason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        moderatedAt: { type: string, format: date-time, nullable: true }
+        answer:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AdminProductQuestionAnswer" }]
+    AdminProductQuestionQueue:
+      type: object
+      required: [items, page, size, totalItems, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminProductQuestion" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
     StockAlert:
       type: object
       required: [skuCode, variantKey, productName, productSlug, createdAt]
@@ -4640,10 +5516,79 @@ components:
               companyName: { type: [string, "null"] }
               status: { type: string, enum: [NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
               preparedAt: { type: [string, "null"], format: date-time }
+    OrderExportItem:
+      type: object
+      required: [id, orderKey, orderStatus, grandTotal, currency, externalKey, status, attempts, outcomeUnknown]
+      properties:
+        id: { type: integer, format: int64 }
+        orderKey: { type: string }
+        orderStatus: { type: string }
+        grandTotal: { type: number }
+        currency: { type: string }
+        externalKey: { type: string, description: "ERP'ye giden sabit idempotency anahtarı." }
+        status: { type: string, enum: [PENDING, IN_PROGRESS, EXPORTED, FAILED, DEAD] }
+        attempts: { type: integer }
+        nextAttemptAt: { type: [string, "null"], format: date-time }
+        outcomeUnknown: { type: boolean, description: "Zaman aşımı sonrası belge ERP'de olabilir; yeniden göndermeden önce sorgulanır." }
+        erpDocumentRef: { type: [string, "null"] }
+        exportMethod: { type: [string, "null"], enum: [AUTOMATIC, MANUAL, null] }
+        manualNote: { type: [string, "null"] }
+        lastError: { type: [string, "null"], description: "Temizlenmiş teknik hata; müşteriye gösterilmez." }
+        lastAttemptAt: { type: [string, "null"], format: date-time }
+        exportedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    OrderExportPage:
+      type: object
+      required: [items, page, size, hasNext, counts, gatewayEnabled]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderExportItem" }
+        page: { type: integer }
+        size: { type: integer }
+        hasNext: { type: boolean }
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+        gatewayEnabled: { type: boolean, description: "false ise ERP bağlantısı yapılandırılmadı; işler PENDING bekler." }
+    OrderExportDetail:
+      type: object
+      required: [exists, gatewayEnabled, gatewayProvider]
+      properties:
+        exists: { type: boolean }
+        job:
+          oneOf:
+            - { $ref: "#/components/schemas/OrderExportItem" }
+            - { type: "null" }
+        gatewayEnabled: { type: boolean }
+        gatewayProvider: { type: string, enum: [disabled, fake] }
+    OrderExportActionResult:
+      type: object
+      required: [changed, status]
+      properties:
+        changed: { type: boolean }
+        status: { type: string }
+    OrderExportManualRequest:
+      type: object
+      required: [erpReference, note]
+      properties:
+        erpReference: { type: string, minLength: 1, maxLength: 200 }
+        note: { type: string, minLength: 5, maxLength: 1000 }
+    AccountOrderProcessing:
+      type: object
+      description: Müşteriye nötr işleme durumu; ERP referansı, hata veya yeniden deneme bilgisi içermez.
+      required: [state, message]
+      properties:
+        state: { type: string, enum: [RECEIVED, PROCESSING] }
+        message: { type: string }
     AccountOrderDetail:
       type: object
       required: [order, lines, events, shipments, cancellationAllowed, invoice]
       properties:
+        processing:
+          oneOf:
+            - { $ref: "#/components/schemas/AccountOrderProcessing" }
+            - { type: "null" }
         order:
           type: object
           required: [orderKey, status, currency, grandTotal]
@@ -4843,3 +5788,157 @@ components:
         couponCode: { type: [string, "null"] }
         discountType: { type: [string, "null"] }
         discountValue: { type: [number, "null"] }
+    StaffOption:
+      type: object
+      required: [id, email, displayName]
+      properties: { id: { type: integer, format: int64 }, email: { type: string }, displayName: { type: [string, "null"] } }
+    BulkItem:
+      type: object
+      required: [key, version]
+      properties: { key: { type: string, maxLength: 64 }, version: { type: integer, minimum: 0 } }
+    BulkAssignInput:
+      type: object
+      required: [items]
+      properties:
+        staffId: { type: [integer, "null"], format: int64, description: "Boşsa sorumlu kaldırılır." }
+        items: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/BulkItem" } }
+    BulkReceiveInput:
+      type: object
+      required: [items]
+      properties: { items: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/BulkItem" } } }
+    BulkResult:
+      type: object
+      required: [key, ok, reason]
+      properties: { key: { type: string }, ok: { type: boolean }, reason: { type: [string, "null"] } }
+    BulkResponse:
+      type: object
+      required: [succeeded, failed, results]
+      properties:
+        succeeded: { type: integer }
+        failed: { type: integer }
+        results: { type: array, items: { $ref: "#/components/schemas/BulkResult" } }
+    FulfilmentVersionInput:
+      type: object
+      required: [version]
+      properties: { version: { type: integer, minimum: 0 } }
+    FulfilmentScanInput:
+      type: object
+      required: [requestKey, code]
+      properties:
+        requestKey: { type: string, format: uuid }
+        code: { type: string, maxLength: 96, description: "SKU kodu veya katalog barkodu." }
+        quantity: { type: number, description: "Varsayılan 1; en fazla 3 ondalık." }
+    FulfilmentQueueRow:
+      type: object
+      required: [orderKey, taskStatus, assigneeStaffId, assigneeEmail, version, paidAt, lineCount, unitCount, pickedUnits]
+      properties:
+        orderKey: { type: string }
+        taskStatus: { type: string, enum: [BEKLIYOR, TOPLANIYOR, TOPLANDI, PAKETLENDI] }
+        assigneeStaffId: { type: [integer, "null"], format: int64 }
+        assigneeEmail: { type: [string, "null"] }
+        version: { type: integer }
+        paidAt: { type: [string, "null"], format: date-time }
+        lineCount: { type: integer }
+        unitCount: { type: number }
+        pickedUnits: { type: number }
+    FulfilmentQueue:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FulfilmentQueueRow" } }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+    FulfilmentLine:
+      type: object
+      required: [lineNo, skuCode, productName, barcode, quantity, picked]
+      properties:
+        lineNo: { type: integer }
+        skuCode: { type: string }
+        productName: { type: string }
+        barcode: { type: [string, "null"] }
+        quantity: { type: number }
+        picked: { type: number }
+    FulfilmentScanRow:
+      type: object
+      required: [id, lineNo, skuCode, quantity, staffEmail, createdAt, voided]
+      properties:
+        id: { type: integer, format: int64 }
+        lineNo: { type: integer }
+        skuCode: { type: string }
+        quantity: { type: number }
+        staffEmail: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        voided: { type: boolean }
+    FulfilmentState:
+      type: object
+      required: [status, assigneeStaffId, assigneeEmail, version, claimedAt, pickedAt, packedAt]
+      properties:
+        status: { type: string, enum: [BEKLIYOR, TOPLANIYOR, TOPLANDI, PAKETLENDI] }
+        assigneeStaffId: { type: [integer, "null"], format: int64 }
+        assigneeEmail: { type: [string, "null"] }
+        version: { type: integer }
+        claimedAt: { type: [string, "null"], format: date-time }
+        pickedAt: { type: [string, "null"], format: date-time }
+        packedAt: { type: [string, "null"], format: date-time }
+    FulfilmentTask:
+      type: object
+      required: [orderKey, orderStatus, orderFulfilmentStatus, eligible, task, lines, scans, shipmentHref]
+      properties:
+        orderKey: { type: string }
+        orderStatus: { type: string }
+        orderFulfilmentStatus: { type: string }
+        eligible: { type: boolean }
+        task: { $ref: "#/components/schemas/FulfilmentState" }
+        lines: { type: array, items: { $ref: "#/components/schemas/FulfilmentLine" } }
+        scans: { type: array, items: { $ref: "#/components/schemas/FulfilmentScanRow" } }
+        shipmentHref: { type: [string, "null"], description: "PAKETLENDI olduğunda mevcut sevkiyat girişi ekranı." }
+    FulfilmentScanResult:
+      type: object
+      required: [view, line, replay]
+      properties:
+        view: { $ref: "#/components/schemas/FulfilmentTask" }
+        line: { $ref: "#/components/schemas/FulfilmentLine" }
+        replay: { type: boolean }
+    PickListCreateInput:
+      type: object
+      required: [orderKeys]
+      properties: { orderKeys: { type: array, minItems: 1, maxItems: 100, items: { type: string } } }
+    PickListSkipped:
+      type: object
+      required: [orderKey, reason]
+      properties: { orderKey: { type: string }, reason: { type: string } }
+    PickListCreated:
+      type: object
+      required: [listKey, orderCount, skipped]
+      properties:
+        listKey: { type: string }
+        orderCount: { type: integer }
+        skipped: { type: array, items: { $ref: "#/components/schemas/PickListSkipped" } }
+    PickListRow:
+      type: object
+      required: [listKey, createdAt, createdByEmail, orderCount]
+      properties: { listKey: { type: string }, createdAt: { type: string, format: date-time }, createdByEmail: { type: [string, "null"] }, orderCount: { type: integer } }
+    PickListLine:
+      type: object
+      required: [skuCode, productName, barcode, totalQuantity, orders]
+      properties:
+        skuCode: { type: string }
+        productName: { type: string }
+        barcode: { type: [string, "null"] }
+        totalQuantity: { type: number }
+        orders:
+          type: array
+          items: { type: object, required: [orderKey, quantity], properties: { orderKey: { type: string }, quantity: { type: number } } }
+    PickList:
+      type: object
+      required: [listKey, createdAt, createdByEmail, orders, dropped, lines]
+      properties:
+        listKey: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdByEmail: { type: [string, "null"] }
+        orders:
+          type: array
+          items: { type: object, required: [orderKey, taskStatus, assigneeEmail], properties: { orderKey: { type: string }, taskStatus: { type: string }, assigneeEmail: { type: [string, "null"] } } }
+        dropped: { type: array, items: { $ref: "#/components/schemas/PickListSkipped" } }
+        lines: { type: array, items: { $ref: "#/components/schemas/PickListLine" } }

@@ -87,7 +87,7 @@ class SystemHealthIntegrationTests {
     void emptySystemIsOk() throws Exception {
         JsonNode report = report(login(ADMIN, ADMIN_PASSWORD));
         assertThat(report.path("overall").asText()).isEqualTo("ok");
-        assertThat(report.path("checks")).hasSize(7);
+        assertThat(report.path("checks")).hasSize(8);
         report.path("checks").forEach(check -> assertThat(check.path("status").asText()).as(check.path("key").asText()).isEqualTo("ok"));
         assertThat(report.path("deadItems")).isEmpty();
     }
@@ -266,6 +266,28 @@ class SystemHealthIntegrationTests {
 
         // Health probes stay open for the platform.
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    }
+
+    @Test
+    void orderExportBacklogAndDeadAreReportedAndCappedWithoutErpConnection() throws Exception {
+        Cookie admin = login(ADMIN, ADMIN_PASSWORD);
+        assertThat(check(report(admin), "order_export").path("status").asText()).isEqualTo("ok");
+
+        long late = order("PAID", "now() + interval '10 minutes'", "ord-exp-late");
+        long dead = order("PAID", "now() + interval '10 minutes'", "ord-exp-dead");
+        jdbc.update("insert into order_export_jobs(order_id, external_key, status, next_attempt_at) values (?, 'b2c:ord-exp-late', 'FAILED', now() - interval '2 hours')", late);
+        JsonNode backlog = check(report(admin), "order_export");
+        // Two hours late would be critical, but the default (disabled) ERP gateway caps it at warning.
+        assertThat(backlog.path("status").asText()).isEqualTo("warning");
+        assertThat(backlog.path("metrics").path("pending").asLong()).isEqualTo(1);
+        assertThat(backlog.path("metrics").path("oldest").asLong()).isGreaterThanOrEqualTo(7000);
+        assertThat(backlog.path("message").asText()).contains("ERP bağlantısı yapılandırılmadı");
+        assertThat(backlog.path("href").asText()).isEqualTo("/erp-aktarim");
+
+        jdbc.update("insert into order_export_jobs(order_id, external_key, status, attempts, last_error) values (?, 'b2c:ord-exp-dead', 'DEAD', 10, 'x')", dead);
+        JsonNode withDead = check(report(admin), "order_export");
+        assertThat(withDead.path("metrics").path("dead").asLong()).isEqualTo(1);
+        assertThat(withDead.path("status").asText()).isEqualTo("warning");
     }
 
     // ---- fixtures --------------------------------------------------------

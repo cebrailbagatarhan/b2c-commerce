@@ -144,9 +144,9 @@ public class ReturnService {
         if(!filter.isEmpty() && !Set.of("SUBMITTED","APPROVED","REJECTED","RECEIVED","WITHDRAWN").contains(filter)) throw bad("Durum geçersiz.");
         long total=jdbc.queryForObject("select count(*) from return_requests where (?='' or status=?)",Long.class,filter,filter);
         var items=jdbc.query("""
-            select r.return_key,o.order_key,r.status,r.reason,r.created_at from return_requests r join commerce_orders o on o.id=r.order_id
+            select r.return_key,o.order_key,r.status,r.reason,r.created_at,r.version from return_requests r join commerce_orders o on o.id=r.order_id
             where (?='' or r.status=?) order by r.id desc limit 25 offset ?
-            """,(rs,n)->new QueueRow(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,OffsetDateTime.class)),filter,filter,(long)page*25);
+            """,(rs,n)->new QueueRow(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,OffsetDateTime.class),rs.getInt(6)),filter,filter,(long)page*25);
         return new Queue(items,total,page,25);
     }
     private static String digest(String value) {
@@ -163,6 +163,6 @@ public class ReturnService {
     public record Event(String status,String actorType,String message,OffsetDateTime createdAt) {}
     public record ReturnView(String returnKey,String orderKey,String reason,String comment,String status,int version,String refundStatus,boolean refundEnabled,OffsetDateTime createdAt,List<RequestedLine> lines,List<Event> events) {}
     public record Context(boolean eligible,boolean refundEnabled,String message,List<AvailableLine> lines,List<ReturnView> requests) {}
-    public record QueueRow(String returnKey,String orderKey,String status,String reason,OffsetDateTime createdAt) {}
+    public record QueueRow(String returnKey,String orderKey,String status,String reason,OffsetDateTime createdAt,int version) {}
     public record Queue(List<QueueRow> items,long total,int page,int size) {}
 }

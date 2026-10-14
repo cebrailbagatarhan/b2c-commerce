@@ -25,6 +25,7 @@ async function mockAdmin(page: Page, roles = ["ADMIN"], authenticated = true) {
       notifications: [{ id: 7, templateKey: "ORDER_PAID", recipientEmail: member.email, status: state.retried ? "PENDING" : "RETRY", attempts: 1, sentAt: null, lastError: null }],
       "catalog/products": [], "catalog/products/search": { items: [], total: 0, page: 0, size: 25 }, "catalog/categories": [], "catalog/sync": { configured: false, source: "NETSIS", note: "Test ortamı", recentRuns: [] },
       campaigns: [],
+      "order-exports": { items: [], page: 0, size: 50, hasNext: false, counts: { PENDING: 0, IN_PROGRESS: 0, FAILED: 0, DEAD: 0, EXPORTED: 0 }, gatewayEnabled: false },
       "analytics/sales-forecast": { dataQuality: "INSUFFICIENT", method: "TEST", sampleDays: 1, paidOrdersInSample: 1, actualRevenue7d: 129.90, actualRevenueSample: 129.90, forecastRevenue7d: null, forecastRevenue30d: null, forecastOrders7d: null, note: "Test tahmini" },
       "analytics/demand-forecast": [],
     };
@@ -87,6 +88,7 @@ test("all sections have their own URL and load only their data", async ({ page }
     ["Kampanyalar", "/kampanyalar", "Kampanyalar", ["campaigns", "catalog/categories", "catalog/products"]],
     ["Üyeler", "/uyeler", "Üyeler ve giriş durumu", ["members"]],
     ["Siparişler", "/siparisler", "Son siparişler", ["order-search"]],
+    ["ERP aktarımı", "/erp-aktarim", "ERP sipariş aktarımı", ["order-exports"]],
     ["Bildirimler", "/bildirimler", "E-posta teslimat durumu", ["notifications"]],
     ["Satış tahmini", "/satis-tahmini", "Ödenmiş siparişlerden ağırlıklı hareketli ortalama", ["analytics/sales-forecast"]],
     ["Stok / talep", "/stok-talep", "SKU bazında talep ve stok kapsama süresi", ["analytics/demand-forecast"]],

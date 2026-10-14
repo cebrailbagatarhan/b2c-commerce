@@ -92,6 +92,7 @@ public class AccountPrivacyService {
             join catalog_products p on p.id = s.product_id
             where a.account_id = ? order by a.created_at, a.id
             """, accountId));
+        result.put("productQuestions", com.harf29.commerce.productqa.ProductQaPrivacy.export(jdbc, accountId));
         // Address and invoice/billing snapshots are personal data still stored with the order record.
         result.put("orders", parseJson(jdbc.queryForList("""
             select order_key as "orderKey", status, fulfilment_status as "fulfilmentStatus",
@@ -163,6 +164,7 @@ public class AccountPrivacyService {
         jdbc.update("delete from customer_account_tokens where account_id = ?", accountId);
         jdbc.update("delete from customer_favorites where account_id = ?", accountId);
         jdbc.update("delete from customer_addresses where account_id = ?", accountId);
+        com.harf29.commerce.productqa.ProductQaPrivacy.erase(jdbc, accountId);
         eraseCartsAndDrafts(accountId);
         eraseOptionalAccountTables(accountId);
 
@@ -231,5 +233,7 @@ public class AccountPrivacyService {
     /** Back-in-stock subscriptions (V21) belong to the account and are removed with it. */
     private void eraseOptionalAccountTables(long accountId) {
         jdbc.update("delete from stock_alert_subscriptions where account_id = ?", accountId);
+        // Internal support notes (V26) may contain personal data; removed outright, soft-deleted ones included.
+        jdbc.update("delete from customer_support_notes where account_id = ?", accountId);
     }
 }
