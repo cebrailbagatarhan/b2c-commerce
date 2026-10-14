@@ -231,5 +231,7 @@ public class AccountPrivacyService {
     /** Back-in-stock subscriptions (V21) belong to the account and are removed with it. */
     private void eraseOptionalAccountTables(long accountId) {
         jdbc.update("delete from stock_alert_subscriptions where account_id = ?", accountId);
+        // Internal support notes (V26) may contain personal data; removed outright, soft-deleted ones included.
+        jdbc.update("delete from customer_support_notes where account_id = ?", accountId);
     }
 }

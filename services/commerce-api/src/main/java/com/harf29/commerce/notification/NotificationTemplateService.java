@@ -91,6 +91,10 @@ public class NotificationTemplateService {
                     + "\n\nStoklar sınırlı olabilir. Bu bildirim yalnızca bir kez gönderilir; "
                     + "hesabındaki \"Stok habercilerim\" bölümünden yeni haber isteyebilirsin."
             );
+            case "SUPPORT_MESSAGE" -> new RenderedNotification(
+                "29 Harf AVM müşteri hizmetleri",
+                string(payload, "message")
+            );
             default -> throw new IllegalArgumentException(
                 "Bilinmeyen bildirim şablonu: " + item.templateKey()
             );
