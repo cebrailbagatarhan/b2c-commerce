@@ -7,6 +7,7 @@ import {
   accountMutation,
   type OrderDetail,
 } from "@/lib/account-client";
+import { carrierUrl, entriesForPackage } from "@/lib/tracking-timeline";
 import { ReorderPanel } from "./reorder-panel";
 
 function money(value: number) {
@@ -115,10 +116,21 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
                 <strong>{shipment.carrierName}</strong>
                 <small>{shipment.trackingNumber ?? "Takip numarası henüz girilmedi."}</small>
               </div>
-              {shipment.trackingUrl ? (
-                <a href={shipment.trackingUrl} target="_blank" rel="noreferrer">Doğrulanmış takip sayfasını aç →</a>
+              {carrierUrl(shipment.trackingUrl) ? (
+                <a href={carrierUrl(shipment.trackingUrl)!} target="_blank" rel="noreferrer">Doğrulanmış takip sayfasını aç →</a>
               ) : (
                 <small>Taşıyıcı linki girilmedi; sistem link uydurmuyor.</small>
+              )}
+              {entriesForPackage(detail.tracking, shipment.packageKey).length > 0 && (
+                <ol className="order-timeline" aria-label={`${shipment.packageKey} paketi kargo hareketleri`}>
+                  {entriesForPackage(detail.tracking, shipment.packageKey).map((entry, index) => (
+                    <li key={`${entry.occurredAt}-${index}`}>
+                      <span>{new Date(entry.occurredAt).toLocaleString("tr-TR")}</span>
+                      <strong>{entry.label}</strong>
+                      {entry.location && <small>{entry.location}</small>}
+                    </li>
+                  ))}
+                </ol>
               )}
             </article>
           ))}

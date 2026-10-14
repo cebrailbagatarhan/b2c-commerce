@@ -110,6 +110,18 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ORDER_EXPORT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi; süresi dolan iş "sonuç belirsiz" sayılıp yeniden gönderilmeden önce ERP'de dış anahtarla sorgulanır | hayır |
 | `ORDER_EXPORT_BACKOFF_BASE_SECONDS` | `30` | hayır | Üstel geri çekilmenin ilk beklemesi (her denemede ikiye katlanır) | hayır |
 | `ORDER_EXPORT_BACKOFF_MAX_SECONDS` | `3600` | hayır | Geri çekilme üst sınırı | hayır |
+| `CARRIER_PROVIDER` | `disabled` | gerçek adapter ve kargo firması sandbox kanıtı olmadan `disabled` | `disabled` iken "Kargoya ver" görünmez, kargo bilgisi sipariş ekranından elle girilir (mevcut akış). `fake` bellek içi demo kargodur (takip no `DEMO…`, "ÖRNEK — GEÇERSİZ ETİKET" yer tutucu PDF, herkese açık takip bağlantısı yok); `ACCOUNT_PREVIEW_MODE=true` olmadan veya `prod`/`production`/`live` profilinde açılmaz. Gerçek kargo adapter'ı yoktur | hayır |
+| `CARRIER_WORKER_ENABLED` | `false` | gerçek adapter bağlanınca **evet** | Kargo kaydı işçisi (SKIP LOCKED + kilit süresi); kapalıyken "Kargoya ver" kayıtları PENDING kalır | hayır |
+| `CARRIER_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
+| `CARRIER_BATCH_SIZE` | `10` | hayır | Tur başına iş | hayır |
+| `CARRIER_MAX_ATTEMPTS` | `8` | hayır | En çok deneme; sonra kayıt `DEAD` olur, depo/sipariş ekranından "Kargo kaydını yeniden dene" ile açılır | hayır |
+| `CARRIER_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi; süresi dolan iş "sonuç belirsiz" sayılıp yeniden oluşturulmadan önce kargo firmasında idempotency anahtarıyla sorgulanır | hayır |
+| `CARRIER_BACKOFF_BASE_SECONDS` / `CARRIER_BACKOFF_MAX_SECONDS` | `30` / `3600` | hayır | Üstel geri çekilme başlangıcı ve üst sınırı | hayır |
+| `CARRIER_SENDER_COMPANY_NAME` | boş | kargo açılınca **zorunlu** | Gönderici unvanı. Bilerek varsayılan yok; boşken `CARRIER_PROVIDER` `disabled` dışında uygulama açılmaz | hayır |
+| `CARRIER_SENDER_ADDRESS_LINE` / `CARRIER_SENDER_DISTRICT` / `CARRIER_SENDER_CITY` / `CARRIER_SENDER_POSTAL_CODE` | boş | adres satırı ve şehir **zorunlu** | Gönderici adresi (işletmenin gerçek sevkiyat adresi) | hayır |
+| `CARRIER_SENDER_PHONE` | boş | **zorunlu** | Gönderici telefonu | hayır |
+| `CARRIER_FAKE_WEBHOOK_SECRET` | boş | üretimde **boş** | Yalnız demo sağlayıcı için en az 32 karakter; demo takip bildirimlerinin imzası. Gerçek firmanın imza sırrı ayrı ve gizli saklanır | **evet** |
+| `CARRIER_FAKE_MAX_SKEW_SECONDS` | `300` | hayır | Demo bildirim imzası zaman toleransı | hayır |
 | `PAYMENT_REFUND_WORKER_ENABLED` | `false` | gerçek sağlayıcı bağlanınca **evet** | İade işçisi: yeniden deneme, zaman aşımı sonrası sağlayıcıda anahtarla sorgulama, PENDING iadeleri yoklama. İstek anında gönderim her durumda eşzamanlıdır; sağlayıcı `disabled` iken işçi hiçbir şey yapmaz | hayır |
 | `PAYMENT_REFUND_MAX_ATTEMPTS` | `12` | hayır | Sonra iade `needs_attention` olur, otomatik deneme durur; `/iadeler/<kod>` geçmişinden yetkili "Yeniden dene" yapar | hayır |
 | `PAYMENT_REFUND_LEASE_SECONDS` / `_BACKOFF_BASE_SECONDS` / `_BACKOFF_MAX_SECONDS` / `_PENDING_POLL_SECONDS` / `_BATCH_SIZE` | `120` / `30` / `3600` / `60` / `10` | hayır | İade işçisi kilit süresi, üstel bekleme ve bekleyen iadeleri yoklama aralığı | hayır |
@@ -225,6 +237,7 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 - [ ] `PRICE_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "fiyatı düşünce haber ver" olayları birikir (`/sistem-durumu` "Fiyat alarmı olayları" kartı bekleyen/DEAD sayısını gösterir). Yalnız katalog genel fiyatındaki (`public_price`) düşüşler tetikler; kupon/kampanya indirimleri sepet düzeyindedir ve alarmı tetiklemez.
 - [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
 - [ ] `ORDER_EXPORT_WORKER_ENABLED=true` + `ORDER_EXPORT_PROVIDER` — **yalnız** gerçek Netsis adapter'ı, test belgesi ve timeout/tekrar kurtarma EXT kanıtı hazır olduğunda. O zamana kadar `disabled` kalır: ödenen siparişler `order_export_jobs` içinde sırada bekler, `/sistem-durumu` "ERP sipariş aktarımı" kartı uyarı gösterir ve `/erp-aktarim` ekranından izlenir. `fake` canlıda açılamaz.
+- [ ] `CARRIER_PROVIDER` + `CARRIER_WORKER_ENABLED=true` + `CARRIER_SENDER_*` — **yalnız** seçilen kargo firmasının gerçek adapter'ı, firma sandbox'ında oluşturma/etiket/iptal/takip-webhook ve zaman aşımı kurtarma EXT kanıtı hazır olduğunda. Etiket biçimi, servis kodları, imza şeması ve takip sözlüğü firmanın kendi belgesinden gelir; uydurulmaz. O zamana kadar `disabled` kalır ve kargo bilgisi elle girilir. Webhook adresi `POST /api/v1/carriers/webhooks/<provider>`; `fake` canlıda açılamaz.
 - [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `SEARCH_INDEX_REBUILD_ON_START`.
 - [ ] Doğrulama: yayın sonrası `/sistem-durumu` sayfasında tüm kartlar "Normal"; `METRICS_TOKEN` ile `/actuator/prometheus` yanıt veriyor ve `commerce_system_backlog` gauge'ları görünüyor.
 

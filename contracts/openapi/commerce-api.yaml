@@ -881,6 +881,37 @@ paths:
         "404": { description: Sağlayıcı etkin değil. }
         "409": { description: Domain çakışması; sağlayıcı yeniden deneyebilir. }
 
+  /api/v1/carriers/webhooks/{provider}:
+    post:
+      operationId: receiveCarrierWebhook
+      summary: Kargo takip bildirimi; oturum gerektirmez, sağlayıcı imzası ham gövde üzerinden doğrulanır.
+      description: >
+        Ham gövde saklanmaz, yalnız SHA-256 özeti ve normalize alanlar tutulur. Aynı provider + provider_event_id
+        ikinci kez gelirse 200 ve duplicate=true döner (etkisiz). Olaylar occurred_at'e göre sıralanır; geç gelen
+        eski olay sevkiyat durumunu geri götürmez (yalnız ileri geçiş). Tanınmayan sevkiyat için 409 döner ve
+        hiçbir şey saklanmaz (sağlayıcı yeniden deneyebilir). İmza geçersizse 401, gövde anlaşılamazsa 400,
+        sağlayıcı kapalı/bilinmiyorsa 404. Gerçek bir kargo firması adaptörü yoktur; yalnız demo sağlayıcı (önizleme) vardır.
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Bildirim alındı (yeni veya tekrar).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentWebhookAck" }
+        "400": { description: Gövde anlaşılamadı. }
+        "401": { description: İmza doğrulanamadı. }
+        "404": { description: Sağlayıcı etkin değil. }
+        "409": { description: Sevkiyat henüz tanınmıyor; sağlayıcı yeniden deneyebilir. }
+
   /api/v1/checkout:
     get:
       operationId: getCheckoutDraft
@@ -3369,6 +3400,88 @@ paths:
         "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
         "403": { description: Yetki veya CSRF hatası. }
         "409": { description: Durum veya sürüm çakışması. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}:
+    get:
+      operationId: getCarrierShipments
+      summary: Siparişin kargo sevkiyatları, etiket durumu ve normalize takip olayları (ADMIN, MANAGEMENT, WAREHOUSE, SUPPORT salt okunur). Etiket baytları ve alıcı adresi dönmez.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: Kargo durumu; gateway.enabled=false ise elle kargo girişi geçerlidir., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/ship:
+    post:
+      operationId: requestCarrierShipment
+      summary: Kargoya ver. Paket başına tek kargo kaydı oluşturur (tekrar çağrı aynı kaydı döner); kargo firması çağrısı kalıcı iş olarak transaction dışında yapılır (ADMIN, MANAGEMENT, WAREHOUSE).
+      description: Sipariş ödenmiş, sevk edilmemiş ve depoda PAKETLENDI olmalıdır. Desi veya ağırlıktan en az biri zorunludur. Kapıda ödeme yoktur.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CarrierShipRequest" } } } }
+      responses:
+        "200": { description: Güncel kargo durumu (kayıt PENDING olabilir; işçi oluşturur)., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "400": { description: Koli sayısı, desi, ağırlık veya paket anahtarı geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Entegrasyon kapalı, sipariş uygun değil veya paketlenmemiş. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/retry:
+    post:
+      operationId: retryCarrierShipment
+      summary: FAILED/DEAD kargo kaydını hemen yeniden denenecek hale getirir (ADMIN, MANAGEMENT, WAREHOUSE). Yalnız gerçek geçiş denetim kaydı yazar; sonuç belirsizse kargo firmasına önce sorulur.
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Güncel kargo durumu., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya kargo kaydı yok. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/cancel:
+    post:
+      operationId: cancelCarrierShipment
+      summary: Kargo firması paketi teslim almadan önce kargo kaydını iptal eder (ADMIN, MANAGEMENT, WAREHOUSE; denetimli, idempotent).
+      description: >
+        Kargo firması çağrısı transaction dışındadır. Firma iptali reddederse 409 döner ve kayıt korunur; zaman aşımında
+        kayıt CANCEL_REQUESTED kalır ve aynı iptal güvenle tekrarlanabilir (502).
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Güncel kargo durumu., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya kargo kaydı yok. }
+        "409": { description: Paket teslim alınmış, kayıt işleniyor veya firma iptali reddetti. }
+        "502": { description: Kargo firmasına ulaşılamadı; sonuç belirsiz olabilir. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/label:
+    get:
+      operationId: downloadCarrierLabel
+      summary: Kargo etiketi (PDF veya ZPL). Alıcı adresi içerdiği için yalnız ADMIN, MANAGEMENT, WAREHOUSE; SUPPORT erişemez. İndirme denetim kaydı yazar.
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Etiket belgesi (Cache-Control no-store, nosniff).
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Etiket yok. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/demo-event:
+    post:
+      operationId: emitDemoCarrierEvent
+      summary: Yalnız demo sağlayıcıda (önizleme) imzalı demo takip olayı üretir ve gerçek doğrulama hattından geçirir (ADMIN, MANAGEMENT).
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CarrierDemoEventRequest" } } } }
+      responses:
+        "200": { description: Güncel kargo durumu., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "400": { description: Geçersiz durum. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Demo sağlayıcı değil veya etkin kargo kaydı yok. }
   /api/v1/admin/fulfilment/pick-lists:
     get:
       operationId: listPickLists
@@ -6614,10 +6727,90 @@ components:
       properties:
         state: { type: string, enum: [RECEIVED, PROCESSING] }
         message: { type: string }
+    CarrierShipRequest:
+      type: object
+      properties:
+        packageKey: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: "Varsayılan pkg-1." }
+        parcelCount: { type: integer, minimum: 1, maximum: 99, default: 1 }
+        desi: { type: [number, "null"], exclusiveMinimum: 0, maximum: 9999 }
+        weightKg: { type: [number, "null"], exclusiveMinimum: 0, maximum: 9999 }
+    CarrierDemoEventRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/CarrierTrackingStatus" }
+        location: { type: [string, "null"], maxLength: 120 }
+    CarrierTrackingStatus:
+      type: string
+      enum: [CREATED, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, DELIVERY_FAILED, RETURNED_TO_SENDER]
+    CarrierEvent:
+      type: object
+      required: [status, label, occurredAt, source]
+      properties:
+        status: { $ref: "#/components/schemas/CarrierTrackingStatus" }
+        label: { type: string }
+        occurredAt: { type: string, format: date-time }
+        location: { type: [string, "null"] }
+        source: { type: string, enum: [WEBHOOK, DEMO] }
+    CarrierItem:
+      type: object
+      required: [packageKey, status, parcelCount, labelAvailable, attempts, outcomeUnknown, canCancel, canRetry, events]
+      properties:
+        packageKey: { type: string }
+        status: { type: string, enum: [PENDING, IN_PROGRESS, CREATED, FAILED, DEAD, CANCEL_REQUESTED, CANCELLED] }
+        trackingStatus: { oneOf: [ { $ref: "#/components/schemas/CarrierTrackingStatus" }, { type: "null" } ] }
+        trackingStatusAt: { type: [string, "null"], format: date-time }
+        parcelCount: { type: integer }
+        desi: { type: [number, "null"] }
+        weightKg: { type: [number, "null"] }
+        trackingNumber: { type: [string, "null"] }
+        publicTrackingUrl: { type: [string, "null"], description: "Yalnız kargo firmasının döndürdüğü https URL; sistem URL üretmez." }
+        labelAvailable: { type: boolean }
+        labelFormat: { type: [string, "null"], enum: [PDF, ZPL, null] }
+        attempts: { type: integer }
+        outcomeUnknown: { type: boolean }
+        lastError: { type: [string, "null"] }
+        canCancel: { type: boolean }
+        canRetry: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/CarrierEvent" }
+    CarrierOrderView:
+      type: object
+      required: [orderKey, gateway, packed, canRequest, items]
+      properties:
+        orderKey: { type: string }
+        gateway:
+          type: object
+          required: [enabled, provider, displayName]
+          properties:
+            enabled: { type: boolean }
+            provider: { type: string }
+            displayName: { type: string }
+        packed: { type: boolean }
+        canRequest: { type: boolean }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CarrierItem" }
+    AccountOrderTrackingEntry:
+      type: object
+      required: [packageKey, status, label, occurredAt]
+      properties:
+        packageKey: { type: string }
+        status: { $ref: "#/components/schemas/CarrierTrackingStatus" }
+        label: { type: string }
+        occurredAt: { type: string, format: date-time }
+        location: { type: [string, "null"] }
     AccountOrderDetail:
       type: object
       required: [order, lines, events, shipments, cancellationAllowed, invoice]
       properties:
+        tracking:
+          type: array
+          description: Kargo firmasından gelen normalize takip olayları (yalnız entegrasyonla takip edilen paketler); occurredAt'e göre sıralı.
+          items: { $ref: "#/components/schemas/AccountOrderTrackingEntry" }
         processing:
           oneOf:
             - { $ref: "#/components/schemas/AccountOrderProcessing" }

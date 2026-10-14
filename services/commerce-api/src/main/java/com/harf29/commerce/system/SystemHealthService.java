@@ -39,6 +39,7 @@ public class SystemHealthService {
     private final StaffAuditRepository audit;
     private final boolean syncWorkerEnabled;
     private final com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway;
+    private final com.harf29.commerce.carrier.CarrierGateway carrierGateway;
     private final com.harf29.commerce.approval.ApprovalProperties approvalProperties;
     private final AtomicReference<Cached> cache = new AtomicReference<>();
 
@@ -48,10 +49,12 @@ public class SystemHealthService {
         StaffAuditRepository audit,
         @Value("${catalog.sync.worker.enabled:false}") boolean syncWorkerEnabled,
         com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway,
+        com.harf29.commerce.carrier.CarrierGateway carrierGateway,
         com.harf29.commerce.approval.ApprovalProperties approvalProperties
     ) {
         this.approvalProperties = approvalProperties;
         this.orderExportGateway = orderExportGateway;
+        this.carrierGateway = carrierGateway;
         this.jdbc = jdbc;
         this.props = props;
         this.audit = audit;
@@ -82,6 +85,7 @@ public class SystemHealthService {
             reservationExpiry(),
             paymentReconciliation(),
             orderExport(),
+            carrierShipments(),
             catalogAnomalies(),
             refunds(),
             approvals()
@@ -230,6 +234,29 @@ public class SystemHealthService {
             + metrics.get("dead") + " başarısız (DEAD) sipariş aktarımı"
             + (connected ? "." : "; ERP bağlantısı yapılandırılmadı.");
         return new Check("order_export", "ERP sipariş aktarımı", level, metrics, message, "/erp-aktarim");
+    }
+
+    /** Carrier shipment creation queue. With no carrier configured there is nothing to do and the check stays green. */
+    private Check carrierShipments() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status in ('PENDING','FAILED')) as pending,
+                   count(*) filter (where status in ('IN_PROGRESS','CANCEL_REQUESTED')) as running,
+                   count(*) filter (where status = 'DEAD') as dead,
+                   coalesce(floor(extract(epoch from now() - min(next_attempt_at)
+                     filter (where status in ('PENDING','FAILED') and next_attempt_at <= now()))), 0) as oldest
+            from carrier_shipments
+            """);
+        Map<String, Long> metrics = metrics(row, "pending", "running", "dead", "oldest");
+        boolean connected = carrierGateway.enabled();
+        Level level = worst(
+            byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()),
+            byCount(metrics.get("pending"), props.backlogWarning(), props.backlogCritical()),
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        String message = metrics.get("pending") + " bekleyen, " + metrics.get("running") + " çalışıyor, "
+            + metrics.get("dead") + " başarısız (DEAD) kargo kaydı"
+            + (connected ? "." : "; kargo entegrasyonu kapalı, kargo bilgisi elle girilir.");
+        return new Check("carrier_shipments", "Kargo sevkiyatları", level, metrics, message, "/depo");
     }
 
     /** Unreviewed CRITICAL stock/price anomalies; WARNING-level ones are listed but never page. */

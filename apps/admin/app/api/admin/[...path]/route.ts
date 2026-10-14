@@ -49,6 +49,8 @@ async function proxy(
   responseHeaders.set("cache-control", "no-store");
   const upstreamContentType = upstream.headers.get("content-type");
   if (upstreamContentType) responseHeaders.set("content-type", upstreamContentType);
+  const disposition = upstream.headers.get("content-disposition");
+  if (disposition) responseHeaders.set("content-disposition", disposition);
   appendSetCookies(upstream.headers, responseHeaders);
 
   return new NextResponse(upstream.body, {
