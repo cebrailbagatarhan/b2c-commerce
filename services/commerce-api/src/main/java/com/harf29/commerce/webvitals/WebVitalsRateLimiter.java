@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,6 +24,7 @@ public class WebVitalsRateLimiter {
     private final Map<String, Window> clients = new ConcurrentHashMap<>();
     private Window global = new Window(0);
 
+    @Autowired
     public WebVitalsRateLimiter(WebVitalsProperties properties) {
         this(properties, Clock.systemUTC());
     }
