@@ -7,7 +7,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/app/components/json-ld";
-import { breadcrumbJsonLd, canonicalUrl, truncate } from "@/lib/seo";
+import { breadcrumbJsonLd, slugCanonicalUrl, truncate } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
 import { CampaignStrip } from "@/app/components/campaign-strip";
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Missing categories redirect to search: no canonical, no indexing.
   if (!catalog) return { title: "Kategori bulunamadı", robots: { index: false, follow: false } };
   // Filtered/paginated URLs (query params) canonicalize to the clean category URL.
-  const canonical = canonicalUrl(`/kategori/${slug}`);
+  const canonical = slugCanonicalUrl("kategori", slug);
   const description = truncate(catalog.category.description);
   return {
     title: catalog.category.name,

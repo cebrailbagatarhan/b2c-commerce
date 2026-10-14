@@ -2,13 +2,16 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/app/components/json-ld";
-import { absoluteUrl, breadcrumbJsonLd, canonicalUrl, productJsonLd, truncate } from "@/lib/seo";
+import { absoluteUrl, breadcrumbJsonLd, encodeSlug, slugCanonicalUrl, productJsonLd, truncate } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
 import { ProductPurchasePanel } from "./purchase-panel";
 import { loadActiveCampaigns, loadProductCatalog } from "@/lib/catalog-data";
 import { ProductGallery } from "./product-gallery";
+import { DeliveryInfo } from "@/app/components/delivery-info";
+import { ShareButtons } from "@/app/components/share-buttons";
+import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Missing products redirect to search: emit no canonical and keep them out of the index.
   if (!catalog) return { title: "Ürün bulunamadı", robots: { index: false, follow: false } };
   const { product } = catalog;
-  const canonical = canonicalUrl(`/urun/${product.slug}`);
+  const canonical = slugCanonicalUrl("urun", product.slug);
   const image = absoluteUrl(product.imageUrl);
   const description = truncate(product.shortDescription);
   return {
@@ -77,7 +80,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         <section className="product-detail">
           <ProductGallery product={product} />
-          <ProductPurchasePanel key={product.slug} product={product} />
+          <ProductPurchasePanel key={product.slug} product={product}>
+            <DeliveryInfo />
+            <ShareButtons title={product.name} path={`/urun/${encodeSlug(product.slug)}`} canonical={slugCanonicalUrl("urun", product.slug)} />
+          </ProductPurchasePanel>
         </section>
 
         <section className="product-specs">
@@ -98,6 +104,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div className="product-rail product-rail--related">{related.map((item) => <StoreProductCard product={item} key={item.id} />)}</div>
           </section>
         )}
+
+        <RecentlyViewedRail recordSlug={product.slug} />
       </main>
     </>
   );

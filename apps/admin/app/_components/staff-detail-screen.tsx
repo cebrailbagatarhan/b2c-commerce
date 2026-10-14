@@ -10,11 +10,14 @@ import { STAFF_ROLES, statusLabel } from "./staff-labels";
 
 export function StaffDetailScreen({ staffId }: { staffId: string }) {
   const { data, reload, ...state } = useAdminData<StaffMember>(`staff/${encodeURIComponent(staffId)}`);
-  if (!data) return <AdminLoadState {...state} reload={reload} />;
-  return <StaffEditor key={`${data.id}:${data.version}`} member={data} reload={reload} />;
+  const [updated, setUpdated] = useState<StaffMember | null>(null);
+  const member = updated && updated.id === data?.id ? updated : data;
+  if (!member) return <AdminLoadState {...state} reload={reload} />;
+  // Keyed by id only: mutations update `updated` in place so local state (temporary password, messages) survives.
+  return <StaffEditor key={member.id} member={member} onUpdated={setUpdated} />;
 }
 
-function StaffEditor({ member, reload }: { member: StaffMember; reload: () => void }) {
+function StaffEditor({ member, onUpdated }: { member: StaffMember; onUpdated: (member: StaffMember) => void }) {
   const me = useStaff();
   const self = me.id === member.id;
   const [roles, setRoles] = useState<StaffRole[]>(member.roles);
@@ -33,16 +36,18 @@ function StaffEditor({ member, reload }: { member: StaffMember; reload: () => vo
     event.preventDefault();
     if (roles.length === 0) { setMessage("En az bir rol seçin."); return; }
     void run(async () => {
-      await adminRequest<StaffMember>(`staff/${member.id}`, "PATCH", { displayName, roles, version: member.version });
+      const saved = await adminRequest<StaffMember>(`staff/${member.id}`, "PATCH", { displayName, roles, version: member.version });
+      onUpdated(saved);
+      setRoles(saved.roles);
       setMessage("Değişiklikler kaydedildi.");
-      reload();
     }, "Kaydedilemedi.");
   }
 
   const toggleStatus = () => void run(async () => {
-    await adminMutation<StaffMember>(`staff/${member.id}/${member.status === "ACTIVE" ? "deactivate" : "reactivate"}`);
-    setMessage(member.status === "ACTIVE" ? "Hesap devre dışı bırakıldı; açık oturumlar sonlandırıldı." : "Hesap yeniden etkinleştirildi.");
-    reload();
+    const wasActive = member.status === "ACTIVE";
+    const changed = await adminMutation<StaffMember>(`staff/${member.id}/${wasActive ? "deactivate" : "reactivate"}`);
+    onUpdated(changed);
+    setMessage(wasActive ? "Hesap devre dışı bırakıldı; açık oturumlar sonlandırıldı." : "Hesap yeniden etkinleştirildi.");
   }, "Durum değiştirilemedi.");
 
   const reset = () => {
@@ -50,7 +55,7 @@ function StaffEditor({ member, reload }: { member: StaffMember; reload: () => vo
     void run(async () => {
       const result = await adminMutation<StaffResetResult>(`staff/${member.id}/reset-password`);
       setTemporary(result.temporaryPassword);
-      reload();
+      onUpdated(result.staff);
     }, "Parola sıfırlanamadı.");
   };
 
@@ -65,6 +70,7 @@ function StaffEditor({ member, reload }: { member: StaffMember; reload: () => vo
         <div className="admin-alert" role="alert">
           <strong>Geçici parola (yalnızca şimdi gösterilir):</strong> <code>{temporary}</code>
           <p>Bu parolayı güvenli bir kanalla iletin. Kişi ilk girişte değiştirmek zorundadır.</p>
+          <button type="button" className="table-action" onClick={() => void navigator.clipboard?.writeText(temporary).then(() => setMessage("Geçici parola panoya kopyalandı."), () => setMessage("Kopyalanamadı; parolayı elle seçin."))}>Kopyala</button>{" "}
           <button type="button" className="table-action" onClick={() => setTemporary("")}>Gizle</button>
         </div>
       )}

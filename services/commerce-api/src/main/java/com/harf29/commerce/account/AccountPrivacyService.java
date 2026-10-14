@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class AccountPrivacyService {
     private final TokenCodec tokens;
     private final AccountProperties properties;
     private final CustomerAccessEventRepository accessEvents;
+    private final ObjectMapper json;
 
     public AccountPrivacyService(
         JdbcTemplate jdbc,
@@ -33,7 +35,8 @@ public class AccountPrivacyService {
         PasswordEncoder passwords,
         TokenCodec tokens,
         AccountProperties properties,
-        CustomerAccessEventRepository accessEvents
+        CustomerAccessEventRepository accessEvents,
+        ObjectMapper json
     ) {
         this.jdbc = jdbc;
         this.accounts = accounts;
@@ -43,6 +46,7 @@ public class AccountPrivacyService {
         this.tokens = tokens;
         this.properties = properties;
         this.accessEvents = accessEvents;
+        this.json = json;
     }
 
     /**
@@ -88,14 +92,26 @@ public class AccountPrivacyService {
             join catalog_products p on p.id = s.product_id
             where a.account_id = ? order by a.created_at, a.id
             """, accountId));
-        result.put("orders", jdbc.queryForList("""
+        // Address and invoice/billing snapshots are personal data still stored with the order record.
+        result.put("orders", parseJson(jdbc.queryForList("""
             select order_key as "orderKey", status, fulfilment_status as "fulfilmentStatus",
                    currency, grand_total as "grandTotal", coupon_code as "couponCode",
                    shipping_method as "shippingMethod",
+                   shipping_address_snapshot::text as "shippingAddress",
+                   billing_address_snapshot::text as "billingAddress",
+                   billing_profile_snapshot::text as "billingProfile",
                    terms_version as "termsVersion", terms_accepted_at as "termsAcceptedAt",
                    paid_at as "paidAt", created_at as "createdAt"
             from commerce_orders where account_id = ? order by created_at, id
-            """, accountId));
+            """, accountId), "shippingAddress", "billingAddress", "billingProfile"));
+        result.put("checkoutDrafts", parseJson(jdbc.queryForList("""
+            select step, shipping_address_id as "shippingAddressId", billing_address_id as "billingAddressId",
+                   shipping_method as "shippingMethod", coupon_code as "couponCode",
+                   billing_profile_snapshot::text as "billingProfile",
+                   terms_version as "termsVersion", terms_accepted_at as "termsAcceptedAt",
+                   created_at as "createdAt", updated_at as "updatedAt"
+            from checkout_drafts where account_id = ? order by id
+            """, accountId), "billingProfile"));
         result.put("returnRequests", jdbc.queryForList("""
             select r.return_key as "returnKey", o.order_key as "orderKey", r.reason,
                    r.customer_comment as "customerComment", r.status, r.created_at as "createdAt"
@@ -111,6 +127,17 @@ public class AccountPrivacyService {
 
         accessEvents.record(accountId, tokens.sha256(account.email()), "DATA_EXPORTED", null);
         return result;
+    }
+
+    private List<Map<String, Object>> parseJson(List<Map<String, Object>> rows, String... keys) {
+        for (Map<String, Object> row : rows) {
+            for (String key : keys) {
+                if (row.get(key) instanceof String text) {
+                    row.put(key, json.readTree(text));
+                }
+            }
+        }
+        return rows;
     }
 
     /**
@@ -169,11 +196,12 @@ public class AccountPrivacyService {
         }
         Long openReturns = jdbc.queryForObject("""
             select count(*) from return_requests r join commerce_orders o on o.id = r.order_id
-            where o.account_id = ? and r.status in ('SUBMITTED', 'APPROVED', 'RECEIVED')
+            where o.account_id = ? and r.status in ('SUBMITTED', 'APPROVED')
             """, Long.class, accountId);
         if (openReturns != null && openReturns > 0) {
-            return "Sonuçlanmamış bir iade talebin var (para iadesi tamamlanmadı). "
-                + "İade süreci bittikten sonra hesabını silebilirsin.";
+            // RECEIVED is terminal today (no refund flow); order/return snapshots are retained for it.
+            return "Henüz sonuçlanmamış (inceleniyor veya ürün bekleniyor) bir iade talebin var. "
+                + "Talep sonuçlandıktan sonra hesabını silebilirsin.";
         }
         return null;
     }

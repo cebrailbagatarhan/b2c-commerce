@@ -4,6 +4,7 @@ import type { CsvRow } from "./admin-csv";
 export const catalogQuality: Record<string, string> = {
   MISSING_BARCODE: "Barkod eksik", DUPLICATE_BARCODE: "Tekrarlanan barkod",
   MISSING_IMAGE: "Görsel eksik", MISSING_DESCRIPTION: "Açıklama eksik", NO_STOCK: "Stok yok",
+  MISSING_CATEGORY: "Kategori eksik", MISSING_PRICE: "Fiyat eksik veya 0", LONG_NAME: "Çok uzun ad", NO_STOCK_ACTIVE: "Aktif ürün, stok yok",
 };
 
 export function catalogRows(products: AdminProduct[]): readonly CsvRow[] {

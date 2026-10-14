@@ -1,0 +1,193 @@
+# Ortam değişkenleri ve canlı açılış kontrol listesi
+
+Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki her `${ENV:varsayılan}` değerini ve mağaza/panel (Next.js) değişkenlerini listeler. Gerçek değerler repoya, loglara veya metrik etiketlerine yazılmaz; `services/commerce-api/.env.example` yalnız güvenli yer tutucular içerir. "Secret" sütunu evet ise değer yalnız sağlayıcının secret deposunda (Railway variables vb.) tutulur.
+
+Üretimde bir değişken "zorunlu" ise varsayılan değer güvenli veya yeterli **değildir**. Varsayılanın çalışan ortamda ne olduğunu ayarları okuyarak doğrula; bu belge çalışan ortamın kanıtı değildir.
+
+## commerce-api (Java / Spring Boot)
+
+### Çalışma, veritabanı, Redis
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `API_PORT` / `PORT` | `8081` | Platform verir | HTTP portu (`API_PORT` önceliklidir) | hayır |
+| `SPRING_PROFILES_ACTIVE` | boş | Önerilir: `production` | `production` profili JSON (ECS) log biçimini açar | hayır |
+| `LOGGING_STRUCTURED_FORMAT_CONSOLE` | boş (yerelde düz metin) | hayır | `ecs`, `logstash` veya `gelf`; profilden bağımsız açar/değiştirir | hayır |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/commerce` | **evet** | PostgreSQL JDBC URL (TLS/özel ağ sağlayıcıya göre) | hayır |
+| `DB_USERNAME` | `commerce` | **evet** | Veritabanı kullanıcısı | evet |
+| `DB_PASSWORD` | `commerce` | **evet** | Veritabanı parolası; yerel varsayılan üretime taşınmaz | evet |
+| `REDIS_HOST` | `127.0.0.1` | `CATALOG_CACHE_ENABLED=true` ise | Redis ana makinesi | hayır |
+| `REDIS_PORT` | `6379` | cache açıksa | Redis portu | hayır |
+| `REDIS_PASSWORD` | boş | cache açıksa | Redis parolası | evet |
+| `COMMERCE_TRUSTED_PROXIES` | loopback + özel ağ CIDR listesi | Önerilir | `X-Forwarded-For` yalnız bu eşlerden kabul edilir; sağlayıcının proxy aralığını doğrula | hayır |
+
+### Gözlemlenebilirlik (N21)
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `METRICS_TOKEN` | boş | Metrik toplanacaksa (en az 16 karakter) | `GET /actuator/prometheus` için `Authorization: Bearer <token>`. Boşsa uç nokta 404 verir | evet |
+| `SYSTEM_HEALTH_DEAD_WARNING` | `1` | hayır | DEAD kayıt sayısı bu değerde "uyarı" | hayır |
+| `SYSTEM_HEALTH_DEAD_CRITICAL` | `10` | hayır | DEAD kayıt sayısı bu değerde "kritik" | hayır |
+| `SYSTEM_HEALTH_PAYMENT_DEAD_CRITICAL` | `1` | hayır | DEAD ödeme uzlaştırma işi bu değerde "kritik" | hayır |
+| `SYSTEM_HEALTH_BACKLOG_WARNING` | `100` | hayır | Bekleyen kayıt sayısı uyarı eşiği | hayır |
+| `SYSTEM_HEALTH_BACKLOG_CRITICAL` | `1000` | hayır | Bekleyen kayıt sayısı kritik eşiği | hayır |
+| `SYSTEM_HEALTH_AGE_WARNING_SECONDS` | `300` | hayır | En eski bekleyen kaydın yaşı uyarı eşiği (sn) | hayır |
+| `SYSTEM_HEALTH_AGE_CRITICAL_SECONDS` | `1800` | hayır | En eski bekleyen kaydın yaşı kritik eşiği (sn) | hayır |
+| `SYSTEM_HEALTH_RESERVATION_GRACE_SECONDS` | `120` | hayır | Süresi dolan rezervasyon için tolerans (sn) | hayır |
+| `SYSTEM_HEALTH_SYNC_STALE_WARNING_HOURS` | `6` | hayır | Son başarılı katalog senkronizasyonu yaşı uyarı (saat; yalnız işçi açıkken) | hayır |
+| `SYSTEM_HEALTH_SYNC_STALE_CRITICAL_HOURS` | `24` | hayır | Aynısı kritik | hayır |
+| `SYSTEM_HEALTH_SYNC_FAILED_WARNING` | `1` | hayır | Son 24 saatte başarısız senkron sayısı uyarı | hayır |
+| `SYSTEM_HEALTH_SYNC_FAILED_CRITICAL` | `5` | hayır | Aynısı kritik | hayır |
+| `SYSTEM_HEALTH_CACHE_SECONDS` | `15` | hayır | Metrik/gauge okumaları için rapor önbellek süresi | hayır |
+
+**Metrik uç noktası tasarımı.** Railway yalnız servis portunu yönlendirir ve sağlık kontrolü ana porta gider; ayrı yönetim portu (`management.server.port`) sağlık uç noktalarını da taşıyacağından platform kontrolünü bozardı. Bu yüzden `/actuator/prometheus` ana portta kalır ama `MetricsAccessFilter` ile **Bearer token olmadan kapalıdır** (token yoksa 404, yanlışsa 401). Mağaza ve panel BFF'leri yalnız `/api/**` yolunu proxy'ler, tarayıcı bu uca erişemez. Toplayıcıyı (Prometheus/Grafana Agent) mümkünse Railway özel ağından çalıştır ve token'ı secret olarak ver. `/actuator/health` (liveness/readiness) açık kalır. Metrik etiketleri sabit kümedir (`check`, `metric`); kimlik, e-posta veya içerik etiket olmaz.
+
+### Katalog, medya, arama
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `NETSIS_DRIVER` | `disabled` | Netsis bağlanana kadar `disabled` | Netsis sürücüsü; gerçek bilgi olmadan açılmaz | hayır |
+| `CATALOG_CACHE_ENABLED` | `false` | önerilir | Redis ile herkese açık katalog önbelleği | hayır |
+| `CATALOG_CACHE_TTL_SECONDS` | `300` | hayır | Önbellek süresi | hayır |
+| `CATALOG_MEDIA_ENABLED` | `false` | **evet** (görsel yükleme için `true`) | S3/CDN görsel depolama | hayır |
+| `CATALOG_MEDIA_ENDPOINT` | boş | medya açıksa | S3 uyumlu uç nokta | hayır |
+| `CATALOG_MEDIA_REGION` | `us-east-1` | medya açıksa | S3 bölgesi | hayır |
+| `CATALOG_MEDIA_BUCKET` | boş | medya açıksa | Kova adı | hayır |
+| `CATALOG_MEDIA_ACCESS_KEY` | boş | medya açıksa | S3 erişim anahtarı | evet |
+| `CATALOG_MEDIA_SECRET_KEY` | boş | medya açıksa | S3 gizli anahtarı | evet |
+| `CATALOG_MEDIA_CDN_BASE_URL` | boş | medya açıksa | Herkese açık CDN kök adresi | hayır |
+| `CATALOG_MEDIA_MAX_BYTES` | `10485760` | hayır | Tek görsel üst sınırı (bayt) | hayır |
+| `CATALOG_MEDIA_UPLOAD_MAX_FILE_SIZE` | `25MB` | hayır | Multipart dosya sınırı | hayır |
+| `CATALOG_MEDIA_UPLOAD_MAX_REQUEST_SIZE` | `26MB` | hayır | Multipart istek sınırı | hayır |
+| `CATALOG_SYNC_WORKER_ENABLED` | `false` | Netsis bağlıysa **evet** | Katalog senkronizasyon işçisi | hayır |
+| `CATALOG_SYNC_POLL_DELAY_MS` | `5000` | hayır | İşçi yoklama aralığı | hayır |
+| `CATALOG_SYNC_LOCK_TIMEOUT_SECONDS` | `120` | hayır | Takılan iş kilidi süresi | hayır |
+| `CATALOG_SYNC_BASE_BACKOFF_SECONDS` | `5` | hayır | Yeniden deneme taban beklemesi | hayır |
+| `CATALOG_SYNC_MAX_BACKOFF_SECONDS` | `300` | hayır | Yeniden deneme üst beklemesi | hayır |
+| `SEARCH_ELASTICSEARCH_ENABLED` | `false` | arama motoru kullanılacaksa | Elasticsearch araması | hayır |
+| `SEARCH_ELASTICSEARCH_BASE_URL` | `http://127.0.0.1:9200` | arama açıksa | Elasticsearch adresi | hayır |
+| `SEARCH_ELASTICSEARCH_ALIAS` | `catalog-products` | hayır | İndeks takma adı | hayır |
+| `SEARCH_ELASTICSEARCH_USERNAME` | boş | kimlik doğrulama varsa | Kullanıcı | evet |
+| `SEARCH_ELASTICSEARCH_PASSWORD` | boş | kimlik doğrulama varsa | Parola | evet |
+| `SEARCH_ELASTICSEARCH_API_KEY` | boş | API anahtarı kullanılıyorsa | API anahtarı | evet |
+| `SEARCH_ELASTICSEARCH_CONNECT_TIMEOUT_MILLIS` | `2000` | hayır | Bağlantı zaman aşımı | hayır |
+| `SEARCH_ELASTICSEARCH_REQUEST_TIMEOUT_MILLIS` | `3000` | hayır | İstek zaman aşımı | hayır |
+| `SEARCH_INDEX_REBUILD_ON_START` | `false` | hayır (yalnız bilinçli yeniden indeksleme) | Açılışta tam yeniden indeks | hayır |
+| `SEARCH_INDEX_WORKER_ENABLED` | `false` | arama açıksa **evet** | Arama indeks outbox işçisi | hayır |
+| `SEARCH_INDEX_POLL_DELAY_MS` | `3000` | hayır | Yoklama aralığı | hayır |
+| `SEARCH_INDEX_LOCK_TIMEOUT_SECONDS` | `120` | hayır | Kilit süresi | hayır |
+| `SEARCH_INDEX_BASE_BACKOFF_SECONDS` | `5` | hayır | Taban bekleme | hayır |
+| `SEARCH_INDEX_MAX_BACKOFF_SECONDS` | `300` | hayır | Üst bekleme | hayır |
+| `PREVIEW_CATALOG_SEED` | `false` | **hayır, kapalı kalmalı** | Demo katalog tohumu | hayır |
+| `PREVIEW_CATALOG_SEED_ONCE` | `false` | **hayır, kapalı kalmalı** | Demo katalog tohumu (bir kez) | hayır |
+
+### Ödeme sağlayıcısı
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `PAYMENT_PROVIDER` | `disabled` | gerçek sağlayıcı bağlanana kadar `disabled` | `disabled` hiçbir ödeme almaz. `fake` yalnız demo sağlayıcıdır ve `ACCOUNT_PREVIEW_MODE=true` olmadan veya `prod`/`production`/`live` profilinde açılmaz | hayır |
+| `PAYMENT_FAKE_WEBHOOK_SECRET` | boş | üretimde kullanılmaz | Demo sağlayıcının webhook imza anahtarı (en az 32 karakter; yerelde başlatıcı üretir) | evet |
+| `PAYMENT_FAKE_MAX_SKEW_SECONDS` | `300` | hayır | Demo webhook imzasındaki zaman damgası toleransı | hayır |
+
+### Hesap, e-posta, sepet, ödeme akışı
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `ACCOUNT_PREVIEW_MODE` | `false` | **kapalı kalmalı** | Önizleme/test erişimi | hayır |
+| `ACCOUNT_EXPOSE_TEST_TOKENS` | `false` | **kapalı kalmalı** | Yanıtta doğrulama token'ı gösterir (yalnız yerel) | hayır |
+| `ACCOUNT_SESSION_COOKIE_NAME` | `__Host-29harf_session` | hayır | Müşteri oturum çerezi | hayır |
+| `ACCOUNT_COOKIE_SECURE` | `true` | **true** | Güvenli çerez | hayır |
+| `ACCOUNT_SESSION_TTL_HOURS` | `168` | hayır | Oturum süresi | hayır |
+| `ACCOUNT_VERIFICATION_TTL_MINUTES` | `30` | hayır | E-posta doğrulama süresi | hayır |
+| `ACCOUNT_PASSWORD_RESET_TTL_MINUTES` | `20` | hayır | Parola sıfırlama süresi | hayır |
+| `ACCOUNT_LOGIN_MAX_ATTEMPTS` | `6` | hayır | IP başına giriş denemesi | hayır |
+| `ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS` | `20` | hayır | E-posta başına giriş denemesi | hayır |
+| `ACCOUNT_RESET_MAX_ATTEMPTS` | `5` | hayır | Sıfırlama isteği sınırı | hayır |
+| `ACCOUNT_REGISTER_MAX_ATTEMPTS` | `5` | hayır | Kayıt sınırı | hayır |
+| `ACCOUNT_RATE_WINDOW_MINUTES` | `15` | hayır | Hız sınırı penceresi | hayır |
+| `ACCOUNT_RATE_BLOCK_MINUTES` | `15` | hayır | Engelleme süresi | hayır |
+| `ACCOUNT_MAIL_ENABLED` | `false` | e-posta gönderilecekse **evet** | Hesap e-postaları | hayır |
+| `ACCOUNT_MAIL_FROM` | boş | mail açıksa | Gönderen adres | hayır |
+| `ACCOUNT_MAIL_STOREFRONT_BASE_URL` | boş | mail açıksa | Bağlantılarda kullanılan mağaza adresi | hayır |
+| `MAIL_HOST` | boş | mail açıksa | SMTP sunucusu | hayır |
+| `MAIL_PORT` | `587` | mail açıksa | SMTP portu | hayır |
+| `MAIL_USERNAME` | boş | mail açıksa | SMTP kullanıcısı | evet |
+| `MAIL_PASSWORD` | boş | mail açıksa | SMTP parolası | evet |
+| `MAIL_SMTP_AUTH` | `true` | hayır | SMTP kimlik doğrulama | hayır |
+| `MAIL_STARTTLS_ENABLE` | `true` | hayır | STARTTLS | hayır |
+| `MAIL_STARTTLS_REQUIRED` | `true` | hayır | STARTTLS zorunlu | hayır |
+| `MAIL_CONNECTION_TIMEOUT_MS` | `5000` | hayır | SMTP bağlantı zaman aşımı | hayır |
+| `MAIL_READ_TIMEOUT_MS` | `5000` | hayır | SMTP okuma zaman aşımı | hayır |
+| `MAIL_WRITE_TIMEOUT_MS` | `5000` | hayır | SMTP yazma zaman aşımı | hayır |
+| `PRICING_SHIPPING_GROSS` | `79.90` | **evet** (işletme onaylı) | Kargo ücreti (KDV dahil) | hayır |
+| `PRICING_FREE_SHIPPING_THRESHOLD` | `1500.00` | **evet** | Ücretsiz kargo eşiği | hayır |
+| `PRICING_SHIPPING_VAT_RATE` | `20.00` | evet | Kargo KDV oranı | hayır |
+| `CART_COOKIE_NAME` | `__Host-29harf_cart` | hayır | Sepet çerezi | hayır |
+| `CART_COOKIE_SECURE` | `true` | **true** | Güvenli çerez | hayır |
+| `CART_GUEST_TTL_DAYS` | `30` | hayır | Misafir sepeti süresi | hayır |
+| `CART_MAX_LINE_QUANTITY` | `20` | hayır | Satır başına en çok adet | hayır |
+| `CART_MAX_DISTINCT_ITEMS` | `100` | hayır | En çok farklı ürün | hayır |
+| `CHECKOUT_TERMS_VERSION` | `UNCONFIGURED` | **evet** | Onaylanan satış sözleşmesi sürümü; `UNCONFIGURED` ile gerçek satış yapılmaz | hayır |
+| `CHECKOUT_DRAFT_TTL_HOURS` | `24` | hayır | Ödeme taslağı süresi | hayır |
+| `ORDER_RESERVATION_TTL_MINUTES` | `15` | evet (iş kararı) | Stok rezervasyon süresi | hayır |
+| `ORDER_RECONCILIATION_BASE_BACKOFF_SECONDS` | `30` | hayır | Ödeme uzlaştırma taban bekleme | hayır |
+| `ORDER_RECONCILIATION_MAX_BACKOFF_SECONDS` | `3600` | hayır | Üst bekleme | hayır |
+| `ORDER_RECONCILIATION_MAX_ATTEMPTS` | `12` | hayır | En çok deneme; aşılırsa DEAD | hayır |
+| `ORDER_RESERVATION_EXPIRY_WORKER_ENABLED` | `true` | **evet (açık kalmalı)** | Süresi dolan rezervasyonları serbest bırakır | hayır |
+| `ORDER_RESERVATION_EXPIRY_POLL_DELAY_MS` | `30000` | hayır | Yoklama aralığı | hayır |
+| `ORDER_RESERVATION_EXPIRY_BATCH_SIZE` | `50` | hayır | Tur başına kayıt | hayır |
+| `ORDER_HISTORY_OPERATIONS_TOKEN` | boş | operasyon uç noktası kullanılacaksa | Sipariş geçmişi operasyon token'ı | evet |
+
+### Bildirim, stok habercisi, personel
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `NOTIFICATION_WORKER_ENABLED` | `false` | e-posta açıksa **evet** | Bildirim outbox işçisi | hayır |
+| `NOTIFICATION_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
+| `NOTIFICATION_BATCH_SIZE` | `20` | hayır | Tur başına kayıt | hayır |
+| `NOTIFICATION_MAX_ATTEMPTS` | `8` | hayır | En çok deneme; aşılırsa DEAD | hayır |
+| `NOTIFICATION_BASE_BACKOFF_SECONDS` | `30` | hayır | Taban bekleme | hayır |
+| `NOTIFICATION_MAX_BACKOFF_SECONDS` | `3600` | hayır | Üst bekleme | hayır |
+| `STOCK_ALERT_WORKER_ENABLED` | `false` | stok habercisi + e-posta açıksa **evet** | Stok habercisi olay işçisi | hayır |
+| `STOCK_ALERT_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
+| `STOCK_ALERT_BATCH_SIZE` | `20` | hayır | Tur başına olay | hayır |
+| `STOCK_ALERT_MAX_ACTIVE_PER_ACCOUNT` | `50` | hayır | Hesap başına etkin abonelik | hayır |
+| `STOCK_ALERT_MAX_REQUESTS_PER_WINDOW` | `30` | hayır | İstek sınırı | hayır |
+| `STOCK_ALERT_MAX_ATTEMPTS` | `8` | hayır | En çok deneme | hayır |
+| `STOCK_ALERT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi | hayır |
+| `STAFF_SESSION_COOKIE_NAME` | `__Host-29harf_staff` | hayır | Personel oturum çerezi | hayır |
+| `STAFF_COOKIE_SECURE` | `true` | **true** | Güvenli çerez | hayır |
+| `STAFF_SESSION_TTL_HOURS` | `12` | hayır | Personel oturum süresi | hayır |
+| `STAFF_LOGIN_MAX_ATTEMPTS` | `8` | hayır | IP başına giriş denemesi | hayır |
+| `STAFF_LOGIN_EMAIL_MAX_ATTEMPTS` | `30` | hayır | E-posta başına giriş denemesi | hayır |
+| `STAFF_BOOTSTRAP_EMAIL` | boş | ilk kurulumda | İlk yönetici e-postası; ilk girişten sonra kaldırılması önerilir | hayır |
+| `STAFF_BOOTSTRAP_PASSWORD` | boş | ilk kurulumda | İlk yönetici parolası; ilk girişten sonra kaldır, parolayı değiştir | evet |
+| `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD` | `false` | **kapalı kalmalı** | Var olan yöneticinin parolasını ezer (acil durum) | hayır |
+
+## Mağaza ve panel (Next.js)
+
+| Değişken | Servis | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|---|
+| `COMMERCE_API_SERVER_URL` | storefront, admin | `COMMERCE_API_BASE_URL` sonra `http://127.0.0.1:8081` | **evet** | BFF'nin API'ye ulaştığı adres (özel ağ tercih edilir) | hayır |
+| `COMMERCE_API_BASE_URL` | storefront, admin | `http://127.0.0.1:8081` | `COMMERCE_API_SERVER_URL` yoksa | Yedek API adresi | hayır |
+| `STOREFRONT_CATALOG_SOURCE` | storefront | `api` | **`api` (veya boş)**; `fixture` yalnız demo/test | `fixture` demo katalog kullanır, gerçek veri değildir | hayır |
+| `STOREFRONT_MAINTENANCE_MODE` | storefront | kapalı | hayır | `true` iken mağaza bakım sayfası gösterir | hayır |
+| `PORT` | storefront (3000), admin (3001) | platform verir | Platform verir | Dinleme portu | hayır |
+| `LOCAL_CHECK_PHASE` | yalnız yerel e2e | boş | hayır | Yerel kabul testi aşaması; canlıda yok | hayır |
+
+İstek korelasyonu: BFF'ler (`apps/*/lib/upstream-headers.ts`) API'ye `X-Request-Id` iletir (geçerliyse gelen, değilse yeni UUID). API aynı değeri MDC `requestId` anahtarıyla loglara yazar ve yanıt başlığında döndürür; JSON loglarda ECS biçiminde `requestId` alanı olarak görünür.
+
+## Canlıda hangi worker'lar açık olmalı
+
+Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden fazla API kopyası güvenlidir (`FOR UPDATE SKIP LOCKED` / kilit süreleri), ancak her işçi için sahipliği tek yerde kaydet.
+
+- [ ] `ORDER_RESERVATION_EXPIRY_WORKER_ENABLED=true` — varsayılan açık; kapatmak ödeme beklemeyen siparişlerin stokunu tutar. Sistem durumu sayfasındaki "Süresi geçen rezervasyonlar" kartı bunu izler.
+- [ ] `CATALOG_SYNC_WORKER_ENABLED=true` — **yalnız** doğrulanmış Netsis sözleşmesi ve `NETSIS_DRIVER` hazır olduğunda. Gerçek Netsis bilgisi yokken `false` kalır; bu durum "tamamlandı" sayılmaz.
+- [ ] `SEARCH_INDEX_WORKER_ENABLED=true` — `SEARCH_ELASTICSEARCH_ENABLED=true` ile birlikte. Kapalıyken arama outbox'ı birikir.
+- [ ] `NOTIFICATION_WORKER_ENABLED=true` — `ACCOUNT_MAIL_ENABLED=true` ve SMTP ayarlarıyla birlikte; yoksa doğrulama/sipariş e-postaları gönderilmez.
+- [ ] `STOCK_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "gelince haber ver" olayları birikir.
+- [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
+- [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `SEARCH_INDEX_REBUILD_ON_START`.
+- [ ] Doğrulama: yayın sonrası `/sistem-durumu` sayfasında tüm kartlar "Normal"; `METRICS_TOKEN` ile `/actuator/prometheus` yanıt veriyor ve `commerce_system_backlog` gauge'ları görünüyor.
+
+İlgili belgeler: [Yerel kullanım](YEREL_KULLANIM.md), [N21 canlı veritabanı kabulü](../gpt-5.6/N21_CANLI_VERITABANI.md).

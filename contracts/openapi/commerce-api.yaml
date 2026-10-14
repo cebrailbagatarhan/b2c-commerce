@@ -435,6 +435,14 @@ paths:
         - in: query
           name: size
           schema: { type: integer, minimum: 1, maximum: 60, default: 24 }
+        - in: query
+          name: slugs
+          description: >-
+            Virgülle ayrılmış ürün slug listesi ("son baktıklarım" gibi istemci listeleri için).
+            Verilirse page/size yok sayılır; en fazla 24 benzersiz slug işlenir, yalnız şu anda
+            yayında ve satılabilir ürünler istek sırasıyla döner (yayında olmayan, gelecek tarihli
+            veya pasif ürünler sessizce atlanır). Yanıt önbelleklenmez (Cache-Control no-store).
+          schema: { type: string, maxLength: 5400 }
       responses:
         "200":
           description: Public ürün sayfası.
@@ -442,7 +450,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicCatalogPage"
-        "400": { description: Geçersiz pagination. }
+        "400": { description: Geçersiz pagination veya biçimsiz slug. }
   /api/v1/catalog/sitemap:
     get:
       operationId: getPublicCatalogSitemap
@@ -577,6 +585,20 @@ paths:
                 items: { type: string }
         "400": { description: Geçersiz öneri sorgusu. }
 
+  /api/v1/pricing/shipping-info:
+    get:
+      operationId: getShippingInfo
+      summary: Kargo ücreti, ücretsiz kargo eşiği ve (tanımlıysa) tahmini sevk süresini döndürür.
+      description: >-
+        Salt okunur, herkese açık. Sevk süresi iş günü aralığıdır ve yalnız yönetici
+        PRICING_DISPATCH_MIN/MAX_BUSINESS_DAYS tanımladıysa dolar; aksi halde alanlar null'dır ve
+        teslimat tarihi vaat edilmez.
+      responses:
+        "200":
+          description: Kargo kuralı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShippingInfo" }
   /api/v1/cart:
     get:
       operationId: getCart
@@ -649,6 +671,29 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CartView" }
         "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/cart/reorder/{orderKey}:
+    post:
+      operationId: reorderToCart
+      summary: Müşterinin geçmiş siparişindeki SKU'ları güncel fiyat ve stokla sepete ekler.
+      description: >-
+        Sipariş snapshot'ı yalnız SKU ve adedi sağlar; fiyat ve stok her zaman canlı katalogdan gelir.
+        Yayında olmayan SKU atlanır (UNAVAILABLE), stok biten atlanır (OUT_OF_STOCK), stok veya satır
+        limitine göre azaltılan satırlar reduced olarak döner. Tekrarlanan çağrı sepetteki adedi
+        stok/limit sınırına kadar artırır.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eklenen, azaltılan ve atlanan satırlar ile güncel sepet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReorderResult" }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş bulunamadı veya müşteriye ait değil. }
   /api/v1/cart/merge:
     post:
       operationId: mergeGuestCart
@@ -702,6 +747,93 @@ paths:
         "401": { description: Müşteri oturumu yok. }
         "404": { description: Sipariş yok veya başka kullanıcıya ait. }
 
+  /api/v1/orders/{orderKey}/payment:
+    post:
+      operationId: startOrderPayment
+      summary: Müşterinin kendi ödeme bekleyen siparişi için barındırılan ödeme oturumunu başlatır veya açık denemeyi yeniden kullanır.
+      description: >
+        Kart verisi uygulamaya hiç uğramaz. Yanıttaki redirectUrl müşteriyi ödeme sağlayıcısına (demo modunda demo sayfasına)
+        yönlendirir. Tarayıcı dönüşü siparişi ödendi yapmaz; yalnız imzası doğrulanmış sağlayıcı bildirimi yapar.
+        Sağlayıcı kapalıyken 409 döner.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Ödeme oturumu (açık deneme varsa aynı deneme).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartedPayment" }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş yok veya başka kullanıcıya ait. }
+        "409": { description: Ödeme sağlayıcısı kapalı, sipariş ödeme beklemiyor/süresi doldu veya zaten ödendi. }
+  /api/v1/orders/{orderKey}/payment/demo-outcome:
+    post:
+      operationId: submitDemoPaymentOutcome
+      summary: Yalnız demo sağlayıcı etkinken demo sonucu seçer; demo sağlayıcı imzalı webhook gönderir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DemoPaymentOutcomeRequest" }
+      responses:
+        "200":
+          description: Webhook işlendi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DemoPaymentResult" }
+        "400": { description: Geçersiz sonuç. }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "404": { description: Demo sağlayıcı kapalı veya sipariş yok. }
+        "409": { description: Ödeme önce başlatılmalı. }
+  /api/v1/payments/config:
+    get:
+      operationId: getPaymentConfig
+      summary: Etkin ödeme sağlayıcı modunu döndürür (disabled | fake).
+      responses:
+        "200":
+          description: Sağlayıcı modu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentConfig" }
+  /api/v1/payments/webhooks/{provider}:
+    post:
+      operationId: receivePaymentWebhook
+      summary: Sağlayıcı bildirimi; oturum gerektirmez, sağlayıcı imzası ham gövde üzerinden doğrulanır.
+      description: >
+        Aynı provider + provider_event_id ikinci kez gelirse 200 ve duplicate=true döner (etkisiz).
+        İmza geçersizse 401, gövde anlaşılamazsa 400, sağlayıcı kapalı/bilinmiyorsa 404.
+        Tutar veya para birimi uyuşmazlığı siparişi ödendi yapmaz, uzlaştırmaya alır.
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Bildirim alındı (yeni veya tekrar).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentWebhookAck" }
+        "400": { description: Gövde anlaşılamadı. }
+        "401": { description: İmza doğrulanamadı. }
+        "404": { description: Sağlayıcı etkin değil. }
+        "409": { description: Domain çakışması; sağlayıcı yeniden deneyebilir. }
+
   /api/v1/checkout:
     get:
       operationId: getCheckoutDraft
@@ -751,6 +883,7 @@ paths:
         "401": { description: Müşteri oturumu yok. }
         "403": { description: CSRF doğrulaması başarısız. }
         "409": { description: Adres, kupon, fiyat veya stok doğrulaması başarısız. }
+        "429": { description: Çok fazla geçersiz kupon denemesi; Retry-After başlığı bekleme süresini verir. }
   /api/v1/checkout/terms:
     post:
       operationId: acceptCheckoutTerms
@@ -1462,6 +1595,92 @@ paths:
         "204": { description: Abonelik iptal edildi veya zaten aktif değildi. }
         "401": { description: Oturum yok. }
         "429": { description: Oran sınırı aşıldı. }
+  /api/v1/admin/payments/reconciliation:
+    get:
+      operationId: listPaymentReconciliation
+      summary: PAYMENT_REVIEW veya açık uzlaştırma kaydı olan siparişleri listeler (ADMIN, MANAGEMENT, SUPPORT).
+      parameters:
+        - in: query
+          name: state
+          schema: { type: string, enum: [open, resolved, all], default: open }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Uzlaştırma kayıtları.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationPage" }
+        "400": { description: Geçersiz durum filtresi. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/payments/reconciliation/{orderKey}:
+    get:
+      operationId: getPaymentReconciliationDetail
+      summary: Sipariş ödeme denemeleri, uzlaştırma kayıtları ve sağlayıcı olayları (adres/PII içermez).
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Uzlaştırma ayrıntısı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationDetail" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/payments/reconciliation/{orderKey}/retry:
+    post:
+      operationId: retryPaymentReconciliation
+      summary: Sağlayıcı durumunu yeniden sorgular ve normal bildirim hattından geçirir (idempotent; ADMIN, MANAGEMENT). Denetim kaydı yazar.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sorgu sonucu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationRetryResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Sağlayıcı kapalı veya başlatılmış deneme yok. }
+        "502": { description: Sağlayıcı sorgulanamadı. }
+  /api/v1/admin/payments/reconciliation/{orderKey}/resolve:
+    post:
+      operationId: resolvePaymentReconciliation
+      summary: Açık uzlaştırma kayıtlarını zorunlu notla çözüldü işaretler (ADMIN, MANAGEMENT). Denetim kaydı yazar.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentReconciliationResolveRequest" }
+      responses:
+        "200":
+          description: Çözülen kayıt sayısı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentReconciliationResolveResult" }
+        "400": { description: Not eksik veya çok kısa/uzun. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Çözülecek açık kayıt yok. }
   /api/v1/admin/invoices:
     get:
       operationId: listInvoicePreparations
@@ -1876,7 +2095,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
         - in: query
           name: page
           schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
@@ -1912,7 +2131,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
       responses:
         '200':
           description: Filtreli ürünler ve toplam kayıt sayısı.
@@ -2159,6 +2378,64 @@ paths:
           description: Oturum yok.
         '403':
           description: Personel rolü yok.
+  /api/v1/admin/catalog-health:
+    get:
+      operationId: getCatalogHealth
+      summary: Yayındaki ürünler için veri kalitesi kurallarına göre sayılar (yalnız okunur).
+      description: 'ADMIN, MANAGEMENT, CONTENT. Her kuralın sayısı /api/v1/admin/catalog/products/search
+        süzgeçleriyle (publication=PUBLISHED + quality=<code>) aynıdır; href ürün listesine götürür.'
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogHealthReport'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Rol yetersiz.
+  /api/v1/admin/system-health:
+    get:
+      operationId: getSystemHealth
+      summary: Kuyruk, outbox, senkronizasyon ve uzlaştırma sağlığı (ok/warning/critical).
+      description: 'ADMIN ve MANAGEMENT. Eşikler system-health.* ortam değişkenleriyle ayarlanır.
+        Kişisel veri veya iş yükü içermez.'
+      responses:
+        '200':
+          description: Başarılı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemHealthReport'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: Rol yetersiz.
+  /api/v1/admin/system-health/{kind}/{id}/requeue:
+    post:
+      operationId: requeueDeadItem
+      summary: DEAD durumundaki bir kaydı yeniden kuyruğa alır (yalnız ADMIN, denetim kaydı yazılır).
+      description: 'İdempotent: kayıt DEAD değilse requeued=false döner ve denetim kaydı yazılmaz.
+        Aynı iş için etkin kayıt varsa 409. E-posta bildirimleri için /notifications/{id}/retry kullanılır.'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [durable-jobs, search-outbox, stock-alert-events] } }
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: İşlendi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequeueResult'
+        '401':
+          description: Oturum yok.
+        '403':
+          description: ADMIN rolü veya CSRF belirteci yok.
+        '404':
+          description: Kayıt veya tür bulunamadı.
+        '409':
+          description: Aynı iş için zaten etkin bir kayıt var.
   /api/v1/account/orders:
     get:
       operationId: listCustomerOrders
@@ -2500,6 +2777,66 @@ paths:
         "404": { description: Medya bulunamadı. }
 components:
   schemas:
+    CatalogHealthRule:
+      type: object
+      required: [code, title, description, severity, count, publication, quality, href]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        description: { type: string }
+        severity: { type: string, enum: [high, medium, low] }
+        count: { type: integer, format: int64 }
+        publication: { type: string }
+        quality: { type: string }
+        href: { type: string }
+    CatalogHealthReport:
+      type: object
+      required: [computedAt, publishedProducts, totalIssues, rules]
+      properties:
+        computedAt: { type: string, format: date-time }
+        publishedProducts: { type: integer, format: int64 }
+        totalIssues: { type: integer, format: int64 }
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/CatalogHealthRule' }
+    SystemHealthCheck:
+      type: object
+      required: [key, title, status, metrics, message, href]
+      properties:
+        key: { type: string, enum: [durable_jobs, catalog_sync, search_outbox, notification_outbox, stock_alert_events, reservation_expiry, payment_reconciliation] }
+        title: { type: string }
+        status: { type: string, enum: [ok, warning, critical] }
+        metrics: { type: object, additionalProperties: { type: integer, format: int64 } }
+        message: { type: string }
+        href: { type: string }
+    SystemHealthDeadItem:
+      type: object
+      required: [kind, id, label, attempts]
+      properties:
+        kind: { type: string, enum: [durable-jobs, search-outbox, stock-alert-events] }
+        id: { type: integer, format: int64 }
+        label: { type: string }
+        attempts: { type: integer }
+        lastError: { type: [string, 'null'], maxLength: 200 }
+        at: { type: [string, 'null'], format: date-time }
+    SystemHealthReport:
+      type: object
+      required: [overall, computedAt, checks, deadItems]
+      properties:
+        overall: { type: string, enum: [ok, warning, critical] }
+        computedAt: { type: string, format: date-time }
+        checks:
+          type: array
+          items: { $ref: '#/components/schemas/SystemHealthCheck' }
+        deadItems:
+          type: array
+          items: { $ref: '#/components/schemas/SystemHealthDeadItem' }
+    RequeueResult:
+      type: object
+      required: [requeued, status]
+      properties:
+        requeued: { type: boolean }
+        status: { type: string }
     CatalogImportRow:
       type: object
       required:
@@ -3465,6 +3802,140 @@ components:
         quantity: { type: number, exclusiveMinimum: 0 }
         unitGross: { type: number, minimum: 0 }
         gross: { type: number, minimum: 0 }
+    PaymentConfig:
+      type: object
+      required: [provider, enabled, demo]
+      properties:
+        provider: { type: string, description: "disabled | fake" }
+        enabled: { type: boolean }
+        demo: { type: boolean, description: "true yalnız demo sağlayıcıda; gerçek para çekilmez." }
+    StartedPayment:
+      type: object
+      required: [orderKey, paymentAttemptKey, provider, redirectUrl, demo, expiresAt]
+      properties:
+        orderKey: { type: string }
+        paymentAttemptKey: { type: string }
+        provider: { type: string }
+        redirectUrl: { type: string, description: "Aynı site yolu veya https sağlayıcı adresi." }
+        demo: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+    DemoPaymentOutcomeRequest:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [SUCCEEDED, FAILED, CANCELLED] }
+    DemoPaymentResult:
+      type: object
+      required: [outcome, duplicate]
+      properties:
+        outcome: { type: string }
+        duplicate: { type: boolean }
+    PaymentWebhookAck:
+      type: object
+      required: [received, duplicate]
+      properties:
+        received: { type: boolean }
+        duplicate: { type: boolean }
+    PaymentReconciliationItem:
+      type: object
+      required: [orderKey, orderStatus, grandTotal, currency, attemptKey, attemptStatus, provider, reason, jobAttempts, openedAt]
+      properties:
+        orderKey: { type: string }
+        orderStatus: { type: string }
+        grandTotal: { type: number }
+        currency: { type: string }
+        attemptKey: { type: string }
+        attemptStatus: { type: string }
+        provider: { type: string }
+        jobId: { type: [integer, "null"] }
+        reason: { type: string }
+        jobStatus: { type: [string, "null"] }
+        jobAttempts: { type: integer }
+        lastError: { type: [string, "null"] }
+        openedAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+    PaymentReconciliationPage:
+      type: object
+      required: [items, page, size, hasNext]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentReconciliationItem" }
+        page: { type: integer }
+        size: { type: integer }
+        hasNext: { type: boolean }
+    PaymentReconciliationDetail:
+      type: object
+      required: [order, attempts, jobs, events]
+      properties:
+        order:
+          type: object
+          additionalProperties: true
+        attempts:
+          type: array
+          items:
+            type: object
+            required: [attemptKey, attemptNo, provider, status, amount, currency]
+            properties:
+              attemptKey: { type: string }
+              attemptNo: { type: integer }
+              provider: { type: string }
+              status: { type: string }
+              amount: { type: number }
+              currency: { type: string }
+              captureReference: { type: [string, "null"] }
+              failureCode: { type: [string, "null"] }
+              createdAt: { type: string, format: date-time }
+              updatedAt: { type: string, format: date-time }
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [id, attemptKey, reason, status, attempts]
+            properties:
+              id: { type: integer }
+              attemptKey: { type: string }
+              reason: { type: string }
+              status: { type: string }
+              attempts: { type: integer }
+              lastError: { type: [string, "null"] }
+              createdAt: { type: string, format: date-time }
+              resolvedAt: { type: [string, "null"], format: date-time }
+              resolutionNote: { type: [string, "null"] }
+        events:
+          type: array
+          items:
+            type: object
+            required: [provider, providerEventId, source, status, receivedAt]
+            properties:
+              provider: { type: string }
+              providerEventId: { type: string }
+              source: { type: string, enum: [WEBHOOK, ADMIN_REQUERY] }
+              providerPaymentReference: { type: [string, "null"] }
+              status: { type: string, enum: [SUCCEEDED, FAILED, CANCELLED] }
+              amount: { type: [number, "null"] }
+              currency: { type: [string, "null"] }
+              outcome: { type: [string, "null"] }
+              receivedAt: { type: string, format: date-time }
+              processedAt: { type: [string, "null"], format: date-time }
+              attemptKey: { type: [string, "null"] }
+    PaymentReconciliationRetryResult:
+      type: object
+      required: [providerStatus, outcome, orderStatus]
+      properties:
+        providerStatus: { type: string, enum: [PENDING, SUCCEEDED, FAILED, CANCELLED, NOT_FOUND] }
+        outcome: { type: string }
+        orderStatus: { type: string }
+    PaymentReconciliationResolveRequest:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, minLength: 5, maxLength: 1000 }
+    PaymentReconciliationResolveResult:
+      type: object
+      required: [resolvedJobs]
+      properties:
+        resolvedJobs: { type: integer }
     PreparedOrder:
       type: object
       required:
@@ -3557,6 +4028,35 @@ components:
       required: [quantity]
       properties:
         quantity: { type: integer, minimum: 0, maximum: 20 }
+    ShippingInfo:
+      type: object
+      required: [currency, shippingGross, freeShippingThreshold]
+      properties:
+        currency: { type: string, enum: [TRY] }
+        shippingGross: { type: number, description: KDV dahil kargo ücreti. }
+        freeShippingThreshold: { type: number, description: Bu tutar ve üzeri sepetlerde kargo ücretsiz. }
+        dispatchMinBusinessDays: { type: integer, nullable: true, minimum: 0 }
+        dispatchMaxBusinessDays: { type: integer, nullable: true, minimum: 0 }
+    ReorderOutcome:
+      type: object
+      required: [skuCode, productName, requested, quantity]
+      properties:
+        skuCode: { type: string }
+        productName: { type: string }
+        requested: { type: integer }
+        quantity: { type: integer, description: Sepete eklenen adet (atlananlarda 0). }
+        reason:
+          type: string
+          nullable: true
+          enum: [UNAVAILABLE, OUT_OF_STOCK, STOCK_LIMITED, LINE_LIMIT, CART_FULL]
+    ReorderResult:
+      type: object
+      required: [added, reduced, skipped, cart]
+      properties:
+        added: { type: array, items: { $ref: "#/components/schemas/ReorderOutcome" } }
+        reduced: { type: array, items: { $ref: "#/components/schemas/ReorderOutcome" } }
+        skipped: { type: array, items: { $ref: "#/components/schemas/ReorderOutcome" } }
+        cart: { $ref: "#/components/schemas/CartView" }
     CartLine:
       type: object
       required: [skuCode, productSlug, productName, quantity, observedUnitPrice, currency, priceChanged, stockChanged, available]

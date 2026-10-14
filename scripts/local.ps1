@@ -51,8 +51,14 @@ try {
         [IO.File]::WriteAllText((Join-Path $PWD '.local/.env'), "HARF_LOCAL_DB_PASSWORD=$dbPassword`nHARF_LOCAL_ADMIN_PASSWORD=$adminPassword`n", $encoding)
         [IO.File]::WriteAllText((Join-Path $PWD '.local/YONETICI.txt'), "Yalniz bu bilgisayardaki yerel panel icindir. Bu dosyayi paylasmayin.`nAdres: http://localhost:3001`nE-posta: yonetici@example.test`nParola: $adminPassword`n", $encoding)
     }
+    # Demo odeme saglayicisi anahtari: eski kurulumlara da bir kez eklenir.
+    if (-not (Select-String -Path '.local/.env' -Pattern '^HARF_LOCAL_PAYMENT_SECRET=' -Quiet)) {
+        $paymentSecret = New-LocalPassword 32
+        [IO.File]::AppendAllText((Join-Path $PWD '.local/.env'), "HARF_LOCAL_PAYMENT_SECRET=$paymentSecret`n", (New-Object System.Text.UTF8Encoding($false)))
+    }
     Remove-Item Env:HARF_LOCAL_DB_PASSWORD -ErrorAction SilentlyContinue
     Remove-Item Env:HARF_LOCAL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:HARF_LOCAL_PAYMENT_SECRET -ErrorAction SilentlyContinue
     $composeArgs = @('compose', '--project-name', '29harf-local', '--parallel', '1', '--env-file', '.local/.env', '-f', 'compose.local.yml')
     switch ($Action) {
         'durdur' { Invoke-Docker @composeArgs down; Write-Host 'Durduruldu. Veritabani ve fotograflar korundu.'; exit 0 }

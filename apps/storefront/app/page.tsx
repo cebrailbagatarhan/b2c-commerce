@@ -7,6 +7,7 @@ import { CategoryPhoto } from "@/app/components/category-photo";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
 import { loadActiveCampaigns, loadHomeCatalog } from "@/lib/catalog-data";
+import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,8 @@ daily: (daily.length > 0 && <section className="market-section" aria-labelledby=
         <CampaignStrip campaigns={campaigns} />
 
         {(editorial?.sections ?? ["hero","categories","featured","stories","daily"]).map(key=><Fragment key={key}>{sections[key]}</Fragment>)}
+
+        <RecentlyViewedRail />
 
         <section className="service-strip" aria-label="Mağaza özellikleri">
           <div><strong>Aradığını bul</strong><small>Ürünleri kategori ve fiyata göre incele</small></div>

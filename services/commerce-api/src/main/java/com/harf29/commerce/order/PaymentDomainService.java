@@ -143,6 +143,67 @@ public class PaymentDomainService {
         return outcome(updatedOrder, updatedAttempt, false);
     }
 
+    /**
+     * The provider reported a payment that cannot be applied automatically (amount or
+     * currency mismatch, a second capture for the same attempt). The order is never marked
+     * PAID; it goes to PAYMENT_REVIEW (unless already PAID) with a reconciliation job.
+     */
+    @Transactional
+    public CaptureOutcome flagForReview(String attemptKey, String reason, String provider) {
+        PaymentAttempt found = payments.findByKey(attemptKey)
+            .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Ödeme denemesi bulunamadı."));
+        PaymentAttempt attempt = payments.lock(found.id());
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        var order = orders.lock(attempt.orderId());
+        if (!"PAID".equals(order.status())) {
+            reservations.expireAllHeld(order.id(), now);
+            boolean moved = orders.markPaymentReview(order.id(), now);
+            if (moved && !"PAYMENT_REVIEW".equals(order.status())) {
+                notifications.enqueueOrderEvent(
+                    order.id(),
+                    "ORDER_PAYMENT_REVIEW",
+                    "PAYMENT_REVIEW",
+                    Map.of("amount", attempt.amount(), "currency", attempt.currency())
+                );
+            }
+            closeCheckoutAndClearCart(order.checkoutDraftId(), now);
+        }
+        reconciliation.enqueue(order.id(), attempt.id(), reason);
+        history.addEvent(
+            order.id(),
+            "PAYMENT_REVIEW",
+            "SYSTEM",
+            "Sağlayıcı bildirimi otomatik uygulanamadı; operasyon kontrolüne alındı.",
+            "{}"
+        );
+        var updatedOrder = orders.lock(order.id());
+        return outcome(updatedOrder, attempt, false);
+    }
+
+    /** Marks an unfinished attempt FAILED or CANCELLED; returns false when it was already final. */
+    @Transactional
+    public boolean recordFailure(String attemptKey, boolean cancelled, String code) {
+        PaymentAttempt found = payments.findByKey(attemptKey)
+            .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Ödeme denemesi bulunamadı."));
+        PaymentAttempt attempt = payments.lock(found.id());
+        if (!java.util.Set.of("CREATED", "PENDING_PROVIDER", "AUTHORIZED").contains(attempt.status())) {
+            return false;
+        }
+        if (cancelled) {
+            payments.markCancelled(attempt.id(), code, "Ödeme müşteri veya sağlayıcı tarafından iptal edildi.");
+        } else {
+            payments.markFailed(attempt.id(), code, "Ödeme sağlayıcı tarafından reddedildi.");
+        }
+        history.addEvent(
+            attempt.orderId(),
+            cancelled ? "PAYMENT_CANCELLED" : "PAYMENT_FAILED",
+            "PROVIDER",
+            cancelled ? "Ödeme iptal edildi." : "Ödeme başarısız oldu.",
+            "{}"
+        );
+        return true;
+    }
+
     private void closeCheckoutAndClearCart(long checkoutDraftId, OffsetDateTime now) {
         drafts.findById(checkoutDraftId).ifPresent(draft -> {
             carts.clear(draft.cartId());

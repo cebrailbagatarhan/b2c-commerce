@@ -31,8 +31,14 @@ if [[ ! -f .local/.env ]]; then
   printf 'HARF_LOCAL_DB_PASSWORD=%s\nHARF_LOCAL_ADMIN_PASSWORD=%s\n' "$db_password" "$admin_password" > .local/.env
   printf 'Yalniz bu bilgisayardaki yerel panel icindir. Bu dosyayi paylasmayin.\nAdres: http://localhost:3001\nE-posta: yonetici@example.test\nParola: %s\n' "$admin_password" > .local/YONETICI.txt
 fi
+# Demo odeme saglayicisi anahtari: eski kurulumlara da bir kez eklenir.
+if ! grep -q '^HARF_LOCAL_PAYMENT_SECRET=' .local/.env; then
+  payment_secret="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  [[ ${#payment_secret} == 64 ]] || fail 'Rastgele demo odeme anahtari uretilemedi.'
+  printf 'HARF_LOCAL_PAYMENT_SECRET=%s\n' "$payment_secret" >> .local/.env
+fi
 # Ortam degiskenlerinin yerel kayitli parolalari ezmesini onle.
-unset HARF_LOCAL_DB_PASSWORD HARF_LOCAL_ADMIN_PASSWORD
+unset HARF_LOCAL_DB_PASSWORD HARF_LOCAL_ADMIN_PASSWORD HARF_LOCAL_PAYMENT_SECRET
 compose=(docker compose --project-name 29harf-local --parallel 1 --env-file .local/.env -f compose.local.yml)
 case "$action" in
   durdur) "${compose[@]}" down; echo 'Durduruldu. Veritabani ve fotograflar korundu.'; exit ;;

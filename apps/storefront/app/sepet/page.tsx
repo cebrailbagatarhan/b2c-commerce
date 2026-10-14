@@ -4,6 +4,8 @@ import { Button } from "@29harf/ui";
 import { StoreHeader } from "@/app/components/store-header";
 import { useCart } from "@/app/cart/cart-provider";
 import type { ServerCartLine } from "@/lib/cart-client";
+import { DeliveryInfo } from "@/app/components/delivery-info";
+import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
 function money(value: number | null | undefined) {
   return new Intl.NumberFormat("tr-TR", {
@@ -47,12 +49,15 @@ export default function CartPage() {
         {error && <p className="account-message" role="alert">{error}</p>}
 
         {!hydrated ? <div className="cart-loading" aria-busy="true">Sepet yükleniyor…</div> : items.length === 0 ? (
+          <>
           <section className="cart-empty">
             <span>Sepetin boş</span>
             <h2>Beğendiğin ürünleri sepete ekleyebilirsin.</h2>
             <p>Mağazadaki ürünlerden başlayabilirsin.</p>
             <a className="h29-button h29-button--primary h29-button--md" href="/">Alışverişe dön</a>
           </section>
+          <RecentlyViewedRail />
+          </>
         ) : (
           <div className="cart-layout">
             <section className="cart-lines" aria-label="Sepetteki ürünler">
@@ -133,6 +138,7 @@ export default function CartPage() {
                 <Button size="lg" disabled>Şu anda devam edilemiyor</Button>
               )}
               <p>Sonraki adımda adresini ve teslimat seçimini kontrol edebilirsin. Bu test ortamında gerçek ödeme alınmaz.</p>
+              <DeliveryInfo heading="Kargo ve iade" />
             </aside>
           </div>
         )}

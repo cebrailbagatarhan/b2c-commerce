@@ -88,9 +88,30 @@ public class StockAlertProcessor {
             where s.id = ?
               and s.is_active and s.stock_quantity > 0
               and p.is_active and p.publication_status = 'PUBLISHED'
+              and p.published_at <= now()
             """, (rs, rowNum) -> new Product(rs.getString("name"), rs.getString("slug")), skuId.get());
 
         if (product.isEmpty()) {
+            // Scheduled publishing: the V21 trigger fires when publication_status becomes PUBLISHED, which
+            // can be earlier than published_at. Park the event until the product becomes visible instead of
+            // dropping it, otherwise nobody would be notified when the schedule elapses.
+            List<java.sql.Timestamp> scheduled = jdbc.query("""
+                select p.published_at
+                from catalog_skus s
+                join catalog_products p on p.id = s.product_id
+                where s.id = ?
+                  and s.is_active and s.stock_quantity > 0
+                  and p.is_active and p.publication_status = 'PUBLISHED'
+                  and p.published_at > now()
+                """, (rs, rowNum) -> rs.getTimestamp(1), skuId.get());
+            if (!scheduled.isEmpty()) {
+                jdbc.update("""
+                    update stock_alert_events
+                    set available_at = ?, attempts = 0
+                    where id = ? and processed_at is null
+                    """, new java.sql.Timestamp(scheduled.getFirst().getTime() + 1000), eventId);
+                return 0;
+            }
             // Went out of stock again or was unpublished: keep subscriptions ACTIVE, no mail.
             finish(eventId, "SKIPPED", 0);
             return 0;

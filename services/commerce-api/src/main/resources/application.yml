@@ -69,7 +69,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  prometheus:
+    metrics:
+      export:
+        enabled: true
   endpoint:
     health:
       probes:
@@ -123,6 +127,8 @@ pricing:
   shipping-gross: ${PRICING_SHIPPING_GROSS:79.90}
   free-shipping-threshold: ${PRICING_FREE_SHIPPING_THRESHOLD:1500.00}
   shipping-vat-rate: ${PRICING_SHIPPING_VAT_RATE:20.00}
+  dispatch-min-business-days: ${PRICING_DISPATCH_MIN_BUSINESS_DAYS:}
+  dispatch-max-business-days: ${PRICING_DISPATCH_MAX_BUSINESS_DAYS:}
 
 
 cart:
@@ -148,6 +154,15 @@ order:
       enabled: ${ORDER_RESERVATION_EXPIRY_WORKER_ENABLED:true}
       poll-delay-ms: ${ORDER_RESERVATION_EXPIRY_POLL_DELAY_MS:30000}
       batch-size: ${ORDER_RESERVATION_EXPIRY_BATCH_SIZE:50}
+
+
+payment:
+  # disabled (default) | fake. "fake" is a demo provider (no real money) and refuses to start
+  # unless account.preview-mode=true and no production profile is active.
+  provider: ${PAYMENT_PROVIDER:disabled}
+  fake:
+    webhook-secret: ${PAYMENT_FAKE_WEBHOOK_SECRET:}
+    max-skew-seconds: ${PAYMENT_FAKE_MAX_SKEW_SECONDS:300}
 
 
 order-history:
@@ -182,7 +197,43 @@ staff:
   bootstrap-password: ${STAFF_BOOTSTRAP_PASSWORD:}
   bootstrap-reset-existing-password: ${STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD:false}
 
+system-health:
+  dead-warning: ${SYSTEM_HEALTH_DEAD_WARNING:1}
+  dead-critical: ${SYSTEM_HEALTH_DEAD_CRITICAL:10}
+  payment-dead-critical: ${SYSTEM_HEALTH_PAYMENT_DEAD_CRITICAL:1}
+  backlog-warning: ${SYSTEM_HEALTH_BACKLOG_WARNING:100}
+  backlog-critical: ${SYSTEM_HEALTH_BACKLOG_CRITICAL:1000}
+  age-warning-seconds: ${SYSTEM_HEALTH_AGE_WARNING_SECONDS:300}
+  age-critical-seconds: ${SYSTEM_HEALTH_AGE_CRITICAL_SECONDS:1800}
+  reservation-grace-seconds: ${SYSTEM_HEALTH_RESERVATION_GRACE_SECONDS:120}
+  sync-stale-warning-hours: ${SYSTEM_HEALTH_SYNC_STALE_WARNING_HOURS:6}
+  sync-stale-critical-hours: ${SYSTEM_HEALTH_SYNC_STALE_CRITICAL_HOURS:24}
+  sync-failed-warning: ${SYSTEM_HEALTH_SYNC_FAILED_WARNING:1}
+  sync-failed-critical: ${SYSTEM_HEALTH_SYNC_FAILED_CRITICAL:5}
+  cache-seconds: ${SYSTEM_HEALTH_CACHE_SECONDS:15}
+
+logging:
+  # Request correlation id (RequestIdFilter MDC key) in plain-text local logs.
+  pattern:
+    correlation: "[%X{requestId:-}] "
+  # Structured JSON console logs: off locally; the "production" profile (SPRING_PROFILES_ACTIVE=production)
+  # turns ECS on (last document of this file). Override anywhere with the standard Spring Boot
+  # variable LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs|logstash|gelf (empty/unset = plain text).
+
 commerce:
+  metrics:
+    # Bearer token for GET /actuator/prometheus (min 16 chars). Empty = endpoint answers 404.
+    token: ${METRICS_TOKEN:}
   security:
     # X-Forwarded-For is honored only from these peers (CIDR list). Default: loopback and private ranges.
     trusted-proxies: ${COMMERCE_TRUSTED_PROXIES:127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16,fc00::/7,fe80::/10}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+logging:
+  structured:
+    format:
+      console: ecs
