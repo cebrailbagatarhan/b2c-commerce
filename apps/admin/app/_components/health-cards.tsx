@@ -4,6 +4,7 @@ import Link from "next/link";
 import "../health.css";
 import { canAccess } from "../../lib/admin-navigation";
 import type { CatalogHealthReport, SystemHealthReport } from "../../lib/health-types";
+import type { AnomalySummary } from "../../lib/anomalies";
 import { useAdminData } from "./admin-data";
 import { useStaff } from "./admin-shell";
 
@@ -41,17 +42,34 @@ function SystemHealthCard() {
   );
 }
 
+function AnomalyCard() {
+  const { data, error } = useAdminData<AnomalySummary>("analytics/catalog-anomalies/summary");
+  return (
+    <article>
+      <h3>Stok ve fiyat uyarıları {data && data.unreviewedCritical > 0 && <span className="health-badge" role="status">Kritik</span>}</h3>
+      {error && <p role="alert">{error}</p>}
+      {data && <>
+        <strong className="daily-work-count">{data.unreviewedCritical}</strong>
+        <p>{data.unreviewedCritical === 0 ? "İncelenmemiş kritik uyarı yok." : "incelenmemiş kritik stok/fiyat uyarısı."}{data.unreviewedWarning > 0 && ` ${data.unreviewedWarning} incelenmemiş uyarı daha var.`}</p>
+      </>}
+      <Link href="/veri-uyarilari" prefetch={false}>Veri uyarılarını aç →</Link>
+    </article>
+  );
+}
+
 export function HealthCards() {
   const staff = useStaff();
   const showCatalog = canAccess(staff, "catalogHealth");
   const showSystem = canAccess(staff, "systemHealth");
-  if (!showCatalog && !showSystem) return null;
+  const showAnomalies = canAccess(staff, "anomalies");
+  if (!showCatalog && !showSystem && !showAnomalies) return null;
   return (
     <section className="admin-section daily-work" aria-label="Sağlık özeti">
       <div className="admin-section-heading"><div><span>Operasyon</span><h2>Sağlık özeti</h2></div></div>
       <div className="daily-work-grid">
         {showCatalog && <CatalogHealthCard />}
         {showSystem && <SystemHealthCard />}
+        {showAnomalies && <AnomalyCard />}
       </div>
     </section>
   );

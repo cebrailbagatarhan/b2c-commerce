@@ -69,7 +69,7 @@ export function CannedRepliesScreen() {
           {draft.id !== null && <button type="button" className="table-action" onClick={() => setDraft(empty)}>Vazgeç</button>}
         </div>
       </form>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead><tr><th>Başlık</th><th>Kategori</th><th>Durum</th><th>Güncelleme</th><th></th></tr></thead>
           <tbody>

@@ -16,6 +16,7 @@ import {
 } from "../lib/admin-client";
 
 import { ReportExportButtons } from "./_components/report-export-buttons";
+import { ComplementaryLinksEditor } from "./_components/complementary-links-editor";
 import { catalogRows, catalogQuality } from "../lib/catalog-export";
 
 type Props = {
@@ -416,6 +417,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
               <ul>{codes.map(code => <li key={code.id}><strong>{code.skuCode}</strong> · {code.barcode ?? "Barkod yok"} · {code.active ? "Aktif" : "Pasif"} · Stok: {code.stockQuantity}</li>)}</ul>
             </details>}
             {editingId !== null && <p><Link className="table-action" href={`/urunler/${editingId}/varyantlar`}>Tüm varyantları yönet</Link></p>}
+            {editingId !== null && <ComplementaryLinksEditor key={editingId} productId={editingId} />}
             <div className="media-grid">
               <MediaSlot kind="IMAGE" sortOrder={0} title="Ana görsel" />
               <MediaSlot kind="IMAGE" sortOrder={1} title="Görsel 2" />
@@ -443,7 +445,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
         {listLoading && <p role="status">Ürünler yükleniyor…</p>}
         {listError && <div role="alert"><p>{listError}</p><button className="table-action" type="button" onClick={() => void load()}>Ürünleri tekrar yükle</button></div>}
 
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead><tr><th>Ürün</th><th>Kaynak</th><th>Kategori</th><th>SKU / barkod</th><th>Fiyat</th><th>Stok</th><th>Yayın</th><th>Ürün kontrolleri</th><th></th></tr></thead>
             <tbody>
@@ -481,7 +483,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           <button className="primary-action" type="button" disabled={busy || !sync?.configured} onClick={() => void enqueueSync("DELTA")}>Delta senkronize et</button>
           <button className="table-action" type="button" disabled={busy || !sync?.configured} onClick={() => void enqueueSync("FULL")}>Tam senkronize et</button>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead><tr><th>Başlangıç</th><th>Kaynak</th><th>Mod</th><th>Durum</th><th>Görülen</th><th>Yeni</th><th>Güncel</th><th>Hata</th></tr></thead>
             <tbody>

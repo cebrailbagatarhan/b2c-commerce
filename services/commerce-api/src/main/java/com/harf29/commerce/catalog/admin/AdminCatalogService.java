@@ -26,13 +26,16 @@ public class AdminCatalogService {
     private final CatalogCacheInvalidationCoordinator cache;
     private final SearchIndexOutboxRepository search;
     private final StaffAuditRepository audit;
+    private final com.harf29.commerce.anomaly.CatalogAnomalyRecorder anomalies;
 
     public AdminCatalogService(
         JdbcTemplate jdbc,
         CatalogCacheInvalidationCoordinator cache,
         SearchIndexOutboxRepository search,
-        StaffAuditRepository audit
+        StaffAuditRepository audit,
+        com.harf29.commerce.anomaly.CatalogAnomalyRecorder anomalies
     ) {
+        this.anomalies = anomalies;
         this.jdbc = jdbc;
         this.cache = cache;
         this.search = search;
@@ -336,6 +339,9 @@ public class AdminCatalogService {
                     vat_rate = ?, updated_at = now()
                 where id = ?
                 """, skuCode, barcode, price, stock, vat, sku.id());
+            anomalies.record(com.harf29.commerce.anomaly.CatalogAnomalyRecorder.Source.ADMIN_EDIT, null,
+                new com.harf29.commerce.anomaly.CatalogAnomalyRecorder.Change(sku.id(), null, sku.publicPrice(), price,
+                    sku.stockQuantity(), stock, null, true, true, false));
         }
 
         changed(productId);

@@ -14,7 +14,7 @@ export function MembersScreen() {
             <div><span>Üyelik veritabanı</span><h1>Üyeler ve giriş durumu</h1></div>
             <small>{members.length} kayıt gösteriliyor</small>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead><tr><th>Üye</th><th>Doğrulama</th><th>Son giriş</th><th>Hatalı giriş · 30g</th><th>Ödenmiş sipariş</th><th>Ciro</th><th></th></tr></thead>
               <tbody>

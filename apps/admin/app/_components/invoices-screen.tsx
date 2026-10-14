@@ -27,7 +27,7 @@ export function InvoicesScreen() {
     <p className="admin-note">Son {data.items.length} ödenmiş sipariş (en fazla 200). Eski siparişlerin eksik fatura bilgileri güncel müşteri verisiyle otomatik doldurulmaz.</p>
     <label className="invoice-filter">Hazırlık durumu<select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="ALL">Tümü</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     {error && <p className="admin-alert" role="alert">{error}</p>}
-    <div className="table-wrap"><table><thead><tr><th>Sipariş</th><th>Fatura türü / unvan</th><th>Tutar</th><th>Ödeme zamanı</th><th>Hazırlık durumu</th><th>İşlem</th></tr></thead><tbody>
+    <div className="table-wrap" tabIndex={0}><table><thead><tr><th>Sipariş</th><th>Fatura türü / unvan</th><th>Tutar</th><th>Ödeme zamanı</th><th>Hazırlık durumu</th><th>İşlem</th></tr></thead><tbody>
       {items.map((row) => <tr key={row.orderKey}>
         <td>{row.orderKey}</td><td>{row.billingType === "BUSINESS" ? "Kurumsal" : row.billingType === "INDIVIDUAL" ? "Bireysel" : "Bilgi eksik"}{row.companyName && <small>{row.companyName}</small>}</td>
         <td>{money(row.grandTotal)}</td><td>{date(row.paidAt)}</td><td>{labels[row.status] ?? row.status}{row.preparedAt && <small>{date(row.preparedAt)}</small>}</td>

@@ -92,6 +92,16 @@ public class AccountPrivacyService {
             join catalog_products p on p.id = s.product_id
             where a.account_id = ? order by a.created_at, a.id
             """, accountId));
+        result.put("priceAlerts", jdbc.queryForList("""
+            select s.sku_code as "skuCode", p.slug as "productSlug", p.name as "productName",
+                   a.status, a.target_price as "targetPrice", a.price_at_subscription as "priceAtSubscription",
+                   a.notified_price as "notifiedPrice", a.created_at as "createdAt",
+                   a.notified_at as "notifiedAt", a.cancelled_at as "cancelledAt"
+            from price_alert_subscriptions a
+            join catalog_skus s on s.id = a.sku_id
+            join catalog_products p on p.id = s.product_id
+            where a.account_id = ? order by a.created_at, a.id
+            """, accountId));
         result.put("productQuestions", com.harf29.commerce.productqa.ProductQaPrivacy.export(jdbc, accountId));
         // Address and invoice/billing snapshots are personal data still stored with the order record.
         result.put("orders", parseJson(jdbc.queryForList("""
@@ -172,7 +182,7 @@ public class AccountPrivacyService {
         jdbc.update("""
             update notification_outbox
             set recipient_email = ?, payload = '{}'::jsonb, last_error = null,
-                status = case when status in ('PENDING', 'RETRY', 'PROCESSING') then 'DEAD' else status end,
+                status = case when status in ('PENDING', 'RETRY', 'PROCESSING', 'UNKNOWN_DELIVERY') then 'DEAD' else status end,
                 updated_at = now()
             where account_id = ?
             """, placeholder, accountId);
@@ -233,6 +243,7 @@ public class AccountPrivacyService {
     /** Back-in-stock subscriptions (V21) belong to the account and are removed with it. */
     private void eraseOptionalAccountTables(long accountId) {
         jdbc.update("delete from stock_alert_subscriptions where account_id = ?", accountId);
+        jdbc.update("delete from price_alert_subscriptions where account_id = ?", accountId);
         // Internal support notes (V26) may contain personal data; removed outright, soft-deleted ones included.
         jdbc.update("delete from customer_support_notes where account_id = ?", accountId);
     }

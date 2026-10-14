@@ -91,6 +91,16 @@ public class NotificationTemplateService {
                     + "\n\nStoklar sınırlı olabilir. Bu bildirim yalnızca bir kez gönderilir; "
                     + "hesabındaki \"Stok habercilerim\" bölümünden yeni haber isteyebilirsin."
             );
+            case "PRICE_DROP" -> new RenderedNotification(
+                "Fiyatı düştü · " + string(payload, "productName"),
+                string(payload, "productName") + " için fiyat düştü.\n\n"
+                    + "Yeni fiyat: " + tryAmount(string(payload, "newPrice"))
+                    + "\nAlarm kurduğundaki fiyat: " + tryAmount(string(payload, "previousPrice"))
+                    + "\n\n" + plainLink("/urun/" + URLEncoder.encode(
+                        string(payload, "productSlug"), StandardCharsets.UTF_8))
+                    + "\n\nFiyat ve stok her an değişebilir; güncel tutar ürün sayfasında ve sepetinde gösterilir. "
+                    + "Bu bildirim yalnızca bir kez gönderilir; hesabındaki \"Fiyat alarmlarım\" bölümünden yeni alarm kurabilirsin."
+            );
             case "SUPPORT_MESSAGE" -> new RenderedNotification(
                 "29 Harf AVM müşteri hizmetleri",
                 string(payload, "message")
@@ -133,6 +143,12 @@ public class NotificationTemplateService {
         String base = mail.getStorefrontBaseUrl().replaceAll("/+$", "");
         return base + path + "?token="
             + URLEncoder.encode(token, StandardCharsets.UTF_8);
+    }
+
+    private String tryAmount(String plain) {
+        java.text.DecimalFormat format = new java.text.DecimalFormat("#,##0.00",
+            java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("tr-TR")));
+        return format.format(new java.math.BigDecimal(plain)) + " TL";
     }
 
     private String string(Map<String, Object> payload, String key) {

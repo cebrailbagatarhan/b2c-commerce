@@ -39,6 +39,13 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `SYSTEM_HEALTH_SYNC_FAILED_WARNING` | `1` | hayır | Son 24 saatte başarısız senkron sayısı uyarı | hayır |
 | `SYSTEM_HEALTH_SYNC_FAILED_CRITICAL` | `5` | hayır | Aynısı kritik | hayır |
 | `SYSTEM_HEALTH_CACHE_SECONDS` | `15` | hayır | Metrik/gauge okumaları için rapor önbellek süresi | hayır |
+| `CATALOG_ANOMALY_ENABLED` | `true` | hayır | Stok/fiyat anomali kaydı (`/veri-uyarilari`). `false` kayıt yazmayı durdurur, senkronizasyonu etkilemez | hayır |
+| `CATALOG_ANOMALY_STOCK_DROP_PERCENT` | `70` | hayır | Stok düşüşü anomalisi: yüzde eşiği (`STOCK_DROP`, yüzde VE birim eşiği birlikte aşılmalı; sıfıra düşüş KRİTİK) | hayır |
+| `CATALOG_ANOMALY_STOCK_DROP_MIN_UNITS` | `20` | hayır | Stok düşüşü anomalisi: en az düşen adet | hayır |
+| `CATALOG_ANOMALY_STOCK_JUMP_PERCENT` | `300` | hayır | Stok sıçraması (`STOCK_JUMP`): yüzde eşiği (önceki stok 0 ise yalnız birim eşiği) | hayır |
+| `CATALOG_ANOMALY_STOCK_JUMP_MIN_UNITS` | `100` | hayır | Stok sıçraması: en az artan adet | hayır |
+| `CATALOG_ANOMALY_PRICE_CHANGE_PERCENT` | `30` | hayır | Fiyat değişimi (`PRICE_INCREASE`/`PRICE_DROP`) uyarı eşiği (yüzde, her iki yön) | hayır |
+| `CATALOG_ANOMALY_PRICE_CRITICAL_PERCENT` | `70` | hayır | Fiyat değişimi KRİTİK eşiği (yüzde). Fiyatın 0'a/boşa çekilmesi her zaman KRİTİK | hayır |
 
 **Metrik uç noktası tasarımı.** Railway yalnız servis portunu yönlendirir ve sağlık kontrolü ana porta gider; ayrı yönetim portu (`management.server.port`) sağlık uç noktalarını da taşıyacağından platform kontrolünü bozardı. Bu yüzden `/actuator/prometheus` ana portta kalır ama `MetricsAccessFilter` ile **Bearer token olmadan kapalıdır** (token yoksa 404, yanlışsa 401). Mağaza ve panel BFF'leri yalnız `/api/**` yolunu proxy'ler, tarayıcı bu uca erişemez. Toplayıcıyı (Prometheus/Grafana Agent) mümkünse Railway özel ağından çalıştır ve token'ı secret olarak ver. `/actuator/health` (liveness/readiness) açık kalır. Metrik etiketleri sabit kümedir (`check`, `metric`); kimlik, e-posta veya içerik etiket olmaz.
 
@@ -103,6 +110,13 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ORDER_EXPORT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi; süresi dolan iş "sonuç belirsiz" sayılıp yeniden gönderilmeden önce ERP'de dış anahtarla sorgulanır | hayır |
 | `ORDER_EXPORT_BACKOFF_BASE_SECONDS` | `30` | hayır | Üstel geri çekilmenin ilk beklemesi (her denemede ikiye katlanır) | hayır |
 | `ORDER_EXPORT_BACKOFF_MAX_SECONDS` | `3600` | hayır | Geri çekilme üst sınırı | hayır |
+| `PAYMENT_REFUND_WORKER_ENABLED` | `false` | gerçek sağlayıcı bağlanınca **evet** | İade işçisi: yeniden deneme, zaman aşımı sonrası sağlayıcıda anahtarla sorgulama, PENDING iadeleri yoklama. İstek anında gönderim her durumda eşzamanlıdır; sağlayıcı `disabled` iken işçi hiçbir şey yapmaz | hayır |
+| `PAYMENT_REFUND_MAX_ATTEMPTS` | `12` | hayır | Sonra iade `needs_attention` olur, otomatik deneme durur; `/iadeler/<kod>` geçmişinden yetkili "Yeniden dene" yapar | hayır |
+| `PAYMENT_REFUND_LEASE_SECONDS` / `_BACKOFF_BASE_SECONDS` / `_BACKOFF_MAX_SECONDS` / `_PENDING_POLL_SECONDS` / `_BATCH_SIZE` | `120` / `30` / `3600` / `60` / `10` | hayır | İade işçisi kilit süresi, üstel bekleme ve bekleyen iadeleri yoklama aralığı | hayır |
+| `APPROVAL_REFUND_THRESHOLD` | `1000.00` | **iş kararı: işletme onaylamalı** | Bu tutarın (TRY) üzerindeki iade ikinci bir ADMIN/MANAGEMENT onayı bekler; iyi niyet iadeleri tutardan bağımsız her zaman onay ister | hayır |
+| `APPROVAL_EXPIRY_HOURS` | `48` | hayır | Açık onay talebi bu süre sonunda `EXPIRED` olur ve uygulanmaz | hayır |
+| `APPROVAL_STAFF_ACTIONS_ENABLED` | `false` | tek ADMIN'li kurulumda `false` | `true` iken personel parola sıfırlama ve ADMIN rolü verme anında uygulanmaz, onaya düşer. En az iki ADMIN/MANAGEMENT hesabı olmadan açmayın (kendi talebini onaylayamaz) | hayır |
+| `APPROVAL_STALE_WARNING_HOURS` | `24` | hayır | Bu süreden uzun bekleyen onaylar `/sistem-durumu` "Onay bekleyenler" kartında uyarı verir | hayır |
 
 ### Hesap, e-posta, sepet, ödeme akışı
 
@@ -170,6 +184,13 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `STOCK_ALERT_MAX_REQUESTS_PER_WINDOW` | `30` | hayır | İstek sınırı | hayır |
 | `STOCK_ALERT_MAX_ATTEMPTS` | `8` | hayır | En çok deneme | hayır |
 | `STOCK_ALERT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi | hayır |
+| `PRICE_ALERT_WORKER_ENABLED` | `false` | fiyat alarmı + e-posta açıksa **evet** | Fiyat alarmı ("fiyatı düşünce haber ver") olay işçisi | hayır |
+| `PRICE_ALERT_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
+| `PRICE_ALERT_BATCH_SIZE` | `20` | hayır | Tur başına olay | hayır |
+| `PRICE_ALERT_MAX_ACTIVE_PER_ACCOUNT` | `50` | hayır | Hesap başına etkin alarm | hayır |
+| `PRICE_ALERT_MAX_REQUESTS_PER_WINDOW` | `30` | hayır | İstek sınırı | hayır |
+| `PRICE_ALERT_MAX_ATTEMPTS` | `8` | hayır | En çok deneme | hayır |
+| `PRICE_ALERT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi | hayır |
 | `STAFF_SESSION_COOKIE_NAME` | `__Host-29harf_staff` | hayır | Personel oturum çerezi | hayır |
 | `STAFF_COOKIE_SECURE` | `true` | **true** | Güvenli çerez | hayır |
 | `STAFF_SESSION_TTL_HOURS` | `12` | hayır | Personel oturum süresi | hayır |
@@ -201,6 +222,7 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 - [ ] `SEARCH_INDEX_WORKER_ENABLED=true` — `SEARCH_ELASTICSEARCH_ENABLED=true` ile birlikte. Kapalıyken arama outbox'ı birikir.
 - [ ] `NOTIFICATION_WORKER_ENABLED=true` — `ACCOUNT_MAIL_ENABLED=true` ve SMTP ayarlarıyla birlikte; yoksa doğrulama/sipariş e-postaları gönderilmez.
 - [ ] `STOCK_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "gelince haber ver" olayları birikir.
+- [ ] `PRICE_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "fiyatı düşünce haber ver" olayları birikir (`/sistem-durumu` "Fiyat alarmı olayları" kartı bekleyen/DEAD sayısını gösterir). Yalnız katalog genel fiyatındaki (`public_price`) düşüşler tetikler; kupon/kampanya indirimleri sepet düzeyindedir ve alarmı tetiklemez.
 - [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
 - [ ] `ORDER_EXPORT_WORKER_ENABLED=true` + `ORDER_EXPORT_PROVIDER` — **yalnız** gerçek Netsis adapter'ı, test belgesi ve timeout/tekrar kurtarma EXT kanıtı hazır olduğunda. O zamana kadar `disabled` kalır: ödenen siparişler `order_export_jobs` içinde sırada bekler, `/sistem-durumu` "ERP sipariş aktarımı" kartı uyarı gösterir ve `/erp-aktarim` ekranından izlenir. `fake` canlıda açılamaz.
 - [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `SEARCH_INDEX_REBUILD_ON_START`.

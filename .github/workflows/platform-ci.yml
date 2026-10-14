@@ -227,6 +227,35 @@ jobs:
       - name: Verify DB to API to storefront and customer account
         working-directory: apps/storefront
         run: npm run test:ui -- --grep "DB to API to storefront|customer account|server cart|checkout flow"
+      # The default API above runs with PAYMENT_PROVIDER=disabled (production-like). The demo payment
+      # flow needs the demo provider, so it gets its own API restart with a throwaway webhook secret
+      # generated for this step only. The demo provider refuses to start outside preview mode.
+      - name: Restart commerce API with the demo payment provider (CI only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          old_pid="$(cat /tmp/n07-commerce-api.pid)"
+          kill "$old_pid" 2>/dev/null || true
+          for attempt in {1..30}; do
+            kill -0 "$old_pid" 2>/dev/null || break
+            sleep 1
+          done
+          PAYMENT_PROVIDER=fake PAYMENT_FAKE_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
+            java -jar services/commerce-api/target/commerce-api-0.0.1-SNAPSHOT.jar > /tmp/n07-commerce-api-demo-payment.log 2>&1 &
+          echo $! > /tmp/n07-commerce-api.pid
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:8081/api/v1/payments/config | grep -q '"demo":true'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/n07-commerce-api-demo-payment.log
+          exit 1
+      - name: Verify demo payment flow in browser
+        working-directory: apps/storefront
+        env:
+          PAYMENT_PROVIDER: fake
+        run: npm run test:ui -- --grep "demo payment"
       - name: Upload N07 integration screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -244,7 +273,7 @@ jobs:
           if-no-files-found: warn
       - name: Show API log on failure
         if: failure()
-        run: cat /tmp/n07-commerce-api.log || true
+        run: cat /tmp/n07-commerce-api.log /tmp/n07-commerce-api-demo-payment.log || true
       - name: Stop commerce API
         if: always()
         shell: bash

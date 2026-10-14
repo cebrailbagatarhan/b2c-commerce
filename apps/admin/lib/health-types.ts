@@ -9,7 +9,7 @@ export type SystemHealthCheck = {
   key: string; title: string; status: HealthLevel; metrics: Record<string, number>; message: string; href: string;
 };
 export type SystemHealthDeadItem = {
-  kind: "durable-jobs" | "search-outbox" | "stock-alert-events"; id: number; label: string;
+  kind: "durable-jobs" | "search-outbox" | "stock-alert-events" | "price-alert-events"; id: number; label: string;
   attempts: number; lastError: string | null; at: string | null;
 };
 export type SystemHealthReport = {
@@ -19,5 +19,5 @@ export type RequeueResult = { requeued: boolean; status: string };
 
 export const healthLabels: Record<HealthLevel, string> = { ok: "Normal", warning: "Uyarı", critical: "Kritik" };
 export const deadKindLabels: Record<SystemHealthDeadItem["kind"], string> = {
-  "durable-jobs": "Kalıcı iş", "search-outbox": "Arama indeksi", "stock-alert-events": "Stok habercisi",
+  "durable-jobs": "Kalıcı iş", "search-outbox": "Arama indeksi", "stock-alert-events": "Stok habercisi", "price-alert-events": "Fiyat alarmı",
 };

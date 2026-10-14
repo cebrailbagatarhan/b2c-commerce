@@ -46,17 +46,19 @@ const label = (map: Record<string, string>, key: string | null | undefined) => (
 export function PaymentReconciliationScreen() {
   const [state, setState] = useState<"open" | "resolved" | "all">("open");
   const [selected, setSelected] = useState<string | null>(null);
+  // Held here: reloading the list swaps the whole screen for a loading state, which remounts the detail.
+  const [notice, setNotice] = useState("");
   const { data, ...load } = useAdminData<ListPage>(`payments/reconciliation?state=${state}&size=50`);
   if (!data) return <AdminLoadState {...load} />;
   return <section className="admin-section">
     <div className="admin-section-heading"><div><span>Ödeme operasyonu</span><h1>Ödeme uzlaştırma</h1></div></div>
     <p className="admin-note">Geç gelen, tutarı uyuşmayan veya iki kez tahsil edilen ödemeler burada görünür. Sipariş bu ekrandan ödendi yapılmaz; yalnızca sağlayıcı durumu yeniden sorgulanır veya kayıt notla çözüldü işaretlenir.</p>
     <label className="invoice-filter">Durum
-      <select value={state} onChange={(event) => { setSelected(null); setState(event.target.value as typeof state); }}>
+      <select value={state} onChange={(event) => { setSelected(null); setNotice(""); setState(event.target.value as typeof state); }}>
         <option value="open">Açık kayıtlar</option><option value="resolved">Çözülenler</option><option value="all">Tümü</option>
       </select>
     </label>
-    <div className="table-wrap"><table><thead><tr><th>Sipariş</th><th>Neden</th><th>Sipariş durumu</th><th>Tutar</th><th>Kayıt durumu</th><th>Açılış</th><th>İşlem</th></tr></thead><tbody>
+    <div className="table-wrap" tabIndex={0}><table><thead><tr><th>Sipariş</th><th>Neden</th><th>Sipariş durumu</th><th>Tutar</th><th>Kayıt durumu</th><th>Açılış</th><th>İşlem</th></tr></thead><tbody>
       {data.items.map((row) => <tr key={`${row.orderKey}:${row.jobId ?? "x"}:${row.reason}`}>
         <td>{row.orderKey}<small>{row.attemptKey}</small></td>
         <td>{label(reasonLabels, row.reason)}{row.lastError && <small>{row.lastError}</small>}</td>
@@ -64,22 +66,21 @@ export function PaymentReconciliationScreen() {
         <td>{money(row.grandTotal)}</td>
         <td>{label(jobStatusLabels, row.jobStatus)}{row.jobAttempts > 0 && <small>{row.jobAttempts} deneme</small>}</td>
         <td>{date(row.openedAt)}</td>
-        <td><button type="button" className="table-action" onClick={() => setSelected(selected === row.orderKey ? null : row.orderKey)}>{selected === row.orderKey ? "Kapat" : "Ayrıntı"}</button></td>
+        <td><button type="button" className="table-action" onClick={() => { setNotice(""); setSelected(selected === row.orderKey ? null : row.orderKey); }}>{selected === row.orderKey ? "Kapat" : "Ayrıntı"}</button></td>
       </tr>)}
       {data.items.length === 0 && <tr><td colSpan={7}>Bu durumda uzlaştırma kaydı bulunmuyor.</td></tr>}
     </tbody></table></div>
-    {selected && <ReconciliationDetail key={selected} orderKey={selected} onChanged={load.reload} />}
+    {selected && <ReconciliationDetail key={selected} orderKey={selected} onChanged={load.reload} message={notice} onMessage={setNotice} />}
   </section>;
 }
 
-function ReconciliationDetail({ orderKey, onChanged }: { orderKey: string; onChanged: () => void }) {
+function ReconciliationDetail({ orderKey, onChanged, message, onMessage: setMessage }: { orderKey: string; onChanged: () => void; message: string; onMessage: (message: string) => void }) {
   const staff = useStaff();
   const canAct = staff.roles.includes("ADMIN") || staff.roles.includes("MANAGEMENT");
   const base = `payments/reconciliation/${encodeURIComponent(orderKey)}`;
   const { data, ...load } = useAdminData<Detail>(base);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   async function run(action: () => Promise<void>, fallback: string) {
@@ -116,18 +117,18 @@ function ReconciliationDetail({ orderKey, onChanged }: { orderKey: string; onCha
     {error && <p className="admin-alert" role="alert">{error}</p>}
 
     <h3>Ödeme denemeleri</h3>
-    <div className="table-wrap"><table><thead><tr><th>No</th><th>Sağlayıcı</th><th>Durum</th><th>Tutar</th><th>Tahsilat referansı</th><th>Hata</th><th>Oluşturulma</th></tr></thead><tbody>
+    <div className="table-wrap" tabIndex={0}><table><thead><tr><th>No</th><th>Sağlayıcı</th><th>Durum</th><th>Tutar</th><th>Tahsilat referansı</th><th>Hata</th><th>Oluşturulma</th></tr></thead><tbody>
       {data.attempts.map((a) => <tr key={a.attemptKey}><td>{a.attemptNo}</td><td>{a.provider}</td><td>{a.status}</td><td>{money(a.amount)}</td><td>{a.captureReference ?? "—"}</td><td>{a.failureCode ?? "—"}</td><td>{date(a.createdAt)}</td></tr>)}
     </tbody></table></div>
 
     <h3>Sağlayıcı olayları</h3>
-    <div className="table-wrap"><table><thead><tr><th>Zaman</th><th>Kaynak</th><th>Olay</th><th>Durum</th><th>Tutar</th><th>Sonuç</th></tr></thead><tbody>
+    <div className="table-wrap" tabIndex={0}><table><thead><tr><th>Zaman</th><th>Kaynak</th><th>Olay</th><th>Durum</th><th>Tutar</th><th>Sonuç</th></tr></thead><tbody>
       {data.events.map((e) => <tr key={`${e.provider}:${e.providerEventId}`}><td>{date(e.receivedAt)}</td><td>{e.source === "ADMIN_REQUERY" ? "Yeniden sorgu" : "Webhook"}</td><td>{e.providerEventId}</td><td>{e.status}</td><td>{e.amount === null ? "—" : `${money(e.amount)}${e.currency && e.currency !== "TRY" ? ` (${e.currency})` : ""}`}</td><td>{label(outcomeLabels, e.outcome)}</td></tr>)}
       {data.events.length === 0 && <tr><td colSpan={6}>Henüz sağlayıcı olayı yok.</td></tr>}
     </tbody></table></div>
 
     <h3>Uzlaştırma kayıtları</h3>
-    <div className="table-wrap"><table><thead><tr><th>Neden</th><th>Durum</th><th>Deneme</th><th>Son not</th><th>Çözüm notu</th></tr></thead><tbody>
+    <div className="table-wrap" tabIndex={0}><table><thead><tr><th>Neden</th><th>Durum</th><th>Deneme</th><th>Son not</th><th>Çözüm notu</th></tr></thead><tbody>
       {data.jobs.map((job) => <tr key={job.id}><td>{label(reasonLabels, job.reason)}</td><td>{label(jobStatusLabels, job.status)}</td><td>{job.attempts}</td><td>{job.lastError ?? "—"}</td><td>{job.resolutionNote ?? "—"}{job.resolvedAt && <small>{date(job.resolvedAt)}</small>}</td></tr>)}
       {data.jobs.length === 0 && <tr><td colSpan={5}>Uzlaştırma kaydı yok.</td></tr>}
     </tbody></table></div>

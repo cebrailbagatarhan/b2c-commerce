@@ -40,6 +40,14 @@ netsis:
   driver: ${NETSIS_DRIVER:disabled}
 
 catalog:
+  anomaly:
+    enabled: ${CATALOG_ANOMALY_ENABLED:true}
+    stock-drop-percent: ${CATALOG_ANOMALY_STOCK_DROP_PERCENT:70}
+    stock-drop-min-units: ${CATALOG_ANOMALY_STOCK_DROP_MIN_UNITS:20}
+    stock-jump-percent: ${CATALOG_ANOMALY_STOCK_JUMP_PERCENT:300}
+    stock-jump-min-units: ${CATALOG_ANOMALY_STOCK_JUMP_MIN_UNITS:100}
+    price-change-percent: ${CATALOG_ANOMALY_PRICE_CHANGE_PERCENT:30}
+    price-critical-percent: ${CATALOG_ANOMALY_PRICE_CRITICAL_PERCENT:70}
   cache:
     enabled: ${CATALOG_CACHE_ENABLED:false}
     ttl-seconds: ${CATALOG_CACHE_TTL_SECONDS:300}
@@ -163,6 +171,29 @@ payment:
   fake:
     webhook-secret: ${PAYMENT_FAKE_WEBHOOK_SECRET:}
     max-skew-seconds: ${PAYMENT_FAKE_MAX_SKEW_SECONDS:300}
+  refund:
+    # Retry / timeout-recovery / polling worker for refunds. Off by default like the other workers;
+    # the request path still submits synchronously. It does nothing while the gateway is disabled.
+    worker-enabled: ${PAYMENT_REFUND_WORKER_ENABLED:false}
+    batch-size: ${PAYMENT_REFUND_BATCH_SIZE:10}
+    max-attempts: ${PAYMENT_REFUND_MAX_ATTEMPTS:12}
+    lease-seconds: ${PAYMENT_REFUND_LEASE_SECONDS:120}
+    backoff-base-seconds: ${PAYMENT_REFUND_BACKOFF_BASE_SECONDS:30}
+    backoff-max-seconds: ${PAYMENT_REFUND_BACKOFF_MAX_SECONDS:3600}
+    pending-poll-seconds: ${PAYMENT_REFUND_PENDING_POLL_SECONDS:60}
+
+approval:
+  # Four-eyes approvals. Open requests expire after this many hours.
+  expiry-hours: ${APPROVAL_EXPIRY_HOURS:48}
+  # Refunds above this amount (TRY) need approval; goodwill refunds always do.
+  # DEFAULT IS A PLACEHOLDER business decision to be confirmed by the shop owner.
+  refund-threshold: ${APPROVAL_REFUND_THRESHOLD:1000.00}
+  # When true, admin password reset and escalation to ADMIN create a pending approval instead of
+  # executing. Disabled by default so a single-admin installation cannot lock itself out.
+  staff-actions-enabled: ${APPROVAL_STAFF_ACTIONS_ENABLED:false}
+  # Pending requests older than this raise a system-health warning.
+  stale-warning-hours: ${APPROVAL_STALE_WARNING_HOURS:24}
+  expiry-worker-delay-ms: ${APPROVAL_EXPIRY_WORKER_DELAY_MS:60000}
 
 
 order-history:
@@ -189,6 +220,15 @@ stock-alert:
   max-requests-per-window: ${STOCK_ALERT_MAX_REQUESTS_PER_WINDOW:30}
   max-attempts: ${STOCK_ALERT_MAX_ATTEMPTS:8}
   lease-seconds: ${STOCK_ALERT_LEASE_SECONDS:120}
+
+price-alert:
+  worker-enabled: ${PRICE_ALERT_WORKER_ENABLED:false}
+  worker-delay-ms: ${PRICE_ALERT_WORKER_DELAY_MS:5000}
+  batch-size: ${PRICE_ALERT_BATCH_SIZE:20}
+  max-active-per-account: ${PRICE_ALERT_MAX_ACTIVE_PER_ACCOUNT:50}
+  max-requests-per-window: ${PRICE_ALERT_MAX_REQUESTS_PER_WINDOW:30}
+  max-attempts: ${PRICE_ALERT_MAX_ATTEMPTS:8}
+  lease-seconds: ${PRICE_ALERT_LEASE_SECONDS:120}
 
 product-qa:
   max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}

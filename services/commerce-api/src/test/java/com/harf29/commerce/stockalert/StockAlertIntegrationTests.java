@@ -182,7 +182,7 @@ class StockAlertIntegrationTests {
             """, (rs, n) -> new com.harf29.commerce.notification.NotificationOutboxRepository.OutboxItem(
                 rs.getLong("id"), rs.getString("event_key"), (Long) rs.getObject("account_id"),
                 rs.getString("recipient_email"), rs.getString("template_key"), rs.getString("payload_json"),
-                rs.getString("status"), rs.getInt("attempts"), null, null, null, null, null, null)).get(0);
+                rs.getString("status"), rs.getInt("attempts"), null, null, null, null, null, null, null)).get(0);
         assertThat(item.payloadJson()).contains("Stock Product").doesNotContain("@");
         assertThat(item.eventKey()).startsWith("STOCK_BACK_IN:");
         try {

@@ -16,7 +16,7 @@ export function DemandScreen() {
             <ReportExportButtons name="stok-talep" rows={() => demandRows(demand)} />
           </div>
           <p className="admin-note">CSV, Excel (.xlsx) ve PDF, görüntülenen {demand.length} SKU kaydını içerir (en fazla 200). Yalnız PAID siparişler kullanılır. Hesaplanamayan tahminler boş bırakılır.</p>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead><tr><th>SKU / ürün</th><th>7g</th><th>30g</th><th>Stok</th><th>7g tahmin</th><th>Stok gün</th><th>Risk</th><th>Veri</th></tr></thead>
               <tbody>

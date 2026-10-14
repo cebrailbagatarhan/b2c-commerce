@@ -7,6 +7,7 @@ import { formatDemoPrice, type DemoProduct } from "@/lib/demo-catalog";
 import { CompareButton } from "@/app/components/comparison-selection";
 import { FavoriteButton } from "@/app/components/favorite-button";
 import { StockAlertButton } from "@/app/components/stock-alert-button";
+import { PriceAlertButton } from "@/app/components/price-alert-button";
 
 export function ProductPurchasePanel({ product, children }: { product: DemoProduct; children?: ReactNode }) {
   const { addItem, busy, error } = useCart();
@@ -61,6 +62,7 @@ export function ProductPurchasePanel({ product, children }: { product: DemoProdu
           {(localError || error) && <span>{localError || error}</span>}
         </div>
         {apiMode && !inStock && chosenProduct.skuCode && <StockAlertButton key={chosenProduct.skuCode} slug={product.slug} skuCode={chosenProduct.skuCode} />}
+        {apiMode && chosenProduct.skuCode && chosenProduct.priceMinor > 0 && <PriceAlertButton key={chosenProduct.skuCode} slug={product.slug} skuCode={chosenProduct.skuCode} currentPriceMinor={chosenProduct.priceMinor} />}
         <FavoriteButton slug={product.slug} />
         <CompareButton product={product} />
         <div className="product-buy__info">

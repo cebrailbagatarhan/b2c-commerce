@@ -1,6 +1,8 @@
 package com.harf29.commerce.staff;
 
 import com.harf29.commerce.account.AccountValidation;
+import com.harf29.commerce.approval.ApprovalProperties;
+import com.harf29.commerce.approval.ApprovalService;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -30,13 +32,19 @@ public class StaffAdminService {
     private final StaffSessionRepository sessions;
     private final StaffAuditRepository audit;
     private final PasswordEncoder passwords;
+    private final ApprovalService approvals;
+    private final ApprovalProperties approvalProperties;
 
     public StaffAdminService(
         StaffRepository staff,
         StaffSessionRepository sessions,
         StaffAuditRepository audit,
-        PasswordEncoder passwords
+        PasswordEncoder passwords,
+        ApprovalService approvals,
+        ApprovalProperties approvalProperties
     ) {
+        this.approvals = approvals;
+        this.approvalProperties = approvalProperties;
         this.staff = staff;
         this.sessions = sessions;
         this.audit = audit;
@@ -106,6 +114,25 @@ public class StaffAdminService {
             }
             requireAnotherActiveAdmin(id, "ACTIVE".equals(account.status()));
         }
+        boolean escalation = rolesChanged && newRoles.contains("ADMIN") && !oldRoles.contains("ADMIN");
+        if (escalation && approvalProperties.isStaffActionsEnabled()) {
+            // Four-eyes: the role change waits for a second ADMIN/MANAGEMENT. Only the name (if any) is applied now.
+            long versionAfter = input.version();
+            if (nameChanged) {
+                if (!staff.updateProfile(id, newName, input.version())) throw stale();
+                versionAfter++;
+                audit.record(actorId, "STAFF_ACCOUNT_UPDATE", "STAFF_ACCOUNT", Long.toString(id),
+                    Map.of("changed", List.of("displayName")));
+            }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("staffId", id);
+            payload.put("rolesBefore", new ArrayList<>(new TreeSet<>(oldRoles)));
+            payload.put("rolesAfter", new ArrayList<>(newRoles));
+            payload.put("version", versionAfter);
+            var request = approvals.request(ApprovalService.TYPE_STAFF_ROLE_ESCALATION, "staff:" + id, payload,
+                null, null, actorId);
+            return withPending(get(id), request.approval().approvalKey());
+        }
         if (!staff.updateProfile(id, newName, input.version())) throw stale();
         List<String> changed = new ArrayList<>();
         Map<String, Object> meta = new LinkedHashMap<>();
@@ -158,12 +185,61 @@ public class StaffAdminService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Kendi parolanızı sıfırlayamazsınız; parola değiştirme ekranını kullanın.");
         }
+        if (approvalProperties.isStaffActionsEnabled()) {
+            var request = approvals.request(ApprovalService.TYPE_STAFF_PASSWORD_RESET, "staff:" + id,
+                Map.of("staffId", id), null, null, actorId);
+            return new ResetResult(withPending(get(id), request.approval().approvalKey()), null);
+        }
+        return executeReset(actorId, id, null);
+    }
+
+    private ResetResult executeReset(long actorId, long id, String approvalKey) {
         String temporary = temporaryPassword();
         staff.setPassword(id, passwords.encode(temporary), true);
         int revoked = sessions.revokeAll(id);
-        audit.record(actorId, "STAFF_PASSWORD_RESET", "STAFF_ACCOUNT", Long.toString(id),
-            Map.of("changed", List.of("password"), "mustChangePassword", true, "sessionsRevoked", revoked));
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("changed", List.of("password"));
+        meta.put("mustChangePassword", true);
+        meta.put("sessionsRevoked", revoked);
+        if (approvalKey != null) meta.put("approval", approvalKey);
+        audit.record(actorId, "STAFF_PASSWORD_RESET", "STAFF_ACCOUNT", Long.toString(id), meta);
         return new ResetResult(get(id), temporary);
+    }
+
+    /** Runs inside the approval decision transaction; the temporary password goes to the approver only. */
+    @Transactional
+    public ResetResult applyApprovedPasswordReset(long approverId, long id, String approvalKey) {
+        staff.lockForAdminGuard(id);
+        staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        if (id == approverId) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Kendi parolanızı sıfırlayamazsınız; parola değiştirme ekranını kullanın.");
+        }
+        return executeReset(approverId, id, approvalKey);
+    }
+
+    @Transactional
+    public void applyApprovedRoleEscalation(
+        long approverId, long id, java.util.Collection<String> rolesBefore, java.util.Collection<String> rolesAfter,
+        long version, String approvalKey
+    ) {
+        staff.lockForAdminGuard(id);
+        StaffRepository.StaffAccount account = staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        Set<String> current = new TreeSet<>(staff.roles(id));
+        if (account.version() != version || !current.equals(new TreeSet<>(rolesBefore))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Personel kaydı talepten sonra değişti; talebi reddedip yeniden oluşturun.");
+        }
+        Set<String> after = roles(new ArrayList<>(rolesAfter));
+        if (!staff.updateProfile(id, account.displayName(), version)) throw stale();
+        staff.replaceRoles(id, after);
+        audit.record(approverId, "STAFF_ACCOUNT_UPDATE", "STAFF_ACCOUNT", Long.toString(id),
+            Map.of("changed", List.of("roles"), "rolesBefore", current, "rolesAfter", after, "approval", approvalKey));
+    }
+
+    private static StaffView withPending(StaffView view, String approvalKey) {
+        return new StaffView(view.id(), view.email(), view.displayName(), view.status(), view.roles(),
+            view.mustChangePassword(), view.version(), view.createdAt(), view.updatedAt(), approvalKey);
     }
 
     /** Caller holds the admin row locks; verifies that some other active ADMIN would remain. */
@@ -179,7 +255,7 @@ public class StaffAdminService {
         return new StaffView(
             account.id(), account.email(), account.displayName(), account.status(),
             new TreeSet<>(staff.roles(account.id())), account.mustChangePassword(), account.version(),
-            account.createdAt(), account.updatedAt()
+            account.createdAt(), account.updatedAt(), null
         );
     }
 
@@ -240,7 +316,8 @@ public class StaffAdminService {
     public record UpdateInput(String displayName, List<String> roles, Long version) {}
     public record StaffView(
         long id, String email, String displayName, String status, Set<String> roles,
-        boolean mustChangePassword, long version, OffsetDateTime createdAt, OffsetDateTime updatedAt
+        boolean mustChangePassword, long version, OffsetDateTime createdAt, OffsetDateTime updatedAt,
+        String pendingApprovalKey
     ) {}
     public record ResetResult(StaffView staff, String temporaryPassword) {}
     public record PageResult<T>(List<T> items, int page, int size, long total) {}

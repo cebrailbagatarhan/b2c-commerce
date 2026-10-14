@@ -13,6 +13,7 @@ import { DeliveryInfo } from "@/app/components/delivery-info";
 import { ShareButtons } from "@/app/components/share-buttons";
 import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 import { ProductQuestions } from "@/app/components/product-questions";
+import { ComplementaryRail } from "@/app/components/complementary-rail";
 
 export const dynamic = "force-dynamic";
 
@@ -100,6 +101,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </section>
 
         {catalog.source === "api" && <ProductQuestions slug={product.slug} />}
+
+        {catalog.source === "api" && <ComplementaryRail slug={product.slug} />}
 
         {related.length > 0 && (
           <section className="market-section" aria-labelledby="related-title">

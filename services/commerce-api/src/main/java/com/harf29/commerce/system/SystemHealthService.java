@@ -39,6 +39,7 @@ public class SystemHealthService {
     private final StaffAuditRepository audit;
     private final boolean syncWorkerEnabled;
     private final com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway;
+    private final com.harf29.commerce.approval.ApprovalProperties approvalProperties;
     private final AtomicReference<Cached> cache = new AtomicReference<>();
 
     public SystemHealthService(
@@ -46,8 +47,10 @@ public class SystemHealthService {
         SystemHealthProperties props,
         StaffAuditRepository audit,
         @Value("${catalog.sync.worker.enabled:false}") boolean syncWorkerEnabled,
-        com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway
+        com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway,
+        com.harf29.commerce.approval.ApprovalProperties approvalProperties
     ) {
+        this.approvalProperties = approvalProperties;
         this.orderExportGateway = orderExportGateway;
         this.jdbc = jdbc;
         this.props = props;
@@ -75,9 +78,13 @@ public class SystemHealthService {
                 "status = 'DEAD'", "status = 'RUNNING'", "/sistem-durumu"),
             notificationOutbox(),
             stockAlerts(),
+            priceAlerts(),
             reservationExpiry(),
             paymentReconciliation(),
-            orderExport()
+            orderExport(),
+            catalogAnomalies(),
+            refunds(),
+            approvals()
         );
         Level overall = checks.stream().map(Check::status).max(Enum::compareTo).orElse(Level.ok);
         return new Report(overall, OffsetDateTime.now(), checks, deadItems());
@@ -110,20 +117,24 @@ public class SystemHealthService {
             select count(*) filter (where status = 'PENDING') as pending,
                    count(*) filter (where status = 'RETRY') as retry,
                    count(*) filter (where status = 'DEAD') as dead,
+                   count(*) filter (where status = 'UNKNOWN_DELIVERY') as unknown,
                    coalesce(floor(extract(epoch from now() - min(available_at)
                      filter (where status in ('PENDING','RETRY') and available_at <= now()))), 0) as oldest
             from notification_outbox
             """);
-        Map<String, Long> metrics = metrics(row, "pending", "retry", "dead", "oldest");
+        Map<String, Long> metrics = metrics(row, "pending", "retry", "dead", "unknown", "oldest");
         long backlog = metrics.get("pending") + metrics.get("retry");
         Level level = worst(
             byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()),
+            // Delivery outcome unknown: an operator must decide, so it counts like a failed item.
+            byCount(metrics.get("unknown"), props.deadWarning(), props.deadCritical()),
             byCount(backlog, props.backlogWarning(), props.backlogCritical()),
             byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
         );
         return new Check("notification_outbox", "E-posta bildirim kuyruğu", level, metrics,
             metrics.get("pending") + " bekleyen, " + metrics.get("retry") + " yeniden denenecek, "
-                + metrics.get("dead") + " başarısız (DEAD).", "/bildirimler");
+                + metrics.get("dead") + " başarısız (DEAD), " + metrics.get("unknown")
+                + " teslimatı belirsiz (elle karar gerekir).", "/bildirimler");
     }
 
     private Check stockAlerts() {
@@ -141,6 +152,24 @@ public class SystemHealthService {
             byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
         );
         return new Check("stock_alert_events", "Stok habercisi olayları", level, metrics,
+            metrics.get("ready") + " bekleyen, " + metrics.get("dead") + " başarısız (DEAD).", "/sistem-durumu");
+    }
+
+    private Check priceAlerts() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where processed_at is null) as ready,
+                   count(*) filter (where outcome = 'DEAD') as dead,
+                   coalesce(floor(extract(epoch from now() - min(available_at)
+                     filter (where processed_at is null and available_at <= now()))), 0) as oldest
+            from price_alert_events
+            """);
+        Map<String, Long> metrics = metrics(row, "ready", "dead", "oldest");
+        Level level = worst(
+            byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()),
+            byCount(metrics.get("ready"), props.backlogWarning(), props.backlogCritical()),
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        return new Check("price_alert_events", "Fiyat alarmı olayları", level, metrics,
             metrics.get("ready") + " bekleyen, " + metrics.get("dead") + " başarısız (DEAD).", "/sistem-durumu");
     }
 
@@ -203,6 +232,56 @@ public class SystemHealthService {
         return new Check("order_export", "ERP sipariş aktarımı", level, metrics, message, "/erp-aktarim");
     }
 
+    /** Unreviewed CRITICAL stock/price anomalies; WARNING-level ones are listed but never page. */
+    private Check catalogAnomalies() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where severity = 'CRITICAL') as critical,
+                   count(*) filter (where severity = 'WARNING') as warning,
+                   coalesce(floor(extract(epoch from now() - min(created_at)
+                     filter (where severity = 'CRITICAL'))), 0) as oldest
+            from catalog_anomalies
+            where reviewed_at is null
+            """);
+        Map<String, Long> metrics = metrics(row, "critical", "warning", "oldest");
+        Level level = byCount(metrics.get("critical"), props.deadWarning(), props.deadCritical());
+        return new Check("catalog_anomalies", "Stok ve fiyat uyarıları", level, metrics,
+            metrics.get("critical") + " incelenmemiş kritik, " + metrics.get("warning") + " incelenmemiş uyarı.",
+            "/veri-uyarilari");
+    }
+
+    private Check refunds() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status in ('REQUESTED','SUBMITTED') and not needs_attention) as open,
+                   count(*) filter (where needs_attention) as attention,
+                   coalesce(floor(extract(epoch from now() - min(created_at)
+                     filter (where status in ('REQUESTED','SUBMITTED') and created_at <= now() - interval '5 minutes'))), 0) as oldest
+            from payment_refunds
+            """);
+        Map<String, Long> metrics = metrics(row, "open", "attention", "oldest");
+        Level level = worst(
+            metrics.get("attention") > 0 ? Level.critical : Level.ok,
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        return new Check("refunds", "İade ödemeleri", level, metrics,
+            metrics.get("open") + " işlemde, " + metrics.get("attention") + " elle inceleme bekliyor.", "/iadeler");
+    }
+
+    private Check approvals() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status = 'PENDING' and expires_at > now()) as pending,
+                   count(*) filter (where status = 'PENDING' and expires_at > now()
+                                      and requested_at < now() - (? * interval '1 hour')) as stale,
+                   coalesce(floor(extract(epoch from now() - min(requested_at)
+                     filter (where status = 'PENDING' and expires_at > now()))), 0) as oldest
+            from approval_requests
+            """, approvalProperties.getStaleWarningHours());
+        Map<String, Long> metrics = metrics(row, "pending", "stale", "oldest");
+        Level level = metrics.get("stale") > 0 ? Level.warning : Level.ok;
+        return new Check("approvals", "Onay bekleyenler", level, metrics,
+            metrics.get("pending") + " onay bekliyor, " + metrics.get("stale") + " tanesi "
+                + approvalProperties.getStaleWarningHours() + " saatten uzun süredir bekliyor.", "/onaylar");
+    }
+
     private Check catalogSync() {
         Map<String, Object> row = jdbc.queryForMap("""
             select count(*) as runs,
@@ -245,6 +324,11 @@ public class SystemHealthService {
             where outcome = 'DEAD' order by processed_at desc, id desc limit 10
             """, (rs, n) -> new DeadItem("stock-alert-events", rs.getLong("id"), "SKU #" + rs.getLong("sku_id"),
                 rs.getInt("attempts"), trim(rs.getString("last_error")), rs.getObject("processed_at", OffsetDateTime.class))));
+        items.addAll(jdbc.query("""
+            select id, sku_id, attempts, last_error, processed_at from price_alert_events
+            where outcome = 'DEAD' order by processed_at desc, id desc limit 10
+            """, (rs, n) -> new DeadItem("price-alert-events", rs.getLong("id"), "SKU #" + rs.getLong("sku_id"),
+                rs.getInt("attempts"), trim(rs.getString("last_error")), rs.getObject("processed_at", OffsetDateTime.class))));
         return List.copyOf(items);
     }
 
@@ -260,6 +344,7 @@ public class SystemHealthService {
             case "durable-jobs" -> requeueQueue(staffId, "durable_jobs", "durable_job", "system.durable_job.requeue", id);
             case "search-outbox" -> requeueQueue(staffId, "search_index_outbox", "search_outbox_event", "system.search_outbox.requeue", id);
             case "stock-alert-events" -> requeueStockAlert(staffId, id);
+            case "price-alert-events" -> requeuePriceAlert(staffId, id);
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bilinmeyen kuyruk türü.");
         };
     }
@@ -300,6 +385,26 @@ public class SystemHealthService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu SKU için bekleyen bir olay zaten var; bu kayıt yeniden kuyruğa alınmadı.");
         }
         audit.record(staffId, "system.stock_alert_event.requeue", "stock_alert_event", Long.toString(id),
+            Map.of("previousAttempts", ((Number) current.getFirst().get("attempts")).intValue()));
+        return new RequeueResult(true, "PENDING");
+    }
+
+    private RequeueResult requeuePriceAlert(long staffId, long id) {
+        List<Map<String, Object>> current = jdbc.queryForList(
+            "select outcome, attempts from price_alert_events where id = ? for update", id);
+        if (current.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Kayıt bulunamadı.");
+        String outcome = (String) current.getFirst().get("outcome");
+        if (!"DEAD".equals(outcome)) return new RequeueResult(false, outcome == null ? "PENDING" : outcome);
+        try {
+            jdbc.update("""
+                update price_alert_events
+                   set processed_at = null, outcome = null, attempts = 0, available_at = now(), last_error = null
+                 where id = ? and outcome = 'DEAD'
+                """, id);
+        } catch (DuplicateKeyException conflict) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu SKU için bekleyen bir olay zaten var; bu kayıt yeniden kuyruğa alınmadı.");
+        }
+        audit.record(staffId, "system.price_alert_event.requeue", "price_alert_event", Long.toString(id),
             Map.of("previousAttempts", ((Number) current.getFirst().get("attempts")).intValue()));
         return new RequeueResult(true, "PENDING");
     }

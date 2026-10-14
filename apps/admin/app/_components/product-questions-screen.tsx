@@ -62,7 +62,7 @@ export function ProductQuestionsScreen() {
     </form>
     {notice && <p className="admin-note" role="status">{notice}</p>}
     {!data ? <AdminLoadState {...load} /> : <>
-      <div className="table-wrap"><table><thead><tr><th>Soru</th><th>Ürün</th><th>Soran</th><th>Durum</th><th>Tarih</th><th>İşlem</th></tr></thead><tbody>
+      <div className="table-wrap" tabIndex={0}><table><thead><tr><th>Soru</th><th>Ürün</th><th>Soran</th><th>Durum</th><th>Tarih</th><th>İşlem</th></tr></thead><tbody>
         {data.items.map((row) => <tr key={row.id}>
           <td>{row.question.length > 140 ? `${row.question.slice(0, 140)}…` : row.question}{row.answer && <small>Cevaplandı</small>}</td>
           <td><Link href={`/urunler/${row.productId}`}>{row.productName}</Link><small>{row.productSlug}</small></td>
