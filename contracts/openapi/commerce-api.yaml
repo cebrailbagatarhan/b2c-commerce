@@ -1451,6 +1451,29 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AdminNotification" }
+  /api/v1/admin/dev-mailbox:
+    get:
+      operationId: listDevMailbox
+      summary: Geliştirme posta kutusu - yerelde render edilen son mesajlar (yalnız ADMIN).
+      description: >-
+        Yalnızca `MAIL_PROVIDER=dev-mailbox` iken vardır; bu mod `ACCOUNT_PREVIEW_MODE=true` gerektirir ve
+        prod/production/live profilinde uygulama açılışı reddedilir. Aksi halde uç nokta tanımlı değildir
+        (404). Konu, maskeli alıcı ve gövde döner; mesajlar bellekte tutulur, yeniden başlatmada silinir.
+        Gerçek e-posta gönderilmez.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: En yeni önce.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DevMailboxMessage" }
+        "403": { description: ADMIN rolü gerekir. }
+        "404": { description: Geliştirme posta kutusu etkin değil. }
   /api/v1/admin/notifications/{id}/retry:
     post:
       operationId: retryNotification
@@ -1838,7 +1861,7 @@ paths:
   /api/v1/account/profile:
     put:
       operationId: updateCustomerProfile
-      summary: Ad soyad ve telefon günceller (e-posta değişikliği kapsam dışıdır).
+      summary: Ad soyad ve telefon günceller (e-posta için bkz. /api/v1/account/email-change).
       description: İyimser sürüm kontrolü uygular; eski `version` 409 döndürür. Boş değer alanı temizler.
       requestBody:
         required: true
@@ -1853,6 +1876,95 @@ paths:
               schema: { $ref: "#/components/schemas/PublicAccount" }
         "400": { description: Ad veya telefon geçersiz. }
         "409": { description: Profil başka bir yerde değişmiş (version eski). }
+  /api/v1/account/email-change:
+    post:
+      operationId: requestCustomerEmailChange
+      summary: Giriş e-postasının değiştirilmesini ister (yeniden doğrulamalı).
+      description: >-
+        Mevcut parola ve yeni adres gerekir; hesap ve istemci adresi bazında rate limit uygulanır
+        (her deneme sayılır, yanlış parola dahil). Hesabın e-postası doğrulanmış olmalıdır. Yeni adres
+        başka bir hesaba aitse de yanıt aynıdır (adres varlığı sızdırılmaz): bu durumda yeni adrese
+        bağlantı gönderilmez ve onay imkansızdır. Yeni adrese tek kullanımlık, süreli (varsayılan 60 dk)
+        bir onay bağlantısı, ESKİ adrese "e-posta değişikliği istendi" uyarısı ve değişikliği iptal eden
+        bağlantı gönderilir. Hesap başına en fazla bir bekleyen değişiklik vardır; yeni istek eskisini
+        geçersiz kılar (son istek kazanır). Bağlantı token'ları yalnızca özet olarak saklanır.
+        Önizleme modunda yalnızca @example.test kabul edilir; `ACCOUNT_EXPOSE_TEST_TOKENS` açıkken
+        token'lar yanıtta döner (e-posta kuyruğa yazılmaz).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeRequest" }
+      responses:
+        "202":
+          description: İstek alındı (adres uygunsa yeni adrese bağlantı gönderilir).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailChangeAccepted" }
+        "400": { description: Adres geçersiz veya mevcut adresle aynı. }
+        "401": { description: Oturum yok. }
+        "403": { description: Mevcut parola hatalı. }
+        "409": { description: Hesabın mevcut e-postası doğrulanmamış. }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
+    get:
+      operationId: getCustomerEmailChange
+      summary: Bekleyen e-posta değişikliğini (maskeli) gösterir.
+      responses:
+        "200":
+          description: Bekleyen değişiklik var/yok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailChangePending" }
+    delete:
+      operationId: cancelCustomerEmailChange
+      summary: Oturumdaki müşteri bekleyen değişikliği iptal eder (idempotent).
+      responses:
+        "204": { description: Bekleyen değişiklik yok veya iptal edildi. }
+  /api/v1/account/email-change/confirm:
+    post:
+      operationId: confirmCustomerEmailChange
+      summary: Yeni adrese gelen bağlantıyla e-posta değişikliğini onaylar.
+      description: >-
+        Oturum gerektirmez (bağlantı başka cihazda açılabilir). Aynı hesap kimliği korunur; giriş e-postası
+        değişir ve yeni adres doğrulanmış sayılır. İsteğin oturum çerezi aynı hesaba aitse o oturum
+        korunur, hesabın diğer tüm oturumları, bekleyen parola sıfırlama/doğrulama bağlantıları iptal
+        edilir; kuyruktaki bildirimler yeni adrese yönlenir ve ESKİ adrese "adresin değiştirildi" bildirimi
+        yazılır. Token geçersiz, kullanılmış, süresi dolmuş veya adres bu arada başka hesaba geçmişse aynı
+        genel hata döner. İstemci adresi bazında rate limit uygulanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
+      responses:
+        "200":
+          description: E-posta değiştirildi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [confirmed]
+                properties:
+                  confirmed: { type: boolean }
+        "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
+        "429": { description: Rate limit. }
+  /api/v1/account/email-change/cancel:
+    post:
+      operationId: cancelCustomerEmailChangeByLink
+      summary: ESKİ adrese gelen iptal bağlantısıyla bekleyen değişikliği iptal eder.
+      description: Oturum gerektirmez. Onay bağlantısı hemen geçersiz olur; tekrar kullanım 400 döner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
+      responses:
+        "204": { description: Bekleyen değişiklik iptal edildi. }
+        "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
+        "429": { description: Rate limit. }
   /api/v1/account/sessions:
     get:
       operationId: listCustomerSessions
@@ -6142,6 +6254,42 @@ components:
       properties:
         currentPassword: { type: string, minLength: 1, maxLength: 128 }
         newPassword: { type: string, minLength: 10, maxLength: 128 }
+    EmailChangeRequest:
+      type: object
+      required: [currentPassword, newEmail]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128 }
+        newEmail: { type: string, format: email, maxLength: 320 }
+    EmailChangeAccepted:
+      type: object
+      required: [accepted, expiresAt]
+      properties:
+        accepted: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+        testConfirmToken: { type: [string, "null"], description: Yalnızca ACCOUNT_EXPOSE_TEST_TOKENS açıkken (ve adres boşsa). }
+        testCancelToken: { type: [string, "null"], description: Yalnızca ACCOUNT_EXPOSE_TEST_TOKENS açıkken. }
+    EmailChangePending:
+      type: object
+      required: [pending]
+      properties:
+        pending: { type: boolean }
+        newEmailMasked: { type: string, description: "Örn. a***@example.com." }
+        requestedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    EmailChangeTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 32, maxLength: 128 }
+    DevMailboxMessage:
+      type: object
+      required: [id, receivedAt, recipientMasked, subject, body]
+      properties:
+        id: { type: integer, format: int64 }
+        receivedAt: { type: string, format: date-time }
+        recipientMasked: { type: string }
+        subject: { type: string }
+        body: { type: string }
     ProfileUpdateRequest:
       type: object
       required: [version]
@@ -6171,6 +6319,7 @@ components:
         exportVersion: { type: string }
         generatedAt: { type: string, format: date-time }
         account: { type: object, additionalProperties: true }
+        pendingEmailChange: { type: [object, "null"], additionalProperties: true, description: Bekleyen e-posta değişikliği üst verisi (yeni adres, istek ve bitiş zamanı); token/özet içermez. }
         addresses: { type: array, items: { type: object, additionalProperties: true } }
         favorites: { type: array, items: { type: object, additionalProperties: true } }
         orders: { type: array, items: { type: object, additionalProperties: true } }

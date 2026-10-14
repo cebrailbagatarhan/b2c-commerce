@@ -18,6 +18,7 @@ export const adminSections = [
   { id: "approvals", href: "/onaylar", label: "Onay bekleyenler", description: "İkinci kişi onayı bekleyen iade ve personel işlemleri", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "payments", href: "/odeme-uzlastirma", label: "Ödeme uzlaştırma", description: "Geç, uyuşmayan ve incelemedeki ödemeler", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "notifications", href: "/bildirimler", label: "Bildirimler", description: "E-posta teslimatı ve yeniden deneme", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
+  { id: "devMailbox", href: "/gelistirme-posta", label: "Geliştirme posta kutusu", description: "Yerelde render edilen e-postalar (yalnız önizleme)", roles: ["ADMIN"] },
   { id: "sales", href: "/satis-tahmini", label: "Satış tahmini", description: "Ciro ve sipariş tahminleri", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "salesReports", href: "/raporlar", label: "Satış raporları", description: "Ciro, kategori, marka, kupon ve iade raporları", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "demand", href: "/stok-talep", label: "Stok / talep", description: "Ürün talebi ve stok kapsama süresi", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE"] },

@@ -129,6 +129,25 @@ public class NotificationOutboxRepository {
         );
     }
 
+    /** Permanent failure: DEAD without further attempts. Only a row this worker still holds. */
+    public boolean markDead(long id, String error) {
+        return jdbc.update("""
+            update notification_outbox
+            set status = 'DEAD', locked_at = null, delivery_attempted_at = null,
+                last_error = ?, updated_at = now()
+            where id = ? and status = 'PROCESSING'
+            """, trim(error), id) == 1;
+    }
+
+    /** Ambiguous provider outcome: keeps delivery_attempted_at so the row is never auto-resent. */
+    public boolean markUnknown(long id, String error) {
+        return jdbc.update("""
+            update notification_outbox
+            set status = 'UNKNOWN_DELIVERY', locked_at = null, last_error = ?, updated_at = now()
+            where id = ? and status = 'PROCESSING'
+            """, trim(error), id) == 1;
+    }
+
     public boolean manualRetry(long id) {
         return jdbc.update("""
             update notification_outbox

@@ -55,6 +55,39 @@ public class NotificationService {
         );
     }
 
+    /** Confirmation link for an e-mail change, sent to the NEW address. */
+    public void enqueueEmailChangeConfirm(long accountId, String newEmail, String token) {
+        outbox.enqueue(
+            "EMAIL_CHANGE_CONFIRM:" + accountId + ":" + tokens.sha256(token),
+            accountId,
+            newEmail,
+            "EMAIL_CHANGE_CONFIRM",
+            json.writeValueAsString(Map.of("token", token))
+        );
+    }
+
+    /** Warning to the OLD address with a cancel link that invalidates the pending change. */
+    public void enqueueEmailChangeNotice(long accountId, String oldEmail, String cancelToken, String maskedNewEmail) {
+        outbox.enqueue(
+            "EMAIL_CHANGE_NOTICE:" + accountId + ":" + tokens.sha256(cancelToken),
+            accountId,
+            oldEmail,
+            "EMAIL_CHANGE_NOTICE",
+            json.writeValueAsString(Map.of("token", cancelToken, "newEmailMasked", maskedNewEmail))
+        );
+    }
+
+    /** After a confirmed change: tells the old address the login e-mail is now a different one. */
+    public void enqueueEmailChanged(long accountId, String oldEmail, String maskedNewEmail) {
+        outbox.enqueue(
+            "EMAIL_CHANGED:" + accountId + ":" + java.util.UUID.randomUUID(),
+            accountId,
+            oldEmail,
+            "EMAIL_CHANGED",
+            json.writeValueAsString(Map.of("newEmailMasked", maskedNewEmail))
+        );
+    }
+
     public void enqueueOrderEvent(
         long orderId,
         String templateKey,
