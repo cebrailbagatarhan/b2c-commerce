@@ -8,6 +8,7 @@ import "../fulfilment.css";
 import { AdminLoadState, useAdminData } from "./admin-data";
 import { useStaff } from "./admin-shell";
 import { date } from "./admin-format";
+import { CarrierShipmentBlock } from "./carrier-shipment-block";
 
 type Feedback = { kind: "idle" | "ok" | "error"; text: string };
 
@@ -23,6 +24,8 @@ export function PickScreen({ orderKey }: { orderKey: string }) {
   const [activeLine, setActiveLine] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const pendingKey = useRef<{ code: string; key: string } | null>(null);
+  // true once the carrier integration is known to be in charge (hides the manual shipment entry link)
+  const [carrierEnabled, setCarrierEnabled] = useState(false);
 
   useEffect(() => { if (data) setView(data); }, [data]);
   const current = view ?? data;
@@ -104,12 +107,15 @@ export function PickScreen({ orderKey }: { orderKey: string }) {
           {(status === "TOPLANIYOR" || status === "TOPLANDI") && (mine || staff.roles.some((role) => role === "ADMIN" || role === "MANAGEMENT")) && (
             <button className="table-action" type="button" disabled={busy} onClick={() => void act("release", { version })}>Siparişi bırak</button>
           )}
-          {status === "PAKETLENDI" && current.shipmentHref && (
+          {status === "PAKETLENDI" && current.shipmentHref && !carrierEnabled && (
             <Link className="primary-action" href={current.shipmentHref}>Kargo bilgisini gir</Link>
           )}
           <button className="table-action" type="button" disabled={busy} onClick={state.reload}>Yenile</button>
         </div>
-        {status === "PAKETLENDI" && <p className="admin-note">Paket hazır. Kargo firması ve takip numarası sipariş ekranından personel tarafından girilir; sistem kargo firmasına bağlanmaz.</p>}
+        {status === "PAKETLENDI" && (
+          <CarrierShipmentBlock orderKey={orderKey} variant="pick" onEnabledChange={setCarrierEnabled}
+            manualFallback={<p className="admin-note">Paket hazır. Kargo firması ve takip numarası sipariş ekranından personel tarafından girilir; sistem kargo firmasına bağlanmaz.</p>} />
+        )}
       </section>
 
       {picking && (

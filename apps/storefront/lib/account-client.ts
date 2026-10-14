@@ -98,6 +98,15 @@ export type OrderShipment = {
   updatedAt: string;
 };
 
+/** Normalized carrier event (only present when a carrier integration produced tracking data). */
+export type OrderTrackingEntry = {
+  packageKey: string;
+  status: string;
+  label: string;
+  occurredAt: string;
+  location: string | null;
+};
+
 export type OrderDetail = {
   invoice?: { status: string; documentAvailable: boolean; message: string };
   /** Neutral processing notice; never carries ERP references or errors. */
@@ -106,6 +115,7 @@ export type OrderDetail = {
   lines: OrderLine[];
   events: OrderEvent[];
   shipments: OrderShipment[];
+  tracking?: OrderTrackingEntry[];
   cancellationAllowed: boolean;
 };
 

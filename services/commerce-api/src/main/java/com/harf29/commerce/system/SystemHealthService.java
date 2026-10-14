@@ -39,6 +39,7 @@ public class SystemHealthService {
     private final StaffAuditRepository audit;
     private final boolean syncWorkerEnabled;
     private final com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway;
+    private final com.harf29.commerce.carrier.CarrierGateway carrierGateway;
     private final com.harf29.commerce.approval.ApprovalProperties approvalProperties;
     private final com.harf29.commerce.invoicing.InvoiceGateway invoiceGateway;
     private final AtomicReference<Cached> cache = new AtomicReference<>();
@@ -49,12 +50,14 @@ public class SystemHealthService {
         StaffAuditRepository audit,
         @Value("${catalog.sync.worker.enabled:false}") boolean syncWorkerEnabled,
         com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway,
+        com.harf29.commerce.carrier.CarrierGateway carrierGateway,
         com.harf29.commerce.approval.ApprovalProperties approvalProperties,
         com.harf29.commerce.invoicing.InvoiceGateway invoiceGateway
     ) {
         this.approvalProperties = approvalProperties;
         this.invoiceGateway = invoiceGateway;
         this.orderExportGateway = orderExportGateway;
+        this.carrierGateway = carrierGateway;
         this.jdbc = jdbc;
         this.props = props;
         this.audit = audit;
@@ -85,6 +88,7 @@ public class SystemHealthService {
             reservationExpiry(),
             paymentReconciliation(),
             orderExport(),
+            carrierShipments(),
             catalogAnomalies(),
             refunds(),
             approvals(),
@@ -258,6 +262,29 @@ public class SystemHealthService {
             + metrics.get("dead") + " reddedilen/başarısız (DEAD) fatura belgesi"
             + (connected ? "." : "; fatura sağlayıcısı yapılandırılmadı.");
         return new Check("invoice_documents", "Fatura belgeleri", level, metrics, message, "/faturalar");
+    }
+
+    /** Carrier shipment creation queue. With no carrier configured there is nothing to do and the check stays green. */
+    private Check carrierShipments() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status in ('PENDING','FAILED')) as pending,
+                   count(*) filter (where status in ('IN_PROGRESS','CANCEL_REQUESTED')) as running,
+                   count(*) filter (where status = 'DEAD') as dead,
+                   coalesce(floor(extract(epoch from now() - min(next_attempt_at)
+                     filter (where status in ('PENDING','FAILED') and next_attempt_at <= now()))), 0) as oldest
+            from carrier_shipments
+            """);
+        Map<String, Long> metrics = metrics(row, "pending", "running", "dead", "oldest");
+        boolean connected = carrierGateway.enabled();
+        Level level = worst(
+            byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()),
+            byCount(metrics.get("pending"), props.backlogWarning(), props.backlogCritical()),
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        String message = metrics.get("pending") + " bekleyen, " + metrics.get("running") + " çalışıyor, "
+            + metrics.get("dead") + " başarısız (DEAD) kargo kaydı"
+            + (connected ? "." : "; kargo entegrasyonu kapalı, kargo bilgisi elle girilir.");
+        return new Check("carrier_shipments", "Kargo sevkiyatları", level, metrics, message, "/depo");
     }
 
     /** Unreviewed CRITICAL stock/price anomalies; WARNING-level ones are listed but never page. */

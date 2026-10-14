@@ -22,7 +22,7 @@ public class SystemHealthMetrics implements MeterBinder {
     public void bindTo(MeterRegistry registry) {
         for (String check : new String[] {
             "durable_jobs", "catalog_sync", "search_outbox", "notification_outbox",
-            "stock_alert_events", "price_alert_events", "reservation_expiry", "payment_reconciliation", "order_export"
+            "stock_alert_events", "price_alert_events", "reservation_expiry", "payment_reconciliation", "order_export", "carrier_shipments"
         }) {
             Gauge.builder("commerce.system.health.status", service, s -> value(s, check, null))
                 .description("0=ok, 1=warning, 2=critical")
@@ -45,7 +45,7 @@ public class SystemHealthMetrics implements MeterBinder {
             case "stock_alert_events", "price_alert_events" -> metric.equals("ready") || metric.equals("dead") || metric.equals("oldest");
             case "reservation_expiry" -> metric.equals("overdue") || metric.equals("oldest");
             case "payment_reconciliation" -> metric.equals("open") || metric.equals("dead") || metric.equals("oldest");
-            case "order_export" -> metric.equals("pending") || metric.equals("running") || metric.equals("dead") || metric.equals("oldest");
+            case "order_export", "carrier_shipments" -> metric.equals("pending") || metric.equals("running") || metric.equals("dead") || metric.equals("oldest");
             case "catalog_sync" -> metric.equals("failed24h") || metric.equals("stuck");
             default -> false;
         };
