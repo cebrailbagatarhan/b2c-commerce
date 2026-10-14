@@ -4,6 +4,7 @@ export const adminSections = [
   { id: "overview", href: "/", label: "Özet", description: "Üye ve satış görünümü", roles: [] },
   { id: "products", href: "/urunler", label: "Ürünler", description: "Ürün, görsel ve katalog yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "catalogHealth", href: "/katalog-sagligi", label: "Katalog sağlığı", description: "Eksik görsel, fiyat, barkod ve veri kalitesi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
+  { id: "labels", href: "/etiketler", label: "Barkod etiketleri", description: "Barkod etiketi yazdırma ve PDF", roles: ["ADMIN", "MANAGEMENT", "CONTENT", "WAREHOUSE"] },
   { id: "editorial", href: "/vitrin", label: "Vitrin", description: "Kategori ve ana sayfa tasarımı", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "photos", href: "/fotograflar", label: "Fotoğraflar", description: "Toplu fotoğraf ve kapak yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "campaigns", href: "/kampanyalar", label: "Kampanyalar", description: "Kampanya ve kupon yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },

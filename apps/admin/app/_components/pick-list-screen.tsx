@@ -18,6 +18,7 @@ export function PickListScreen({ listKey }: { listKey: string }) {
         <button className="primary-action wh-no-print" type="button" onClick={() => window.print()}>Yazdır</button>
       </div>
       <p>{date(data.createdAt)} · {data.createdByEmail ?? "Eski personel"} · Toplam {units} adet · {data.lines.length} farklı ürün</p>
+      {data.lines.length > 0 && <p className="wh-no-print"><Link className="table-action" href={`/etiketler?${data.lines.map((line) => `codes=${encodeURIComponent(line.skuCode)}`).join("&")}`}>Barkod etiketi yazdır</Link></p>}
       <p className="admin-note">Depo konumu bilgisi tutulmaz; ürünler SKU ve ada göre listelenir. Listeden sonra iptal edilen veya sevk edilen siparişler dışarıda bırakılır.</p>
       {data.dropped.length > 0 && (
         <p className="admin-alert" role="status">Listeden çıkarıldı: {data.dropped.map((item) => `${item.orderKey} (${item.reason})`).join(", ")}</p>

@@ -3871,6 +3871,54 @@ paths:
           description: Oturum yok.
         '403':
           description: Personel rolü yok.
+  /api/v1/admin/labels/skus:
+    get:
+      operationId: searchAdminLabelSkus
+      summary: Etiket basımı için SKU düzeyinde ad, SKU kodu veya barkod araması (ilk 25).
+      description: 'ADMIN, MANAGEMENT, CONTENT, WAREHOUSE. Yalnız okunur. En az iki karakter; daha kısa sorgu boş liste döndürür.'
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Eşleşen SKU'lar.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 25
+                items: { $ref: '#/components/schemas/AdminLabelItem' }
+        '400': { description: Arama çok uzun. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/labels/data:
+    get:
+      operationId: getAdminLabelData
+      summary: Verilen SKU kimlikleri ve/veya SKU kodları için etiket verisi.
+      description: 'ADMIN, MANAGEMENT, CONTENT, WAREHOUSE. Fiyat catalog_skus.public_price değeridir (KDV dahil, vitrindeki fiyat). symbology yalnız barkod biçiminden çıkarılan ipucudur; geçerli GTIN iddiası değildir, kontrol hanesi istemcide doğrulanır. Bilinmeyen referanslar unknown içinde döner. En fazla 200 referans.'
+      parameters:
+        - in: query
+          name: ids
+          description: Virgülle ayrılmış SKU kimlikleri (tekrarlanabilir).
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+        - in: query
+          name: codes
+          description: Virgülle ayrılmış SKU kodları (tekrarlanabilir).
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: Etiket verisi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLabelData' }
+        '400': { description: Geçersiz kimlik veya 200'den fazla referans. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
   /api/v1/admin/catalog-health:
     get:
       operationId: getCatalogHealth
@@ -4339,6 +4387,30 @@ components:
         publication: { type: string }
         quality: { type: string }
         href: { type: string }
+    AdminLabelItem:
+      type: object
+      required: [skuId, productId, productName, skuCode, barcode, symbology, publicPrice, currency, active, published]
+      properties:
+        skuId: { type: integer, format: int64 }
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        skuCode: { type: string, description: Metin; baştaki sıfırlar korunur. }
+        barcode: { type: string, nullable: true, description: Metin; baştaki sıfırlar korunur. }
+        symbology: { type: string, nullable: true, enum: [EAN13, EAN8, CODE128], description: Yalnız biçim ipucu; geçerlilik göstermez. }
+        publicPrice: { type: number, nullable: true, description: KDV dahil vitrin fiyatı. }
+        currency: { type: string }
+        active: { type: boolean }
+        published: { type: boolean }
+    AdminLabelData:
+      type: object
+      required: [items, unknown]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminLabelItem' }
+        unknown:
+          type: array
+          items: { type: string }
     CatalogHealthReport:
       type: object
       required: [computedAt, publishedProducts, totalIssues, rules]
