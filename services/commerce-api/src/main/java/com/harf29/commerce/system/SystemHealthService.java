@@ -40,6 +40,7 @@ public class SystemHealthService {
     private final boolean syncWorkerEnabled;
     private final com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway;
     private final com.harf29.commerce.approval.ApprovalProperties approvalProperties;
+    private final com.harf29.commerce.invoicing.InvoiceGateway invoiceGateway;
     private final AtomicReference<Cached> cache = new AtomicReference<>();
 
     public SystemHealthService(
@@ -48,9 +49,11 @@ public class SystemHealthService {
         StaffAuditRepository audit,
         @Value("${catalog.sync.worker.enabled:false}") boolean syncWorkerEnabled,
         com.harf29.commerce.orderexport.OrderExportGateway orderExportGateway,
-        com.harf29.commerce.approval.ApprovalProperties approvalProperties
+        com.harf29.commerce.approval.ApprovalProperties approvalProperties,
+        com.harf29.commerce.invoicing.InvoiceGateway invoiceGateway
     ) {
         this.approvalProperties = approvalProperties;
+        this.invoiceGateway = invoiceGateway;
         this.orderExportGateway = orderExportGateway;
         this.jdbc = jdbc;
         this.props = props;
@@ -84,7 +87,8 @@ public class SystemHealthService {
             orderExport(),
             catalogAnomalies(),
             refunds(),
-            approvals()
+            approvals(),
+            invoiceDocuments()
         );
         Level overall = checks.stream().map(Check::status).max(Enum::compareTo).orElse(Level.ok);
         return new Report(overall, OffsetDateTime.now(), checks, deadItems());
@@ -230,6 +234,30 @@ public class SystemHealthService {
             + metrics.get("dead") + " başarısız (DEAD) sipariş aktarımı"
             + (connected ? "." : "; ERP bağlantısı yapılandırılmadı.");
         return new Check("order_export", "ERP sipariş aktarımı", level, metrics, message, "/erp-aktarim");
+    }
+
+    private Check invoiceDocuments() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where status in ('PENDING','FAILED')) as pending,
+                   count(*) filter (where status = 'IN_PROGRESS') as running,
+                   count(*) filter (where status in ('DEAD','REJECTED')) as dead,
+                   coalesce(floor(extract(epoch from now() - min(next_attempt_at)
+                     filter (where status in ('PENDING','FAILED') and next_attempt_at <= now()))), 0) as oldest
+            from invoice_documents
+            """);
+        Map<String, Long> metrics = metrics(row, "pending", "running", "dead", "oldest");
+        boolean connected = invoiceGateway.enabled();
+        Level backlog = worst(
+            byCount(metrics.get("pending"), props.backlogWarning(), props.backlogCritical()),
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        // Without a provider every queued document legitimately waits; that must not page as critical.
+        if (!connected && backlog.compareTo(Level.warning) > 0) backlog = Level.warning;
+        Level level = worst(byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()), backlog);
+        String message = metrics.get("pending") + " bekleyen, " + metrics.get("running") + " çalışıyor, "
+            + metrics.get("dead") + " reddedilen/başarısız (DEAD) fatura belgesi"
+            + (connected ? "." : "; fatura sağlayıcısı yapılandırılmadı.");
+        return new Check("invoice_documents", "Fatura belgeleri", level, metrics, message, "/faturalar");
     }
 
     /** Unreviewed CRITICAL stock/price anomalies; WARNING-level ones are listed but never page. */
