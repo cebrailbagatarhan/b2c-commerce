@@ -74,7 +74,7 @@ function StaffEditor({ member, onUpdated }: { member: StaffMember; onUpdated: (m
           <button type="button" className="table-action" onClick={() => setTemporary("")}>Gizle</button>
         </div>
       )}
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <tbody>
             <tr><th>E-posta</th><td>{member.email}</td></tr>

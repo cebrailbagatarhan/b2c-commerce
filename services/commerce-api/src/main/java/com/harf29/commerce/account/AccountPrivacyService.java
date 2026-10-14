@@ -172,7 +172,7 @@ public class AccountPrivacyService {
         jdbc.update("""
             update notification_outbox
             set recipient_email = ?, payload = '{}'::jsonb, last_error = null,
-                status = case when status in ('PENDING', 'RETRY', 'PROCESSING') then 'DEAD' else status end,
+                status = case when status in ('PENDING', 'RETRY', 'PROCESSING', 'UNKNOWN_DELIVERY') then 'DEAD' else status end,
                 updated_at = now()
             where account_id = ?
             """, placeholder, accountId);

@@ -1446,6 +1446,36 @@ paths:
               schema: { $ref: "#/components/schemas/AdminNotification" }
         "403": { description: Personel rolü veya CSRF doğrulaması yetersiz. }
         "404": { description: Yeniden denenebilir bildirim bulunamadı. }
+  /api/v1/admin/notifications/{id}/resolve-unknown:
+    post:
+      operationId: resolveUnknownNotification
+      summary: Teslimatı belirsiz (UNKNOWN_DELIVERY) bildirim için elle karar verir; audit kaydı yazılır.
+      description: >-
+        Sağlayıcı adımına ulaşmış ama SENT işaretlenememiş bildirimler otomatik yeniden gönderilmez.
+        RESEND kaydı yeniden kuyruğa alır (çift e-posta riski operatöre aittir), MARK_SENT gönderildi sayar.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [RESEND, MARK_SENT] }
+      responses:
+        "200":
+          description: Karar uygulandı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminNotification" }
+        "400": { description: Geçersiz karar. }
+        "403": { description: Personel rolü veya CSRF doğrulaması yetersiz. }
+        "404": { description: Teslimatı belirsiz bildirim bulunamadı. }
   /api/v1/admin/analytics/sales-forecast:
     get:
       operationId: getSalesForecast
@@ -5076,7 +5106,7 @@ components:
         accountId: { type: [integer, "null"], format: int64 }
         recipientEmail: { type: string, format: email }
         templateKey: { type: string }
-        status: { type: string, enum: [PENDING, PROCESSING, SENT, RETRY, DEAD] }
+        status: { type: string, enum: [PENDING, PROCESSING, SENT, RETRY, DEAD, UNKNOWN_DELIVERY] }
         attempts: { type: integer, minimum: 0 }
         availableAt: { type: string, format: date-time }
         sentAt: { type: [string, "null"], format: date-time }

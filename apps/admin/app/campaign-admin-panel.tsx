@@ -281,7 +281,7 @@ export function CampaignAdminPanel({ onMessage }: Props) {
         <small>{visibleCampaigns.length} / {campaigns.length} kampanya</small>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead><tr><th>Kampanya</th><th>Durum</th><th>Koleksiyon yayını</th><th>Hedef</th><th>Tarih</th><th>Kupon</th><th>İndirim</th><th>Kullanım</th><th></th></tr></thead>
           <tbody>
