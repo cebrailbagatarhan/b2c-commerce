@@ -166,6 +166,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ACCOUNT_PASSWORD_RESET_TTL_MINUTES` | `20` | hayır | Parola sıfırlama süresi | hayır |
 | `ACCOUNT_EMAIL_CHANGE_TTL_MINUTES` | `60` | hayır | E-posta değişikliği onay/iptal bağlantısı süresi | hayır |
 | `ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS` | `5` | hayır | Hesap başına e-posta değişikliği isteği sınırı (pencere başına, yanlış parola dahil; istemci adresi başına 4 katı) | hayır |
+| `CUSTOMER_EMAIL_CHANGE_UNDO_HOURS` | `72` | hayır | Onaylanmış e-posta değişikliğinin ESKİ adresten tek kullanımlık bağlantıyla geri alınabileceği süre (saat, en çok 720). `0` geri almayı kapatır; bağlantı mailde yer almaz | hayır |
 | `ACCOUNT_LOGIN_MAX_ATTEMPTS` | `6` | hayır | IP başına giriş denemesi | hayır |
 | `ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS` | `20` | hayır | E-posta başına giriş denemesi | hayır |
 | `ACCOUNT_RESET_MAX_ATTEMPTS` | `5` | hayır | Sıfırlama isteği sınırı | hayır |

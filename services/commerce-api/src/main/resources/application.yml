@@ -122,6 +122,7 @@ account:
   password-reset-ttl-minutes: ${ACCOUNT_PASSWORD_RESET_TTL_MINUTES:20}
   email-change-ttl-minutes: ${ACCOUNT_EMAIL_CHANGE_TTL_MINUTES:60}
   email-change-max-attempts: ${ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS:5}
+  email-change-undo-hours: ${CUSTOMER_EMAIL_CHANGE_UNDO_HOURS:72}
   login-max-attempts: ${ACCOUNT_LOGIN_MAX_ATTEMPTS:6}
   login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}

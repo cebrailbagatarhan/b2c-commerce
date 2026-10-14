@@ -2084,6 +2084,34 @@ paths:
         "204": { description: Bekleyen değişiklik iptal edildi. }
         "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
         "429": { description: Rate limit. }
+  /api/v1/account/email-change/undo:
+    post:
+      operationId: undoCustomerEmailChange
+      summary: ESKİ adrese gelen tek kullanımlık bağlantıyla onaylanmış e-posta değişikliğini geri alır.
+      description: >-
+        Oturum gerektirmez. Bağlantı onaydan sonra yalnız `CUSTOMER_EMAIL_CHANGE_UNDO_HOURS` (varsayılan 72,
+        0 = kapalı) saat geçerlidir ve bir kez kullanılır; yalnız hash'i saklanır. Eski giriş adresi aynı
+        hesapta geri gelir, hesabın TÜM oturumları kapatılır, bekleyen parola sıfırlama/doğrulama
+        bağlantıları iptal edilir, bekleyen e-posta değişikliği geçersiz kılınır ve eski adrese yeni bir
+        parola sıfırlama bağlantısı gönderilir. Adres bu arada değiştirilmişse, başka hesap eski adresi
+        almışsa veya süre dolmuşsa aynı genel hata döner. İstemci adresi bazında rate limit uygulanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
+      responses:
+        "200":
+          description: Değişiklik geri alındı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [undone]
+                properties:
+                  undone: { type: boolean }
+        "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
+        "429": { description: Rate limit. }
   /api/v1/account/sessions:
     get:
       operationId: listCustomerSessions
@@ -4046,7 +4074,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE, MISSING_REQUIRED_ATTRIBUTE], default: ALL }
         - in: query
           name: page
           schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
@@ -4082,7 +4110,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE, MISSING_REQUIRED_ATTRIBUTE], default: ALL }
       responses:
         '200':
           description: Filtreli ürünler ve toplam kayıt sayısı.
@@ -4093,6 +4121,209 @@ paths:
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
         '422': { description: 5000 ürün sınırı aşıldı; filtreyi daraltın. }
+  /api/v1/admin/catalog/skus:
+    get:
+      operationId: listAdminCatalogSkus
+      summary: Filtrelenmiş katalogun SKU düzeyinde sayfalı listesi (kod incelemesi).
+      description: >-
+        ADMIN, MANAGEMENT veya CONTENT. SKU kimliğine göre kararlı sıralama; `page` (offset) ya da `after` (keyset)
+        ile sayfalanır, `total` her zaman gerçek eşleşme sayısıdır. Serbest metin SKU/barkodda yalnız o SKU'yu,
+        ürün adı/marka/kategoride ürünün tüm SKU'larını getirir. MISSING_BARCODE, DUPLICATE_BARCODE, NO_STOCK ve
+        NO_STOCK_ACTIVE kontrollerinde yalnız sorunlu SKU'lar listelenir.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 200, default: '' } }
+        - { in: query, name: source, schema: { type: string, enum: [ALL, ERP, ADMIN], default: ALL } }
+        - { in: query, name: publication, schema: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED], default: ALL } }
+        - { in: query, name: category, schema: { type: string, maxLength: 180, default: '' } }
+        - { in: query, name: quality, schema: { type: string, default: ALL } }
+        - { in: query, name: page, schema: { type: integer, minimum: 0, default: 0 } }
+        - { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { in: query, name: after, schema: { type: integer, format: int64, minimum: 0 }, description: Keyset; önceki yanıttaki nextAfter. }
+      responses:
+        '200':
+          description: SKU sayfası.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSkuPage' }
+        '400': { description: Geçersiz filtre veya sayfalama. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/catalog/skus/export:
+    get:
+      operationId: exportAdminCatalogSkus
+      summary: Filtrelenmiş katalogun TÜM SKU'larını CSV veya XLSX olarak akıtır.
+      description: >-
+        ADMIN, MANAGEMENT veya CONTENT. Sunucuda tek REPEATABLE READ snapshot'tan akıtılır; sayfa ile sınırlı değildir.
+        Türkçe başlıklar; SKU/barkod metin hücresidir (baştaki sıfırlar korunur); CSV'de formül tetikleyen metin
+        kesme işaretiyle başlar, XLSX'te formül nesnesi yazılmaz. `catalog.export.max-skus` (varsayılan 250000)
+        aşılırsa hiçbir bayt yazılmadan 422 döner. Her indirme denetim kaydına yazılır.
+      parameters:
+        - { in: query, name: format, schema: { type: string, enum: [xlsx, csv], default: xlsx } }
+        - { in: query, name: q, schema: { type: string, maxLength: 200, default: '' } }
+        - { in: query, name: source, schema: { type: string, enum: [ALL, ERP, ADMIN], default: ALL } }
+        - { in: query, name: publication, schema: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED], default: ALL } }
+        - { in: query, name: category, schema: { type: string, maxLength: 180, default: '' } }
+        - { in: query, name: quality, schema: { type: string, default: ALL } }
+      responses:
+        '200':
+          description: Dosya.
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '400': { description: Geçersiz filtre veya biçim. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '422': { description: Sınır aşıldı; filtreyi daraltın, dosya üretilmedi. }
+  /api/v1/admin/catalog/products/{productId}/skus:
+    get:
+      operationId: listAdminCatalogProductSkus
+      summary: Bir ürünün tüm SKU'ları (sayfalı, SKU/barkod/varyantta arama).
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+        - { in: query, name: q, schema: { type: string, maxLength: 200, default: '' } }
+        - { in: query, name: page, schema: { type: integer, minimum: 0, default: 0 } }
+        - { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: SKU sayfası.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSkuPage' }
+        '404': { description: Ürün yok. }
+  /api/v1/admin/catalog/saved-filters:
+    get:
+      operationId: listAdminCatalogSavedFilters
+      summary: Personelin kendi ve paylaşılan kayıtlı katalog filtreleri.
+      responses:
+        '200':
+          description: Filtreler.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminCatalogSavedFilter' } }
+    post:
+      operationId: createAdminCatalogSavedFilter
+      summary: Kayıtlı filtre oluşturur (paylaşım yalnız ADMIN; kişi başı 50). Denetim kaydı yazılır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                shared: { type: boolean }
+                filters: { type: object, additionalProperties: { type: string } }
+      responses:
+        '201':
+          description: Oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSavedFilter' }
+        '400': { description: Geçersiz ad veya filtre. }
+        '403': { description: Paylaşım için ADMIN gerekir. }
+        '409': { description: Aynı ad var veya kota doldu. }
+  /api/v1/admin/catalog/saved-filters/{id}:
+    put:
+      operationId: updateAdminCatalogSavedFilter
+      summary: Filtreyi yeniden adlandırır, günceller veya paylaşımı değiştirir (sürüm kontrollü, denetimli).
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, format: int64 }
+                name: { type: string }
+                shared: { type: boolean }
+                filters: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200':
+          description: Güncellendi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSavedFilter' }
+        '403': { description: Paylaşılan filtreyi yalnız ADMIN değiştirir. }
+        '404': { description: Yok veya başkasının özel filtresi. }
+        '409': { description: Sürüm veya ad çakışması. }
+    delete:
+      operationId: deleteAdminCatalogSavedFilter
+      summary: Filtreyi siler (sahibi kendi özelini, ADMIN paylaşılanı). Denetimli.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '204': { description: Silindi. }
+        '403': { description: Paylaşılan filtreyi yalnız ADMIN siler. }
+        '404': { description: Yok veya başkasının özel filtresi. }
+  /api/v1/admin/catalog/attributes:
+    get:
+      operationId: listAdminCatalogAttributes
+      summary: Tanımlı katalog özellikleri.
+      responses:
+        '200':
+          description: Özellikler.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminCatalogAttribute' } }
+  /api/v1/admin/catalog/required-attributes:
+    get:
+      operationId: listAdminCatalogRequiredAttributes
+      summary: Zorunlu özellik tanımlı kategoriler.
+      responses:
+        '200':
+          description: Kategori kuralları.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminCatalogCategoryRequirement' } }
+  /api/v1/admin/catalog/categories/{categoryId}/required-attributes:
+    put:
+      operationId: replaceAdminCatalogRequiredAttributes
+      summary: Kategorinin zorunlu özellik kümesini değiştirir (ADMIN, MANAGEMENT; denetimli).
+      description: Alt kategoriler kuralı devralır. Yalnız MISSING_REQUIRED_ATTRIBUTE uyarısını besler; kaydı veya yayını engellemez.
+      parameters:
+        - { in: path, name: categoryId, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                attributeIds: { type: array, maxItems: 30, items: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Güncel kural.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogCategoryRequirement' }
+        '400': { description: Bilinmeyen özellik veya 30 sınırı. }
+        '403': { description: Rol yetkisiz. }
+        '404': { description: Kategori yok. }
+  /api/v1/admin/catalog/products/{productId}/missing-attributes:
+    get:
+      operationId: listAdminCatalogProductMissingAttributes
+      summary: Ürünün eksik zorunlu kategori özellikleri.
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Eksik özellikler.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer, format: int64 }
+                    code: { type: string }
+                    name: { type: string }
+                    requiredByCategory: { type: string }
+        '404': { description: Ürün yok. }
   /api/v1/admin/catalog/products/{productId}/codes:
     get:
       operationId: getAdminCatalogProductCodes
@@ -5487,6 +5718,68 @@ components:
           items: { $ref: "#/components/schemas/PublicCollection" }
         page: { type: integer, minimum: 0 }
         totalItems: { type: integer, minimum: 0 }
+    AdminCatalogSkuPage:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              skuId: { type: integer, format: int64 }
+              productId: { type: integer, format: int64 }
+              productName: { type: string }
+              productSlug: { type: string }
+              productSource: { type: string, enum: [ERP, ADMIN] }
+              skuSource: { type: string, enum: [ERP, ADMIN] }
+              publicationStatus: { type: string }
+              productActive: { type: boolean }
+              brandName: { type: string, nullable: true }
+              categoryName: { type: string, nullable: true }
+              skuCode: { type: string }
+              barcode: { type: string, nullable: true }
+              variantKey: { type: string }
+              unit: { type: string }
+              publicPrice: { type: number, nullable: true }
+              vatRate: { type: number }
+              stockQuantity: { type: number }
+              active: { type: boolean }
+              updatedAt: { type: string, format: date-time }
+              options: { type: string, nullable: true }
+              missingBarcode: { type: boolean }
+              duplicateBarcode: { type: boolean }
+              noStock: { type: boolean }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+        nextAfter: { type: integer, format: int64, nullable: true }
+    AdminCatalogSavedFilter:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        shared: { type: boolean }
+        mine: { type: boolean }
+        ownerLabel: { type: string }
+        filters: { type: object, additionalProperties: { type: string } }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+        editable: { type: boolean }
+    AdminCatalogAttribute:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        name: { type: string }
+        dataType: { type: string }
+    AdminCatalogCategoryRequirement:
+      type: object
+      properties:
+        categoryId: { type: integer, format: int64 }
+        categorySlug: { type: string }
+        categoryName: { type: string }
+        attributes: { type: array, items: { $ref: '#/components/schemas/AdminCatalogAttribute' } }
     AdminCatalogProductPage:
       type: object
       required: [items, total, page, size]

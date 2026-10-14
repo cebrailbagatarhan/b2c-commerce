@@ -61,7 +61,15 @@ public class NotificationTemplateService {
             case "EMAIL_CHANGED" -> new RenderedNotification(
                 "29 Harf AVM e-posta adresin değiştirildi",
                 "Hesabının e-posta adresi " + string(payload, "newEmailMasked") + " olarak değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"
-                    + "Bu değişikliği sen yapmadıysan hemen bizimle iletişime geç."
+                    + undoParagraph(payload)
+            );
+            case "EMAIL_CHANGE_UNDONE" -> new RenderedNotification(
+                "29 Harf AVM e-posta değişikliği geri alındı",
+                "Hesabının e-posta adresi bu adrese geri döndürüldü ve tüm cihazlardaki oturumların kapatıldı.\n\n"
+                    + "Değişikliği sen yapmadıysan hesabına başkası erişmiş olabilir. Hemen yeni bir parola belirle:\n\n"
+                    + link("/hesap/parola-yenile", string(payload, "token"))
+                    + "\n\nBu bağlantı süreli ve tek kullanımlıktır. Parolanı yenileyene kadar eski parolayla giriş mümkün olabilir; "
+                    + "yenilemen önerilir."
             );
             case "ORDER_CREATED" -> order(
                 payload,
@@ -163,6 +171,18 @@ public class NotificationTemplateService {
         String base = mail.getStorefrontBaseUrl().replaceAll("/+$", "");
         return base + path + "?token="
             + URLEncoder.encode(token, StandardCharsets.UTF_8);
+    }
+
+    /** Text for the old address after a confirmed change; the undo link exists only while the window is open. */
+    private String undoParagraph(Map<String, Object> payload) {
+        Object token = payload.get("undoToken");
+        if (token == null || token.toString().isBlank()) {
+            return "Bu değişikliği sen yapmadıysan hemen bizimle iletişime geç.";
+        }
+        String hours = payload.get("undoHours") == null ? "" : payload.get("undoHours").toString();
+        return "Bu değişikliği sen yapmadıysan " + (hours.isBlank() ? "kısa süre" : hours + " saat") + " içinde geri alabilirsin:\n\n"
+            + link("/hesap/eposta-geri-al", token.toString())
+            + "\n\nBağlantı tek kullanımlıktır. Geri alırsan eski adresin geri döner, tüm oturumlar kapanır ve parolanı yenilemen için bir bağlantı göndeririz.";
     }
 
     private String tryAmount(String plain) {

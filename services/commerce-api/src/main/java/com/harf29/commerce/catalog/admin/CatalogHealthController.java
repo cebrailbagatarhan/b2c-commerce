@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@link AdminCatalogService#search} filters that power the product list, so a
  * drill-down link always shows exactly the counted products.
  *
- * <p>Required category attributes are not part of the catalog model
- * (catalog_attributes has no "required" flag), so no such rule exists.
+ * <p>MISSING_REQUIRED_ATTRIBUTE (V41) counts products lacking an attribute that their category (or an
+ * ancestor) marks as required; it stays 0 until a category defines requirements.
  */
 @RestController
 public class CatalogHealthController {
@@ -36,6 +36,7 @@ public class CatalogHealthController {
         new RuleDef("MISSING_DESCRIPTION", "Açıklaması olmayan yayındaki ürünler", "Ürün sayfası boş kalır; arama ve SEO zayıflar.", "medium"),
         new RuleDef("MISSING_BARCODE", "Barkodu eksik yayındaki ürünler", "En az bir varyantın barkodu yok.", "medium"),
         new RuleDef("DUPLICATE_BARCODE", "Barkodu başka SKU ile çakışan yayındaki ürünler", "Aynı barkod birden fazla SKU'da kullanılıyor.", "high"),
+        new RuleDef("MISSING_REQUIRED_ATTRIBUTE", "Zorunlu kategori özelliği eksik yayındaki ürünler", "Kategorisinin zorunlu kıldığı bir özellik değeri girilmemiş; filtre ve karşılaştırma zayıflar.", "medium"),
         new RuleDef("LONG_NAME", "Çok uzun adlı yayındaki ürünler (>" + AdminCatalogService.LONG_NAME_THRESHOLD + " karakter)", "Liste ve arama sonuçlarında kesilir.", "low")
     );
 

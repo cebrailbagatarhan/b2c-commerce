@@ -65,6 +65,7 @@ class AccountEmailChangeIntegrationTests {
     @Autowired AccountProperties properties;
     @Autowired NotificationOutboxRepository outbox;
     @Autowired NotificationTemplateService templates;
+    @Autowired TokenCodec tokens;
 
     @BeforeEach
     void clean() {
@@ -370,6 +371,154 @@ class AccountEmailChangeIntegrationTests {
             .doesNotContain(jdbc.queryForObject("select confirm_token_hash from customer_email_changes", String.class));
     }
 
+    // ---- undo window (round 5)
+
+    @Test
+    void oldAddressCanUndoAConfirmedChangeOnceWithinTheWindow() throws Exception {
+        long accountId = registerAndVerify("uma@example.test");
+        String phone = login("uma@example.test");
+        String laptop = login("uma@example.test");
+        MvcResult resetRequest = mvc.perform(csrf(post("/api/v1/account/password/reset/request"), null)
+            .content("{\"email\":\"uma@example.test\"}")).andExpect(status().isOk()).andReturn();
+        String staleReset = json.readTree(resetRequest.getResponse().getContentAsString()).path("testResetToken").asText();
+
+        String confirm = requestChange(phone, "uma2@example.test", PASSWORD, 202).path("testConfirmToken").asText();
+        JsonNode confirmed = confirmChange(phone, confirm);
+        String undoToken = confirmed.path("testUndoToken").asText();
+        assertThat(undoToken).hasSizeGreaterThan(30);
+
+        // Only the hash is stored; the raw token travels in the mail to the OLD address.
+        assertThat(jdbc.queryForObject("select undo_token_hash from customer_email_changes", String.class))
+            .isEqualTo(tokens.sha256(undoToken)).isNotEqualTo(undoToken);
+        var changed = outbox.recent(10).stream().filter(r -> r.templateKey().equals("EMAIL_CHANGED")).findFirst().orElseThrow();
+        assertThat(changed.recipientEmail()).isEqualTo("uma@example.test");
+        var changedMail = templates.render(changed);
+        assertThat(changedMail.text())
+            .contains("https://shop.example.test/hesap/eposta-geri-al?token=" + undoToken)
+            .contains("72 saat")
+            .doesNotContain("uma2@example.test");
+
+        // A newer request made by whoever holds the account is superseded by the undo.
+        requestChange(phone, "uma3@example.test", PASSWORD, 202);
+
+        JsonNode undone = json.readTree(mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
+            .content("{\"token\":\"" + undoToken + "\"}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(undone.path("undone").asBoolean()).isTrue();
+        String freshReset = undone.path("testResetToken").asText();
+
+        assertThat(jdbc.queryForObject("select email from customer_accounts where id = ?", String.class, accountId))
+            .isEqualTo("uma@example.test");
+        assertThat(jdbc.queryForObject("select normalized_email from customer_accounts where id = ?", String.class, accountId))
+            .isEqualTo("uma@example.test");
+        assertThat(jdbc.queryForObject("select count(*) from customer_accounts", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select status from customer_email_changes where undone_at is not null", String.class))
+            .isEqualTo("UNDONE");
+        assertThat(jdbc.queryForObject("select count(*) from customer_email_changes where status = 'PENDING'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select undo_token_hash from customer_email_changes where status = 'UNDONE'", String.class)).isNull();
+        assertThat(jdbc.queryForObject("select old_email from customer_email_changes where status = 'UNDONE'", String.class)).isNull();
+
+        // Every session is gone, including the one that confirmed the change.
+        mvc.perform(get("/api/v1/account/me").cookie(sessionCookie(phone))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/account/me").cookie(sessionCookie(laptop))).andExpect(status().isUnauthorized());
+        tryLogin("uma2@example.test", PASSWORD, 401);
+
+        // Single use.
+        mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
+            .content("{\"token\":\"" + undoToken + "\"}")).andExpect(status().isBadRequest());
+
+        // The pre-existing reset link is dead; the fresh one (mailed to the restored address) works.
+        mvc.perform(csrf(post("/api/v1/account/password/reset/confirm"), null)
+            .content("{\"token\":\"" + staleReset + "\",\"newPassword\":\"AnotherPass-456\"}"))
+            .andExpect(status().isBadRequest());
+        var undoneMail = outbox.recent(10).stream().filter(r -> r.templateKey().equals("EMAIL_CHANGE_UNDONE")).findFirst().orElseThrow();
+        assertThat(undoneMail.recipientEmail()).isEqualTo("uma@example.test");
+        assertThat(templates.render(undoneMail).text())
+            .contains("https://shop.example.test/hesap/parola-yenile?token=" + freshReset);
+        mvc.perform(csrf(post("/api/v1/account/password/reset/confirm"), null)
+            .content("{\"token\":\"" + freshReset + "\",\"newPassword\":\"AnotherPass-456\"}"))
+            .andExpect(status().isNoContent());
+        tryLogin("uma@example.test", "AnotherPass-456", 200);
+
+        assertThat(jdbc.queryForObject(
+            "select count(*) from customer_access_events where event_type = 'EMAIL_CHANGE_UNDONE'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+            "select count(*) from customer_access_events where email_hash like '%@%' or client_hash like '%@%'",
+            Integer.class)).isZero();
+    }
+
+    @Test
+    void undoIsRejectedAfterTheWindowClosedOrWhenTheWindowIsDisabled() throws Exception {
+        long accountId = registerAndVerify("vera@example.test");
+        String session = login("vera@example.test");
+        String confirm = requestChange(session, "vera2@example.test", PASSWORD, 202).path("testConfirmToken").asText();
+        String undoToken = confirmChange(session, confirm).path("testUndoToken").asText();
+
+        jdbc.update("update customer_email_changes set undo_expires_at = now() - interval '1 minute'");
+        mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
+            .content("{\"token\":\"" + undoToken + "\"}")).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select email from customer_accounts where id = ?", String.class, accountId))
+            .isEqualTo("vera2@example.test");
+
+        // Window disabled (0 hours): no undo token is created or mailed.
+        long previous = properties.getEmailChangeUndoHours();
+        properties.setEmailChangeUndoHours(0);
+        try {
+            String confirmAgain = requestChange(session, "vera3@example.test", PASSWORD, 202).path("testConfirmToken").asText();
+            JsonNode result = confirmChange(session, confirmAgain);
+            assertThat(result.has("testUndoToken")).isFalse();
+            assertThat(jdbc.queryForObject(
+                "select count(*) from customer_email_changes where status = 'CONFIRMED' and undo_token_hash is not null and undo_expires_at > now()",
+                Integer.class)).isZero();
+            var changed = outbox.recent(10).stream().filter(r -> r.templateKey().equals("EMAIL_CHANGED")).findFirst().orElseThrow();
+            assertThat(templates.render(changed).text()).doesNotContain("eposta-geri-al");
+        } finally {
+            properties.setEmailChangeUndoHours(previous);
+        }
+    }
+
+    @Test
+    void undoIsRejectedWhenTheAddressChangedAgainOrTheOldAddressWasTaken() throws Exception {
+        long accountId = registerAndVerify("wanda@example.test");
+        String session = login("wanda@example.test");
+        String first = requestChange(session, "wanda2@example.test", PASSWORD, 202).path("testConfirmToken").asText();
+        String firstUndo = confirmChange(session, first).path("testUndoToken").asText();
+
+        // Someone registers the freed old address: it cannot be handed back.
+        registerAndVerify("wanda@example.test");
+        mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
+            .content("{\"token\":\"" + firstUndo + "\"}")).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select email from customer_accounts where id = ?", String.class, accountId))
+            .isEqualTo("wanda2@example.test");
+        assertThat(jdbc.queryForObject("select count(*) from customer_accounts", Integer.class)).isEqualTo(2);
+
+        // A later change replaces the state the first undo link described.
+        String session2 = login("wanda2@example.test");
+        String second = requestChange(session2, "wanda3@example.test", PASSWORD, 202).path("testConfirmToken").asText();
+        confirmChange(session2, second);
+        jdbc.update("delete from customer_accounts where normalized_email = 'wanda@example.test'");
+        mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
+            .content("{\"token\":\"" + firstUndo + "\"}")).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select email from customer_accounts where id = ?", String.class, accountId))
+            .isEqualTo("wanda3@example.test");
+    }
+
+    @Test
+    void undoEndpointIsRateLimitedPerClientAndRejectsMalformedTokens() throws Exception {
+        mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null).content("{\"token\":\"short\"}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null).content("{}"))
+            .andExpect(status().isBadRequest());
+        String bogus = "z".repeat(43);
+        int limit = 4 * 8; // email-change-max-attempts (4 in this test) x 8
+        for (int i = 0; i < limit; i++) {
+            mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
+                .content("{\"token\":\"" + bogus + "\"}"));
+        }
+        MvcResult limited = mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
+            .content("{\"token\":\"" + bogus + "\"}")).andExpect(status().isTooManyRequests()).andReturn();
+        assertThat(limited.getResponse().getHeader("Retry-After")).isNotBlank();
+    }
+
     // ---- helpers
 
     private static List<String> fieldNames(JsonNode node) {
@@ -383,6 +532,11 @@ class AccountEmailChangeIntegrationTests {
             .andExpect(status().is(expectedStatus)).andReturn();
         String content = result.getResponse().getContentAsString();
         return content.isBlank() ? json.createObjectNode() : json.readTree(content);
+    }
+
+    private JsonNode confirmChange(String session, String confirmToken) throws Exception {
+        return json.readTree(mvc.perform(csrf(post("/api/v1/account/email-change/confirm"), session)
+            .content("{\"token\":\"" + confirmToken + "\"}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     private String body(String newEmail, String password) {

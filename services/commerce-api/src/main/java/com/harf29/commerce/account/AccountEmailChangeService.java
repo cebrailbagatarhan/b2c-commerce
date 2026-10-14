@@ -6,6 +6,7 @@ import com.harf29.commerce.notification.NotificationService;
 import com.harf29.commerce.operations.CustomerAccessEventRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,7 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>One pending change per account; a newer request supersedes the older one (latest wins).</li>
  *   <li>The confirm link goes to the NEW address, a cancel link to the OLD one.</li>
  *   <li>Confirm swaps the login e-mail on the same account id, revokes the other sessions and
- *       outstanding reset/verification links, redirects queued notifications and tells the old address.</li>
+ *       outstanding reset/verification links, redirects queued notifications and tells the old address,
+ *       together with a one-time undo link valid for {@code account.email-change-undo-hours}.</li>
+ *   <li>Undo (old address, single use) restores the previous e-mail, revokes every session and mails a
+ *       password-reset link.</li>
  * </ul>
  * Raw addresses are never logged; access events carry SHA-256 hashes only.
  */
@@ -121,7 +125,7 @@ public class AccountEmailChangeService {
      * session cookie of the same account is kept, every other session is revoked.
      */
     @Transactional
-    public void confirm(String token, String currentSessionToken, String clientKey) {
+    public ConfirmResult confirm(String token, String currentSessionToken, String clientKey) {
         rateLimits.consume("email-change-confirm-ip", clientKey, properties.getEmailChangeMaxAttempts() * 8);
         String hash = tokens.sha256(requireToken(token));
         // Account lock first, then the change row: the same order request() uses, so they cannot deadlock.
@@ -145,7 +149,12 @@ public class AccountEmailChangeService {
         } catch (DuplicateKeyException exception) {
             throw new IllegalArgumentException(GENERIC_INVALID);
         }
-        changes.resolve(change.id(), "CONFIRMED");
+        // The old address may reverse this for a limited time with a one-time link (hash only is stored).
+        long undoHours = properties.getEmailChangeUndoHours();
+        String undoToken = undoHours > 0 ? tokens.randomToken() : null;
+        Instant undoExpiresAt = undoHours > 0 ? Instant.now().plus(undoHours, ChronoUnit.HOURS) : null;
+        changes.confirm(change.id(), oldEmail, account.email().trim().toLowerCase(Locale.ROOT),
+            undoToken == null ? null : tokens.sha256(undoToken), undoExpiresAt);
 
         // Links mailed to the old address, and sessions that proved the old identity, stop working.
         accountTokens.consumeAllPending(account.id(), "PASSWORD_RESET");
@@ -156,8 +165,64 @@ public class AccountEmailChangeService {
             sessions.revokeAllExcept(account.id(), tokens.sha256(currentSessionToken));
         }
         changes.redirectQueuedNotifications(account.id(), change.newEmail());
-        notifications.enqueueEmailChanged(account.id(), oldEmail, MailAddresses.mask(change.newEmail()));
+        notifications.enqueueEmailChanged(
+            account.id(), oldEmail, MailAddresses.mask(change.newEmail()), undoToken, undoHours);
         accessEvents.record(account.id(), tokens.sha256(change.newNormalizedEmail()), "EMAIL_CHANGE_CONFIRMED", clientHash(clientKey));
+        return new ConfirmResult(properties.isExposeTestTokens() ? undoToken : null);
+    }
+
+    /**
+     * Undo link from the OLD address (anonymous, single use, limited window). Restores the previous
+     * login e-mail on the same account id, signs every session out, kills outstanding reset/verification
+     * links and mails a fresh password-reset link to the restored address: whoever changed the address
+     * may also know the password. A request that is still pending is superseded.
+     */
+    @Transactional
+    public UndoResult undo(String token, String clientKey) {
+        rateLimits.consume("email-change-undo-ip", clientKey, properties.getEmailChangeMaxAttempts() * 8);
+        String hash = tokens.sha256(requireToken(token));
+        // Same lock order as request()/confirm(): account first, then the change row.
+        long accountId = changes.accountIdByUndoHash(hash)
+            .orElseThrow(() -> new IllegalArgumentException(GENERIC_INVALID));
+        CustomerAccount account = accounts.lockById(accountId)
+            .filter(found -> "ACTIVE".equals(found.status()))
+            .orElseThrow(() -> new IllegalArgumentException(GENERIC_INVALID));
+        EmailChange change = changes.lockUndoable(hash)
+            .orElseThrow(() -> new IllegalArgumentException(GENERIC_INVALID));
+        String currentNormalized = account.email().trim().toLowerCase(Locale.ROOT);
+        if (change.oldEmail() == null || change.oldNormalizedEmail() == null
+            || !currentNormalized.equals(change.newNormalizedEmail())) {
+            // The address was changed again since; this link no longer describes the current state.
+            throw new IllegalArgumentException(GENERIC_INVALID);
+        }
+        Optional<CustomerAccount> owner = accounts.findByNormalizedEmail(change.oldNormalizedEmail());
+        if (owner.isPresent() && owner.orElseThrow().id() != account.id()) {
+            // Someone registered the freed address in the meantime; it cannot be given back.
+            throw new IllegalArgumentException(GENERIC_INVALID);
+        }
+        try {
+            if (!changes.revertAccount(account.id(), currentNormalized, change.oldEmail(), change.oldNormalizedEmail())) {
+                throw new IllegalArgumentException(GENERIC_INVALID);
+            }
+        } catch (DuplicateKeyException exception) {
+            throw new IllegalArgumentException(GENERIC_INVALID);
+        }
+        String restoredEmail = change.oldEmail();
+        String restoredNormalized = change.oldNormalizedEmail();
+        changes.markUndone(change.id());
+        changes.supersedePending(account.id());
+
+        sessions.revokeAll(account.id());
+        accountTokens.consumeAllPending(account.id(), "PASSWORD_RESET");
+        accountTokens.consumeAllPending(account.id(), "VERIFY_EMAIL");
+        changes.redirectQueuedNotifications(account.id(), restoredEmail);
+
+        String resetToken = tokens.randomToken();
+        accountTokens.create(account.id(), "PASSWORD_RESET", tokens.sha256(resetToken),
+            Instant.now().plus(Math.max(properties.getPasswordResetTtlMinutes(), 60), ChronoUnit.MINUTES));
+        notifications.enqueueEmailChangeUndone(account.id(), restoredEmail, resetToken);
+        accessEvents.record(account.id(), tokens.sha256(restoredNormalized), "EMAIL_CHANGE_UNDONE", clientHash(clientKey));
+        return new UndoResult(properties.isExposeTestTokens() ? resetToken : null);
     }
 
     /** Cancel link from the OLD address (anonymous): invalidates the pending change. */
@@ -192,5 +257,8 @@ public class AccountEmailChangeService {
     }
 
     public record RequestResult(boolean accepted, Instant expiresAt, String testConfirmToken, String testCancelToken) {}
+    /** {@code testUndoToken} is only filled when test tokens are exposed (never in production). */
+    public record ConfirmResult(String testUndoToken) {}
+    public record UndoResult(String testResetToken) {}
     public record PendingView(String newEmailMasked, Instant requestedAt, Instant expiresAt) {}
 }

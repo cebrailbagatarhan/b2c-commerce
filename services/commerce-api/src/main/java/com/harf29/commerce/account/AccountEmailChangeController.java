@@ -66,13 +66,25 @@ public class AccountEmailChangeController {
     }
 
     @PostMapping("/confirm")
-    public Map<String, Boolean> confirm(@RequestBody TokenRequest request, HttpServletRequest http) {
-        service.confirm(
+    public Map<String, Object> confirm(@RequestBody TokenRequest request, HttpServletRequest http) {
+        AccountEmailChangeService.ConfirmResult result = service.confirm(
             request.token(),
             SessionAuthenticationFilter.cookie(http, properties.getSessionCookieName()),
             clientAddresses.resolve(http)
         );
-        return Map.of("confirmed", true);
+        // The undo token only ever travels by mail; it is echoed solely when test tokens are exposed.
+        return result.testUndoToken() == null
+            ? Map.of("confirmed", true)
+            : Map.of("confirmed", true, "testUndoToken", result.testUndoToken());
+    }
+
+    /** One-time undo link from the old address, valid for account.email-change-undo-hours. */
+    @PostMapping("/undo")
+    public Map<String, Object> undo(@RequestBody TokenRequest request, HttpServletRequest http) {
+        AccountEmailChangeService.UndoResult result = service.undo(request.token(), clientAddresses.resolve(http));
+        return result.testResetToken() == null
+            ? Map.of("undone", true)
+            : Map.of("undone", true, "testResetToken", result.testResetToken());
     }
 
     @PostMapping("/cancel")

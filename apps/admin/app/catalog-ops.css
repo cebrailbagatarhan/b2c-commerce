@@ -1,0 +1,16 @@
+.catalog-saved { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; margin-block: 16px; border: 1px solid #e4e0f0; border-radius: 12px; }
+.catalog-saved__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.catalog-saved__row button { max-width: 100%; white-space: normal; }
+.catalog-saved__row label { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
+.catalog-saved__row select, .catalog-saved__row input[type="text"] { width: 100%; min-width: 0; }
+.catalog-saved__checkbox { display: flex !important; flex-direction: row; align-items: center; gap: 8px; flex: 0 1 auto !important; }
+.catalog-sku-export { grid-template-columns: minmax(0, 1fr); padding: 16px; margin-block: 16px; border: 1px solid #e4e0f0; border-radius: 12px; display: grid; gap: 8px; }
+.catalog-sku-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.catalog-sku-list ul { padding-left: 20px; margin: 0; }
+.catalog-sku-list li { overflow-wrap: anywhere; }
+.catalog-sku-list__search { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.catalog-sku-list__search label { display: grid; gap: 4px; flex: 1 1 200px; min-width: 0; }
+.catalog-missing-attributes { margin-block: 8px; }
+.sku-review-flags small { display: block; }
+.required-attributes__choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 6px 16px; border: 0; padding: 0; margin: 0; }
+.required-attributes__choices label { display: flex; gap: 8px; align-items: center; }
