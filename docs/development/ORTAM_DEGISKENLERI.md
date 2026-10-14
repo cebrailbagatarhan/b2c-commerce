@@ -148,6 +148,8 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ACCOUNT_SESSION_TTL_HOURS` | `168` | hayır | Oturum süresi | hayır |
 | `ACCOUNT_VERIFICATION_TTL_MINUTES` | `30` | hayır | E-posta doğrulama süresi | hayır |
 | `ACCOUNT_PASSWORD_RESET_TTL_MINUTES` | `20` | hayır | Parola sıfırlama süresi | hayır |
+| `ACCOUNT_EMAIL_CHANGE_TTL_MINUTES` | `60` | hayır | E-posta değişikliği onay/iptal bağlantısı süresi | hayır |
+| `ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS` | `5` | hayır | Hesap başına e-posta değişikliği isteği sınırı (pencere başına, yanlış parola dahil; istemci adresi başına 4 katı) | hayır |
 | `ACCOUNT_LOGIN_MAX_ATTEMPTS` | `6` | hayır | IP başına giriş denemesi | hayır |
 | `ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS` | `20` | hayır | E-posta başına giriş denemesi | hayır |
 | `ACCOUNT_RESET_MAX_ATTEMPTS` | `5` | hayır | Sıfırlama isteği sınırı | hayır |
@@ -167,6 +169,8 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `MAIL_CONNECTION_TIMEOUT_MS` | `5000` | hayır | SMTP bağlantı zaman aşımı | hayır |
 | `MAIL_READ_TIMEOUT_MS` | `5000` | hayır | SMTP okuma zaman aşımı | hayır |
 | `MAIL_WRITE_TIMEOUT_MS` | `5000` | hayır | SMTP yazma zaman aşımı | hayır |
+| `MAIL_PROVIDER` | `smtp` | hayır | E-posta taşıyıcısı: `smtp` (varsayılan), `dev-mailbox` (yalnız yerel/önizleme: gerçek e-posta göndermez, mesajlar yönetim panelinde "Geliştirme posta kutusu"nda görünür; `ACCOUNT_PREVIEW_MODE=true` gerekir, `prod`/`production`/`live` profilinde uygulama açılmaz) veya kayıtlı bir `HttpMailProvider` kimliği (depoda gerçek sağlayıcı yoktur). Canlıda `smtp` kalmalıdır. | hayır |
+| `MAIL_DEV_MAILBOX_SIZE` | `100` | hayır | Geliştirme posta kutusunda bellekte tutulan son mesaj sayısı (en çok 1000) | hayır |
 | `PRICING_SHIPPING_GROSS` | `79.90` | **evet** (işletme onaylı) | Kargo ücreti (KDV dahil) | hayır |
 | `PRICING_FREE_SHIPPING_THRESHOLD` | `1500.00` | **evet** | Ücretsiz kargo eşiği | hayır |
 | `PRICING_SHIPPING_VAT_RATE` | `20.00` | evet | Kargo KDV oranı | hayır |

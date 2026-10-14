@@ -114,6 +114,8 @@ account:
   session-ttl-hours: ${ACCOUNT_SESSION_TTL_HOURS:168}
   verification-ttl-minutes: ${ACCOUNT_VERIFICATION_TTL_MINUTES:30}
   password-reset-ttl-minutes: ${ACCOUNT_PASSWORD_RESET_TTL_MINUTES:20}
+  email-change-ttl-minutes: ${ACCOUNT_EMAIL_CHANGE_TTL_MINUTES:60}
+  email-change-max-attempts: ${ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS:5}
   login-max-attempts: ${ACCOUNT_LOGIN_MAX_ATTEMPTS:6}
   login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
@@ -271,6 +273,10 @@ price-alert:
 product-qa:
   max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
   max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}
+
+mail:
+  provider: ${MAIL_PROVIDER:smtp}
+  dev-mailbox-size: ${MAIL_DEV_MAILBOX_SIZE:100}
 
 notification:
   worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}

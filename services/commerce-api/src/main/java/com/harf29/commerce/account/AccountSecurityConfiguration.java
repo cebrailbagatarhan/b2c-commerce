@@ -57,7 +57,9 @@ public class AccountSecurityConfiguration {
                     "/api/v1/account/verify-email",
                     "/api/v1/account/verification/resend",
                     "/api/v1/account/password/reset/request",
-                    "/api/v1/account/password/reset/confirm"
+                    "/api/v1/account/password/reset/confirm",
+                    "/api/v1/account/email-change/confirm",
+                    "/api/v1/account/email-change/cancel"
                 ).permitAll()
                 .requestMatchers("/api/v1/account/**").hasRole("CUSTOMER")
                 .anyRequest().permitAll()

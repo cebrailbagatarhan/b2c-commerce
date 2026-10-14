@@ -43,6 +43,26 @@ public class NotificationTemplateService {
                 "Hesabının parolası az önce değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"
                     + "Bu değişikliği sen yapmadıysan hemen parolanı yenile ve bizimle iletişime geç."
             );
+            case "EMAIL_CHANGE_CONFIRM" -> new RenderedNotification(
+                "29 Harf AVM yeni e-posta adresini doğrula",
+                "29 Harf AVM hesabının e-posta adresini bu adresle değiştirmek için bağlantıyı aç:\n\n"
+                    + link("/hesap/eposta-dogrula", string(payload, "token"))
+                    + "\n\nBu bağlantı süreli ve tek kullanımlıktır. Bu isteği sen yapmadıysan e-postayı yok sayabilirsin."
+            );
+            case "EMAIL_CHANGE_NOTICE" -> new RenderedNotification(
+                "29 Harf AVM e-posta değişikliği istendi",
+                "Hesabının e-posta adresinin " + string(payload, "newEmailMasked")
+                    + " olarak değiştirilmesi istendi.\n\n"
+                    + "Bu isteği sen yaptıysan bir şey yapman gerekmez; yeni adrese gönderilen bağlantıyla onaylayabilirsin.\n"
+                    + "Sen yapmadıysan değişikliği iptal et:\n\n"
+                    + link("/hesap/eposta-iptal", string(payload, "token"))
+                    + "\n\nİptal ettikten sonra parolanı da değiştirmeni öneririz."
+            );
+            case "EMAIL_CHANGED" -> new RenderedNotification(
+                "29 Harf AVM e-posta adresin değiştirildi",
+                "Hesabının e-posta adresi " + string(payload, "newEmailMasked") + " olarak değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"
+                    + "Bu değişikliği sen yapmadıysan hemen bizimle iletişime geç."
+            );
             case "ORDER_CREATED" -> order(
                 payload,
                 "Siparişin oluşturuldu",

@@ -47,7 +47,7 @@ test("warehouse queue: select orders and open the printable pick list", async ({
   const nav = page.getByRole("button", { name: /^Menü ·/ });
   if (await nav.isVisible()) await nav.click();
   await expect(page.getByRole("navigation", { name: "Yönetim bölümleri" }).getByRole("link", { name: "Depo", exact: true })).toBeVisible();
-  expect(state.requests.map((r) => r.path.split("?")[0]).sort()).toEqual(["fulfilment/pick-lists", "fulfilment/queue"]);
+  await expect.poll(() => state.requests.map((r) => r.path.split("?")[0]).sort()).toEqual(["fulfilment/pick-lists", "fulfilment/queue"]);
   const create = page.getByRole("button", { name: /^Seçilenlerden toplama listesi oluştur/ });
   await expect(create).toBeDisabled();
   await page.getByLabel("ORD-1 siparişini listeye ekle").check();
@@ -153,7 +153,7 @@ test("orders: bulk assignment with per-item results and CSV export", async ({ pa
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/siparisler");
   await expect(page.getByRole("heading", { name: "Son siparişler" })).toBeVisible();
-  expect(state.requests.map((r) => r.path.split("?")[0])).toEqual(["order-search"]);
+  await expect.poll(() => state.requests.map((r) => r.path.split("?")[0])).toEqual(["order-search"]);
   await expect(page.getByRole("group", { name: "Toplu sorumlu atama" })).toHaveCount(0);
   await page.getByLabel("ORD-1 siparişini seç").check();
   await page.getByLabel("ORD-2 siparişini seç").check();

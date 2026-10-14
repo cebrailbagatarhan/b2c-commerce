@@ -3,15 +3,15 @@ package com.harf29.commerce.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.harf29.commerce.account.AccountDeliveryException;
-import com.harf29.commerce.account.AccountMailService;
+import com.harf29.commerce.mail.MailSendResult;
+import com.harf29.commerce.mail.MailSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +43,7 @@ class NotificationWorkerDeliveryIntegrationTests {
         registry.add("notification.max-attempts", () -> "5");
     }
 
-    @MockitoBean AccountMailService mail;
+    @MockitoBean MailSender mail;
     @MockitoSpyBean NotificationQueueService queue;
     @Autowired NotificationWorker worker;
     @Autowired NotificationProperties properties;
@@ -53,6 +53,7 @@ class NotificationWorkerDeliveryIntegrationTests {
     @BeforeEach
     void clean() {
         reset(mail, queue);
+        when(mail.send(anyString(), anyString(), anyString())).thenReturn(MailSendResult.delivered());
         jdbc.update("delete from notification_outbox");
         outbox.enqueue("w-1", null, "customer@example.test", "PASSWORD_CHANGED", "{}");
         properties.setWorkerEnabled(true);
@@ -67,7 +68,7 @@ class NotificationWorkerDeliveryIntegrationTests {
     void successfulDeliveryIsMarkedAttemptedThenSent() {
         worker.run();
 
-        verify(mail, times(1)).sendRaw(anyString(), anyString(), anyString());
+        verify(mail, times(1)).send(anyString(), anyString(), anyString());
         var row = outbox.recent(5).getFirst();
         assertThat(row.status()).isEqualTo("SENT");
         assertThat(row.sentAt()).isNotNull();
@@ -77,20 +78,65 @@ class NotificationWorkerDeliveryIntegrationTests {
 
     @Test
     void clearProviderFailureRetriesAndThenDeliversExactlyOnce() {
-        doThrow(new AccountDeliveryException("smtp refused")).when(mail).sendRaw(anyString(), anyString(), anyString());
+        when(mail.send(anyString(), anyString(), anyString())).thenReturn(MailSendResult.transientFailure("SMTP 450 temporary"));
         worker.run();
 
         var failed = outbox.recent(5).getFirst();
         assertThat(failed.status()).isEqualTo("RETRY");
         assertThat(failed.deliveryAttemptedAt()).isNull();
-        assertThat(failed.lastError()).contains("AccountDeliveryException");
+        assertThat(failed.lastError()).contains("TRANSIENT_FAILURE").contains("450");
 
-        doNothing().when(mail).sendRaw(anyString(), anyString(), anyString());
+        when(mail.send(anyString(), anyString(), anyString())).thenReturn(MailSendResult.delivered());
         jdbc.update("update notification_outbox set available_at = now() - interval '1 hour'");
         worker.run();
 
         assertThat(outbox.recent(5).getFirst().status()).isEqualTo("SENT");
-        verify(mail, times(2)).sendRaw(anyString(), anyString(), anyString());
+        verify(mail, times(2)).send(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void permanentFailureGoesStraightToDeadWithoutRetries() {
+        when(mail.send(anyString(), anyString(), anyString())).thenReturn(MailSendResult.permanent("SMTP 550 rejected"));
+
+        worker.run();
+        jdbc.update("update notification_outbox set available_at = now() - interval '1 hour'");
+        worker.run();
+
+        var row = outbox.recent(5).getFirst();
+        assertThat(row.status()).isEqualTo("DEAD");
+        assertThat(row.attempts()).isEqualTo(1);
+        assertThat(row.lastError()).contains("PERMANENT_FAILURE").contains("550");
+        verify(mail, times(1)).send(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void ambiguousOutcomeIsHeldAsUnknownDeliveryAndNeverResent() {
+        when(mail.send(anyString(), anyString(), anyString()))
+            .thenReturn(MailSendResult.ambiguous("delivery outcome unknown (SocketTimeoutException)"));
+
+        worker.run();
+        jdbc.update("update notification_outbox set available_at = now() - interval '1 hour'");
+        worker.run();
+        worker.run();
+
+        var row = outbox.recent(5).getFirst();
+        assertThat(row.status()).isEqualTo("UNKNOWN_DELIVERY");
+        assertThat(row.deliveryAttemptedAt()).isNotNull();
+        verify(mail, times(1)).send(anyString(), anyString(), anyString());
+        // The operator can still decide afterwards.
+        assertThat(queue.resolveUnknown(row.id(), true)).isTrue();
+    }
+
+    @Test
+    void senderThatThrowsInsteadOfClassifyingIsTreatedAsAmbiguous() {
+        when(mail.send(anyString(), anyString(), anyString())).thenThrow(new IllegalStateException("adapter bug for a@example.test"));
+
+        worker.run();
+
+        var row = outbox.recent(5).getFirst();
+        assertThat(row.status()).isEqualTo("UNKNOWN_DELIVERY");
+        assertThat(row.lastError()).doesNotContain("a@example.test");
+        verify(mail, times(1)).send(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -99,7 +145,7 @@ class NotificationWorkerDeliveryIntegrationTests {
 
         worker.run();
 
-        verify(mail, times(1)).sendRaw(anyString(), anyString(), anyString());
+        verify(mail, times(1)).send(anyString(), anyString(), anyString());
         var stuck = outbox.recent(5).getFirst();
         assertThat(stuck.status()).isEqualTo("PROCESSING");
         assertThat(stuck.deliveryAttemptedAt()).isNotNull();
@@ -110,7 +156,7 @@ class NotificationWorkerDeliveryIntegrationTests {
         worker.run();
 
         assertThat(outbox.recent(5).getFirst().status()).isEqualTo("UNKNOWN_DELIVERY");
-        verify(mail, times(1)).sendRaw(anyString(), anyString(), anyString());
+        verify(mail, times(1)).send(anyString(), anyString(), anyString());
     }
 
     @Test

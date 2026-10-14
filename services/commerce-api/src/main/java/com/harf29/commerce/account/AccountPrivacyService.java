@@ -70,6 +70,12 @@ public class AccountPrivacyService {
                    full_name as "fullName", phone, created_at as "createdAt"
             from customer_accounts where id = ?
             """, account.id()));
+        // Pending e-mail change metadata only; confirm/cancel tokens (hashes) are never exported.
+        result.put("pendingEmailChange", jdbc.queryForList("""
+            select new_email as "newEmail", requested_at as "requestedAt", expires_at as "expiresAt"
+            from customer_email_changes
+            where account_id = ? and status = 'PENDING' and expires_at > now()
+            """, accountId).stream().findFirst().orElse(null));
         result.put("addresses", jdbc.queryForList("""
             select id, label, recipient_name as "recipientName", phone,
                    address_line1 as "addressLine1", address_line2 as "addressLine2",
@@ -253,5 +259,6 @@ public class AccountPrivacyService {
         jdbc.update("delete from price_alert_subscriptions where account_id = ?", accountId);
         // Internal support notes (V26) may contain personal data; removed outright, soft-deleted ones included.
         jdbc.update("delete from customer_support_notes where account_id = ?", accountId);
+        jdbc.update("delete from customer_email_changes where account_id = ?", accountId);
     }
 }
