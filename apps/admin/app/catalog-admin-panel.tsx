@@ -416,7 +416,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
               {codesError && <p role="alert">{codesError}</p>}
               <ul>{codes.map(code => <li key={code.id}><strong>{code.skuCode}</strong> · {code.barcode ?? "Barkod yok"} · {code.active ? "Aktif" : "Pasif"} · Stok: {code.stockQuantity}</li>)}</ul>
             </details>}
-            {editingId !== null && <p><Link className="table-action" href={`/urunler/${editingId}/varyantlar`}>Tüm varyantları yönet</Link></p>}
+            {editingId !== null && <p><Link className="table-action" href={`/urunler/${editingId}/varyantlar`}>Tüm varyantları yönet</Link>{codes.length > 0 && <> <Link className="table-action" href={`/etiketler?ids=${codes.map(code => code.id).join(",")}`}>Etiket yazdır</Link></>}</p>}
             {editingId !== null && <ComplementaryLinksEditor key={editingId} productId={editingId} />}
             <div className="media-grid">
               <MediaSlot kind="IMAGE" sortOrder={0} title="Ana görsel" />
