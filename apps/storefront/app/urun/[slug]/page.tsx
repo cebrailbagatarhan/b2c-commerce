@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/app/components/json-ld";
-import { absoluteUrl, breadcrumbJsonLd, slugCanonicalUrl, productJsonLd, truncate } from "@/lib/seo";
+import { absoluteUrl, breadcrumbJsonLd, encodeSlug, slugCanonicalUrl, productJsonLd, truncate } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
@@ -82,7 +82,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <ProductGallery product={product} />
           <ProductPurchasePanel key={product.slug} product={product}>
             <DeliveryInfo />
-            <ShareButtons title={product.name} path={`/urun/${encodeURIComponent(product.slug)}`} canonical={canonicalUrl(`/urun/${encodeURIComponent(product.slug)}`)} />
+            <ShareButtons title={product.name} path={`/urun/${encodeSlug(product.slug)}`} canonical={slugCanonicalUrl("urun", product.slug)} />
           </ProductPurchasePanel>
         </section>
 
