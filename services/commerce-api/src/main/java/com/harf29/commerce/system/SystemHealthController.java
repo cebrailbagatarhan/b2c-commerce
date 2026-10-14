@@ -24,7 +24,7 @@ public class SystemHealthController {
         return service.report();
     }
 
-    /** kind: durable-jobs | search-outbox | stock-alert-events. Notification retry lives in /notifications. */
+    /** kind: durable-jobs | search-outbox | stock-alert-events | price-alert-events. Notification retry lives in /notifications. */
     @PostMapping("/{kind}/{id}/requeue")
     @PreAuthorize("hasRole('ADMIN')")
     public SystemHealthService.RequeueResult requeue(

@@ -170,6 +170,13 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `STOCK_ALERT_MAX_REQUESTS_PER_WINDOW` | `30` | hayır | İstek sınırı | hayır |
 | `STOCK_ALERT_MAX_ATTEMPTS` | `8` | hayır | En çok deneme | hayır |
 | `STOCK_ALERT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi | hayır |
+| `PRICE_ALERT_WORKER_ENABLED` | `false` | fiyat alarmı + e-posta açıksa **evet** | Fiyat alarmı ("fiyatı düşünce haber ver") olay işçisi | hayır |
+| `PRICE_ALERT_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
+| `PRICE_ALERT_BATCH_SIZE` | `20` | hayır | Tur başına olay | hayır |
+| `PRICE_ALERT_MAX_ACTIVE_PER_ACCOUNT` | `50` | hayır | Hesap başına etkin alarm | hayır |
+| `PRICE_ALERT_MAX_REQUESTS_PER_WINDOW` | `30` | hayır | İstek sınırı | hayır |
+| `PRICE_ALERT_MAX_ATTEMPTS` | `8` | hayır | En çok deneme | hayır |
+| `PRICE_ALERT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi | hayır |
 | `STAFF_SESSION_COOKIE_NAME` | `__Host-29harf_staff` | hayır | Personel oturum çerezi | hayır |
 | `STAFF_COOKIE_SECURE` | `true` | **true** | Güvenli çerez | hayır |
 | `STAFF_SESSION_TTL_HOURS` | `12` | hayır | Personel oturum süresi | hayır |
@@ -201,6 +208,7 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 - [ ] `SEARCH_INDEX_WORKER_ENABLED=true` — `SEARCH_ELASTICSEARCH_ENABLED=true` ile birlikte. Kapalıyken arama outbox'ı birikir.
 - [ ] `NOTIFICATION_WORKER_ENABLED=true` — `ACCOUNT_MAIL_ENABLED=true` ve SMTP ayarlarıyla birlikte; yoksa doğrulama/sipariş e-postaları gönderilmez.
 - [ ] `STOCK_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "gelince haber ver" olayları birikir.
+- [ ] `PRICE_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "fiyatı düşünce haber ver" olayları birikir (`/sistem-durumu` "Fiyat alarmı olayları" kartı bekleyen/DEAD sayısını gösterir). Yalnız katalog genel fiyatındaki (`public_price`) düşüşler tetikler; kupon/kampanya indirimleri sepet düzeyindedir ve alarmı tetiklemez.
 - [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
 - [ ] `ORDER_EXPORT_WORKER_ENABLED=true` + `ORDER_EXPORT_PROVIDER` — **yalnız** gerçek Netsis adapter'ı, test belgesi ve timeout/tekrar kurtarma EXT kanıtı hazır olduğunda. O zamana kadar `disabled` kalır: ödenen siparişler `order_export_jobs` içinde sırada bekler, `/sistem-durumu` "ERP sipariş aktarımı" kartı uyarı gösterir ve `/erp-aktarim` ekranından izlenir. `fake` canlıda açılamaz.
 - [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `SEARCH_INDEX_REBUILD_ON_START`.
