@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "@29harf/ui";
 import styles from "./account-dashboard.module.css";
 import { StockAlertsSection } from "./stock-alerts-section";
+import { ProductQuestionsSection } from "./product-questions-section";
 import { AccountSecurity } from "./account-security";
 import {
   accountGet,
@@ -275,6 +276,8 @@ export function AccountDashboard() {
       </section>
 
       <StockAlertsSection />
+
+      <ProductQuestionsSection />
 
       <AccountSecurity account={account} onAccountChange={setAccount} />
 
