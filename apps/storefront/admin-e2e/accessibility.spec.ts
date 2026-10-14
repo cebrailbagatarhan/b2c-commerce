@@ -56,6 +56,7 @@ const pages: [string, string][] = [
   ["/denetim", "Denetim kaydı"],
   ["/odeme-uzlastirma", "Ödeme uzlaştırma"],
   ["/katalog-sagligi", "Katalog sağlığı"],
+  ["/etiketler", "Barkod etiketleri"],
   ["/bildirimler", "E-posta teslimat durumu"],
 ];
 

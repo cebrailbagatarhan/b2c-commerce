@@ -11,6 +11,7 @@ import {
 } from "@/lib/account-client";
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
+type EmailChangeState = { pending: boolean; newEmailMasked?: string; expiresAt?: string };
 
 function phoneDigits(value: string | null) {
   let digits = (value ?? "").replace(/\D/g, "");
@@ -56,6 +57,11 @@ export function AccountSecurity({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteNotice, setDeleteNotice] = useState<Notice>(null);
+  const [emailChange, setEmailChange] = useState<EmailChangeState>({ pending: false });
+  const [emailForm, setEmailForm] = useState({ address: "", secret: "" });
+  const [emailChangeNotice, setEmailChangeNotice] = useState<Notice>(null);
+
+  const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" });
 
   const loadSessions = useCallback(async () => {
     try {
@@ -66,6 +72,50 @@ export function AccountSecurity({
   }, []);
 
   useEffect(() => { void loadSessions(); }, [loadSessions]);
+
+  const loadEmailChange = useCallback(async () => {
+    try {
+      setEmailChange(await accountGet<EmailChangeState>("email-change"));
+    } catch {
+      // The form still works without the pending-change summary.
+    }
+  }, []);
+
+  useEffect(() => { void loadEmailChange(); }, [loadEmailChange]);
+
+  async function requestEmailChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await accountMutation("email-change", "POST", {
+        currentPassword: emailForm.secret,
+        newEmail: emailForm.address.trim(),
+      });
+      setEmailForm({ address: "", secret: "" });
+      setEmailChangeNotice({
+        kind: "ok",
+        text: "İsteğin alındı. Adres uygunsa yeni adresine bir onay bağlantısı gönderdik; eski adresine de bilgi verdik. Onaylayana kadar giriş adresin değişmez.",
+      });
+      await loadEmailChange();
+    } catch (error) {
+      setEmailChangeNotice({ kind: "error", text: errorText(error, "Değişiklik isteği gönderilemedi.") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelEmailChange() {
+    setBusy(true);
+    try {
+      await accountMutation("email-change", "DELETE");
+      setEmailChangeNotice({ kind: "ok", text: "Bekleyen değişiklik iptal edildi." });
+      await loadEmailChange();
+    } catch (error) {
+      setEmailChangeNotice({ kind: "error", text: errorText(error, "Değişiklik iptal edilemedi.") });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -177,8 +227,6 @@ export function AccountSecurity({
     }
   }
 
-  const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" });
-
   return (
     <section className="account-section" id="hesap-guvenligi" aria-labelledby="hesap-guvenligi-baslik">
       <div className="account-section__heading">
@@ -205,7 +253,7 @@ export function AccountSecurity({
         <form className={`${styles.card} ${styles.form}`} onSubmit={saveProfile}>
           <h3>Profil bilgileri</h3>
           <label><span>E-posta</span><input value={account.email} readOnly aria-describedby="eposta-notu" /></label>
-          <p id="eposta-notu" className={styles.hint}>E-posta adresi şu an buradan değiştirilemez.</p>
+          <p id="eposta-notu" className={styles.hint}>Giriş adresini aşağıdaki &quot;E-posta adresini değiştir&quot; bölümünden değiştirebilirsin.</p>
           <label><span>Profil adı soyadı</span>
             <input autoComplete="name" maxLength={180} value={profileName}
               onChange={(e) => setProfileName(e.target.value)} /></label>
@@ -215,6 +263,31 @@ export function AccountSecurity({
               onChange={(e) => setProfilePhone(phoneDigits(e.target.value))} /></label>
           <Status notice={profileNotice} />
           <Button type="submit" disabled={busy}>Profili kaydet</Button>
+        </form>
+
+        <form className={`${styles.card} ${styles.form}`} onSubmit={requestEmailChange} aria-labelledby="adres-degistir-baslik">
+          <h3 id="adres-degistir-baslik">E-posta adresini değiştir</h3>
+          {emailChange.pending && (
+            <p role="status">
+              {emailChange.newEmailMasked} adresine değişiklik bekliyor
+              {emailChange.expiresAt ? ` (${dateFormat.format(new Date(emailChange.expiresAt))} tarihine kadar geçerli)` : ""}.
+              {" "}Yeni adresine gelen bağlantıyla onayla. Yeni bir istek göndermek bekleyeni geçersiz kılar.
+            </p>
+          )}
+          <label><span>Yeni giriş adresin</span>
+            <input type="email" autoComplete="off" required maxLength={320} value={emailForm.address}
+              onChange={(e) => setEmailForm((c) => ({ ...c, address: e.target.value }))} /></label>
+          <label><span>Onay için mevcut şifren</span>
+            <input type="password" autoComplete="current-password" required maxLength={128} value={emailForm.secret}
+              onChange={(e) => setEmailForm((c) => ({ ...c, secret: e.target.value }))} /></label>
+          <Status notice={emailChangeNotice} />
+          <div className={styles.actions}>
+            <Button type="submit" disabled={busy}>Değişiklik iste</Button>
+            {emailChange.pending && (
+              <Button type="button" variant="secondary" onClick={cancelEmailChange} disabled={busy}>Bekleyeni iptal et</Button>
+            )}
+          </div>
+          <p>Onay bağlantısı yeni adresine gider; eski adresine iptal bağlantılı bir uyarı gönderilir. Onayladığında diğer cihazlardaki oturumların kapatılır.</p>
         </form>
 
         <div className={`${styles.card} ${styles.wide}`}>

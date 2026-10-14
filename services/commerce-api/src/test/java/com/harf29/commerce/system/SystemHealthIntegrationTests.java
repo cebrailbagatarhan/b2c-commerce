@@ -87,7 +87,7 @@ class SystemHealthIntegrationTests {
     void emptySystemIsOk() throws Exception {
         JsonNode report = report(login(ADMIN, ADMIN_PASSWORD));
         assertThat(report.path("overall").asText()).isEqualTo("ok");
-        assertThat(report.path("checks")).hasSize(12);
+        assertThat(report.path("checks")).hasSize(14);
         report.path("checks").forEach(check -> assertThat(check.path("status").asText()).as(check.path("key").asText()).isEqualTo("ok"));
         assertThat(report.path("deadItems")).isEmpty();
     }

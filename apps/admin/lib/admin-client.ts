@@ -295,5 +295,8 @@ export async function adminUpload<T>(
 export type InvoiceOverview = {
   providerConfigured: boolean; issuanceEnabled: boolean; message: string;
   items: { orderKey: string; grandTotal: number; currency: string; paidAt: string | null;
-    billingType: string | null; companyName: string | null; status: string; preparedAt: string | null }[];
+    billingType: string | null; companyName: string | null; status: string; preparedAt: string | null;
+    documentStatus?: string | null; documentNumber?: string | null; ettn?: string | null;
+    errorClass?: string | null; errorCode?: string | null; attempts?: number | null;
+    nextAttemptAt?: string | null; issuedAt?: string | null; triggerSource?: string | null }[];
 };

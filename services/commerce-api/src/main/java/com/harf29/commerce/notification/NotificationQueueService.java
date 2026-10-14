@@ -56,6 +56,18 @@ public class NotificationQueueService {
         outbox.retry(item.id(), now().plusSeconds(delay), error, dead);
     }
 
+    /** Permanent provider rejection (invalid recipient, auth rejected): no retries, straight to DEAD. */
+    @Transactional
+    public void deadLetter(OutboxItem item, String error) {
+        outbox.markDead(item.id(), error);
+    }
+
+    /** Provider outcome ambiguous: hold for an operator decision, never resend automatically. */
+    @Transactional
+    public void unknownDelivery(OutboxItem item, String error) {
+        outbox.markUnknown(item.id(), error);
+    }
+
     @Transactional
     public int recoverStale() {
         // Rows that reached the provider step are never auto-resent: the mail may have left.
@@ -101,8 +113,13 @@ public class NotificationQueueService {
         String message = error.getMessage();
         String text = error.getClass().getSimpleName()
             + (message == null || message.isBlank() ? "" : ": " + message);
-        text = EMAIL.matcher(text).replaceAll("[email]");
-        return text.length() <= 500 ? text : text.substring(0, 500);
+        return maskEmails(text);
+    }
+
+    /** E-mail addresses replaced, length-capped. */
+    public static String maskEmails(String text) {
+        String masked = EMAIL.matcher(text == null ? "" : text).replaceAll("[email]");
+        return masked.length() <= 500 ? masked : masked.substring(0, 500);
     }
 
     private OffsetDateTime now() {

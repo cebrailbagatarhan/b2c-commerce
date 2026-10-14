@@ -110,6 +110,25 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ORDER_EXPORT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi; süresi dolan iş "sonuç belirsiz" sayılıp yeniden gönderilmeden önce ERP'de dış anahtarla sorgulanır | hayır |
 | `ORDER_EXPORT_BACKOFF_BASE_SECONDS` | `30` | hayır | Üstel geri çekilmenin ilk beklemesi (her denemede ikiye katlanır) | hayır |
 | `ORDER_EXPORT_BACKOFF_MAX_SECONDS` | `3600` | hayır | Geri çekilme üst sınırı | hayır |
+| `INVOICE_PROVIDER` | `disabled` | sandbox kanıtı olmadan `disabled` | E-fatura/e-arşiv belge sağlayıcısı portu. `disabled` hiçbir belge üretmez: kuyruktaki işler "Fatura sağlayıcısı yapılandırılmadı" notuyla bekler, deneme hakkı yakılmaz, "Fatura kes" 409 döner, müşteri indirme düğmesi görmez. `fake` bellek içi demo sağlayıcıdır (`DEMO…` numaralı, "ÖRNEK — GEÇERSİZ BELGE" damgalı yer tutucu PDF); `ACCOUNT_PREVIEW_MODE=true` olmadan veya `prod`/`production`/`live` profilinde açılmaz. Gerçek adapter yok | hayır |
+| `INVOICE_AUTO_ISSUE` | `false` | sandbox kanıtından sonra karar | `true` iken ödeme sonrası fatura hazırlığı oluşunca belge işi otomatik kuyruğa alınır; `false` iken personel `/faturalar` ekranından "Fatura kes" der. Her iki yolda siparişe en fazla bir SALE belgesi oluşur | hayır |
+| `INVOICE_WORKER_ENABLED` | `false` | gerçek adapter bağlanınca **evet** | Fatura işçisi (SKIP LOCKED + kilit süresi). Zaman aşımı/belirsiz sonuçta yeniden göndermeden önce sağlayıcıda idempotency anahtarıyla sorgular | hayır |
+| `INVOICE_WORKER_DELAY_MS` / `INVOICE_BATCH_SIZE` | `5000` / `10` | hayır | Yoklama aralığı, tur başına belge | hayır |
+| `INVOICE_MAX_ATTEMPTS` | `10` | hayır | En çok deneme; sonra belge `DEAD` olur ve `/faturalar` ekranından "Yeniden dene" ile yönetilir. Sağlayıcı reddi (`REJECTED`) otomatik tekrarlanmaz | hayır |
+| `INVOICE_LEASE_SECONDS` / `INVOICE_BACKOFF_BASE_SECONDS` / `INVOICE_BACKOFF_MAX_SECONDS` | `120` / `30` / `3600` | hayır | Kilit süresi ve üstel geri çekilme | hayır |
+| `INVOICE_MAX_DOCUMENT_BYTES` | `5242880` | hayır | Veritabanında saklanan tek PDF/XML dosyası üst sınırı; aşan dosya kesilmez, reddedilir. Belgeler özel/kişisel olduğundan katalog görsel (S3/CDN) soyutlamasında değil `invoice_document_files` tablosunda tutulur | hayır |
+| `CARRIER_PROVIDER` | `disabled` | gerçek adapter ve kargo firması sandbox kanıtı olmadan `disabled` | `disabled` iken "Kargoya ver" görünmez, kargo bilgisi sipariş ekranından elle girilir (mevcut akış). `fake` bellek içi demo kargodur (takip no `DEMO…`, "ÖRNEK — GEÇERSİZ ETİKET" yer tutucu PDF, herkese açık takip bağlantısı yok); `ACCOUNT_PREVIEW_MODE=true` olmadan veya `prod`/`production`/`live` profilinde açılmaz. Gerçek kargo adapter'ı yoktur | hayır |
+| `CARRIER_WORKER_ENABLED` | `false` | gerçek adapter bağlanınca **evet** | Kargo kaydı işçisi (SKIP LOCKED + kilit süresi); kapalıyken "Kargoya ver" kayıtları PENDING kalır | hayır |
+| `CARRIER_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
+| `CARRIER_BATCH_SIZE` | `10` | hayır | Tur başına iş | hayır |
+| `CARRIER_MAX_ATTEMPTS` | `8` | hayır | En çok deneme; sonra kayıt `DEAD` olur, depo/sipariş ekranından "Kargo kaydını yeniden dene" ile açılır | hayır |
+| `CARRIER_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi; süresi dolan iş "sonuç belirsiz" sayılıp yeniden oluşturulmadan önce kargo firmasında idempotency anahtarıyla sorgulanır | hayır |
+| `CARRIER_BACKOFF_BASE_SECONDS` / `CARRIER_BACKOFF_MAX_SECONDS` | `30` / `3600` | hayır | Üstel geri çekilme başlangıcı ve üst sınırı | hayır |
+| `CARRIER_SENDER_COMPANY_NAME` | boş | kargo açılınca **zorunlu** | Gönderici unvanı. Bilerek varsayılan yok; boşken `CARRIER_PROVIDER` `disabled` dışında uygulama açılmaz | hayır |
+| `CARRIER_SENDER_ADDRESS_LINE` / `CARRIER_SENDER_DISTRICT` / `CARRIER_SENDER_CITY` / `CARRIER_SENDER_POSTAL_CODE` | boş | adres satırı ve şehir **zorunlu** | Gönderici adresi (işletmenin gerçek sevkiyat adresi) | hayır |
+| `CARRIER_SENDER_PHONE` | boş | **zorunlu** | Gönderici telefonu | hayır |
+| `CARRIER_FAKE_WEBHOOK_SECRET` | boş | üretimde **boş** | Yalnız demo sağlayıcı için en az 32 karakter; demo takip bildirimlerinin imzası. Gerçek firmanın imza sırrı ayrı ve gizli saklanır | **evet** |
+| `CARRIER_FAKE_MAX_SKEW_SECONDS` | `300` | hayır | Demo bildirim imzası zaman toleransı | hayır |
 | `PAYMENT_REFUND_WORKER_ENABLED` | `false` | gerçek sağlayıcı bağlanınca **evet** | İade işçisi: yeniden deneme, zaman aşımı sonrası sağlayıcıda anahtarla sorgulama, PENDING iadeleri yoklama. İstek anında gönderim her durumda eşzamanlıdır; sağlayıcı `disabled` iken işçi hiçbir şey yapmaz | hayır |
 | `PAYMENT_REFUND_MAX_ATTEMPTS` | `12` | hayır | Sonra iade `needs_attention` olur, otomatik deneme durur; `/iadeler/<kod>` geçmişinden yetkili "Yeniden dene" yapar | hayır |
 | `PAYMENT_REFUND_LEASE_SECONDS` / `_BACKOFF_BASE_SECONDS` / `_BACKOFF_MAX_SECONDS` / `_PENDING_POLL_SECONDS` / `_BATCH_SIZE` | `120` / `30` / `3600` / `60` / `10` | hayır | İade işçisi kilit süresi, üstel bekleme ve bekleyen iadeleri yoklama aralığı | hayır |
@@ -129,6 +148,8 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ACCOUNT_SESSION_TTL_HOURS` | `168` | hayır | Oturum süresi | hayır |
 | `ACCOUNT_VERIFICATION_TTL_MINUTES` | `30` | hayır | E-posta doğrulama süresi | hayır |
 | `ACCOUNT_PASSWORD_RESET_TTL_MINUTES` | `20` | hayır | Parola sıfırlama süresi | hayır |
+| `ACCOUNT_EMAIL_CHANGE_TTL_MINUTES` | `60` | hayır | E-posta değişikliği onay/iptal bağlantısı süresi | hayır |
+| `ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS` | `5` | hayır | Hesap başına e-posta değişikliği isteği sınırı (pencere başına, yanlış parola dahil; istemci adresi başına 4 katı) | hayır |
 | `ACCOUNT_LOGIN_MAX_ATTEMPTS` | `6` | hayır | IP başına giriş denemesi | hayır |
 | `ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS` | `20` | hayır | E-posta başına giriş denemesi | hayır |
 | `ACCOUNT_RESET_MAX_ATTEMPTS` | `5` | hayır | Sıfırlama isteği sınırı | hayır |
@@ -148,6 +169,8 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `MAIL_CONNECTION_TIMEOUT_MS` | `5000` | hayır | SMTP bağlantı zaman aşımı | hayır |
 | `MAIL_READ_TIMEOUT_MS` | `5000` | hayır | SMTP okuma zaman aşımı | hayır |
 | `MAIL_WRITE_TIMEOUT_MS` | `5000` | hayır | SMTP yazma zaman aşımı | hayır |
+| `MAIL_PROVIDER` | `smtp` | hayır | E-posta taşıyıcısı: `smtp` (varsayılan), `dev-mailbox` (yalnız yerel/önizleme: gerçek e-posta göndermez, mesajlar yönetim panelinde "Geliştirme posta kutusu"nda görünür; `ACCOUNT_PREVIEW_MODE=true` gerekir, `prod`/`production`/`live` profilinde uygulama açılmaz) veya kayıtlı bir `HttpMailProvider` kimliği (depoda gerçek sağlayıcı yoktur). Canlıda `smtp` kalmalıdır. | hayır |
+| `MAIL_DEV_MAILBOX_SIZE` | `100` | hayır | Geliştirme posta kutusunda bellekte tutulan son mesaj sayısı (en çok 1000) | hayır |
 | `PRICING_SHIPPING_GROSS` | `79.90` | **evet** (işletme onaylı) | Kargo ücreti (KDV dahil) | hayır |
 | `PRICING_FREE_SHIPPING_THRESHOLD` | `1500.00` | **evet** | Ücretsiz kargo eşiği | hayır |
 | `PRICING_SHIPPING_VAT_RATE` | `20.00` | evet | Kargo KDV oranı | hayır |
@@ -225,6 +248,8 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 - [ ] `PRICE_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "fiyatı düşünce haber ver" olayları birikir (`/sistem-durumu` "Fiyat alarmı olayları" kartı bekleyen/DEAD sayısını gösterir). Yalnız katalog genel fiyatındaki (`public_price`) düşüşler tetikler; kupon/kampanya indirimleri sepet düzeyindedir ve alarmı tetiklemez.
 - [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
 - [ ] `ORDER_EXPORT_WORKER_ENABLED=true` + `ORDER_EXPORT_PROVIDER` — **yalnız** gerçek Netsis adapter'ı, test belgesi ve timeout/tekrar kurtarma EXT kanıtı hazır olduğunda. O zamana kadar `disabled` kalır: ödenen siparişler `order_export_jobs` içinde sırada bekler, `/sistem-durumu` "ERP sipariş aktarımı" kartı uyarı gösterir ve `/erp-aktarim` ekranından izlenir. `fake` canlıda açılamaz.
+- [ ] `INVOICE_PROVIDER` / `INVOICE_WORKER_ENABLED` / `INVOICE_AUTO_ISSUE` — sandbox kanıtı (başarılı belge, reddedilen belge, ağ zaman aşımı, duplicate istek, müşteri sahipliği, iptal/iade) olmadan **kapalı kalır** (`disabled`). Netsis mi entegratör mü fatura keseceği kararı ve yetkili API sözleşmesi gelmeden gerçek adapter yazılmaz. `fake` canlıda açılamaz. `/sistem-durumu` "Fatura belgeleri" kartı bekleyen/DEAD belgeleri gösterir.
+- [ ] `CARRIER_PROVIDER` + `CARRIER_WORKER_ENABLED=true` + `CARRIER_SENDER_*` — **yalnız** seçilen kargo firmasının gerçek adapter'ı, firma sandbox'ında oluşturma/etiket/iptal/takip-webhook ve zaman aşımı kurtarma EXT kanıtı hazır olduğunda. Etiket biçimi, servis kodları, imza şeması ve takip sözlüğü firmanın kendi belgesinden gelir; uydurulmaz. O zamana kadar `disabled` kalır ve kargo bilgisi elle girilir. Webhook adresi `POST /api/v1/carriers/webhooks/<provider>`; `fake` canlıda açılamaz.
 - [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `SEARCH_INDEX_REBUILD_ON_START`.
 - [ ] Doğrulama: yayın sonrası `/sistem-durumu` sayfasında tüm kartlar "Normal"; `METRICS_TOKEN` ile `/actuator/prometheus` yanıt veriyor ve `commerce_system_backlog` gauge'ları görünüyor.
 

@@ -70,6 +70,12 @@ public class AccountPrivacyService {
                    full_name as "fullName", phone, created_at as "createdAt"
             from customer_accounts where id = ?
             """, account.id()));
+        // Pending e-mail change metadata only; confirm/cancel tokens (hashes) are never exported.
+        result.put("pendingEmailChange", jdbc.queryForList("""
+            select new_email as "newEmail", requested_at as "requestedAt", expires_at as "expiresAt"
+            from customer_email_changes
+            where account_id = ? and status = 'PENDING' and expires_at > now()
+            """, accountId).stream().findFirst().orElse(null));
         result.put("addresses", jdbc.queryForList("""
             select id, label, recipient_name as "recipientName", phone,
                    address_line1 as "addressLine1", address_line2 as "addressLine2",
@@ -115,6 +121,13 @@ public class AccountPrivacyService {
                    paid_at as "paidAt", created_at as "createdAt"
             from commerce_orders where account_id = ? order by created_at, id
             """, accountId), "shippingAddress", "billingAddress", "billingProfile"));
+        // Metadata of the customer's own issued documents only; never the files themselves.
+        result.put("invoiceDocuments", jdbc.queryForList("""
+            select o.order_key as "orderKey", d.kind, d.status, d.document_number as "documentNumber",
+                   d.ettn::text as "ettn", d.issued_at as "issuedAt", d.created_at as "createdAt"
+            from invoice_documents d join commerce_orders o on o.id = d.order_id
+            where o.account_id = ? order by d.created_at, d.id
+            """, accountId));
         result.put("checkoutDrafts", parseJson(jdbc.queryForList("""
             select step, shipping_address_id as "shippingAddressId", billing_address_id as "billingAddressId",
                    shipping_method as "shippingMethod", coupon_code as "couponCode",
@@ -246,5 +259,6 @@ public class AccountPrivacyService {
         jdbc.update("delete from price_alert_subscriptions where account_id = ?", accountId);
         // Internal support notes (V26) may contain personal data; removed outright, soft-deleted ones included.
         jdbc.update("delete from customer_support_notes where account_id = ?", accountId);
+        jdbc.update("delete from customer_email_changes where account_id = ?", accountId);
     }
 }

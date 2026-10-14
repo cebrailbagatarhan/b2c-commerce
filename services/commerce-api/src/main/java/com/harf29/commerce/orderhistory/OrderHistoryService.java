@@ -25,6 +25,7 @@ public class OrderHistoryService {
     private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
     private final com.harf29.commerce.pricing.PricingService pricing;
     private final com.harf29.commerce.orderexport.OrderExportService orderExports;
+    private final com.harf29.commerce.carrier.CarrierTrackingService carrierTracking;
 
     public OrderHistoryService(
         OrderHistoryRepository repository,
@@ -34,8 +35,10 @@ public class OrderHistoryService {
         NotificationService notifications,
         com.harf29.commerce.invoicing.InvoicePreparationService invoices,
         com.harf29.commerce.pricing.PricingService pricing,
-        com.harf29.commerce.orderexport.OrderExportService orderExports
+        com.harf29.commerce.orderexport.OrderExportService orderExports,
+        com.harf29.commerce.carrier.CarrierTrackingService carrierTracking
     ) {
+        this.carrierTracking = carrierTracking;
         this.orderExports = orderExports;
         this.repository = repository;
         this.properties = properties;
@@ -171,7 +174,8 @@ public class OrderHistoryService {
             shipments,
             cancellationAllowed,
             invoices.customerStatus(order.id()),
-            orderExports.customerNotice(order.id(), order.status())
+            orderExports.customerNotice(order.id(), order.status()),
+            carrierTracking.timeline(order.id())
         );
     }
 
@@ -285,7 +289,8 @@ public class OrderHistoryService {
         List<OrderHistoryRepository.ShipmentRow> shipments,
         boolean cancellationAllowed,
         com.harf29.commerce.invoicing.InvoicePreparationService.CustomerStatus invoice,
-        com.harf29.commerce.orderexport.OrderExportService.CustomerNotice processing
+        com.harf29.commerce.orderexport.OrderExportService.CustomerNotice processing,
+        List<com.harf29.commerce.carrier.CarrierTrackingService.TimelineEntry> tracking
     ) {}
 
     public record ShipmentInput(

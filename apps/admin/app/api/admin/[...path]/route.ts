@@ -49,6 +49,9 @@ async function proxy(
   responseHeaders.set("cache-control", "no-store");
   const upstreamContentType = upstream.headers.get("content-type");
   if (upstreamContentType) responseHeaders.set("content-type", upstreamContentType);
+  // Invoice documents and carrier labels need the attachment filename; responses stay no-store.
+  const disposition = upstream.headers.get("content-disposition");
+  if (disposition) responseHeaders.set("content-disposition", disposition);
   appendSetCookies(upstream.headers, responseHeaders);
 
   return new NextResponse(upstream.body, {

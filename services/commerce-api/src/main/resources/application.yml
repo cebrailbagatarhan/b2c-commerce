@@ -114,6 +114,8 @@ account:
   session-ttl-hours: ${ACCOUNT_SESSION_TTL_HOURS:168}
   verification-ttl-minutes: ${ACCOUNT_VERIFICATION_TTL_MINUTES:30}
   password-reset-ttl-minutes: ${ACCOUNT_PASSWORD_RESET_TTL_MINUTES:20}
+  email-change-ttl-minutes: ${ACCOUNT_EMAIL_CHANGE_TTL_MINUTES:60}
+  email-change-max-attempts: ${ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS:5}
   login-max-attempts: ${ACCOUNT_LOGIN_MAX_ATTEMPTS:6}
   login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
@@ -212,6 +214,44 @@ order-export:
   backoff-base-seconds: ${ORDER_EXPORT_BACKOFF_BASE_SECONDS:30}
   backoff-max-seconds: ${ORDER_EXPORT_BACKOFF_MAX_SECONDS:3600}
 
+invoicing:
+  # disabled (default) | fake. "fake" issues clearly marked DEMO / ÖRNEK — GEÇERSİZ BELGE documents in memory and refuses
+  # to start unless account.preview-mode=true and no production profile is active. No real e-fatura adapter exists yet.
+  provider: ${INVOICE_PROVIDER:disabled}
+  auto-issue: ${INVOICE_AUTO_ISSUE:false}
+  worker-enabled: ${INVOICE_WORKER_ENABLED:false}
+  worker-delay-ms: ${INVOICE_WORKER_DELAY_MS:5000}
+  batch-size: ${INVOICE_BATCH_SIZE:10}
+  max-attempts: ${INVOICE_MAX_ATTEMPTS:10}
+  lease-seconds: ${INVOICE_LEASE_SECONDS:120}
+  backoff-base-seconds: ${INVOICE_BACKOFF_BASE_SECONDS:30}
+  backoff-max-seconds: ${INVOICE_BACKOFF_MAX_SECONDS:3600}
+  max-document-bytes: ${INVOICE_MAX_DOCUMENT_BYTES:5242880}
+
+carrier:
+  # disabled (default) | fake. "fake" is an in-memory demo carrier (tracking numbers start with DEMO,
+  # placeholder label, no public tracking URL) and refuses to start unless account.preview-mode=true
+  # and no production profile is active. A real carrier adapter needs that carrier's sandbox evidence.
+  provider: ${CARRIER_PROVIDER:disabled}
+  worker-enabled: ${CARRIER_WORKER_ENABLED:false}
+  worker-delay-ms: ${CARRIER_WORKER_DELAY_MS:5000}
+  batch-size: ${CARRIER_BATCH_SIZE:10}
+  max-attempts: ${CARRIER_MAX_ATTEMPTS:8}
+  lease-seconds: ${CARRIER_LEASE_SECONDS:120}
+  backoff-base-seconds: ${CARRIER_BACKOFF_BASE_SECONDS:30}
+  backoff-max-seconds: ${CARRIER_BACKOFF_MAX_SECONDS:3600}
+  # Sender profile printed on every shipment. Deliberately no defaults: set it from the company's data.
+  sender:
+    company-name: ${CARRIER_SENDER_COMPANY_NAME:}
+    address-line: ${CARRIER_SENDER_ADDRESS_LINE:}
+    district: ${CARRIER_SENDER_DISTRICT:}
+    city: ${CARRIER_SENDER_CITY:}
+    postal-code: ${CARRIER_SENDER_POSTAL_CODE:}
+    phone: ${CARRIER_SENDER_PHONE:}
+  fake:
+    webhook-secret: ${CARRIER_FAKE_WEBHOOK_SECRET:}
+    max-skew-seconds: ${CARRIER_FAKE_MAX_SKEW_SECONDS:300}
+
 stock-alert:
   worker-enabled: ${STOCK_ALERT_WORKER_ENABLED:false}
   worker-delay-ms: ${STOCK_ALERT_WORKER_DELAY_MS:5000}
@@ -233,6 +273,10 @@ price-alert:
 product-qa:
   max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
   max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}
+
+mail:
+  provider: ${MAIL_PROVIDER:smtp}
+  dev-mailbox-size: ${MAIL_DEV_MAILBOX_SIZE:100}
 
 notification:
   worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}

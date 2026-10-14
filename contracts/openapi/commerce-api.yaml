@@ -881,6 +881,37 @@ paths:
         "404": { description: Sağlayıcı etkin değil. }
         "409": { description: Domain çakışması; sağlayıcı yeniden deneyebilir. }
 
+  /api/v1/carriers/webhooks/{provider}:
+    post:
+      operationId: receiveCarrierWebhook
+      summary: Kargo takip bildirimi; oturum gerektirmez, sağlayıcı imzası ham gövde üzerinden doğrulanır.
+      description: >
+        Ham gövde saklanmaz, yalnız SHA-256 özeti ve normalize alanlar tutulur. Aynı provider + provider_event_id
+        ikinci kez gelirse 200 ve duplicate=true döner (etkisiz). Olaylar occurred_at'e göre sıralanır; geç gelen
+        eski olay sevkiyat durumunu geri götürmez (yalnız ileri geçiş). Tanınmayan sevkiyat için 409 döner ve
+        hiçbir şey saklanmaz (sağlayıcı yeniden deneyebilir). İmza geçersizse 401, gövde anlaşılamazsa 400,
+        sağlayıcı kapalı/bilinmiyorsa 404. Gerçek bir kargo firması adaptörü yoktur; yalnız demo sağlayıcı (önizleme) vardır.
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Bildirim alındı (yeni veya tekrar).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentWebhookAck" }
+        "400": { description: Gövde anlaşılamadı. }
+        "401": { description: İmza doğrulanamadı. }
+        "404": { description: Sağlayıcı etkin değil. }
+        "409": { description: Sevkiyat henüz tanınmıyor; sağlayıcı yeniden deneyebilir. }
+
   /api/v1/checkout:
     get:
       operationId: getCheckoutDraft
@@ -1451,6 +1482,29 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AdminNotification" }
+  /api/v1/admin/dev-mailbox:
+    get:
+      operationId: listDevMailbox
+      summary: Geliştirme posta kutusu - yerelde render edilen son mesajlar (yalnız ADMIN).
+      description: >-
+        Yalnızca `MAIL_PROVIDER=dev-mailbox` iken vardır; bu mod `ACCOUNT_PREVIEW_MODE=true` gerektirir ve
+        prod/production/live profilinde uygulama açılışı reddedilir. Aksi halde uç nokta tanımlı değildir
+        (404). Konu, maskeli alıcı ve gövde döner; mesajlar bellekte tutulur, yeniden başlatmada silinir.
+        Gerçek e-posta gönderilmez.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: En yeni önce.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DevMailboxMessage" }
+        "403": { description: ADMIN rolü gerekir. }
+        "404": { description: Geliştirme posta kutusu etkin değil. }
   /api/v1/admin/notifications/{id}/retry:
     post:
       operationId: retryNotification
@@ -1838,7 +1892,7 @@ paths:
   /api/v1/account/profile:
     put:
       operationId: updateCustomerProfile
-      summary: Ad soyad ve telefon günceller (e-posta değişikliği kapsam dışıdır).
+      summary: Ad soyad ve telefon günceller (e-posta için bkz. /api/v1/account/email-change).
       description: İyimser sürüm kontrolü uygular; eski `version` 409 döndürür. Boş değer alanı temizler.
       requestBody:
         required: true
@@ -1853,6 +1907,95 @@ paths:
               schema: { $ref: "#/components/schemas/PublicAccount" }
         "400": { description: Ad veya telefon geçersiz. }
         "409": { description: Profil başka bir yerde değişmiş (version eski). }
+  /api/v1/account/email-change:
+    post:
+      operationId: requestCustomerEmailChange
+      summary: Giriş e-postasının değiştirilmesini ister (yeniden doğrulamalı).
+      description: >-
+        Mevcut parola ve yeni adres gerekir; hesap ve istemci adresi bazında rate limit uygulanır
+        (her deneme sayılır, yanlış parola dahil). Hesabın e-postası doğrulanmış olmalıdır. Yeni adres
+        başka bir hesaba aitse de yanıt aynıdır (adres varlığı sızdırılmaz): bu durumda yeni adrese
+        bağlantı gönderilmez ve onay imkansızdır. Yeni adrese tek kullanımlık, süreli (varsayılan 60 dk)
+        bir onay bağlantısı, ESKİ adrese "e-posta değişikliği istendi" uyarısı ve değişikliği iptal eden
+        bağlantı gönderilir. Hesap başına en fazla bir bekleyen değişiklik vardır; yeni istek eskisini
+        geçersiz kılar (son istek kazanır). Bağlantı token'ları yalnızca özet olarak saklanır.
+        Önizleme modunda yalnızca @example.test kabul edilir; `ACCOUNT_EXPOSE_TEST_TOKENS` açıkken
+        token'lar yanıtta döner (e-posta kuyruğa yazılmaz).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeRequest" }
+      responses:
+        "202":
+          description: İstek alındı (adres uygunsa yeni adrese bağlantı gönderilir).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailChangeAccepted" }
+        "400": { description: Adres geçersiz veya mevcut adresle aynı. }
+        "401": { description: Oturum yok. }
+        "403": { description: Mevcut parola hatalı. }
+        "409": { description: Hesabın mevcut e-postası doğrulanmamış. }
+        "429":
+          description: Rate limit.
+          headers:
+            Retry-After: { description: Kısıtın kalkmasına kalan saniye., schema: { type: integer } }
+    get:
+      operationId: getCustomerEmailChange
+      summary: Bekleyen e-posta değişikliğini (maskeli) gösterir.
+      responses:
+        "200":
+          description: Bekleyen değişiklik var/yok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailChangePending" }
+    delete:
+      operationId: cancelCustomerEmailChange
+      summary: Oturumdaki müşteri bekleyen değişikliği iptal eder (idempotent).
+      responses:
+        "204": { description: Bekleyen değişiklik yok veya iptal edildi. }
+  /api/v1/account/email-change/confirm:
+    post:
+      operationId: confirmCustomerEmailChange
+      summary: Yeni adrese gelen bağlantıyla e-posta değişikliğini onaylar.
+      description: >-
+        Oturum gerektirmez (bağlantı başka cihazda açılabilir). Aynı hesap kimliği korunur; giriş e-postası
+        değişir ve yeni adres doğrulanmış sayılır. İsteğin oturum çerezi aynı hesaba aitse o oturum
+        korunur, hesabın diğer tüm oturumları, bekleyen parola sıfırlama/doğrulama bağlantıları iptal
+        edilir; kuyruktaki bildirimler yeni adrese yönlenir ve ESKİ adrese "adresin değiştirildi" bildirimi
+        yazılır. Token geçersiz, kullanılmış, süresi dolmuş veya adres bu arada başka hesaba geçmişse aynı
+        genel hata döner. İstemci adresi bazında rate limit uygulanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
+      responses:
+        "200":
+          description: E-posta değiştirildi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [confirmed]
+                properties:
+                  confirmed: { type: boolean }
+        "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
+        "429": { description: Rate limit. }
+  /api/v1/account/email-change/cancel:
+    post:
+      operationId: cancelCustomerEmailChangeByLink
+      summary: ESKİ adrese gelen iptal bağlantısıyla bekleyen değişikliği iptal eder.
+      description: Oturum gerektirmez. Onay bağlantısı hemen geçersiz olur; tekrar kullanım 400 döner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
+      responses:
+        "204": { description: Bekleyen değişiklik iptal edildi. }
+        "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
+        "429": { description: Rate limit. }
   /api/v1/account/sessions:
     get:
       operationId: listCustomerSessions
@@ -2553,6 +2696,125 @@ paths:
         "403": { description: Rol veya CSRF doğrulaması başarısız. }
         "404": { description: Sipariş bulunamadı. }
         "409": { description: Sipariş ödenmiş değil. }
+  /api/v1/admin/invoices/{orderKey}/issue:
+    post:
+      operationId: issueInvoice
+      summary: ADMIN/MANAGEMENT "Fatura kes". Belge işini kuyruğa alır (idempotent; siparişe tek SALE belgesi); sağlayıcı kapalıysa 409. İlk istek denetlenir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Kuyruğa alındı (changed=true) veya zaten vardı (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş bulunamadı. }
+        "409": { description: Sağlayıcı yapılandırılmadı, sipariş ödenmemiş, hazırlık yok veya fatura bilgisi eksik. }
+  /api/v1/admin/invoices/{orderKey}/retry:
+    post:
+      operationId: retryInvoice
+      summary: ADMIN/MANAGEMENT. FAILED/DEAD/REJECTED belgeyi hemen tekrar deneme sırasına alır; sonuç belirsizse önce sağlayıcı sorgulanır. Denetlenir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sıraya alındı (changed=true) veya durum değişmedi (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: Bu sipariş için fatura işi yok. }
+        "409": { description: Sağlayıcı yapılandırılmadı. }
+  /api/v1/admin/invoices/{orderKey}/document:
+    get:
+      operationId: downloadInvoiceDocumentStaff
+      summary: ADMIN/MANAGEMENT/SUPPORT düzenlenmiş fatura dosyasını indirir (PDF veya XML). no-store, attachment; her erişim denetlenir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: query
+          name: format
+          schema: { type: string, enum: [pdf, xml], default: pdf }
+      responses:
+        "200":
+          description: Belge baytları.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/xml:
+              schema: { type: string, format: binary }
+        "400": { description: Biçim geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Belge veya dosya yok. }
+        "409": { description: Fatura henüz düzenlenmedi. }
+        "502": { description: Dosya sağlayıcıdan alınamadı. }
+  /api/v1/admin/invoices/{orderKey}/billing-correction:
+    post:
+      operationId: correctInvoiceBillingProfile
+      summary: Yalnız ADMIN. Ödenmiş siparişin eksik/yanlış fatura bilgisini gerekçeyle düzeltir; yalnız fatura ISSUED olmadan önce. Kim/ne zaman/neden ve maskeli önce-sonra kaydedilir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceBillingCorrectionRequest" }
+      responses:
+        "200":
+          description: Düzeltildi (changed=true) veya aynı değerler (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceBillingCorrectionResult" }
+        "400": { description: Alanlar veya gerekçe geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: ADMIN rolü veya CSRF doğrulaması yok. }
+        "404": { description: Sipariş bulunamadı. }
+        "409": { description: Sipariş ödenmemiş, fatura düzenlenmiş/iptal veya şu anda düzenleniyor. }
+  /api/v1/account/orders/{orderKey}/invoice/document:
+    get:
+      operationId: downloadCustomerInvoiceDocument
+      summary: Müşteri yalnız kendi siparişinin düzenlenmiş fatura PDF'ini indirir. Başkasının/olmayan belge 404; sağlayıcı kapalıyken 404. no-store, attachment.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: PDF baytları.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { description: Müşteri oturumu yok. }
+        "404": { description: Belge yok, sahibi değil veya sağlayıcı kapalı. }
+        "502": { description: Dosya sağlayıcıdan alınamadı. }
   /api/v1/account/orders/{orderKey}:
     get:
       operationId: getCustomerOrderDetail
@@ -3369,6 +3631,88 @@ paths:
         "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
         "403": { description: Yetki veya CSRF hatası. }
         "409": { description: Durum veya sürüm çakışması. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}:
+    get:
+      operationId: getCarrierShipments
+      summary: Siparişin kargo sevkiyatları, etiket durumu ve normalize takip olayları (ADMIN, MANAGEMENT, WAREHOUSE, SUPPORT salt okunur). Etiket baytları ve alıcı adresi dönmez.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: Kargo durumu; gateway.enabled=false ise elle kargo girişi geçerlidir., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/ship:
+    post:
+      operationId: requestCarrierShipment
+      summary: Kargoya ver. Paket başına tek kargo kaydı oluşturur (tekrar çağrı aynı kaydı döner); kargo firması çağrısı kalıcı iş olarak transaction dışında yapılır (ADMIN, MANAGEMENT, WAREHOUSE).
+      description: Sipariş ödenmiş, sevk edilmemiş ve depoda PAKETLENDI olmalıdır. Desi veya ağırlıktan en az biri zorunludur. Kapıda ödeme yoktur.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CarrierShipRequest" } } } }
+      responses:
+        "200": { description: Güncel kargo durumu (kayıt PENDING olabilir; işçi oluşturur)., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "400": { description: Koli sayısı, desi, ağırlık veya paket anahtarı geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Entegrasyon kapalı, sipariş uygun değil veya paketlenmemiş. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/retry:
+    post:
+      operationId: retryCarrierShipment
+      summary: FAILED/DEAD kargo kaydını hemen yeniden denenecek hale getirir (ADMIN, MANAGEMENT, WAREHOUSE). Yalnız gerçek geçiş denetim kaydı yazar; sonuç belirsizse kargo firmasına önce sorulur.
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Güncel kargo durumu., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya kargo kaydı yok. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/cancel:
+    post:
+      operationId: cancelCarrierShipment
+      summary: Kargo firması paketi teslim almadan önce kargo kaydını iptal eder (ADMIN, MANAGEMENT, WAREHOUSE; denetimli, idempotent).
+      description: >
+        Kargo firması çağrısı transaction dışındadır. Firma iptali reddederse 409 döner ve kayıt korunur; zaman aşımında
+        kayıt CANCEL_REQUESTED kalır ve aynı iptal güvenle tekrarlanabilir (502).
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Güncel kargo durumu., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya kargo kaydı yok. }
+        "409": { description: Paket teslim alınmış, kayıt işleniyor veya firma iptali reddetti. }
+        "502": { description: Kargo firmasına ulaşılamadı; sonuç belirsiz olabilir. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/label:
+    get:
+      operationId: downloadCarrierLabel
+      summary: Kargo etiketi (PDF veya ZPL). Alıcı adresi içerdiği için yalnız ADMIN, MANAGEMENT, WAREHOUSE; SUPPORT erişemez. İndirme denetim kaydı yazar.
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Etiket belgesi (Cache-Control no-store, nosniff).
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Etiket yok. }
+  /api/v1/admin/carrier-shipments/orders/{orderKey}/packages/{packageKey}/demo-event:
+    post:
+      operationId: emitDemoCarrierEvent
+      summary: Yalnız demo sağlayıcıda (önizleme) imzalı demo takip olayı üretir ve gerçek doğrulama hattından geçirir (ADMIN, MANAGEMENT).
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: packageKey, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CarrierDemoEventRequest" } } } }
+      responses:
+        "200": { description: Güncel kargo durumu., content: { application/json: { schema: { $ref: "#/components/schemas/CarrierOrderView" } } } }
+        "400": { description: Geçersiz durum. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Demo sağlayıcı değil veya etkin kargo kaydı yok. }
   /api/v1/admin/fulfilment/pick-lists:
     get:
       operationId: listPickLists
@@ -3752,6 +4096,54 @@ paths:
           description: Oturum yok.
         '403':
           description: Personel rolü yok.
+  /api/v1/admin/labels/skus:
+    get:
+      operationId: searchAdminLabelSkus
+      summary: Etiket basımı için SKU düzeyinde ad, SKU kodu veya barkod araması (ilk 25).
+      description: 'ADMIN, MANAGEMENT, CONTENT, WAREHOUSE. Yalnız okunur. En az iki karakter; daha kısa sorgu boş liste döndürür.'
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Eşleşen SKU'lar.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 25
+                items: { $ref: '#/components/schemas/AdminLabelItem' }
+        '400': { description: Arama çok uzun. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/labels/data:
+    get:
+      operationId: getAdminLabelData
+      summary: Verilen SKU kimlikleri ve/veya SKU kodları için etiket verisi.
+      description: 'ADMIN, MANAGEMENT, CONTENT, WAREHOUSE. Fiyat catalog_skus.public_price değeridir (KDV dahil, vitrindeki fiyat). symbology yalnız barkod biçiminden çıkarılan ipucudur; geçerli GTIN iddiası değildir, kontrol hanesi istemcide doğrulanır. Bilinmeyen referanslar unknown içinde döner. En fazla 200 referans.'
+      parameters:
+        - in: query
+          name: ids
+          description: Virgülle ayrılmış SKU kimlikleri (tekrarlanabilir).
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+        - in: query
+          name: codes
+          description: Virgülle ayrılmış SKU kodları (tekrarlanabilir).
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: Etiket verisi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLabelData' }
+        '400': { description: Geçersiz kimlik veya 200'den fazla referans. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
   /api/v1/admin/catalog-health:
     get:
       operationId: getCatalogHealth
@@ -4220,6 +4612,30 @@ components:
         publication: { type: string }
         quality: { type: string }
         href: { type: string }
+    AdminLabelItem:
+      type: object
+      required: [skuId, productId, productName, skuCode, barcode, symbology, publicPrice, currency, active, published]
+      properties:
+        skuId: { type: integer, format: int64 }
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        skuCode: { type: string, description: Metin; baştaki sıfırlar korunur. }
+        barcode: { type: string, nullable: true, description: Metin; baştaki sıfırlar korunur. }
+        symbology: { type: string, nullable: true, enum: [EAN13, EAN8, CODE128], description: Yalnız biçim ipucu; geçerlilik göstermez. }
+        publicPrice: { type: number, nullable: true, description: KDV dahil vitrin fiyatı. }
+        currency: { type: string }
+        active: { type: boolean }
+        published: { type: boolean }
+    AdminLabelData:
+      type: object
+      required: [items, unknown]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminLabelItem' }
+        unknown:
+          type: array
+          items: { type: string }
     CatalogHealthReport:
       type: object
       required: [computedAt, publishedProducts, totalIssues, rules]
@@ -6142,6 +6558,42 @@ components:
       properties:
         currentPassword: { type: string, minLength: 1, maxLength: 128 }
         newPassword: { type: string, minLength: 10, maxLength: 128 }
+    EmailChangeRequest:
+      type: object
+      required: [currentPassword, newEmail]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128 }
+        newEmail: { type: string, format: email, maxLength: 320 }
+    EmailChangeAccepted:
+      type: object
+      required: [accepted, expiresAt]
+      properties:
+        accepted: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+        testConfirmToken: { type: [string, "null"], description: Yalnızca ACCOUNT_EXPOSE_TEST_TOKENS açıkken (ve adres boşsa). }
+        testCancelToken: { type: [string, "null"], description: Yalnızca ACCOUNT_EXPOSE_TEST_TOKENS açıkken. }
+    EmailChangePending:
+      type: object
+      required: [pending]
+      properties:
+        pending: { type: boolean }
+        newEmailMasked: { type: string, description: "Örn. a***@example.com." }
+        requestedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    EmailChangeTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 32, maxLength: 128 }
+    DevMailboxMessage:
+      type: object
+      required: [id, receivedAt, recipientMasked, subject, body]
+      properties:
+        id: { type: integer, format: int64 }
+        receivedAt: { type: string, format: date-time }
+        recipientMasked: { type: string }
+        subject: { type: string }
+        body: { type: string }
     ProfileUpdateRequest:
       type: object
       required: [version]
@@ -6171,6 +6623,7 @@ components:
         exportVersion: { type: string }
         generatedAt: { type: string, format: date-time }
         account: { type: object, additionalProperties: true }
+        pendingEmailChange: { type: [object, "null"], additionalProperties: true, description: Bekleyen e-posta değişikliği üst verisi (yeni adres, istek ve bitiş zamanı); token/özet içermez. }
         addresses: { type: array, items: { type: object, additionalProperties: true } }
         favorites: { type: array, items: { type: object, additionalProperties: true } }
         orders: { type: array, items: { type: object, additionalProperties: true } }
@@ -6525,15 +6978,15 @@ components:
       type: object
       required: [status, documentAvailable, message]
       properties:
-        status: { type: string, enum: [NOT_APPLICABLE, NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
-        documentAvailable: { type: boolean, const: false }
+        status: { type: string, enum: [NOT_APPLICABLE, NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER, PREPARING, ISSUED] }
+        documentAvailable: { type: boolean, description: "true only for an ISSUED document with a stored PDF while a provider is configured." }
         message: { type: string }
     InvoicePreparationOverview:
       type: object
       required: [providerConfigured, issuanceEnabled, message, items]
       properties:
-        providerConfigured: { type: boolean, const: false }
-        issuanceEnabled: { type: boolean, const: false }
+        providerConfigured: { type: boolean, description: "false while INVOICE_PROVIDER=disabled." }
+        issuanceEnabled: { type: boolean, description: "true when manual issue is possible (provider configured)." }
         message: { type: string }
         items:
           type: array
@@ -6549,6 +7002,37 @@ components:
               companyName: { type: [string, "null"] }
               status: { type: string, enum: [NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
               preparedAt: { type: [string, "null"], format: date-time }
+              documentStatus: { type: [string, "null"], enum: [PENDING, IN_PROGRESS, ISSUED, REJECTED, FAILED, DEAD, CANCELLED, null] }
+              documentNumber: { type: [string, "null"] }
+              ettn: { type: [string, "null"], format: uuid }
+              errorClass: { type: [string, "null"], description: "TRANSIENT, TIMEOUT, REJECTED, PROCESSING, PROVIDER_DISABLED, EXHAUSTED, INTERNAL ... (never raw provider text)." }
+              errorCode: { type: [string, "null"] }
+              attempts: { type: [integer, "null"] }
+              nextAttemptAt: { type: [string, "null"], format: date-time }
+              issuedAt: { type: [string, "null"], format: date-time }
+              triggerSource: { type: [string, "null"], enum: [AUTO, MANUAL, null] }
+    InvoiceActionResult:
+      type: object
+      required: [changed, status]
+      properties:
+        changed: { type: boolean, description: "false when the request was an idempotent repeat." }
+        status: { type: string }
+    InvoiceBillingCorrectionRequest:
+      type: object
+      required: [type, reason]
+      properties:
+        type: { type: string, enum: [INDIVIDUAL, BUSINESS] }
+        companyName: { type: [string, "null"], maxLength: 200 }
+        taxOffice: { type: [string, "null"], maxLength: 120 }
+        taxId: { type: [string, "null"], pattern: '^[0-9]{10,11}$' }
+        reason: { type: string, minLength: 10, maxLength: 1000 }
+    InvoiceBillingCorrectionResult:
+      type: object
+      required: [changed, changedFields, preparationStatus]
+      properties:
+        changed: { type: boolean }
+        changedFields: { type: array, items: { type: string, enum: [type, companyName, taxOffice, taxId] } }
+        preparationStatus: { type: string }
     OrderExportItem:
       type: object
       required: [id, orderKey, orderStatus, grandTotal, currency, externalKey, status, attempts, outcomeUnknown]
@@ -6614,10 +7098,90 @@ components:
       properties:
         state: { type: string, enum: [RECEIVED, PROCESSING] }
         message: { type: string }
+    CarrierShipRequest:
+      type: object
+      properties:
+        packageKey: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: "Varsayılan pkg-1." }
+        parcelCount: { type: integer, minimum: 1, maximum: 99, default: 1 }
+        desi: { type: [number, "null"], exclusiveMinimum: 0, maximum: 9999 }
+        weightKg: { type: [number, "null"], exclusiveMinimum: 0, maximum: 9999 }
+    CarrierDemoEventRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/CarrierTrackingStatus" }
+        location: { type: [string, "null"], maxLength: 120 }
+    CarrierTrackingStatus:
+      type: string
+      enum: [CREATED, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, DELIVERY_FAILED, RETURNED_TO_SENDER]
+    CarrierEvent:
+      type: object
+      required: [status, label, occurredAt, source]
+      properties:
+        status: { $ref: "#/components/schemas/CarrierTrackingStatus" }
+        label: { type: string }
+        occurredAt: { type: string, format: date-time }
+        location: { type: [string, "null"] }
+        source: { type: string, enum: [WEBHOOK, DEMO] }
+    CarrierItem:
+      type: object
+      required: [packageKey, status, parcelCount, labelAvailable, attempts, outcomeUnknown, canCancel, canRetry, events]
+      properties:
+        packageKey: { type: string }
+        status: { type: string, enum: [PENDING, IN_PROGRESS, CREATED, FAILED, DEAD, CANCEL_REQUESTED, CANCELLED] }
+        trackingStatus: { oneOf: [ { $ref: "#/components/schemas/CarrierTrackingStatus" }, { type: "null" } ] }
+        trackingStatusAt: { type: [string, "null"], format: date-time }
+        parcelCount: { type: integer }
+        desi: { type: [number, "null"] }
+        weightKg: { type: [number, "null"] }
+        trackingNumber: { type: [string, "null"] }
+        publicTrackingUrl: { type: [string, "null"], description: "Yalnız kargo firmasının döndürdüğü https URL; sistem URL üretmez." }
+        labelAvailable: { type: boolean }
+        labelFormat: { type: [string, "null"], enum: [PDF, ZPL, null] }
+        attempts: { type: integer }
+        outcomeUnknown: { type: boolean }
+        lastError: { type: [string, "null"] }
+        canCancel: { type: boolean }
+        canRetry: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/CarrierEvent" }
+    CarrierOrderView:
+      type: object
+      required: [orderKey, gateway, packed, canRequest, items]
+      properties:
+        orderKey: { type: string }
+        gateway:
+          type: object
+          required: [enabled, provider, displayName]
+          properties:
+            enabled: { type: boolean }
+            provider: { type: string }
+            displayName: { type: string }
+        packed: { type: boolean }
+        canRequest: { type: boolean }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CarrierItem" }
+    AccountOrderTrackingEntry:
+      type: object
+      required: [packageKey, status, label, occurredAt]
+      properties:
+        packageKey: { type: string }
+        status: { $ref: "#/components/schemas/CarrierTrackingStatus" }
+        label: { type: string }
+        occurredAt: { type: string, format: date-time }
+        location: { type: [string, "null"] }
     AccountOrderDetail:
       type: object
       required: [order, lines, events, shipments, cancellationAllowed, invoice]
       properties:
+        tracking:
+          type: array
+          description: Kargo firmasından gelen normalize takip olayları (yalnız entegrasyonla takip edilen paketler); occurredAt'e göre sıralı.
+          items: { $ref: "#/components/schemas/AccountOrderTrackingEntry" }
         processing:
           oneOf:
             - { $ref: "#/components/schemas/AccountOrderProcessing" }
