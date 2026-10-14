@@ -12,6 +12,7 @@ import { ProductGallery } from "./product-gallery";
 import { DeliveryInfo } from "@/app/components/delivery-info";
 import { ShareButtons } from "@/app/components/share-buttons";
 import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
+import { ProductQuestions } from "@/app/components/product-questions";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div><dt>Satıcı</dt><dd>29 Harf AVM</dd></div>
           </dl>
         </section>
+
+        {catalog.source === "api" && <ProductQuestions slug={product.slug} />}
 
         {related.length > 0 && (
           <section className="market-section" aria-labelledby="related-title">

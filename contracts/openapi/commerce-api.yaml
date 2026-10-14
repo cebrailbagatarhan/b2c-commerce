@@ -481,6 +481,31 @@ paths:
                 $ref: "#/components/schemas/PublicCatalogProduct"
         "404":
           description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş.
+  /api/v1/catalog/products/{slug}/questions:
+    get:
+      operationId: listPublicProductQuestions
+      summary: Yayınlanmış ürünün moderasyondan geçmiş soru ve cevapları.
+      description: >-
+        Cevaplananlar önce (en yeni cevap başta). Soran kişi maskelenir ("A*** Y." veya "Müşteri");
+        e-posta, hesap numarası veya iç kimlik dönmez. Cevabın yazarı her zaman "29 Harf AVM"dir.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        "200":
+          description: Yalnız PUBLISHED sorular.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicProductQuestionPage" }
+        "404": { description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş. }
   /api/v1/search:
     get:
       operationId: searchPublicCatalog
@@ -1595,6 +1620,199 @@ paths:
         "204": { description: Abonelik iptal edildi veya zaten aktif değildi. }
         "401": { description: Oturum yok. }
         "429": { description: Oran sınırı aşıldı. }
+  /api/v1/account/product-questions:
+    get:
+      operationId: listMyProductQuestions
+      summary: Oturum sahibinin kendi ürün soruları ve durumları.
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin soruları (en yeni önce).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductQuestionPage" }
+        "401": { description: Oturum yok. }
+    post:
+      operationId: askProductQuestion
+      summary: Ürüne soru sor (moderasyon sonrası yayımlanır; clientRequestId ile idempotent).
+      description: >-
+        Giriş yapmış, e-postası doğrulanmış müşteri. 10-1000 karakter; web adresi, e-posta ve
+        telefon numarası içeren sorular reddedilir. Hesap ve güvenilir istemci adresi başına hız
+        sınırı ile bekleyen soru sınırı vardır. Aynı hesap ve clientRequestId aynı soruyu döndürür (200).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AskProductQuestionRequest" }
+      responses:
+        "200":
+          description: Aynı clientRequestId ile daha önce kaydedilmiş soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductQuestion" }
+        "201":
+          description: Soru PENDING olarak kaydedildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductQuestion" }
+        "400": { description: Metin kuralları (uzunluk, bağlantı/e-posta/telefon) veya geçersiz istek numarası. }
+        "401": { description: Oturum yok. }
+        "403": { description: CSRF veya doğrulanmamış hesap. }
+        "404": { description: Ürün yok veya yayında değil. }
+        "409": { description: İstek numarası başka soru için kullanılmış, aynı soru zaten var veya bekleyen soru sınırı doldu. }
+        "429": { description: Oran sınırı aşıldı. }
+  /api/v1/admin/product-questions:
+    get:
+      operationId: listAdminProductQuestions
+      summary: Soru moderasyon kuyruğu (bekleyenler en eski önce).
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli. Soranın kimliği dönmez.
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [PENDING, PUBLISHED, REJECTED, HIDDEN] }
+        - in: query
+          name: productSlug
+          schema: { type: string }
+        - in: query
+          name: unanswered
+          schema: { type: boolean, default: false }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Kuyruk ve durum sayıları.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestionQueue" }
+        "400": { description: Geçersiz durum. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/product-questions/{id}:
+    get:
+      operationId: getAdminProductQuestion
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+        "404": { description: Soru yok. }
+  /api/v1/admin/product-questions/{id}/answer:
+    post:
+      operationId: answerAdminProductQuestion
+      summary: Soruyu "29 Harf AVM" adıyla yanıtla veya cevabı düzenle (önceki metin denetim kaydında kalır).
+      description: Yalnız PENDING veya PUBLISHED soru. CSRF korumalı.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer: { type: string, minLength: 2, maxLength: 2000 }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "400": { description: Cevap uzunluğu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: Soru reddedilmiş veya gizlenmiş. }
+  /api/v1/admin/product-questions/{id}/publish:
+    post:
+      operationId: publishAdminProductQuestion
+      summary: Soruyu yayımla (PENDING veya HIDDEN; idempotent).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: REJECTED soru yayımlanamaz. }
+  /api/v1/admin/product-questions/{id}/reject:
+    post:
+      operationId: rejectAdminProductQuestion
+      summary: Bekleyen soruyu gerekçeyle reddet (gerekçe soru sahibine gösterilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductQuestionReason" }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "400": { description: Gerekçe zorunlu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: Yalnız PENDING soru reddedilebilir. }
+  /api/v1/admin/product-questions/{id}/hide:
+    post:
+      operationId: hideAdminProductQuestion
+      summary: Yayımlanmış soruyu gizle (isteğe bağlı gerekçe; yeniden yayımlanabilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductQuestionReason" }
+      responses:
+        "200":
+          description: Güncel soru.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductQuestion" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Soru yok. }
+        "409": { description: Yalnız PUBLISHED soru gizlenebilir. }
   /api/v1/admin/payments/reconciliation:
     get:
       operationId: listPaymentReconciliation
@@ -4501,6 +4719,113 @@ components:
         products:
           type: array
           items: { $ref: "#/components/schemas/PublicCatalogSitemapEntry" }
+    ProductQuestionStatus:
+      type: string
+      enum: [PENDING, PUBLISHED, REJECTED, HIDDEN]
+    ProductQuestionAnswer:
+      type: object
+      required: [author, body, answeredAt]
+      properties:
+        author: { type: string, description: Her zaman "29 Harf AVM". }
+        body: { type: string }
+        answeredAt: { type: string, format: date-time }
+    PublicProductQuestion:
+      type: object
+      required: [key, askerDisplay, question, askedAt]
+      properties:
+        key: { type: string, format: uuid }
+        askerDisplay: { type: string, description: Maskeli ad ("A*** Y.") veya "Müşteri". }
+        question: { type: string }
+        askedAt: { type: string, format: date-time }
+        answer:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductQuestionAnswer" }]
+    PublicProductQuestionPage:
+      type: object
+      required: [items, page, size, totalItems, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PublicProductQuestion" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        hasMore: { type: boolean }
+    AskProductQuestionRequest:
+      type: object
+      required: [productSlug, question, clientRequestId]
+      properties:
+        productSlug: { type: string }
+        question: { type: string, minLength: 10, maxLength: 1000 }
+        clientRequestId: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+    MyProductQuestion:
+      type: object
+      required: [key, productSlug, productName, question, status, askedAt]
+      properties:
+        key: { type: string, format: uuid }
+        productSlug: { type: string }
+        productName: { type: string }
+        question: { type: string }
+        status: { $ref: "#/components/schemas/ProductQuestionStatus" }
+        rejectReason: { type: string, nullable: true }
+        askedAt: { type: string, format: date-time }
+        answer:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductQuestionAnswer" }]
+    MyProductQuestionPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MyProductQuestion" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+    ProductQuestionReason:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 300 }
+    AdminProductQuestionAnswer:
+      type: object
+      required: [author, body, answeredAt]
+      properties:
+        author: { type: string }
+        body: { type: string }
+        answeredAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AdminProductQuestion:
+      type: object
+      required: [id, key, productId, productSlug, productName, question, askerDisplay, status, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        key: { type: string, format: uuid }
+        productId: { type: integer, format: int64 }
+        productSlug: { type: string }
+        productName: { type: string }
+        question: { type: string }
+        askerDisplay: { type: string }
+        status: { $ref: "#/components/schemas/ProductQuestionStatus" }
+        reason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        moderatedAt: { type: string, format: date-time, nullable: true }
+        answer:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AdminProductQuestionAnswer" }]
+    AdminProductQuestionQueue:
+      type: object
+      required: [items, page, size, totalItems, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminProductQuestion" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
     StockAlert:
       type: object
       required: [skuCode, variantKey, productName, productSlug, createdAt]

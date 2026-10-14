@@ -178,6 +178,10 @@ stock-alert:
   max-attempts: ${STOCK_ALERT_MAX_ATTEMPTS:8}
   lease-seconds: ${STOCK_ALERT_LEASE_SECONDS:120}
 
+product-qa:
+  max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
+  max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}
+
 notification:
   worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}
   worker-delay-ms: ${NOTIFICATION_WORKER_DELAY_MS:5000}
