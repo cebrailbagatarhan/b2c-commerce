@@ -32,14 +32,15 @@ public class OrderOperationsService {
         OffsetDateTime end=to==null?OffsetDateTime.parse("9999-12-31T00:00:00Z"):to.plusDays(1).atStartOfDay(ZoneId.of("Europe/Istanbul")).toOffsetDateTime();
         String where="""
             from commerce_orders o join customer_accounts a on a.id=o.account_id
+            left join order_operations op on op.order_id=o.id left join staff_accounts sa on sa.id=op.assigned_staff_id
             where (?='' or position(lower(?) in lower(o.order_key))>0 or position(lower(?) in lower(a.email))>0)
             and (?='' or o.status=?) and o.created_at>=? and o.created_at<?
             """;
         Object[] args={q,q,q,filter,filter,start,end};
         long total=jdbc.queryForObject("select count(*) "+where,Long.class,args);
         var parameters=new ArrayList<Object>(Arrays.asList(args));parameters.add((long)page*25);
-        var items=jdbc.query("select o.order_key,a.email,o.status,o.fulfilment_status,o.grand_total,o.created_at "+where+" order by o.id desc limit 25 offset ?",
-            (rs,n)->new Row(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getBigDecimal(5),rs.getObject(6,OffsetDateTime.class)),parameters.toArray());
+        var items=jdbc.query("select o.order_key,a.email,o.status,o.fulfilment_status,o.grand_total,o.created_at,sa.email,coalesce(op.version,0) "+where+" order by o.id desc limit 25 offset ?",
+            (rs,n)->new Row(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getBigDecimal(5),rs.getObject(6,OffsetDateTime.class),rs.getString(7),rs.getInt(8)),parameters.toArray());
         return new Page(items,total,page,25);
     }
     private Order order(String orderKey,boolean lock) {
@@ -94,7 +95,7 @@ public class OrderOperationsService {
     }
     private record Order(long id,long accountId) {}
     private record ExistingNote(long id,String body,Long staffId) {}
-    public record Row(String orderKey,String email,String status,String fulfilmentStatus,BigDecimal grandTotal,OffsetDateTime createdAt) {}
+    public record Row(String orderKey,String email,String status,String fulfilmentStatus,BigDecimal grandTotal,OffsetDateTime createdAt,String assigneeEmail,int assignmentVersion) {}
     public record Page(List<Row> items,long total,int page,int size) {}
     public record Addresses(JsonNode shipping,JsonNode billing) {}
     public record Assignment(Long staffId,String email,int version) {}

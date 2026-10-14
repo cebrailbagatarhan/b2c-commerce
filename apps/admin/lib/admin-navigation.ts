@@ -10,6 +10,7 @@ export const adminSections = [
   { id: "members", href: "/uyeler", label: "Üyeler", description: "Müşteri hesapları ve giriş geçmişi", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "orders", href: "/siparisler", label: "Siparişler", description: "Sipariş ve gönderim durumu", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "returns", href: "/iadeler", label: "İadeler", description: "İade talepleri ve ürün kabulü", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
+  { id: "warehouse", href: "/depo", label: "Depo", description: "Sipariş toplama, paketleme ve toplama listeleri", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE"] },
   { id: "invoices", href: "/faturalar", label: "Faturalar", description: "Fatura hazırlığı ve entegrasyon durumu", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "payments", href: "/odeme-uzlastirma", label: "Ödeme uzlaştırma", description: "Geç, uyuşmayan ve incelemedeki ödemeler", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "notifications", href: "/bildirimler", label: "Bildirimler", description: "E-posta teslimatı ve yeniden deneme", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },

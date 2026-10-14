@@ -2075,6 +2075,163 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReturnTransition'
+  /api/v1/admin/order-search/export:
+    get:
+      operationId: exportAdminOrdersCsv
+      summary: Filtrelenmiş sipariş listesini CSV olarak indir.
+      description: ADMIN/MANAGEMENT/SUPPORT. En fazla 5000 satır; müşteri e-postası dışa aktarılmaz; işlem ORDERS_EXPORTED olarak denetlenir. Hücreler formül enjeksiyonuna karşı korunur.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+      responses:
+        "200": { description: "UTF-8 (BOM) noktalı virgülle ayrılmış CSV. X-Export-Count ve X-Export-Truncated başlıkları döner.", content: { text/csv: { schema: { type: string } } } }
+        "400": { description: Geçersiz filtre. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/assignable-staff:
+    get:
+      operationId: listAssignableStaff
+      description: ADMIN/MANAGEMENT/SUPPORT/WAREHOUSE. Aktif ve atanabilir rolü olan personel (id, e-posta, ad).
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StaffOption" } } } } }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/orders/bulk/assignment:
+    post:
+      operationId: bulkAssignOrders
+      summary: Siparişleri toplu olarak bir personele ata veya sorumluyu kaldır.
+      description: ADMIN/MANAGEMENT/SUPPORT; CSRF korumalı. En fazla 100 kayıt; her kayıt kendi transaction'ında işlenir, sürüm kontrolü yapılır, başarılı her kayıt ORDER_ASSIGNED_BULK ile denetlenir. Başka personele atanmış siparişi yalnız ADMIN/MANAGEMENT devralabilir. 200 yanıtında kayıt bazlı sonuç vardır.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BulkAssignInput" } } } }
+      responses:
+        "200": { description: Kayıt bazlı sonuç., content: { application/json: { schema: { $ref: "#/components/schemas/BulkResponse" } } } }
+        "400": { description: Boş, 100'den büyük veya yinelenen liste; atanamaz personel. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/returns/bulk/receive:
+    post:
+      operationId: bulkReceiveReturns
+      summary: Onaylı iadeleri toplu olarak "teslim alındı" yap.
+      description: ADMIN/MANAGEMENT/SUPPORT; CSRF korumalı. En fazla 100 kayıt; her kayıt ayrı transaction ve sürüm kontrolüyle işlenir, RETURN_RECEIVED denetim kaydı yazılır. Para iadesi veya stok değişikliği yapılmaz.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BulkReceiveInput" } } } }
+      responses:
+        "200": { description: Kayıt bazlı sonuç., content: { application/json: { schema: { $ref: "#/components/schemas/BulkResponse" } } } }
+        "400": { description: Boş, 100'den büyük veya yinelenen liste. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/fulfilment/queue:
+    get:
+      operationId: listFulfilmentQueue
+      summary: Depo toplama kuyruğu (ödenmiş, sevk edilmemiş siparişler).
+      description: ADMIN/MANAGEMENT/WAREHOUSE okuma+yazma, SUPPORT yalnız okuma. Stok miktarı değiştirilmez.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [BEKLIYOR, TOPLANIYOR, TOPLANDI, PAKETLENDI] } }
+        - { in: query, name: assignee, schema: { type: string, enum: [ME, UNASSIGNED] } }
+        - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 0, maximum: 100000 } }
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentQueue" } } } }
+        "400": { description: Geçersiz filtre. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/fulfilment/orders/{orderKey}:
+    get:
+      operationId: getFulfilmentTask
+      description: Sipariş satırları, toplanan miktarlar ve son okutmalar. ADMIN/MANAGEMENT/WAREHOUSE/SUPPORT.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/claim:
+    post:
+      operationId: claimFulfilmentTask
+      description: BEKLIYOR -> TOPLANIYOR. ADMIN/MANAGEMENT/WAREHOUSE, CSRF korumalı, sürüm zorunlu. Aynı personelin tekrarı idempotenttir; eşzamanlı ikinci personel 409 alır.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Sipariş yok. }
+        "409": { description: Sipariş uygun değil, başka personelde veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/release:
+    post:
+      operationId: releaseFulfilmentTask
+      description: TOPLANIYOR/TOPLANDI -> BEKLIYOR; okutmalar korunur. Sorumlu personel veya ADMIN/MANAGEMENT. PAKETLENDI bırakılamaz (409).
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Durum veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/scan:
+    post:
+      operationId: scanFulfilmentLine
+      description: SKU kodu veya katalog barkodu okutur. İstemci requestKey (UUID) ile idempotenttir; farklı içerikle aynı anahtar 409. Yanlış ürün 422, fazla toplama 409.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentScanInput" } } } }
+      responses:
+        "200": { description: Okutma kaydedildi veya aynı anahtarla tekrarlandı (replay=true)., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentScanResult" } } } }
+        "400": { description: Geçersiz kod, adet veya istek anahtarı. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Sorumlu değil, fazla toplama veya istek anahtarı çakışması. }
+        "422": { description: Okutulan kod bu siparişte yok (yanlış ürün). }
+  /api/v1/admin/fulfilment/orders/{orderKey}/scans/{scanId}/void:
+    post:
+      operationId: voidFulfilmentScan
+      description: Toplama sürerken sorumlu personelin bir okutmayı geri almasını sağlar (FULFILMENT_SCAN_VOIDED denetlenir).
+      parameters:
+        - { in: path, name: orderKey, required: true, schema: { type: string } }
+        - { in: path, name: scanId, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Okutma yok. }
+        "409": { description: Toplama durumunda veya sorumlu değil. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/complete-pick:
+    post:
+      operationId: completeFulfilmentPick
+      description: TOPLANIYOR -> TOPLANDI; tüm satırlar tam toplanmış olmalı.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Eksik ürün, durum veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/orders/{orderKey}/pack:
+    post:
+      operationId: packFulfilmentTask
+      description: TOPLANDI -> PAKETLENDI. Sonrasında mevcut sevkiyat girişi (yönetim sipariş ekranı) sunulur; kargo firması API'si çağrılmaz.
+      parameters: [ { in: path, name: orderKey, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentVersionInput" } } } }
+      responses:
+        "200": { description: Güncel görev., content: { application/json: { schema: { $ref: "#/components/schemas/FulfilmentTask" } } } }
+        "403": { description: Yetki veya CSRF hatası. }
+        "409": { description: Durum veya sürüm çakışması. }
+  /api/v1/admin/fulfilment/pick-lists:
+    get:
+      operationId: listPickLists
+      description: Son 25 toplama listesi. ADMIN/MANAGEMENT/WAREHOUSE/SUPPORT.
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PickListRow" } } } } }
+    post:
+      operationId: createPickList
+      description: En fazla 100 sipariş için toplu toplama listesi oluşturur; iptal/ödenmemiş/sevk edilmiş siparişler atlanır ve nedenleriyle döner. ADMIN/MANAGEMENT/WAREHOUSE, CSRF korumalı.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PickListCreateInput" } } } }
+      responses:
+        "200": { description: Oluşturuldu., content: { application/json: { schema: { $ref: "#/components/schemas/PickListCreated" } } } }
+        "400": { description: Boş, 100'den büyük veya uygun sipariş yok. }
+        "403": { description: Yetki veya CSRF hatası. }
+  /api/v1/admin/fulfilment/pick-lists/{listKey}:
+    get:
+      operationId: getPickList
+      description: SKU bazında toplanmış miktarlar (depo konumu modeli yoktur). Liste oluşturulduktan sonra iptal edilen siparişler dışarıda bırakılır ve `dropped` içinde görünür. Yazdırma verisi olarak kullanılır.
+      parameters: [ { in: path, name: listKey, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: Başarılı., content: { application/json: { schema: { $ref: "#/components/schemas/PickList" } } } }
+        "404": { description: Liste yok. }
   /api/v1/admin/catalog/products/search:
     get:
       operationId: searchAdminCatalogProducts
@@ -3633,6 +3790,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        assigneeEmail:
+          type: [string, "null"]
+        assignmentVersion:
+          type: integer
+          minimum: 0
     OrderAssignment:
       type: object
       required:
@@ -4843,3 +5005,157 @@ components:
         couponCode: { type: [string, "null"] }
         discountType: { type: [string, "null"] }
         discountValue: { type: [number, "null"] }
+    StaffOption:
+      type: object
+      required: [id, email, displayName]
+      properties: { id: { type: integer, format: int64 }, email: { type: string }, displayName: { type: [string, "null"] } }
+    BulkItem:
+      type: object
+      required: [key, version]
+      properties: { key: { type: string, maxLength: 64 }, version: { type: integer, minimum: 0 } }
+    BulkAssignInput:
+      type: object
+      required: [items]
+      properties:
+        staffId: { type: [integer, "null"], format: int64, description: "Boşsa sorumlu kaldırılır." }
+        items: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/BulkItem" } }
+    BulkReceiveInput:
+      type: object
+      required: [items]
+      properties: { items: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/BulkItem" } } }
+    BulkResult:
+      type: object
+      required: [key, ok, reason]
+      properties: { key: { type: string }, ok: { type: boolean }, reason: { type: [string, "null"] } }
+    BulkResponse:
+      type: object
+      required: [succeeded, failed, results]
+      properties:
+        succeeded: { type: integer }
+        failed: { type: integer }
+        results: { type: array, items: { $ref: "#/components/schemas/BulkResult" } }
+    FulfilmentVersionInput:
+      type: object
+      required: [version]
+      properties: { version: { type: integer, minimum: 0 } }
+    FulfilmentScanInput:
+      type: object
+      required: [requestKey, code]
+      properties:
+        requestKey: { type: string, format: uuid }
+        code: { type: string, maxLength: 96, description: "SKU kodu veya katalog barkodu." }
+        quantity: { type: number, description: "Varsayılan 1; en fazla 3 ondalık." }
+    FulfilmentQueueRow:
+      type: object
+      required: [orderKey, taskStatus, assigneeStaffId, assigneeEmail, version, paidAt, lineCount, unitCount, pickedUnits]
+      properties:
+        orderKey: { type: string }
+        taskStatus: { type: string, enum: [BEKLIYOR, TOPLANIYOR, TOPLANDI, PAKETLENDI] }
+        assigneeStaffId: { type: [integer, "null"], format: int64 }
+        assigneeEmail: { type: [string, "null"] }
+        version: { type: integer }
+        paidAt: { type: [string, "null"], format: date-time }
+        lineCount: { type: integer }
+        unitCount: { type: number }
+        pickedUnits: { type: number }
+    FulfilmentQueue:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FulfilmentQueueRow" } }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+    FulfilmentLine:
+      type: object
+      required: [lineNo, skuCode, productName, barcode, quantity, picked]
+      properties:
+        lineNo: { type: integer }
+        skuCode: { type: string }
+        productName: { type: string }
+        barcode: { type: [string, "null"] }
+        quantity: { type: number }
+        picked: { type: number }
+    FulfilmentScanRow:
+      type: object
+      required: [id, lineNo, skuCode, quantity, staffEmail, createdAt, voided]
+      properties:
+        id: { type: integer, format: int64 }
+        lineNo: { type: integer }
+        skuCode: { type: string }
+        quantity: { type: number }
+        staffEmail: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        voided: { type: boolean }
+    FulfilmentState:
+      type: object
+      required: [status, assigneeStaffId, assigneeEmail, version, claimedAt, pickedAt, packedAt]
+      properties:
+        status: { type: string, enum: [BEKLIYOR, TOPLANIYOR, TOPLANDI, PAKETLENDI] }
+        assigneeStaffId: { type: [integer, "null"], format: int64 }
+        assigneeEmail: { type: [string, "null"] }
+        version: { type: integer }
+        claimedAt: { type: [string, "null"], format: date-time }
+        pickedAt: { type: [string, "null"], format: date-time }
+        packedAt: { type: [string, "null"], format: date-time }
+    FulfilmentTask:
+      type: object
+      required: [orderKey, orderStatus, orderFulfilmentStatus, eligible, task, lines, scans, shipmentHref]
+      properties:
+        orderKey: { type: string }
+        orderStatus: { type: string }
+        orderFulfilmentStatus: { type: string }
+        eligible: { type: boolean }
+        task: { $ref: "#/components/schemas/FulfilmentState" }
+        lines: { type: array, items: { $ref: "#/components/schemas/FulfilmentLine" } }
+        scans: { type: array, items: { $ref: "#/components/schemas/FulfilmentScanRow" } }
+        shipmentHref: { type: [string, "null"], description: "PAKETLENDI olduğunda mevcut sevkiyat girişi ekranı." }
+    FulfilmentScanResult:
+      type: object
+      required: [view, line, replay]
+      properties:
+        view: { $ref: "#/components/schemas/FulfilmentTask" }
+        line: { $ref: "#/components/schemas/FulfilmentLine" }
+        replay: { type: boolean }
+    PickListCreateInput:
+      type: object
+      required: [orderKeys]
+      properties: { orderKeys: { type: array, minItems: 1, maxItems: 100, items: { type: string } } }
+    PickListSkipped:
+      type: object
+      required: [orderKey, reason]
+      properties: { orderKey: { type: string }, reason: { type: string } }
+    PickListCreated:
+      type: object
+      required: [listKey, orderCount, skipped]
+      properties:
+        listKey: { type: string }
+        orderCount: { type: integer }
+        skipped: { type: array, items: { $ref: "#/components/schemas/PickListSkipped" } }
+    PickListRow:
+      type: object
+      required: [listKey, createdAt, createdByEmail, orderCount]
+      properties: { listKey: { type: string }, createdAt: { type: string, format: date-time }, createdByEmail: { type: [string, "null"] }, orderCount: { type: integer } }
+    PickListLine:
+      type: object
+      required: [skuCode, productName, barcode, totalQuantity, orders]
+      properties:
+        skuCode: { type: string }
+        productName: { type: string }
+        barcode: { type: [string, "null"] }
+        totalQuantity: { type: number }
+        orders:
+          type: array
+          items: { type: object, required: [orderKey, quantity], properties: { orderKey: { type: string }, quantity: { type: number } } }
+    PickList:
+      type: object
+      required: [listKey, createdAt, createdByEmail, orders, dropped, lines]
+      properties:
+        listKey: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdByEmail: { type: [string, "null"] }
+        orders:
+          type: array
+          items: { type: object, required: [orderKey, taskStatus, assigneeEmail], properties: { orderKey: { type: string }, taskStatus: { type: string }, assigneeEmail: { type: [string, "null"] } } }
+        dropped: { type: array, items: { $ref: "#/components/schemas/PickListSkipped" } }
+        lines: { type: array, items: { $ref: "#/components/schemas/PickListLine" } }
