@@ -1,5 +1,16 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 14 Ekim 2026 — 2. dalga: ERP aktarım iskeleti, depo, destek merkezi, ürün soru-cevap
+
+- **ERP sipariş aktarım iskeleti (N15 iç hazırlık, V24):** `OrderExportGateway`; sipariş PAID olduğu transaction'da tek bir `order_export_jobs` kaydı açılır (harici anahtar `b2c:<orderKey>`, yük yalnız sipariş/satır/adres/fatura snapshot'larından, BigDecimal). PAYMENT_REVIEW siparişler aktarılmaz. Worker lease, üstel bekleme ve DEAD kullanır; zaman aşımında yeniden göndermeden önce harici anahtarla durum sorgular, böylece ERP'de çift belge oluşmaz. Varsayılan `ORDER_EXPORT_PROVIDER=disabled` iş tüketmeden bekletir ve başarı uydurmaz; demo gateway yalnız önizleme modunda. Admin `/erp-aktarim` (yeniden dene, referans ve notla "elle aktarıldı", denetimli), sipariş detayında ERP bloğu, sistem durumunda `order_export` kontrolü; müşteri yalnız nötr "işleme alındı" bilgisi görür. Gerçek Netsis adapter'ı, belge tipi ve müşteri eşlemesi DIS_BAGIMLILIK; V24 öncesi ödenmiş siparişler için geriye dönük aktarım kararı açıktır.
+- **Depo ve toplu işlemler (V25):** `/depo` kuyruğu; BEKLIYOR → TOPLANIYOR → TOPLANDI → PAKETLENDI durumları sürüm kontrollüdür. Barkod okuyucu (klavye girişi + Enter) ile SKU/barkod doğrulamalı toplama yapılır; yanlış ürün, fazla toplama ve tekrar okutma güvenlidir. Birden çok sipariş için yazdırılabilir toplama listesi vardır. Paketlemeden sonra kargo bilgisi mevcut sipariş ekranından elle girilir (taşıyıcı API'si yok). Bu iş stok miktarını değiştirmez. Siparişlerde toplu atama ve CSV dışa aktarma (e-posta yok, formül enjeksiyonu korumalı), iadelerde onaylılar için toplu "teslim alındı" vardır; her öğe ayrı transaction'da işlenir ve denetlenir.
+- **Destek merkezi (V26):** üye detayında "Zaman çizelgesi": siparişler, iadeler, bildirim durumları, günlük giriş özeti ve notlar; hash ve içerik göstermez. İç destek notlarını yalnız yazarı 15 dakika içinde düzenleyebilir, ADMIN siler; notlar müşteriye ve KVKK dökümüne girmez, hesap silinince silinir. `/destek/hazir-yanitlar` şablonlarını ADMIN/MANAGEMENT düzenler, SUPPORT kullanır. Sipariş ve müşteri notlarında hazır yanıt seçici vardır. Müşteriye mesaj `SUPPORT_MESSAGE` olarak bildirim kuyruğuna yazılır ve arayüz bunun teslim anlamına gelmediğini söyler.
+- **Ürün soru-cevap (V27):** ürün sayfasında moderasyonlu "Soru & Cevap"; soru soran ad maskeli ("A*** Y."), yanıtlar "29 Harf AVM" adıyla. URL/e-posta/telefon içeren sorular, hız sınırı ve bekleyen soru sınırı uygulanır; gönderim tekrar güvenlidir. `/soru-cevap` moderasyonu (yayınla, reddet, gizle, yanıtla) denetimlidir. Hesabım'da "Sorularım". KVKK dökümüne girer; hesap silinince bekleyen/reddedilen sorular silinir, yayınlananlar "Müşteri" olarak anonimleşir. Uç nokta hata verirse ürün sayfası bozulmaz.
+
+Birleştirmede admin menüsü (üç kez) ve sipariş detay ekranı çakışmaları iki taraf korunarak çözüldü. Destek testi, ERP bloğunun sipariş detayına eklediği isteği bekleyecek şekilde güncellendi. Depo testi, CI'da ilk turda isteğin gitmesini beklemeden son isteği okuduğu için düştü; ilgili POST'u bekleyecek şekilde düzeltildi.
+
+Doğrulama: [PR #44](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/pull/44) CI'ında sekiz işin tamamı başarılı — commerce-api 235 Java/PostgreSQL testi (0 hata/atlama), admin 71, storefront 24 ve DB→API→mağaza 9 Playwright testi, kontrat, PostgreSQL kalıcılık, yerel kurulum ve Windows başlatıcı. Yerelde backend derleme, storefront/admin `tsc`, admin `next build` ve admin Playwright paketi (bu makinedeki Node 20 ile çalışmayan 4 Excel dışa aktarma testi hariç) geçti. Gerçek Netsis, kargo ve e-posta sağlayıcısı yok; canlı deployment yok; yeni ekranlar canlı backend'le tarayıcıda elle denenmedi.
+
 ## 14 Ekim 2026 — 1. dalga: hata düzeltmeleri, ödeme iskeleti, mağaza ve yönetim eklemeleri
 
 13 Ekim'deki dört yönlü incelemenin (yeni özellik ×2, eksik, hata) bulguları kullanıcı isteğiyle üç dalgada uygulanıyor; bu kayıt 1. dalgadır. Durum tablosu da güncellendi; yeni `KISMEN` durumu "Durumlar" bölümünde tanımlıdır.
@@ -213,11 +224,11 @@ Eski temel çalışma main'e alınmıştır; arşivdeki “T00 INCELEMEDE” kay
 | N12 | P0 | Checkout ekranları | N11 | TAMAMLANDI |
 | N13 | P0 | Sipariş, stok rezervasyonu ve ödeme domain modeli | N10, N11 | TAMAMLANDI |
 | N14 | P0 | Gerçek ödeme sağlayıcısı ve 3D Secure | N12, N13 | KISMEN — sağlayıcıdan bağımsız iskelet, imzalı webhook ve demo sağlayıcı var; gerçek sağlayıcı/3DS DIS_BAGIMLILIK |
-| N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | DIS_BAGIMLILIK — N06 bekliyor; fatura hazırlığı (V13) yapıldı |
-| N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | KISMEN — sipariş geçmişi, iptal, paket/takip kaydı, tekrar sipariş var; taşıyıcı API'si yok |
+| N15 | P0 | Netsis sipariş aktarımı ve fatura bağlantısı | N06, N13 | KISMEN — aktarım kuyruğu, worker, admin yeniden deneme ve fatura hazırlığı var; gerçek Netsis adapter'ı DIS_BAGIMLILIK (N06) |
+| N16 | P0 | Hesabım, sipariş geçmişi ve kargo | N09, N13 | KISMEN — sipariş geçmişi, iptal, depo toplama/paketleme, paket/takip kaydı, tekrar sipariş var; taşıyıcı API'si yok |
 | N17 | P0 | Satır bazlı iade ve geri ödeme | N14, N16 | KISMEN — iade talebi ve fiziksel kabul var; parasal refund N14'e bağlı |
 | N18 | P0 | Bildirimler ve kalıcı arka plan işleri | N09, N13 | KISMEN — outbox, retry, dead-letter, şablonlar var; gerçek e-posta EXT testi yok |
-| N19 | P0 | 29 Harf yönetim paneli | N02, N04, N09, N13 | KISMEN — roller, personel, denetim, katalog, sipariş, iade, uzlaştırma, sağlık ekranları var; N15 bağlantısı eksik |
+| N19 | P0 | 29 Harf yönetim paneli | N02, N04, N09, N13 | KISMEN — roller, personel, denetim, katalog, sipariş, depo, iade, uzlaştırma, ERP aktarımı, destek, soru-cevap ve sağlık ekranları var; gerçek dış servis bağlantıları eksik |
 | N20 | P0 | SEO, performans ve erişilebilirlik | N07, N08, N12, N16 | KISMEN — SEO tamam; performans ölçümü ve a11y taraması yok |
 | N21 | P0 | Veri geçişi, yedekleme ve yayın operasyonu | N06, N14, N15, N17, N18, N19 | KISMEN — runbook, restore provası, metrik/log/healthcheck var; alarm kuralları ve staging yok |
 | N22 | P0 | Uçtan uca satış açılışı | N06, N08, N14, N15, N16, N17, N18, N19, N20, N21 | BEKLIYOR |
