@@ -53,6 +53,9 @@ services:
       ACCOUNT_MAIL_ENABLED: "false"
       NOTIFICATION_WORKER_ENABLED: "false"
       STOCK_ALERT_WORKER_ENABLED: "false"
+      # Bos birakilirsa /actuator/prometheus 404 verir (varsayilan). Yerel Prometheus icin
+      # "observability" profilinde en az 16 karakterlik bir deger verin; bkz. infra/observability/README.md.
+      METRICS_TOKEN: ${HARF_LOCAL_METRICS_TOKEN:-}
     ports: ["127.0.0.1:8081:8081"]
     depends_on:
       postgres:
@@ -104,6 +107,34 @@ services:
       interval: 10s
       timeout: 10s
       retries: 12
+
+  # Yalniz `--profile observability` ile acilir; varsayilan baslatma bu servisleri icermez.
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.5
+    environment:
+      METRICS_TOKEN: ${HARF_LOCAL_METRICS_TOKEN:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '%s' "$$METRICS_TOKEN" > /tmp/metrics-token &&
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml
+        --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=3d
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on:
+      - commerce-api
+      - alertmanager
+
+  alertmanager:
+    profiles: ["observability"]
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./infra/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["127.0.0.1:9093:9093"]
 
 volumes:
   postgres:

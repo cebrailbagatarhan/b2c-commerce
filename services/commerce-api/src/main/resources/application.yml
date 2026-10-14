@@ -82,6 +82,12 @@ management:
     metrics:
       export:
         enabled: true
+  metrics:
+    distribution:
+      # Fixed latency buckets (_bucket series) so Prometheus can compute histogram_quantile for the
+      # HTTP latency alert (infra/observability). A handful of SLO buckets, not a full histogram.
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s,2500ms,5s
   endpoint:
     health:
       probes:
