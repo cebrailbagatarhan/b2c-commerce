@@ -506,6 +506,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PublicProductQuestionPage" }
         "404": { description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş. }
+  /api/v1/catalog/products/{slug}/complementary:
+    get:
+      operationId: listComplementaryProducts
+      summary: Yönetim tarafından seçilmiş "Bununla birlikte kullanılır" ürünleri.
+      description: >-
+        Yalnız personelin elle seçtiği (en fazla 12) ve şu anda yayında, görünür ve fiyatı olan ürünler, seçilen sırayla.
+        Otomatik veya davranıştan türetilmiş öneri yoktur. Önbelleğe alınmaz; ürün/slug bilinmiyorsa veya liste boşsa boş dizi döner.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Güncel fiyatlı tamamlayıcı ürün özetleri (boş olabilir).
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 12
+                items: { $ref: "#/components/schemas/PublicCatalogProductSummary" }
+        "400": { description: Geçersiz slug biçimi. }
   /api/v1/search:
     get:
       operationId: searchPublicCatalog
@@ -1865,6 +1887,67 @@ paths:
         "204": { description: Abonelik iptal edildi veya zaten aktif değildi. }
         "401": { description: Oturum yok. }
         "429": { description: Oran sınırı aşıldı. }
+  /api/v1/account/price-alerts:
+    get:
+      operationId: listPriceAlerts
+      summary: Oturum sahibinin aktif "fiyatı düşünce haber ver" alarmları.
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin ACTIVE alarmları (en yeni önce).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PriceAlert" }
+        "401": { description: Oturum yok. }
+  /api/v1/account/price-alerts/{skuCode}:
+    put:
+      operationId: subscribePriceAlert
+      summary: SKU için fiyat alarmı kur veya hedef fiyatı güncelle (idempotent).
+      description: >-
+        Yalnız giriş yapmış, e-postası doğrulanmış müşteri; stok durumu önemsizdir. Karşılaştırılan fiyat mağazada
+        görünen katalog genel fiyatıdır (public_price); sepet kuponları ve kampanya indirimleri dahil değildir, yalnız
+        taban fiyat değişimi alarmı tetikler. targetPrice yoksa alarm kurulduğundaki fiyatın altına inen herhangi bir
+        düşüşte, varsa fiyat hedefe eşit veya altına inince tek bir e-posta kuyruğa alınır ve alarm NOTIFIED olur.
+        Yayında olmayan veya yayın zamanı gelmemiş ürün bildirilmez, alarm ACTIVE kalır.
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targetPrice:
+                  type: [number, "null"]
+                  description: En çok iki ondalık; sıfırdan büyük ve güncel fiyattan düşük olmalı.
+      responses:
+        "200":
+          description: Alarm oluşturuldu, güncellendi veya aynı değerle zaten aktifti.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceAlert" }
+        "401": { description: Oturum yok. }
+        "404": { description: SKU yok, fiyatsız ya da ürün yayında değil. }
+        "409": { description: Hesap başına aktif alarm sınırına ulaşıldı. }
+        "422": { description: Hedef fiyat geçersiz ya da güncel fiyattan düşük değil. }
+        "429": { description: Oran sınırı aşıldı. }
+    delete:
+      operationId: cancelPriceAlert
+      summary: Fiyat alarmını iptal et (idempotent; başkasının alarmına dokunmaz).
+      parameters:
+        - in: path
+          name: skuCode
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Alarm iptal edildi veya zaten aktif değildi. }
+        "401": { description: Oturum yok. }
+        "429": { description: Oran sınırı aşıldı. }
   /api/v1/account/product-questions:
     get:
       operationId: listMyProductQuestions
@@ -2868,6 +2951,64 @@ paths:
                 type: array
                 maxItems: 200
                 items: { $ref: '#/components/schemas/AdminCatalogProductCode' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: Ürün bulunamadı. }
+  /api/v1/admin/catalog/products/{productId}/complementary:
+    get:
+      operationId: listAdminComplementaryLinks
+      summary: Ürünün elle seçilmiş tamamlayıcı ürünleri (sıralı).
+      description: ADMIN, MANAGEMENT veya CONTENT gerekir. Yayında olmayanlar da listelenir; visibleOnStore mağazada görünüp görünmediğini söyler.
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Tamamlayıcı ürünler, position sırasıyla.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 12
+                items: { $ref: '#/components/schemas/AdminComplementaryLink' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: Ürün bulunamadı. }
+    put:
+      operationId: replaceAdminComplementaryLinks
+      summary: Tamamlayıcı ürün listesini sıralı olarak tümden değiştir.
+      description: >-
+        Ekleme, çıkarma ve sıralama tek işlemde yapılır; en fazla 12 benzersiz ürün, ürünün kendisi olamaz.
+        Liste değiştiyse önceki/sonraki ürün kimlikleriyle denetim kaydı (CATALOG_PRODUCT_LINKS_UPDATE) yazılır; aynı liste tekrar gönderilirse işlem yapılmaz.
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productIds]
+              properties:
+                productIds:
+                  type: array
+                  maxItems: 12
+                  items: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Kaydedilen liste.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 12
+                items: { $ref: '#/components/schemas/AdminComplementaryLink' }
+        '400': { description: "12'den fazla, yinelenen, kendisi veya bulunamayan ürün." }
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
         '404': { description: Ürün bulunamadı. }
@@ -5386,6 +5527,29 @@ components:
         productName: { type: string }
         productSlug: { type: string }
         createdAt: { type: string, format: date-time }
+    PriceAlert:
+      type: object
+      required: [skuCode, variantKey, productName, productSlug, priceAtSubscription, createdAt]
+      properties:
+        skuCode: { type: string }
+        variantKey: { type: string }
+        productName: { type: string }
+        productSlug: { type: string }
+        currentPrice: { type: [number, "null"] }
+        priceAtSubscription: { type: number }
+        targetPrice: { type: [number, "null"] }
+        createdAt: { type: string, format: date-time }
+    AdminComplementaryLink:
+      type: object
+      required: [productId, slug, name, publicationStatus, active, position, visibleOnStore]
+      properties:
+        productId: { type: integer, format: int64 }
+        slug: { type: string }
+        name: { type: string }
+        publicationStatus: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+        active: { type: boolean }
+        position: { type: integer, minimum: 1, maximum: 12 }
+        visibleOnStore: { type: boolean }
     PublicCatalogProductSummary:
       type: object
       required: [slug, categorySlug, name, publicPrice, currency]

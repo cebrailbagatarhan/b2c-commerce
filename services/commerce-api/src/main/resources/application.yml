@@ -190,6 +190,15 @@ stock-alert:
   max-attempts: ${STOCK_ALERT_MAX_ATTEMPTS:8}
   lease-seconds: ${STOCK_ALERT_LEASE_SECONDS:120}
 
+price-alert:
+  worker-enabled: ${PRICE_ALERT_WORKER_ENABLED:false}
+  worker-delay-ms: ${PRICE_ALERT_WORKER_DELAY_MS:5000}
+  batch-size: ${PRICE_ALERT_BATCH_SIZE:20}
+  max-active-per-account: ${PRICE_ALERT_MAX_ACTIVE_PER_ACCOUNT:50}
+  max-requests-per-window: ${PRICE_ALERT_MAX_REQUESTS_PER_WINDOW:30}
+  max-attempts: ${PRICE_ALERT_MAX_ATTEMPTS:8}
+  lease-seconds: ${PRICE_ALERT_LEASE_SECONDS:120}
+
 product-qa:
   max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
   max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}

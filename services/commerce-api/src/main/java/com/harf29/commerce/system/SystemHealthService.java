@@ -75,6 +75,7 @@ public class SystemHealthService {
                 "status = 'DEAD'", "status = 'RUNNING'", "/sistem-durumu"),
             notificationOutbox(),
             stockAlerts(),
+            priceAlerts(),
             reservationExpiry(),
             paymentReconciliation(),
             orderExport()
@@ -141,6 +142,24 @@ public class SystemHealthService {
             byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
         );
         return new Check("stock_alert_events", "Stok habercisi olayları", level, metrics,
+            metrics.get("ready") + " bekleyen, " + metrics.get("dead") + " başarısız (DEAD).", "/sistem-durumu");
+    }
+
+    private Check priceAlerts() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where processed_at is null) as ready,
+                   count(*) filter (where outcome = 'DEAD') as dead,
+                   coalesce(floor(extract(epoch from now() - min(available_at)
+                     filter (where processed_at is null and available_at <= now()))), 0) as oldest
+            from price_alert_events
+            """);
+        Map<String, Long> metrics = metrics(row, "ready", "dead", "oldest");
+        Level level = worst(
+            byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()),
+            byCount(metrics.get("ready"), props.backlogWarning(), props.backlogCritical()),
+            byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
+        );
+        return new Check("price_alert_events", "Fiyat alarmı olayları", level, metrics,
             metrics.get("ready") + " bekleyen, " + metrics.get("dead") + " başarısız (DEAD).", "/sistem-durumu");
     }
 
@@ -245,6 +264,11 @@ public class SystemHealthService {
             where outcome = 'DEAD' order by processed_at desc, id desc limit 10
             """, (rs, n) -> new DeadItem("stock-alert-events", rs.getLong("id"), "SKU #" + rs.getLong("sku_id"),
                 rs.getInt("attempts"), trim(rs.getString("last_error")), rs.getObject("processed_at", OffsetDateTime.class))));
+        items.addAll(jdbc.query("""
+            select id, sku_id, attempts, last_error, processed_at from price_alert_events
+            where outcome = 'DEAD' order by processed_at desc, id desc limit 10
+            """, (rs, n) -> new DeadItem("price-alert-events", rs.getLong("id"), "SKU #" + rs.getLong("sku_id"),
+                rs.getInt("attempts"), trim(rs.getString("last_error")), rs.getObject("processed_at", OffsetDateTime.class))));
         return List.copyOf(items);
     }
 
@@ -260,6 +284,7 @@ public class SystemHealthService {
             case "durable-jobs" -> requeueQueue(staffId, "durable_jobs", "durable_job", "system.durable_job.requeue", id);
             case "search-outbox" -> requeueQueue(staffId, "search_index_outbox", "search_outbox_event", "system.search_outbox.requeue", id);
             case "stock-alert-events" -> requeueStockAlert(staffId, id);
+            case "price-alert-events" -> requeuePriceAlert(staffId, id);
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bilinmeyen kuyruk türü.");
         };
     }
@@ -300,6 +325,26 @@ public class SystemHealthService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu SKU için bekleyen bir olay zaten var; bu kayıt yeniden kuyruğa alınmadı.");
         }
         audit.record(staffId, "system.stock_alert_event.requeue", "stock_alert_event", Long.toString(id),
+            Map.of("previousAttempts", ((Number) current.getFirst().get("attempts")).intValue()));
+        return new RequeueResult(true, "PENDING");
+    }
+
+    private RequeueResult requeuePriceAlert(long staffId, long id) {
+        List<Map<String, Object>> current = jdbc.queryForList(
+            "select outcome, attempts from price_alert_events where id = ? for update", id);
+        if (current.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Kayıt bulunamadı.");
+        String outcome = (String) current.getFirst().get("outcome");
+        if (!"DEAD".equals(outcome)) return new RequeueResult(false, outcome == null ? "PENDING" : outcome);
+        try {
+            jdbc.update("""
+                update price_alert_events
+                   set processed_at = null, outcome = null, attempts = 0, available_at = now(), last_error = null
+                 where id = ? and outcome = 'DEAD'
+                """, id);
+        } catch (DuplicateKeyException conflict) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu SKU için bekleyen bir olay zaten var; bu kayıt yeniden kuyruğa alınmadı.");
+        }
+        audit.record(staffId, "system.price_alert_event.requeue", "price_alert_event", Long.toString(id),
             Map.of("previousAttempts", ((Number) current.getFirst().get("attempts")).intValue()));
         return new RequeueResult(true, "PENDING");
     }
