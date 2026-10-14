@@ -117,20 +117,24 @@ public class SystemHealthService {
             select count(*) filter (where status = 'PENDING') as pending,
                    count(*) filter (where status = 'RETRY') as retry,
                    count(*) filter (where status = 'DEAD') as dead,
+                   count(*) filter (where status = 'UNKNOWN_DELIVERY') as unknown,
                    coalesce(floor(extract(epoch from now() - min(available_at)
                      filter (where status in ('PENDING','RETRY') and available_at <= now()))), 0) as oldest
             from notification_outbox
             """);
-        Map<String, Long> metrics = metrics(row, "pending", "retry", "dead", "oldest");
+        Map<String, Long> metrics = metrics(row, "pending", "retry", "dead", "unknown", "oldest");
         long backlog = metrics.get("pending") + metrics.get("retry");
         Level level = worst(
             byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()),
+            // Delivery outcome unknown: an operator must decide, so it counts like a failed item.
+            byCount(metrics.get("unknown"), props.deadWarning(), props.deadCritical()),
             byCount(backlog, props.backlogWarning(), props.backlogCritical()),
             byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
         );
         return new Check("notification_outbox", "E-posta bildirim kuyruğu", level, metrics,
             metrics.get("pending") + " bekleyen, " + metrics.get("retry") + " yeniden denenecek, "
-                + metrics.get("dead") + " başarısız (DEAD).", "/bildirimler");
+                + metrics.get("dead") + " başarısız (DEAD), " + metrics.get("unknown")
+                + " teslimatı belirsiz (elle karar gerekir).", "/bildirimler");
     }
 
     private Check stockAlerts() {

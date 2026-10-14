@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -101,6 +102,35 @@ public class AdminOperationsController {
             .map(NotificationRow::from)
             .orElseThrow(AdminOperationsNotFoundException::new);
     }
+
+    /** Operator decision for a notification whose delivery outcome is unknown. */
+    @PostMapping("/notifications/{id}/resolve-unknown")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','SUPPORT')")
+    public NotificationRow resolveUnknownNotification(
+        @AuthenticationPrincipal StaffPrincipal principal,
+        @PathVariable long id,
+        @RequestBody ResolveUnknownRequest request
+    ) {
+        boolean resend = "RESEND".equals(request.decision());
+        if (!resend && !"MARK_SENT".equals(request.decision())) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (!notifications.resolveUnknown(id, resend)) throw new AdminOperationsNotFoundException();
+        audit.record(
+            principal.staffId(),
+            resend ? "NOTIFICATION_UNKNOWN_RESEND" : "NOTIFICATION_UNKNOWN_MARK_SENT",
+            "NOTIFICATION",
+            Long.toString(id),
+            java.util.Map.of()
+        );
+        return notifications.recent(200).stream()
+            .filter(item -> item.id() == id)
+            .findFirst()
+            .map(NotificationRow::from)
+            .orElseThrow(AdminOperationsNotFoundException::new);
+    }
+
+    public record ResolveUnknownRequest(String decision) {}
 
     @GetMapping("/analytics/sales-forecast")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT')")

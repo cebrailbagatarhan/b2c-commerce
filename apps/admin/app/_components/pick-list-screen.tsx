@@ -22,7 +22,7 @@ export function PickListScreen({ listKey }: { listKey: string }) {
       {data.dropped.length > 0 && (
         <p className="admin-alert" role="status">Listeden çıkarıldı: {data.dropped.map((item) => `${item.orderKey} (${item.reason})`).join(", ")}</p>
       )}
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="wh-print-table">
           <thead><tr><th>Toplandı</th><th>SKU</th><th>Ürün</th><th>Barkod</th><th>Toplam</th><th>Siparişler</th></tr></thead>
           <tbody>

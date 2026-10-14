@@ -62,7 +62,7 @@ export function RefundPanel({ returnKey }: { returnKey: string }) {
       {!data.providerEnabled && <p className="admin-note" id="refund-provider-note">İade ödemesi sağlayıcısı henüz bağlı değil; para iadesi başlatılamaz. Aşağıdaki tutarlar yalnız hesaplamadır.</p>}
       {data.message && <p className="admin-note">{data.message}</p>}
       <p className="admin-note">Tahsil edilen {money(data.capturedAmount)} · daha önce iade/işlemde {money(data.refundedAmount)} · kalan iade limiti {money(data.remainingCap)}</p>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table aria-label="İade edilebilir tutar dökümü">
           <thead><tr><th>Ürün</th><th>Ödenen satır tutarı</th><th>İade talebi</th><th>Daha önce iade</th><th>İade edilecek adet</th><th>İade tutarı</th></tr></thead>
           <tbody>

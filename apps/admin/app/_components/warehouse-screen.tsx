@@ -81,7 +81,7 @@ export function WarehouseScreen() {
         </div>
         {!data ? <AdminLoadState {...state} /> : (
           <>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table>
                 <thead><tr><th>Seç</th><th>Sipariş</th><th>Durum</th><th>Sorumlu</th><th>İlerleme</th><th>Ödeme zamanı</th><th>İşlem</th></tr></thead>
                 <tbody>

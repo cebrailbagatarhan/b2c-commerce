@@ -72,7 +72,7 @@ export function AnomalyScreen() {
         <label>Bitiş<input type="date" value={filters.to} onChange={(e) => update({ to: e.target.value })} /></label>
       </form>
       {!data ? <AdminLoadState {...state} /> : <>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead><tr><th>Tarih</th><th>Önem</th><th>Tür</th><th>SKU / ürün</th><th>Önce</th><th>Sonra</th><th>Değişim</th><th>Kaynak</th><th>Durum</th></tr></thead>
             <tbody>

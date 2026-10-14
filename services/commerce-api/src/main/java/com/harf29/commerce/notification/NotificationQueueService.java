@@ -25,7 +25,19 @@ public class NotificationQueueService {
 
     @Transactional
     public OutboxItem claim() {
-        return outbox.claimNext(now()).orElse(null);
+        return outbox.claimNext().orElse(null);
+    }
+
+    /** Own committed step before the provider call; false means do not send. */
+    @Transactional
+    public boolean beginDelivery(long id) {
+        return outbox.markDeliveryAttempt(id);
+    }
+
+    /** Manual decision for UNKNOWN_DELIVERY: resend (back to RETRY) or confirm it was delivered. */
+    @Transactional
+    public boolean resolveUnknown(long id, boolean resend) {
+        return outbox.resolveUnknown(id, resend);
     }
 
     @Transactional
@@ -46,6 +58,17 @@ public class NotificationQueueService {
 
     @Transactional
     public int recoverStale() {
+        // Rows that reached the provider step are never auto-resent: the mail may have left.
+        int unknown = jdbc.update("""
+            update notification_outbox
+            set status = 'UNKNOWN_DELIVERY',
+                locked_at = null,
+                last_error = 'delivery outcome unknown: provider step reached but not confirmed',
+                updated_at = now()
+            where status = 'PROCESSING'
+              and locked_at < now() - interval '5 minutes'
+              and delivery_attempted_at is not null
+            """);
         int dead = jdbc.update("""
             update notification_outbox
             set status = 'DEAD',
@@ -61,12 +84,13 @@ public class NotificationQueueService {
             set status = 'RETRY',
                 available_at = now(),
                 locked_at = null,
+                delivery_attempted_at = null,
                 last_error = coalesce(last_error, 'worker interrupted before completion'),
                 updated_at = now()
             where status = 'PROCESSING'
               and locked_at < now() - interval '5 minutes'
             """);
-        return dead + retry;
+        return unknown + dead + retry;
     }
 
     private static final java.util.regex.Pattern EMAIL =

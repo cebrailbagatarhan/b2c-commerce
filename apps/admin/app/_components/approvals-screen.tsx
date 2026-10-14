@@ -87,7 +87,7 @@ export function ApprovalsScreen() {
         <>
           {!data.items.length && <p>{status === "PENDING" ? "Onay bekleyen talep yok." : "Kayıt yok."}</p>}
           {data.items.length > 0 && (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table aria-label="Onay talepleri">
                 <thead><tr><th>Tür</th><th>Ayrıntı</th><th>Talep eden</th><th>Tarih</th><th>Durum</th><th>İşlem</th></tr></thead>
                 <tbody>

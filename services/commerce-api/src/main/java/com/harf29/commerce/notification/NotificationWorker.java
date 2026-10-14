@@ -43,22 +43,30 @@ public class NotificationWorker {
             boolean delivered = false;
             try {
                 RenderedNotification rendered = templates.render(item);
+                // Committed before the provider call: if we crash or cannot mark SENT afterwards,
+                // recovery sees the marker and holds the row as UNKNOWN_DELIVERY instead of resending.
+                if (!queue.beginDelivery(item.id())) continue;
                 mail.sendRaw(item.recipientEmail(), rendered.subject(), rendered.text());
                 delivered = true;
             } catch (RuntimeException exception) {
                 queue.failed(item, NotificationQueueService.sanitizeError(exception));
             }
 
-            if (delivered) {
-                try {
-                    queue.sent(item.id());
-                } catch (RuntimeException exception) {
-                    // The mail already left; scheduling a retry would send it twice. The row stays
-                    // PROCESSING and recoverStale() settles it when attempts are exhausted.
-                    log.error("Notification {} was sent but could not be marked as sent: {}",
-                        item.id(), exception.getClass().getSimpleName());
-                }
+            if (delivered) markSent(item.id());
+        }
+    }
+
+    private void markSent(long id) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                queue.sent(id);
+                return;
+            } catch (RuntimeException exception) {
+                log.error("Notification {} was sent but could not be marked as sent (try {}): {}",
+                    id, attempt, exception.getClass().getSimpleName());
             }
         }
+        // The mail already left; never schedule a retry. The row stays PROCESSING with its delivery
+        // marker, and recoverStale() moves it to UNKNOWN_DELIVERY for a manual decision.
     }
 }

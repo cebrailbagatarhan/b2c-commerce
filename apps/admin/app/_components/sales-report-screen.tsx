@@ -60,7 +60,7 @@ function DimensionTable({ title, data }: { title: string; data: ReportDimension 
     <section aria-label={title}>
       <h3>{title}</h3>
       <Bars title={`${title} · brüt tutar`} items={data.rows.map((r) => ({ label: r.label, value: r.gross, text: money(r.gross) }))} />
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead><tr><th>Ad</th>{showCode && <th>SKU</th>}<th>Adet</th><th>Sipariş</th><th>İndirim</th><th>Net</th><th>KDV</th><th>Brüt</th><th>Pay</th></tr></thead>
           <tbody>
@@ -113,7 +113,7 @@ function Report({ from, to, group, top, returnsBy }: { from: string; to: string;
         Kategori/marka/ürün tutarları sipariş satırı anlık kayıtlarından gelir (kargo dağıtılmaz). Müşteri sayıları yalnız adettir. Dönem toplamlarındaki müşteri sayıları birbirine eklenmez.
       </p>
       <LineChart series={o.series} group={o.meta.group} />
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead><tr><th>Dönem</th><th>Sipariş</th><th>Ürün tutarı</th><th>İndirim</th><th>Kargo</th><th>Net</th><th>KDV</th><th>Brüt</th><th>Ort. sepet</th><th>Yeni</th><th>Mevcut</th></tr></thead>
           <tbody>
@@ -132,7 +132,7 @@ function Report({ from, to, group, top, returnsBy }: { from: string; to: string;
       <section aria-label="Kupon kullanımı">
         <h3>Kupon kullanımı</h3>
         <p className="admin-note">{coupons.data.couponOrders} / {coupons.data.paidOrders} sipariş kupon kullandı ({percent(coupons.data.couponOrderSharePercent)}). Toplam kupon indirimi: {money(coupons.data.totalDiscount)}.</p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead><tr><th>Kupon</th><th>Sipariş</th><th>İndirim</th><th>Ort. indirim</th><th>Ürün tutarı</th><th>Brüt</th></tr></thead>
             <tbody>
@@ -145,7 +145,7 @@ function Report({ from, to, group, top, returnsBy }: { from: string; to: string;
       <section aria-label="İade oranı">
         <h3>İade oranı · {returnsBy === "product" ? "ürün" : "kategori"}</h3>
         <p className="admin-note">İade talebi adedi (reddedilen ve geri çekilen hariç) / satılan adet; aralıkta ödenen siparişlerin satırları için. Yalnız iade talebi olan kalemler listelenir.</p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead><tr><th>Ad</th><th>Satılan</th><th>İade talebi</th><th>Oran</th></tr></thead>
             <tbody>

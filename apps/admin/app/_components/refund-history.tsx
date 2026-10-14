@@ -32,7 +32,7 @@ export function RefundHistory({ refunds, onChanged }: { refunds: RefundView[]; o
   return (
     <>
       {error && <p className="admin-alert" role="alert">{error}</p>}
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table aria-label="Para iadesi geçmişi">
           <thead><tr><th>Tarih</th><th>Tür</th><th>Tutar</th><th>Durum</th><th>Talep eden</th><th>Ayrıntı</th></tr></thead>
           <tbody>

@@ -56,7 +56,7 @@ export function SystemHealthScreen() {
           E-posta bildirimleri için <Link href="/bildirimler" prefetch={false}>Bildirimler</Link> sayfasını kullanın.
           {!isAdmin && " Yeniden kuyruğa alma yalnız yöneticiler içindir."}
         </p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead><tr><th>Tür</th><th>Kayıt</th><th>Deneme</th><th>Son hata</th><th>Zaman</th><th></th></tr></thead>
             <tbody>

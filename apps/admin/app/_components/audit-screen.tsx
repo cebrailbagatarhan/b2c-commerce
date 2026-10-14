@@ -40,7 +40,7 @@ export function AuditScreen() {
       </form>
       {!data ? <AdminLoadState {...state} /> : (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead><tr><th>Zaman</th><th>İşlemi yapan</th><th>İşlem</th><th>Hedef</th><th>Ayrıntı</th></tr></thead>
               <tbody>

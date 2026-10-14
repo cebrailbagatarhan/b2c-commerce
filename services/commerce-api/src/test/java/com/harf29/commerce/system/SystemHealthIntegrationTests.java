@@ -147,6 +147,46 @@ class SystemHealthIntegrationTests {
     }
 
     @Test
+    void unknownDeliveryNotificationsAreReportedAndResolvedManuallyWithAudit() throws Exception {
+        Cookie admin = login(ADMIN, ADMIN_PASSWORD);
+        insertNotification("UNKNOWN_DELIVERY", "n-unknown-1");
+        insertNotification("UNKNOWN_DELIVERY", "n-unknown-2");
+        JsonNode notifications = check(report(admin), "notification_outbox");
+        assertThat(notifications.path("metrics").path("unknown").asLong()).isEqualTo(2);
+        assertThat(notifications.path("status").asText()).isEqualTo("warning");
+        assertThat(notifications.path("message").asText()).contains("teslimatı belirsiz");
+        assertThat(notifications.path("href").asText()).isEqualTo("/bildirimler");
+        // The queue list exposes the state so /bildirimler can offer the decision.
+        assertThat(mvc.perform(get("/api/v1/admin/notifications").cookie(admin)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString()).contains("UNKNOWN_DELIVERY");
+
+        long resend = jdbc.queryForObject("select id from notification_outbox where event_key = 'n-unknown-1'", Long.class);
+        long markSent = jdbc.queryForObject("select id from notification_outbox where event_key = 'n-unknown-2'", Long.class);
+        resolve(admin, resend, "BOGUS").andExpect(status().isBadRequest());
+        resolve(admin, resend, "RESEND").andExpect(status().isOk());
+        resolve(admin, markSent, "MARK_SENT").andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select status from notification_outbox where id = ?", String.class, resend)).isEqualTo("RETRY");
+        assertThat(jdbc.queryForObject("select status from notification_outbox where id = ?", String.class, markSent)).isEqualTo("SENT");
+        // A decision is only possible for rows that are actually UNKNOWN_DELIVERY.
+        resolve(admin, markSent, "RESEND").andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject(
+            "select count(*) from staff_audit_events where action in ('NOTIFICATION_UNKNOWN_RESEND','NOTIFICATION_UNKNOWN_MARK_SENT')",
+            Long.class)).isEqualTo(2L);
+        // The generic retry endpoint must not bypass the decision for unknown rows.
+        insertNotification("UNKNOWN_DELIVERY", "n-unknown-3");
+        long third = jdbc.queryForObject("select id from notification_outbox where event_key = 'n-unknown-3'", Long.class);
+        mvc.perform(post("/api/v1/admin/notifications/" + third + "/retry").cookie(admin, new Cookie(AccountCsrfFilter.COOKIE_NAME, CSRF))
+            .header(AccountCsrfFilter.HEADER_NAME, CSRF).contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isNotFound());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions resolve(Cookie admin, long id, String decision) throws Exception {
+        return mvc.perform(post("/api/v1/admin/notifications/" + id + "/resolve-unknown")
+            .cookie(admin, new Cookie(AccountCsrfFilter.COOKIE_NAME, CSRF)).header(AccountCsrfFilter.HEADER_NAME, CSRF)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"" + decision + "\"}"));
+    }
+
+    @Test
     void staticThresholdHelpersAreOrdered() {
         assertThat(SystemHealthService.byCount(0, 1, 10)).isEqualTo(SystemHealthService.Level.ok);
         assertThat(SystemHealthService.byCount(1, 1, 10)).isEqualTo(SystemHealthService.Level.warning);

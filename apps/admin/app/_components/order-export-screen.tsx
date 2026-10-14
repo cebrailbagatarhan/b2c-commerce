@@ -46,7 +46,7 @@ export function OrderExportScreen() {
       </label>
       <button type="submit" className="table-action">Ara</button>
     </form>
-    <div className="table-wrap"><table><thead><tr><th>Sipariş</th><th>Tutar</th><th>Aktarım durumu</th><th>Deneme</th><th>ERP belge no</th><th>Son hata</th><th>Oluşturulma</th><th>İşlem</th></tr></thead><tbody>
+    <div className="table-wrap" tabIndex={0}><table><thead><tr><th>Sipariş</th><th>Tutar</th><th>Aktarım durumu</th><th>Deneme</th><th>ERP belge no</th><th>Son hata</th><th>Oluşturulma</th><th>İşlem</th></tr></thead><tbody>
       {data.items.map((row) => <tr key={row.id}>
         <td><Link href={`/siparisler/${encodeURIComponent(row.orderKey)}`}>{row.orderKey}</Link></td>
         <td>{money(row.grandTotal)}</td>

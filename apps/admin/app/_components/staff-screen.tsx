@@ -87,7 +87,7 @@ export function StaffScreen() {
 
       {!data ? <AdminLoadState {...state} reload={reload} /> : (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead><tr><th>E-posta</th><th>Ad</th><th>Roller</th><th>Durum</th><th>Oluşturulma</th><th></th></tr></thead>
               <tbody>

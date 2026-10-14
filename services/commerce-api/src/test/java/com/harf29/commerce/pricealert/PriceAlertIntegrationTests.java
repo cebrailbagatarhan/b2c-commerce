@@ -379,7 +379,7 @@ class PriceAlertIntegrationTests {
             """, (rs, n) -> new OutboxItem(
                 rs.getLong("id"), rs.getString("event_key"), (Long) rs.getObject("account_id"),
                 rs.getString("recipient_email"), rs.getString("template_key"), rs.getString("payload_json"),
-                rs.getString("status"), rs.getInt("attempts"), null, null, null, null, null, null), email).get(0);
+                rs.getString("status"), rs.getInt("attempts"), null, null, null, null, null, null, null), email).get(0);
     }
 
     private int activeCount() {

@@ -194,6 +194,7 @@ tbody tr:hover td{background:#fbfcfb}
 /* Success remains a status color, independent of branding. */
 .status-ok, .risk-low { color: var(--h29-color-success); }
 :where(button, input, select, textarea, .file-action):focus-visible { outline: 3px solid var(--h29-color-brand-700); outline-offset: 3px; }
+.table-wrap:focus-visible { outline: 3px solid var(--h29-color-brand-700); outline-offset: 2px; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-brand-700); }
 
 /* Each workspace section has its own route and shares this responsive shell. */

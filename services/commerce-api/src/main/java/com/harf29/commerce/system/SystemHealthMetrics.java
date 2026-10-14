@@ -28,7 +28,7 @@ public class SystemHealthMetrics implements MeterBinder {
                 .description("0=ok, 1=warning, 2=critical")
                 .tag("check", check).register(registry);
             for (String metric : new String[] {
-                "ready", "running", "dead", "pending", "retry", "open", "overdue", "oldest", "failed24h", "stuck"
+                "ready", "running", "dead", "pending", "retry", "open", "overdue", "oldest", "failed24h", "stuck", "unknown"
             }) {
                 if (!has(check, metric)) continue;
                 Gauge.builder("commerce.system.backlog", service, s -> value(s, check, metric))
@@ -41,7 +41,7 @@ public class SystemHealthMetrics implements MeterBinder {
     private static boolean has(String check, String metric) {
         return switch (check) {
             case "durable_jobs", "search_outbox" -> metric.equals("ready") || metric.equals("running") || metric.equals("dead") || metric.equals("oldest");
-            case "notification_outbox" -> metric.equals("pending") || metric.equals("retry") || metric.equals("dead") || metric.equals("oldest");
+            case "notification_outbox" -> metric.equals("pending") || metric.equals("retry") || metric.equals("dead") || metric.equals("unknown") || metric.equals("oldest");
             case "stock_alert_events", "price_alert_events" -> metric.equals("ready") || metric.equals("dead") || metric.equals("oldest");
             case "reservation_expiry" -> metric.equals("overdue") || metric.equals("oldest");
             case "payment_reconciliation" -> metric.equals("open") || metric.equals("dead") || metric.equals("oldest");
