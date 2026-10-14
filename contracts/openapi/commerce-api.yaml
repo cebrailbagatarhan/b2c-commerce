@@ -1490,6 +1490,176 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/DemandForecast" }
+  /api/v1/admin/analytics/sales-report/overview:
+    get:
+      operationId: getSalesReportOverview
+      summary: Dönem bazında ciro, sipariş, ortalama sepet ve yeni/mevcut müşteri adetleri.
+      description: >-
+        Yalnız PAID siparişler, paid_at'e göre Europe/Istanbul gün sınırlarıyla (en fazla 366 gün). İptal, süresi dolan, ödeme bekleyen ve ödeme incelemesindeki siparişler dahil değildir.
+        Tutarlar sipariş ve sipariş satırı anlık kayıtlarından hesaplanır; müşteri verisi yoktur. ADMIN ve MANAGEMENT.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: Dahil son gün. }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [day, week, month], default: day } }
+      responses:
+        "200":
+          description: Rapor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReportOverview" }
+        "400": { description: Geçersiz tarih aralığı, gruplama veya boyut. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/sales-report/categories:
+    get:
+      operationId: getSalesReportCategories
+      summary: Birincil kategoriye göre satış (ilk N + Diğer).
+      description: >-
+        Yalnız PAID siparişler, paid_at'e göre Europe/Istanbul gün sınırlarıyla (en fazla 366 gün). İptal, süresi dolan, ödeme bekleyen ve ödeme incelemesindeki siparişler dahil değildir.
+        Tutarlar sipariş ve sipariş satırı anlık kayıtlarından hesaplanır; müşteri verisi yoktur. ADMIN ve MANAGEMENT.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: Dahil son gün. }
+        - { name: top, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        "200":
+          description: Rapor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReportDimension" }
+        "400": { description: Geçersiz tarih aralığı, gruplama veya boyut. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/sales-report/brands:
+    get:
+      operationId: getSalesReportBrands
+      summary: Markaya göre satış (ilk N + Diğer).
+      description: >-
+        Yalnız PAID siparişler, paid_at'e göre Europe/Istanbul gün sınırlarıyla (en fazla 366 gün). İptal, süresi dolan, ödeme bekleyen ve ödeme incelemesindeki siparişler dahil değildir.
+        Tutarlar sipariş ve sipariş satırı anlık kayıtlarından hesaplanır; müşteri verisi yoktur. ADMIN ve MANAGEMENT.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: Dahil son gün. }
+        - { name: top, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        "200":
+          description: Rapor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReportDimension" }
+        "400": { description: Geçersiz tarih aralığı, gruplama veya boyut. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/sales-report/products:
+    get:
+      operationId: getSalesReportProducts
+      summary: SKU bazında satış (ilk N + Diğer).
+      description: >-
+        Yalnız PAID siparişler, paid_at'e göre Europe/Istanbul gün sınırlarıyla (en fazla 366 gün). İptal, süresi dolan, ödeme bekleyen ve ödeme incelemesindeki siparişler dahil değildir.
+        Tutarlar sipariş ve sipariş satırı anlık kayıtlarından hesaplanır; müşteri verisi yoktur. ADMIN ve MANAGEMENT.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: Dahil son gün. }
+        - { name: top, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        "200":
+          description: Rapor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReportDimension" }
+        "400": { description: Geçersiz tarih aralığı, gruplama veya boyut. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/sales-report/coupons:
+    get:
+      operationId: getSalesReportCoupons
+      summary: Kupon başına kullanım ve indirim toplamı.
+      description: >-
+        Yalnız PAID siparişler, paid_at'e göre Europe/Istanbul gün sınırlarıyla (en fazla 366 gün). İptal, süresi dolan, ödeme bekleyen ve ödeme incelemesindeki siparişler dahil değildir.
+        Tutarlar sipariş ve sipariş satırı anlık kayıtlarından hesaplanır; müşteri verisi yoktur. ADMIN ve MANAGEMENT.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: Dahil son gün. }
+      responses:
+        "200":
+          description: Rapor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReportCoupons" }
+        "400": { description: Geçersiz tarih aralığı, gruplama veya boyut. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/sales-report/returns:
+    get:
+      operationId: getSalesReportReturns
+      summary: Ürün veya kategori bazında iade talebi oranı.
+      description: >-
+        Yalnız PAID siparişler, paid_at'e göre Europe/Istanbul gün sınırlarıyla (en fazla 366 gün). İptal, süresi dolan, ödeme bekleyen ve ödeme incelemesindeki siparişler dahil değildir.
+        Tutarlar sipariş ve sipariş satırı anlık kayıtlarından hesaplanır; müşteri verisi yoktur. ADMIN ve MANAGEMENT.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: Dahil son gün. }
+        - { name: top, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { name: dimension, in: query, required: false, schema: { type: string, enum: [product, category], default: product } }
+      responses:
+        "200":
+          description: Rapor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReportReturns" }
+        "400": { description: Geçersiz tarih aralığı, gruplama veya boyut. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/catalog-anomalies:
+    get:
+      operationId: listCatalogAnomalies
+      summary: ERP senkronizasyonu ve panel düzenlemelerinde kaydedilen stok/fiyat anomalilerini listeler.
+      description: ADMIN, MANAGEMENT, WAREHOUSE ve CONTENT görüntüler. Müşteri verisi içermez.
+      parameters:
+        - { name: type, in: query, required: false, schema: { $ref: "#/components/schemas/CatalogAnomalyType" } }
+        - { name: severity, in: query, required: false, schema: { type: string, enum: [WARNING, CRITICAL] } }
+        - { name: reviewed, in: query, required: false, schema: { type: string, enum: [ALL, UNREVIEWED, REVIEWED], default: ALL } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        "200":
+          description: Anomali sayfası, en yeniden eskiye.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogAnomalyPage" }
+        "400": { description: Geçersiz filtre. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/catalog-anomalies/summary:
+    get:
+      operationId: getCatalogAnomalySummary
+      summary: İncelenmemiş kritik/uyarı anomali sayıları (panel kartı).
+      responses:
+        "200":
+          description: Özet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogAnomalySummary" }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/catalog-anomalies/{id}/review:
+    post:
+      operationId: reviewCatalogAnomaly
+      summary: Anomaliyi "incelendi" olarak işaretler (denetim kaydı yazılır; tekrar çağrı idempotenttir).
+      description: ADMIN, MANAGEMENT ve WAREHOUSE. CONTENT yalnız görüntüleyebilir.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, nullable: true, maxLength: 500 }
+      responses:
+        "200":
+          description: Güncel anomali kaydı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogAnomaly" }
+        "400": { description: Not geçersiz. }
+        "403": { description: Rol veya CSRF yetersiz. }
+        "404": { description: Anomali bulunamadı. }
 
   /api/v1/account/csrf:
     get:
@@ -5223,6 +5393,176 @@ components:
         sentAt: { type: [string, "null"], format: date-time }
         lastError: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
+    SalesReportMeta:
+      type: object
+      required: [from, to, group, timeZone, top]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        group: { type: string }
+        timeZone: { type: string, example: Europe/Istanbul }
+        top: { type: integer }
+    SalesReportPeriod:
+      type: object
+      required: [periodStart, orders, merchandise, discount, shipping, net, tax, gross, averageOrderValue, newCustomers, returningCustomers]
+      properties:
+        periodStart: { type: string, format: date }
+        orders: { type: integer, format: int64 }
+        merchandise: { type: number }
+        discount: { type: number }
+        shipping: { type: number }
+        net: { type: number }
+        tax: { type: number }
+        gross: { type: number }
+        averageOrderValue: { type: number }
+        newCustomers: { type: integer, format: int64 }
+        returningCustomers: { type: integer, format: int64 }
+    SalesReportOverview:
+      type: object
+      required: [meta, totals, series, customers, excludedOrders]
+      properties:
+        meta: { $ref: "#/components/schemas/SalesReportMeta" }
+        totals:
+          type: object
+          required: [orders, merchandise, discount, shipping, net, tax, gross, averageOrderValue, averageNetOrderValue]
+          properties:
+            orders: { type: integer, format: int64 }
+            merchandise: { type: number }
+            discount: { type: number }
+            shipping: { type: number }
+            net: { type: number }
+            tax: { type: number }
+            gross: { type: number }
+            averageOrderValue: { type: number }
+            averageNetOrderValue: { type: number }
+        series:
+          type: array
+          items: { $ref: "#/components/schemas/SalesReportPeriod" }
+        customers:
+          type: object
+          required: [newCustomers, returningCustomers, total]
+          properties:
+            newCustomers: { type: integer, format: int64 }
+            returningCustomers: { type: integer, format: int64 }
+            total: { type: integer, format: int64 }
+        excludedOrders:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+          description: Aralıkta oluşturulan ve rapora dahil edilmeyen siparişler (durum başına).
+    SalesReportDimensionRow:
+      type: object
+      required: [other, quantity, merchandise, discount, net, tax, gross, sharePercent, label]
+      properties:
+        id: { type: integer, format: int64, nullable: true }
+        code: { type: string, nullable: true }
+        label: { type: string }
+        other: { type: boolean }
+        quantity: { type: number }
+        orders: { type: integer, format: int64, nullable: true }
+        merchandise: { type: number }
+        discount: { type: number }
+        net: { type: number }
+        tax: { type: number }
+        gross: { type: number }
+        sharePercent: { type: number }
+    SalesReportDimension:
+      type: object
+      required: [meta, dimension, gross, groupCount, rows]
+      properties:
+        meta: { $ref: "#/components/schemas/SalesReportMeta" }
+        dimension: { type: string, enum: [category, brand, product] }
+        gross: { type: number }
+        groupCount: { type: integer }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/SalesReportDimensionRow" }
+    SalesReportCoupons:
+      type: object
+      required: [meta, paidOrders, couponOrders, couponOrderSharePercent, totalDiscount, rows]
+      properties:
+        meta: { $ref: "#/components/schemas/SalesReportMeta" }
+        paidOrders: { type: integer, format: int64 }
+        couponOrders: { type: integer, format: int64 }
+        couponOrderSharePercent: { type: number }
+        totalDiscount: { type: number }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [code, orders, discount, merchandise, net, gross, averageDiscount]
+            properties:
+              code: { type: string }
+              discountType: { type: string, nullable: true }
+              discountValue: { type: number, nullable: true }
+              orders: { type: integer, format: int64 }
+              discount: { type: number }
+              merchandise: { type: number }
+              net: { type: number }
+              gross: { type: number }
+              averageDiscount: { type: number }
+    SalesReportReturns:
+      type: object
+      required: [meta, dimension, soldQuantity, returnedQuantity, returnRatePercent, rows]
+      properties:
+        meta: { $ref: "#/components/schemas/SalesReportMeta" }
+        dimension: { type: string, enum: [product, category] }
+        soldQuantity: { type: number }
+        returnedQuantity: { type: number }
+        returnRatePercent: { type: number }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [label, soldQuantity, returnedQuantity, returnRatePercent]
+            properties:
+              id: { type: integer, format: int64, nullable: true }
+              code: { type: string, nullable: true }
+              label: { type: string }
+              soldQuantity: { type: number }
+              returnedQuantity: { type: number }
+              returnRatePercent: { type: number }
+    CatalogAnomalyType:
+      type: string
+      enum: [STOCK_DROP, STOCK_JUMP, NEGATIVE_STOCK, PRICE_INCREASE, PRICE_DROP, PRICE_ZERO, SKU_DEACTIVATED_WITH_OPEN_ORDERS]
+    CatalogAnomaly:
+      type: object
+      required: [id, type, severity, source, skuCode, detail, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        type: { $ref: "#/components/schemas/CatalogAnomalyType" }
+        severity: { type: string, enum: [WARNING, CRITICAL] }
+        source: { type: string, enum: [ERP_SYNC, ERP_RECONCILE, ADMIN_EDIT] }
+        skuId: { type: integer, format: int64, nullable: true }
+        productId: { type: integer, format: int64, nullable: true }
+        skuCode: { type: string }
+        productName: { type: string, nullable: true }
+        oldValue: { type: number, nullable: true }
+        newValue: { type: number, nullable: true }
+        changePercent: { type: number, nullable: true }
+        detail: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+        reviewedBy: { type: integer, format: int64, nullable: true }
+        reviewedByName: { type: string, nullable: true }
+        reviewNote: { type: string, nullable: true }
+    CatalogAnomalyPage:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogAnomaly" }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+    CatalogAnomalySummary:
+      type: object
+      required: [unreviewedCritical, unreviewedWarning, unreviewedTotal]
+      properties:
+        unreviewedCritical: { type: integer, format: int64 }
+        unreviewedWarning: { type: integer, format: int64 }
+        unreviewedTotal: { type: integer, format: int64 }
+        oldestUnreviewedCritical: { type: string, format: date-time, nullable: true }
     SalesForecast:
       type: object
       required: [dataQuality, method, sampleDays, paidOrdersInSample, actualRevenue7d, actualRevenueSample, note]

@@ -1,5 +1,6 @@
 package com.harf29.commerce.catalog.sync;
 
+import com.harf29.commerce.anomaly.CatalogAnomalyRecorder;
 import com.harf29.commerce.catalog.cache.CatalogCacheInvalidationCoordinator;
 import com.harf29.commerce.search.SearchIndexOutboxRepository;
 import java.sql.PreparedStatement;
@@ -34,13 +35,16 @@ public class CatalogProjectionWriter {
     private final TransactionTemplate transaction;
     private final CatalogCacheInvalidationCoordinator cacheInvalidation;
     private final SearchIndexOutboxRepository searchOutbox;
+    private final CatalogAnomalyRecorder anomalies;
 
     public CatalogProjectionWriter(
         JdbcTemplate jdbc,
         PlatformTransactionManager transactionManager,
         CatalogCacheInvalidationCoordinator cacheInvalidation,
-        SearchIndexOutboxRepository searchOutbox
+        SearchIndexOutboxRepository searchOutbox,
+        CatalogAnomalyRecorder anomalies
     ) {
+        this.anomalies = anomalies;
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.cacheInvalidation = cacheInvalidation;
@@ -96,7 +100,7 @@ public class CatalogProjectionWriter {
                 syncRunId
             ));
 
-            int skus = jdbc.update("""
+            List<Long> deactivatedSkus = jdbc.queryForList("""
                 update catalog_skus s
                 set is_active = false, updated_at = now()
                 where s.is_active = true
@@ -112,7 +116,10 @@ public class CatalogProjectionWriter {
                       and r.external_id = s.erp_sku_id
                       and r.operation <> 'ERROR'
                   )
-                """, syncRunId);
+                returning s.id
+                """, Long.class, syncRunId);
+            int skus = deactivatedSkus.size();
+            anomalies.recordDeactivated(CatalogAnomalyRecorder.Source.ERP_RECONCILE, syncRunId, deactivatedSkus);
 
             int products = jdbc.update("""
                 update catalog_products p
@@ -158,7 +165,7 @@ public class CatalogProjectionWriter {
         for (CatalogSkuSnapshot sku : orderedSkus) {
             lock("sku:" + sku.erpSkuId());
             String skuChecksum = CatalogSnapshotChecksum.sku(sku);
-            SyncOperation operation = applySku(productResult.productId(), sku, skuChecksum);
+            SyncOperation operation = applySku(syncRunId, productResult.productId(), sku, skuChecksum);
             operations.add(operation);
             record(syncRunId, "SKU", sku.erpSkuId(), operation, skuChecksum, sku.sourceRevision());
         }
@@ -245,7 +252,7 @@ public class CatalogProjectionWriter {
         return new ProductResult(existing.id(), operation);
     }
 
-    private SyncOperation applySku(long productId, CatalogSkuSnapshot snapshot, String checksum) {
+    private SyncOperation applySku(long syncRunId, long productId, CatalogSkuSnapshot snapshot, String checksum) {
         ExistingSku existing = findSku(snapshot.erpSkuId());
 
         if (existing == null) {
@@ -275,6 +282,9 @@ public class CatalogProjectionWriter {
                 checksum,
                 timestamp(snapshot.sourceUpdatedAt())
             );
+            anomalies.record(CatalogAnomalyRecorder.Source.ERP_SYNC, syncRunId, new CatalogAnomalyRecorder.Change(
+                null, snapshot.erpSkuId(), null, snapshot.publicPrice(), null, snapshot.stockQuantity(),
+                snapshot.reportedNegativeStock(), false, snapshot.active(), true));
             return SyncOperation.CREATE;
         }
 
@@ -339,6 +349,12 @@ public class CatalogProjectionWriter {
             existing.id()
         );
 
+        if (contentChanged) {
+            anomalies.record(CatalogAnomalyRecorder.Source.ERP_SYNC, syncRunId, new CatalogAnomalyRecorder.Change(
+                existing.id(), null, existing.publicPrice(), snapshot.publicPrice(), existing.stockQuantity(),
+                snapshot.stockQuantity(), snapshot.reportedNegativeStock(), existing.active(), snapshot.active(), false));
+        }
+
         return operation;
     }
 
@@ -382,7 +398,7 @@ public class CatalogProjectionWriter {
 
     private ExistingSku findSku(String externalId) {
         List<ExistingSku> rows = jdbc.query("""
-            select id, product_id, source_revision, sync_checksum
+            select id, product_id, source_revision, sync_checksum, public_price, stock_quantity, is_active
             from catalog_skus
             where erp_sku_id = ?
             for update
@@ -391,7 +407,10 @@ public class CatalogProjectionWriter {
                 rs.getLong("id"),
                 rs.getLong("product_id"),
                 rs.getLong("source_revision"),
-                rs.getString("sync_checksum")
+                rs.getString("sync_checksum"),
+                rs.getBigDecimal("public_price"),
+                rs.getBigDecimal("stock_quantity"),
+                rs.getBoolean("is_active")
             ),
             externalId
         );
@@ -448,6 +467,9 @@ public class CatalogProjectionWriter {
     }
 
     private record ExistingProduct(long id, long sourceRevision, String checksum) {}
-    private record ExistingSku(long id, long productId, long sourceRevision, String checksum) {}
+    private record ExistingSku(
+        long id, long productId, long sourceRevision, String checksum,
+        java.math.BigDecimal publicPrice, java.math.BigDecimal stockQuantity, boolean active
+    ) {}
     private record ProductResult(long productId, SyncOperation operation) {}
 }

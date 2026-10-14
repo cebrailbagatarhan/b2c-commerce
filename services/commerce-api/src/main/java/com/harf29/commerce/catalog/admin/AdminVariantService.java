@@ -1,5 +1,6 @@
 package com.harf29.commerce.catalog.admin;
 
+import com.harf29.commerce.anomaly.CatalogAnomalyRecorder;
 import com.harf29.commerce.catalog.cache.CatalogCacheInvalidationCoordinator;
 import com.harf29.commerce.search.SearchIndexOutboxRepository;
 import com.harf29.commerce.staff.StaffAuditRepository;
@@ -22,10 +23,12 @@ public class AdminVariantService {
     private final SearchIndexOutboxRepository search;
     private final CatalogCacheInvalidationCoordinator cache;
     private final StaffAuditRepository audit;
+    private final CatalogAnomalyRecorder anomalies;
 
     public AdminVariantService(JdbcTemplate jdbc, SearchIndexOutboxRepository search,
-                               CatalogCacheInvalidationCoordinator cache, StaffAuditRepository audit) {
-        this.jdbc = jdbc; this.search = search; this.cache = cache; this.audit = audit;
+                               CatalogCacheInvalidationCoordinator cache, StaffAuditRepository audit,
+                               CatalogAnomalyRecorder anomalies) {
+        this.jdbc = jdbc; this.search = search; this.cache = cache; this.audit = audit; this.anomalies = anomalies;
     }
 
     public record Product(long id, String name, String sourceKind) {}
@@ -92,6 +95,9 @@ public class AdminVariantService {
             where id = ? and product_id = ?
             """, sku, barcode, price, stock, vat, input.active(), skuId, productId);
         jdbc.update("update catalog_products set updated_at = now() where id = ?", productId);
+        anomalies.record(CatalogAnomalyRecorder.Source.ADMIN_EDIT, null, new CatalogAnomalyRecorder.Change(
+            skuId, null, current.publicPrice(), price, current.stockQuantity(), stock, null,
+            current.active(), input.active(), false));
         search.enqueue(productId);
         cache.invalidateAfterCommit();
         Variant updated = find(productId, skuId, false);

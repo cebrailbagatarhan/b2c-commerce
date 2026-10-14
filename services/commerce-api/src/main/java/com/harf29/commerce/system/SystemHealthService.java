@@ -78,7 +78,8 @@ public class SystemHealthService {
             priceAlerts(),
             reservationExpiry(),
             paymentReconciliation(),
-            orderExport()
+            orderExport(),
+            catalogAnomalies()
         );
         Level overall = checks.stream().map(Check::status).max(Enum::compareTo).orElse(Level.ok);
         return new Report(overall, OffsetDateTime.now(), checks, deadItems());
@@ -220,6 +221,23 @@ public class SystemHealthService {
             + metrics.get("dead") + " başarısız (DEAD) sipariş aktarımı"
             + (connected ? "." : "; ERP bağlantısı yapılandırılmadı.");
         return new Check("order_export", "ERP sipariş aktarımı", level, metrics, message, "/erp-aktarim");
+    }
+
+    /** Unreviewed CRITICAL stock/price anomalies; WARNING-level ones are listed but never page. */
+    private Check catalogAnomalies() {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select count(*) filter (where severity = 'CRITICAL') as critical,
+                   count(*) filter (where severity = 'WARNING') as warning,
+                   coalesce(floor(extract(epoch from now() - min(created_at)
+                     filter (where severity = 'CRITICAL'))), 0) as oldest
+            from catalog_anomalies
+            where reviewed_at is null
+            """);
+        Map<String, Long> metrics = metrics(row, "critical", "warning", "oldest");
+        Level level = byCount(metrics.get("critical"), props.deadWarning(), props.deadCritical());
+        return new Check("catalog_anomalies", "Stok ve fiyat uyarıları", level, metrics,
+            metrics.get("critical") + " incelenmemiş kritik, " + metrics.get("warning") + " incelenmemiş uyarı.",
+            "/veri-uyarilari");
     }
 
     private Check catalogSync() {
