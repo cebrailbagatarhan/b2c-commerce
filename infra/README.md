@@ -26,4 +26,6 @@ PostgreSQL 18 için kalıcı volume `/var/lib/postgresql` konumuna bağlanır; v
 
 CI'daki `postgres-persistence` işi yalnız kendine ait geçici projede kayıt ekler, container'ı yeniden oluşturur, yedeği ayrı DB'ye yükler ve kaydı/tutarı karşılaştırır. Bu, üretim sağlayıcısının volume/backup ayarlarını veya gerçek işletme verisinin restore'unu doğrulamaz.
 
+Prometheus alarm kuralları, birim testleri ve yerel Prometheus/Alertmanager profili [infra/observability](observability/README.md) altındadır (eşikler yer tutucudur).
+
 Servis Dockerfile yolları ve repo kökü build bağlamı [kök rehberde](../README.md) açıklanır. Compose yalnız altyapı servislerini başlatır.

@@ -26,6 +26,7 @@ export const adminSections = [
   { id: "anomalies", href: "/veri-uyarilari", label: "Veri uyarıları", description: "Anormal stok ve fiyat değişiklikleri", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE", "CONTENT"] },
   { id: "staff", href: "/personel", label: "Personel", description: "Personel hesapları ve roller", roles: ["ADMIN"] },
   { id: "systemHealth", href: "/sistem-durumu", label: "Sistem durumu", description: "İş kuyrukları, senkronizasyon ve uzlaştırma", roles: ["ADMIN", "MANAGEMENT"] },
+  { id: "webVitals", href: "/performans", label: "Performans", description: "Saha web vitals: LCP, INP, CLS p75 değerleri", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "audit", href: "/denetim", label: "Denetim kaydı", description: "Yönetici işlem geçmişi", roles: ["ADMIN", "MANAGEMENT"] },
 ] as const;
 
