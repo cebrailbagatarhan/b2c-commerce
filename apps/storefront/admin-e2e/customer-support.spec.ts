@@ -76,6 +76,7 @@ async function mockSupport(page: Page, roles: string[]) {
       state.replies = state.replies.filter((r) => r.id !== Number(item[1]));
       return route.fulfill({ status: 204 });
     }
+    if (path === "order-exports/TEST-29") return route.fulfill({ json: { exists: false, gatewayEnabled: false, gatewayProvider: "disabled" } });
     if (path === "orders/TEST-29") return route.fulfill({ json: {
       customerEmail: member.email,
       detail: { order: { orderKey: "TEST-29", status: "PAID", fulfilmentStatus: "UNFULFILLED", grandTotal: 129.9, createdAt: order.createdAt }, lines: [], events: [], shipments: [], invoice: { message: "Fatura düzenlenmedi." } },
@@ -134,7 +135,7 @@ test("order detail composer can insert a rendered reply for the order", async ({
   const state = await mockSupport(page, ["SUPPORT"]);
   await page.goto("/siparisler/TEST-29");
   await expect(page.getByRole("heading", { name: "TEST-29", exact: true })).toBeVisible();
-  expect(state.requests.filter((r) => r !== "GET auth/me")).toEqual(["GET orders/TEST-29"]);
+  expect(state.requests.filter((r) => r !== "GET auth/me").sort()).toEqual(["GET order-exports/TEST-29", "GET orders/TEST-29"]);
   await page.getByRole("button", { name: "Not için hazır yanıt seç", exact: true }).click();
   await page.getByLabel("Not için hazır yanıt şablonu").selectOption({ label: "Kargo · Kargo bilgisi" });
   await page.getByRole("button", { name: "Not için hazır yanıt metne ekle", exact: true }).click();
