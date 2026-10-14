@@ -100,7 +100,7 @@ for (const width of [320, 1440]) {
     await expect(page.getByRole("heading", { name: "ORD-1", level: 1 })).toBeVisible();
     await expect(page.getByLabel("Barkod veya SKU okut")).toHaveCount(0);
     await page.getByRole("button", { name: "Toplamaya başla" }).click();
-    expect(state.requests.at(-1)?.body).toEqual({ version: 0 });
+    await expect.poll(() => [...state.requests].reverse().find((r) => r.path === "fulfilment/orders/ORD-1/claim")?.body).toEqual({ version: 0 });
     const input = page.getByLabel("Barkod veya SKU okut");
     await expect(input).toBeFocused();
     const box = await input.boundingBox();
@@ -130,7 +130,7 @@ for (const width of [320, 1440]) {
     await page.screenshot({ path: `test-results/warehouse-pick-${width}.png`, fullPage: true });
     await page.getByRole("button", { name: "Toplamayı tamamla" }).click();
     await page.getByRole("button", { name: "Paketlendi olarak işaretle" }).click();
-    expect(state.requests.at(-1)?.body).toEqual({ version: 2 });
+    await expect.poll(() => [...state.requests].reverse().find((r) => r.path === "fulfilment/orders/ORD-1/pack")?.body).toEqual({ version: 2 });
     const link = page.getByRole("link", { name: "Kargo bilgisini gir" });
     await expect(link).toHaveAttribute("href", "/siparisler/ORD-1");
     await expect(page.getByText(/sistem kargo firmasına bağlanmaz/)).toBeVisible();
