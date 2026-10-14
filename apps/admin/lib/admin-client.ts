@@ -19,9 +19,11 @@ export type StaffMember = {
   version: number;
   createdAt: string;
   updatedAt: string;
+  /** Set when the action was turned into a pending approval instead of being executed. */
+  pendingApprovalKey?: string | null;
 };
 export type StaffPage = { items: StaffMember[]; page: number; size: number; total: number };
-export type StaffResetResult = { staff: StaffMember; temporaryPassword: string };
+export type StaffResetResult = { staff: StaffMember; temporaryPassword: string | null };
 export type AuditEvent = {
   id: number;
   actorId: number | null;

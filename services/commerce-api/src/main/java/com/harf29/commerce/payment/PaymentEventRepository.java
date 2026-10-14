@@ -42,6 +42,31 @@ public class PaymentEventRepository {
         ) > 0;
     }
 
+    /** Dedup row for a refund notification; returns false when it was already received. */
+    public boolean insertRefundReceived(
+        String provider,
+        PaymentGateway.NormalizedRefundEvent event,
+        String payloadHash
+    ) {
+        return jdbc.update("""
+            insert into payment_provider_events(
+                provider, provider_event_id, source, provider_payment_reference,
+                order_key, event_status, amount, currency, payload_hash, event_kind
+            )
+            values (?, ?, 'WEBHOOK', ?, ?, ?, ?, ?, ?, 'REFUND')
+            on conflict (provider, provider_event_id) do nothing
+            """,
+            provider,
+            event.providerEventId(),
+            event.providerRefundReference(),
+            event.orderKey(),
+            event.status().name(),
+            event.amount(),
+            event.currency(),
+            payloadHash
+        ) > 0;
+    }
+
     public void finish(String provider, String eventId, Long attemptId, String outcome) {
         jdbc.update("""
             update payment_provider_events
@@ -65,7 +90,7 @@ public class PaymentEventRepository {
                    e.processed_at, a.attempt_key
             from payment_provider_events e
             left join payment_attempts a on a.id = e.payment_attempt_id
-            where e.order_key = ?
+            where e.order_key = ? and e.event_kind = 'PAYMENT'
             order by e.received_at, e.id
             """, (rs, n) -> new EventView(
             rs.getString("provider"),

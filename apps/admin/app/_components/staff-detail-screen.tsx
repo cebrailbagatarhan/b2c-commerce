@@ -39,7 +39,9 @@ function StaffEditor({ member, onUpdated }: { member: StaffMember; onUpdated: (m
       const saved = await adminRequest<StaffMember>(`staff/${member.id}`, "PATCH", { displayName, roles, version: member.version });
       onUpdated(saved);
       setRoles(saved.roles);
-      setMessage("Değişiklikler kaydedildi.");
+      setMessage(saved.pendingApprovalKey
+        ? "ADMIN rolü verme talebi ikinci bir yetkilinin onayına gönderildi (Onay bekleyenler). Rol onaya kadar değişmez."
+        : "Değişiklikler kaydedildi.");
     }, "Kaydedilemedi.");
   }
 
@@ -54,8 +56,9 @@ function StaffEditor({ member, onUpdated }: { member: StaffMember; onUpdated: (m
     if (!window.confirm("Geçici parola oluşturulsun mu? Mevcut oturumlar sonlandırılır.")) return;
     void run(async () => {
       const result = await adminMutation<StaffResetResult>(`staff/${member.id}/reset-password`);
-      setTemporary(result.temporaryPassword);
       onUpdated(result.staff);
+      if (result.temporaryPassword) setTemporary(result.temporaryPassword);
+      else setMessage("Parola sıfırlama talebi ikinci bir yetkilinin onayına gönderildi (Onay bekleyenler). Parola onaya kadar değişmez.");
     }, "Parola sıfırlanamadı.");
   };
 

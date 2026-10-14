@@ -30,14 +30,17 @@ public class PaymentWebhookService {
     private final PaymentAttemptRepository attempts;
     private final PaymentDomainService domain;
     private final TransactionTemplate tx;
+    private final RefundExecutionService refunds;
 
     public PaymentWebhookService(
         PaymentGateway gateway,
         PaymentEventRepository events,
         PaymentAttemptRepository attempts,
         PaymentDomainService domain,
-        PlatformTransactionManager transactionManager
+        PlatformTransactionManager transactionManager,
+        RefundExecutionService refunds
     ) {
+        this.refunds = refunds;
         this.gateway = gateway;
         this.events = events;
         this.attempts = attempts;
@@ -48,6 +51,10 @@ public class PaymentWebhookService {
     public ProcessResult handle(String provider, byte[] rawBody, Map<String, String> headers) {
         if (!gateway.enabled() || !gateway.providerId().equalsIgnoreCase(provider)) {
             throw new PaymentException(HttpStatus.NOT_FOUND, "Ödeme sağlayıcısı etkin değil.");
+        }
+        var refundEvent = gateway.verifyAndParseRefund(rawBody, headers);
+        if (refundEvent.isPresent()) {
+            return refunds.processNotification(gateway.providerId(), refundEvent.get(), sha256(rawBody));
         }
         NormalizedPaymentEvent event = gateway.verifyAndParse(rawBody, headers);
         return process(event, "WEBHOOK", sha256(rawBody));

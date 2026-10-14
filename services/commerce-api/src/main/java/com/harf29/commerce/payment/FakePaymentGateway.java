@@ -224,6 +224,185 @@ public class FakePaymentGateway implements PaymentGateway {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
+    // ---- refunds (demo only; no money moves) ------------------------------------------------
+
+    /** What the demo provider does with the next refund submissions. */
+    public enum RefundBehavior {
+        SUCCEED,
+        /** Definite decline. */
+        FAIL,
+        /** Accepted, final outcome arrives later (webhook or query). */
+        PENDING,
+        /** Refund recorded at the provider but the response is lost (RefundTimeoutException). */
+        TIMEOUT_AFTER_ACCEPT,
+        /** The request never reaches the provider (RefundTimeoutException, nothing recorded). */
+        TIMEOUT_LOST
+    }
+
+    private volatile RefundBehavior refundBehavior = RefundBehavior.SUCCEED;
+    private final Map<String, FakeRefund> refunds = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger refundCalls = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Test/demo helper: forgets every refund and counter (a fresh demo provider). */
+    public void resetRefunds() {
+        refunds.clear();
+        refundCalls.set(0);
+        refundBehavior = RefundBehavior.SUCCEED;
+    }
+
+    public void setRefundBehavior(RefundBehavior behavior) {
+        this.refundBehavior = behavior == null ? RefundBehavior.SUCCEED : behavior;
+    }
+
+    /** Number of refund submissions that reached {@link #refund} (including replays). */
+    public int refundCalls() {
+        return refundCalls.get();
+    }
+
+    /** Distinct refunds the demo provider holds (idempotency keys). */
+    public int refundCount() {
+        return refunds.size();
+    }
+
+    public BigDecimal refundedTotalFor(String captureReference) {
+        return refunds.values().stream()
+            .filter(r -> r.captureReference().equals(captureReference) && r.status() != ProviderRefundStatus.FAILED)
+            .map(FakeRefund::amount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Override
+    public RefundResult refund(String captureReference, BigDecimal amount, String currency, String idempotencyKey) {
+        refundCalls.incrementAndGet();
+        FakeRefund existing = refunds.get(idempotencyKey);
+        if (existing != null) {
+            return resultOf(existing);
+        }
+        RefundBehavior behavior = refundBehavior;
+        if (behavior == RefundBehavior.TIMEOUT_LOST) {
+            throw new RefundTimeoutException("Demo sağlayıcı zaman aşımı.");
+        }
+        ProviderRefundStatus status = switch (behavior) {
+            case FAIL -> ProviderRefundStatus.FAILED;
+            case PENDING -> ProviderRefundStatus.PENDING;
+            default -> ProviderRefundStatus.SUCCEEDED;
+        };
+        String code = status == ProviderRefundStatus.FAILED ? "DEMO_DECLINED" : null;
+        if (status != ProviderRefundStatus.FAILED && exceedsCapture(captureReference, amount)) {
+            status = ProviderRefundStatus.FAILED;
+            code = "EXCEEDS_CAPTURE";
+        }
+        FakeRefund created = new FakeRefund(
+            "fakerf_" + idempotencyKey, captureReference, amount, currency, status, code
+        );
+        FakeRefund raced = refunds.putIfAbsent(idempotencyKey, created);
+        if (raced != null) {
+            return resultOf(raced);
+        }
+        if (behavior == RefundBehavior.TIMEOUT_AFTER_ACCEPT) {
+            throw new RefundTimeoutException("Demo sağlayıcı yanıtı alınamadı.");
+        }
+        return resultOf(created);
+    }
+
+    private boolean exceedsCapture(String captureReference, BigDecimal amount) {
+        if (captureReference == null || !captureReference.startsWith("fakepay_")) return false;
+        String attemptKey = captureReference.substring("fakepay_".length());
+        BigDecimal captured = sessions.values().stream()
+            .filter(s -> s.attemptKey().equals(attemptKey) && s.status() == ProviderStatus.SUCCEEDED)
+            .map(FakeSession::amount)
+            .findFirst()
+            .orElse(null);
+        return captured != null && refundedTotalFor(captureReference).add(amount).compareTo(captured) > 0;
+    }
+
+    private static RefundResult resultOf(FakeRefund refund) {
+        RefundOutcome outcome = switch (refund.status()) {
+            case SUCCEEDED -> RefundOutcome.SUCCEEDED;
+            case FAILED -> RefundOutcome.FAILED;
+            default -> RefundOutcome.PENDING;
+        };
+        return new RefundResult(outcome, refund.reference(), refund.failureCode());
+    }
+
+    @Override
+    public ProviderRefundState queryRefund(String idempotencyKey) {
+        FakeRefund refund = idempotencyKey == null ? null : refunds.get(idempotencyKey);
+        if (refund == null) {
+            return new ProviderRefundState(ProviderRefundStatus.NOT_FOUND, null, null, null, null);
+        }
+        return new ProviderRefundState(
+            refund.status(), refund.reference(), refund.amount(), refund.currency(), refund.failureCode()
+        );
+    }
+
+    /** Settles a PENDING demo refund without delivering a webhook (simulates a lost webhook). */
+    public void settleRefund(String idempotencyKey, RefundOutcome outcome) {
+        refunds.computeIfPresent(idempotencyKey, (k, r) -> new FakeRefund(
+            r.reference(), r.captureReference(), r.amount(), r.currency(),
+            outcome == RefundOutcome.SUCCEEDED ? ProviderRefundStatus.SUCCEEDED : ProviderRefundStatus.FAILED,
+            outcome == RefundOutcome.SUCCEEDED ? null : "DEMO_DECLINED"
+        ));
+    }
+
+    /** Signed refund notification for a refund the demo provider holds; also settles it. */
+    public SignedNotification refundNotification(String idempotencyKey, String orderKey, RefundOutcome outcome) {
+        return refundNotification(idempotencyKey, orderKey, outcome, null, "fakeevt_" + UUID.randomUUID());
+    }
+
+    public SignedNotification refundNotification(
+        String idempotencyKey, String orderKey, RefundOutcome outcome, BigDecimal amountOverride, String eventId
+    ) {
+        FakeRefund refund = refunds.get(idempotencyKey);
+        if (refund == null) throw new IllegalStateException("Demo sağlayıcıda bu iade yok.");
+        if (outcome != RefundOutcome.PENDING) settleRefund(idempotencyKey, outcome);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", "REFUND");
+        body.put("eventId", eventId);
+        body.put("refundReference", refund.reference());
+        body.put("idempotencyKey", idempotencyKey);
+        body.put("orderKey", orderKey);
+        body.put("amount", (amountOverride == null ? refund.amount() : amountOverride).toPlainString());
+        body.put("currency", refund.currency());
+        body.put("status", outcome.name());
+        byte[] bytes = json.writeValueAsBytes(body);
+        return new SignedNotification(bytes, Map.of(SIGNATURE_HEADER, sign(bytes, clock.instant().getEpochSecond())));
+    }
+
+    @Override
+    public java.util.Optional<NormalizedRefundEvent> verifyAndParseRefund(byte[] rawBody, Map<String, String> headers) {
+        String header = headers.get(SIGNATURE_HEADER);
+        if (header == null || !signatureValid(rawBody, header)) {
+            throw new PaymentException(HttpStatus.UNAUTHORIZED, "Webhook imzası doğrulanamadı.");
+        }
+        try {
+            JsonNode node = json.readTree(rawBody);
+            JsonNode type = node.path("type");
+            if (type.isMissingNode() || type.isNull() || !"REFUND".equalsIgnoreCase(type.asString())) {
+                return java.util.Optional.empty();
+            }
+            String eventId = required(node, "eventId");
+            String reference = required(node, "refundReference");
+            String key = required(node, "idempotencyKey");
+            String orderKey = required(node, "orderKey");
+            String currency = required(node, "currency").toUpperCase(Locale.ROOT);
+            BigDecimal amount = new BigDecimal(required(node, "amount"));
+            RefundOutcome status = RefundOutcome.valueOf(required(node, "status").toUpperCase(Locale.ROOT));
+            if (currency.length() != 3 || amount.signum() < 0 || eventId.length() > 180 || reference.length() > 180
+                || status == RefundOutcome.PENDING) {
+                throw new IllegalArgumentException("invalid");
+            }
+            return java.util.Optional.of(new NormalizedRefundEvent(eventId, reference, key, orderKey, amount, currency, status));
+        } catch (RuntimeException ex) {
+            throw new PaymentException(HttpStatus.BAD_REQUEST, "Webhook içeriği anlaşılamadı.");
+        }
+    }
+
+    private record FakeRefund(
+        String reference, String captureReference, BigDecimal amount, String currency,
+        ProviderRefundStatus status, String failureCode
+    ) {}
+
     public record SignedNotification(byte[] body, Map<String, String> headers) {}
 
     private record FakeSession(

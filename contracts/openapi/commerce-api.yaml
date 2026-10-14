@@ -2779,6 +2779,332 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReturnVersionInput'
+  /api/v1/admin/returns/{returnKey}/refund:
+    get:
+      operationId: getAdminReturnRefund
+      description: ADMIN/MANAGEMENT/SUPPORT personel oturumu gerekli. Onaylı veya
+        teslim alınmış iade talebi için sipariş satırı snapshot'larından (kupon/indirim
+        payı düşülmüş ödenen tutar) iade edilebilir tutar dökümünü hesaplar; yan etkisi yoktur.
+      responses:
+        '200':
+          description: Hesaplanan döküm, kalan iade limiti ve geçmiş.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnRefundContext'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: returnKey
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: includeShipping
+        schema:
+          type: boolean
+          default: false
+    post:
+      operationId: requestAdminReturnRefund
+      description: ADMIN/MANAGEMENT/SUPPORT personel oturumu gerekli; CSRF korumalı.
+        Aynı idempotencyKey ve içerik ikinci iade üretmez. Toplam iade tahsil edilen
+        tutarı aşamaz. Tutar approval.refund-threshold üzerindeyse durum
+        PENDING_APPROVAL olur ve ikinci bir ADMIN/MANAGEMENT onayı gerekir.
+        Sağlayıcı kapalıyken 409 döner. Stok miktarı değişmez.
+      responses:
+        '200':
+          description: İade kaydı (SUCCEEDED, SUBMITTED, REQUESTED, PENDING_APPROVAL veya FAILED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundView'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: returnKey
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnRefundInput'
+  /api/v1/admin/orders/{orderKey}/refunds:
+    get:
+      operationId: getAdminOrderRefunds
+      description: ADMIN/MANAGEMENT/SUPPORT personel oturumu gerekli. Sipariş bazında
+        tahsilat, iade toplamı, kalan limit ve iade geçmişi.
+      responses:
+        '200':
+          description: Sipariş iade özeti.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRefunds'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: orderKey
+        required: true
+        schema:
+          type: string
+  /api/v1/admin/orders/{orderKey}/goodwill-refund:
+    post:
+      operationId: requestAdminGoodwillRefund
+      description: ADMIN/MANAGEMENT/SUPPORT personel oturumu gerekli; CSRF korumalı.
+        Sipariş bazlı iyi niyet iadesi her zaman PENDING_APPROVAL ile başlar ve ikinci
+        kişi onayı gerektirir. Serbest metin açıklama yalnız iade kaydında tutulur;
+        onay yükünde yalnız neden kodu bulunur.
+      responses:
+        '200':
+          description: İade kaydı (PENDING_APPROVAL).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundView'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: orderKey
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoodwillRefundInput'
+  /api/v1/admin/refunds/{refundKey}:
+    get:
+      operationId: getAdminRefund
+      description: ADMIN/MANAGEMENT/SUPPORT personel oturumu gerekli.
+      responses:
+        '200':
+          description: İade kaydı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundView'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: refundKey
+        required: true
+        schema:
+          type: string
+  /api/v1/admin/refunds/{refundKey}/retry:
+    post:
+      operationId: retryAdminRefund
+      description: ADMIN/MANAGEMENT personel oturumu gerekli; CSRF korumalı. Yalnız
+        REQUESTED/SUBMITTED iade yeniden denenir; sağlayıcıya yeniden göndermeden önce
+        aynı anahtarla durum sorgulanır, çift iade oluşmaz.
+      responses:
+        '200':
+          description: Güncel iade kaydı.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundView'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: refundKey
+        required: true
+        schema:
+          type: string
+  /api/v1/admin/approvals:
+    get:
+      operationId: listAdminApprovals
+      description: ADMIN/MANAGEMENT personel oturumu gerekli.
+      responses:
+        '200':
+          description: Onay talepleri (25 kayıtlık sayfa).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalPage'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - EXPIRED
+          default: PENDING
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100000
+  /api/v1/admin/approvals/{approvalKey}:
+    get:
+      operationId: getAdminApproval
+      description: ADMIN/MANAGEMENT personel oturumu gerekli.
+      responses:
+        '200':
+          description: Onay talebi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: approvalKey
+        required: true
+        schema:
+          type: string
+  /api/v1/admin/approvals/{approvalKey}/approve:
+    post:
+      operationId: approveAdminApproval
+      description: ADMIN/MANAGEMENT personel oturumu gerekli; CSRF korumalı. Talebi
+        açan kişi kendi talebini onaylayamaz (403). Süresi dolmuş talep uygulanmaz
+        (409). Karar ve etkisi tek transaction'dadır; uygulama hatasında talep PENDING
+        kalır. result alanı tek seferlik değerler içerebilir (ör. geçici parola) ve
+        saklanmaz.
+      responses:
+        '200':
+          description: Karar ve tek seferlik sonuç.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDecision'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: approvalKey
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionInput'
+  /api/v1/admin/approvals/{approvalKey}/reject:
+    post:
+      operationId: rejectAdminApproval
+      description: ADMIN/MANAGEMENT personel oturumu gerekli; CSRF korumalı. Ret
+        açıklaması zorunludur. Reddedilen iade FAILED (APPROVAL_REJECTED) olur.
+      responses:
+        '200':
+          description: Karar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDecision'
+        '400':
+          description: Geçersiz alan.
+        '401':
+          description: Oturum gerekli.
+        '403':
+          description: Yetki, CSRF veya kendi talebini onaylama engeli.
+        '404':
+          description: Kayıt yok.
+        '409':
+          description: Tutar/adet sınırı, istek anahtarı, durum, sürüm veya sağlayıcı kapalı çakışması.
+      parameters:
+      - in: path
+        name: approvalKey
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionInput'
   /api/v1/admin/returns:
     get:
       operationId: listAdminReturns
@@ -4602,6 +4928,8 @@ components:
           enum:
           - NOT_STARTED
           - WAITING_PROVIDER
+          - PROCESSING
+          - REFUNDED
         refundEnabled:
           type: boolean
           const: false
@@ -4853,6 +5181,177 @@ components:
           type: integer
         size:
           type: integer
+    RefundLineView:
+      type: object
+      required: [lineNo, productName, skuCode, quantity, amount]
+      properties:
+        lineNo: {type: integer}
+        productName: {type: string}
+        skuCode: {type: string}
+        quantity: {type: number}
+        amount: {type: number, description: Satır için iade tutarı (TRY, 2 ondalık).}
+    RefundView:
+      type: object
+      required: [refundKey, kind, status, amount, merchandiseAmount, shippingAmount, currency, reason, orderKey, needsAttention, attempts, version, createdAt, lines]
+      properties:
+        refundKey: {type: string, description: "Sunucu anahtarı; sağlayıcıya idempotency anahtarı olarak da gider."}
+        kind: {type: string, enum: [RETURN, GOODWILL]}
+        status: {type: string, enum: [REQUESTED, PENDING_APPROVAL, SUBMITTED, SUCCEEDED, FAILED]}
+        amount: {type: number}
+        merchandiseAmount: {type: number}
+        shippingAmount: {type: number}
+        currency: {type: string}
+        reason: {type: string, description: Personel açıklaması; müşteriye gösterilmez.}
+        orderKey: {type: string}
+        returnKey: {type: string, nullable: true}
+        failureCode: {type: string, nullable: true}
+        failureMessage: {type: string, nullable: true}
+        needsAttention: {type: boolean, description: Elle inceleme gerekir; otomatik yeniden deneme durur.}
+        attentionReason: {type: string, nullable: true}
+        attempts: {type: integer}
+        approvalKey: {type: string, nullable: true}
+        requestedBy: {type: string, nullable: true}
+        approvedBy: {type: string, nullable: true}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time, nullable: true}
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundLineView'
+    RefundBreakdownLine:
+      type: object
+      required: [lineNo, productName, skuCode, orderedQuantity, lineGross, returnQuantity, refundedQuantity, remainingQuantity, refundableAmount]
+      properties:
+        lineNo: {type: integer}
+        productName: {type: string}
+        skuCode: {type: string}
+        orderedQuantity: {type: number}
+        lineGross: {type: number, description: "Satırın ödenen toplamı (indirim/kupon payı düşülmüş)."}
+        returnQuantity: {type: number}
+        refundedQuantity: {type: number}
+        remainingQuantity: {type: number}
+        refundableAmount: {type: number}
+    ReturnRefundContext:
+      type: object
+      required: [returnKey, orderKey, returnStatus, eligible, providerEnabled, currency, capturedAmount, refundedAmount, remainingCap, shippingGross, shippingRefunded, includeShipping, merchandiseTotal, shippingTotal, total, exceedsCap, requiresApproval, approvalThreshold, lines, refunds]
+      properties:
+        returnKey: {type: string}
+        orderKey: {type: string}
+        returnStatus: {type: string}
+        eligible: {type: boolean}
+        message: {type: string, nullable: true}
+        providerEnabled: {type: boolean}
+        currency: {type: string}
+        capturedAmount: {type: number}
+        refundedAmount: {type: number}
+        remainingCap: {type: number}
+        shippingGross: {type: number}
+        shippingRefunded: {type: boolean}
+        includeShipping: {type: boolean}
+        merchandiseTotal: {type: number}
+        shippingTotal: {type: number}
+        total: {type: number}
+        exceedsCap: {type: boolean}
+        requiresApproval: {type: boolean}
+        approvalThreshold: {type: number}
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundBreakdownLine'
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundView'
+    OrderRefunds:
+      type: object
+      required: [orderKey, currency, capturedAmount, refundedAmount, remainingCap, providerEnabled, approvalThreshold, refunds]
+      properties:
+        orderKey: {type: string}
+        currency: {type: string}
+        capturedAmount: {type: number}
+        refundedAmount: {type: number}
+        remainingCap: {type: number}
+        providerEnabled: {type: boolean}
+        approvalThreshold: {type: number}
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundView'
+    ReturnRefundInput:
+      type: object
+      required: [idempotencyKey]
+      properties:
+        idempotencyKey: {type: string, minLength: 8, maxLength: 80}
+        includeShipping: {type: boolean}
+        note: {type: string, maxLength: 500}
+        lines:
+          type: array
+          description: Boşsa talepteki kalan tüm adetler iade edilir.
+          items:
+            type: object
+            required: [lineNo, quantity]
+            properties:
+              lineNo: {type: integer}
+              quantity: {type: number}
+    GoodwillRefundInput:
+      type: object
+      required: [idempotencyKey, amount, reasonCode, reason]
+      properties:
+        idempotencyKey: {type: string, minLength: 8, maxLength: 80}
+        amount: {type: number, exclusiveMinimum: 0}
+        reasonCode: {type: string, enum: [DELAYED_DELIVERY, SERVICE_RECOVERY, PRICE_ADJUSTMENT, OTHER]}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    Approval:
+      type: object
+      required: [approvalKey, type, subjectRef, payload, status, requestedAt, expiresAt, version]
+      properties:
+        approvalKey: {type: string}
+        type: {type: string, enum: [REFUND, STAFF_PASSWORD_RESET, STAFF_ROLE_ESCALATION]}
+        subjectRef: {type: string}
+        payload:
+          type: object
+          additionalProperties: true
+          description: Kişisel veri içermeyen teknik anahtarlar ve tutarlar.
+        amount: {type: number, nullable: true}
+        currency: {type: string, nullable: true}
+        status: {type: string, enum: [PENDING, APPROVED, REJECTED, EXPIRED]}
+        requestedByStaffId: {type: integer, nullable: true}
+        requestedByEmail: {type: string, nullable: true}
+        decidedByStaffId: {type: integer, nullable: true}
+        decidedByEmail: {type: string, nullable: true}
+        decisionNote: {type: string, nullable: true}
+        requestedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, nullable: true}
+        version: {type: integer}
+    ApprovalPage:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Approval'
+        total: {type: integer}
+        page: {type: integer}
+        size: {type: integer}
+    ApprovalDecisionInput:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer}
+        note: {type: string, maxLength: 1000, description: Ret için zorunlu.}
+    ApprovalDecision:
+      type: object
+      required: [approval, result]
+      properties:
+        approval:
+          $ref: '#/components/schemas/Approval'
+        result:
+          type: object
+          additionalProperties: true
+          description: Tek seferlik sonuç (ör. temporaryPassword); saklanmaz.
     ReturnQueue:
       type: object
       required:
