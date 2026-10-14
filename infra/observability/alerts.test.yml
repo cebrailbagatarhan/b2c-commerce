@@ -1,0 +1,289 @@
+# promtool test rules infra/observability/alerts.test.yml
+# Seçilmiş kritik alarmların davranışını sentetik serilerle doğrular. Eşikler yer tutucudur; bir eşik
+# değişirse ilgili test de bilinçli olarak güncellenmelidir.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    name: metrik uç noktası 5 dakika kapalıysa kritik alarm
+    input_series:
+      - series: 'up{job="commerce-api",instance="api:8081"}'
+        values: "1 1 0x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CommerceApiMetricsDown
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: CommerceApiMetricsDown
+        exp_alerts:
+          - exp_labels: { severity: critical, service: commerce-api, job: commerce-api, instance: "api:8081" }
+            exp_annotations:
+              summary: "commerce-api metrik uç noktası yanıt vermiyor (api:8081)"
+              description: "Prometheus 5 dakikadır commerce-api'yi okuyamıyor. Uygulama kapalı olabilir ya da METRICS_TOKEN / ağ erişimi bozulmuş olabilir; diğer tüm alarmlar bu sırada kör kalır."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commerceapimetricsdown"
+
+  - interval: 1m
+    name: DEAD kayıt eşiği uyarıdan kritiğe geçer ve ikisi aynı anda ateşlenmez
+    input_series:
+      # order_export: 1 DEAD kayıt (uyarı). invoice_documents: 12 DEAD kayıt (kritik).
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="order_export",metric="dead"}'
+        values: "1x30"
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="invoice_documents",metric="dead"}'
+        values: "12x30"
+      # İkinci örnek aynı değeri verir; max by (check) ile tek alarm kalmalı.
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api-2:8081",check="order_export",metric="dead"}'
+        values: "1x30"
+      # Allowlist dışı kontrol (ör. onaylar) bu alarmı üretmez.
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="approvals",metric="dead"}'
+        values: "50x30"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: QueueItemsDead
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: QueueItemsDead
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api, check: order_export }
+            exp_annotations:
+              summary: "order_export: 1 başarısız (DEAD) kayıt"
+              description: "Kuyrukta otomatik yeniden denemesi tükenmiş kayıt var. Eşik yer tutucudur (1 uyarı, 10 kritik)."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueitemsdead"
+          - exp_labels: { severity: critical, service: commerce-api, check: invoice_documents }
+            exp_annotations:
+              summary: "invoice_documents: 12 başarısız (DEAD) kayıt birikti"
+              description: "Çok sayıda kalıcı hata; muhtemelen sağlayıcı/yapılandırma sorunu. Eşik yer tutucudur."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueitemsdead"
+
+  - interval: 1m
+    name: kuyruk yaşı alarmı sağlayıcı kapalıyken susar, açıkken ateşlenir
+    input_series:
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="invoice_documents",metric="oldest"}'
+        values: "2400x30"
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="invoice_documents",metric="connected"}'
+        values: "1x30"
+      # Kargo entegrasyonu kapalı (connected=0): elle kargo girişi sürer, bekleme normal.
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="carrier_shipments",metric="oldest"}'
+        values: "9000x30"
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="carrier_shipments",metric="connected"}'
+        values: "0x30"
+      # E-posta kuyruğunun connected serisi yoktur; yaş doğrudan değerlendirilir.
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="notification_outbox",metric="oldest"}'
+        values: "9000x30"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: QueueOldestItemStale
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: QueueOldestItemStale
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api, check: invoice_documents }
+            exp_annotations:
+              summary: "invoice_documents: en eski bekleyen kayıt 40m 0s önce hazırdı"
+              description: "İşçi çalışmıyor ya da sağlayıcı yanıt vermiyor olabilir. Eşik yer tutucudur (30 dk uyarı, 2 saat kritik)."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueoldestitemstale"
+          - exp_labels: { severity: warning, service: commerce-api, check: notification_outbox }
+            exp_annotations:
+              summary: "notification_outbox: en eski bekleyen kayıt 2h 30m 0s önce hazırdı"
+              description: "İşçi çalışmıyor ya da sağlayıcı yanıt vermiyor olabilir. Eşik yer tutucudur (30 dk uyarı, 2 saat kritik)."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueoldestitemstale"
+          - exp_labels: { severity: critical, service: commerce-api, check: notification_outbox }
+            exp_annotations:
+              summary: "notification_outbox: kuyruk 2h 30m 0sdir ilerlemiyor"
+              description: "Eşik yer tutucudur."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueoldestitemstale"
+
+  - interval: 1m
+    name: belirsiz e-posta teslimatı 30 dakika sonra uyarır
+    input_series:
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="notification_outbox",metric="unknown"}'
+        values: "0 0 2x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: NotificationDeliveryUnknown
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: NotificationDeliveryUnknown
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api }
+            exp_annotations:
+              summary: "2 e-posta bildiriminin teslimatı belirsiz (UNKNOWN_DELIVERY)"
+              description: "Sağlayıcıya gittiği ama sonucu bilinmeyen e-postalar operatör kararı bekliyor (/bildirimler). Eşik yer tutucudur."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-notificationdeliveryunknown"
+
+  - interval: 1m
+    name: başarısız ödeme uzlaştırma işi 5 dakika sonra kritik alarm verir
+    input_series:
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="payment_reconciliation",metric="dead"}'
+        values: "0 0 1x30"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PaymentReconciliationDead
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PaymentReconciliationDead
+        exp_alerts:
+          - exp_labels: { severity: critical, service: commerce-api }
+            exp_annotations:
+              summary: "1 ödeme uzlaştırma işi başarısız (DEAD)"
+              description: "Tahsilat ile sipariş arasındaki fark otomatik çözülemedi; para alınmış ama sipariş ödenmemiş (veya tersi) olabilir."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-paymentreconciliationdead"
+
+  - interval: 1m
+    name: katalog senkronu eskimesi işçi kapalıyken (sistem durumu ok) susar
+    input_series:
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="catalog_sync",metric="since_success"}'
+        values: "30000x30"
+      - series: 'commerce_system_health_status{job="commerce-api",instance="api:8081",check="catalog_sync"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CatalogSyncStale
+        exp_alerts: []
+
+  - interval: 1m
+    name: katalog senkronu 6 saati aşınca uyarır, hiç başarı yoksa (-1) uyarmaz
+    input_series:
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="catalog_sync",metric="since_success"}'
+        values: "30000x30"
+      - series: 'commerce_system_health_status{job="commerce-api",instance="api:8081",check="catalog_sync"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CatalogSyncStale
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: CatalogSyncStale
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api }
+            exp_annotations:
+              summary: "Son başarılı katalog senkronu 8h 20m 0s önce"
+              description: "Fiyat ve stok eskiyor. Eşik yer tutucudur (6 saat uyarı, 24 saat kritik)."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogsyncstale"
+
+  - interval: 1m
+    name: kritik katalog anomalisi önce uyarı, 2 saat incelenmezse kritik alarm
+    input_series:
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="catalog_anomalies",metric="critical"}'
+        values: "2x40"
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="catalog_anomalies",metric="oldest"}'
+        values: "600x40"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CatalogCriticalAnomalyUnreviewed
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api }
+            exp_annotations:
+              summary: "2 incelenmemiş KRİTİK stok/fiyat uyarısı"
+              description: "Fiyatın sıfırlanması, stok sıfırlanması gibi kritik değişiklikler /veri-uyarilari'nda inceleme bekliyor. Eşik yer tutucudur."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogcriticalanomalyunreviewed"
+
+  - interval: 1m
+    name: kritik katalog anomalisi 2 saati geçince kritik alarm
+    input_series:
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="catalog_anomalies",metric="critical"}'
+        values: "1x40"
+      - series: 'commerce_system_backlog{job="commerce-api",instance="api:8081",check="catalog_anomalies",metric="oldest"}'
+        values: "8000x40"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CatalogCriticalAnomalyUnreviewed
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api }
+            exp_annotations:
+              summary: "1 incelenmemiş KRİTİK stok/fiyat uyarısı"
+              description: "Fiyatın sıfırlanması, stok sıfırlanması gibi kritik değişiklikler /veri-uyarilari'nda inceleme bekliyor. Eşik yer tutucudur."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogcriticalanomalyunreviewed"
+          - exp_labels: { severity: critical, service: commerce-api }
+            exp_annotations:
+              summary: "Kritik stok/fiyat uyarısı 2 saatten uzun süredir incelenmedi"
+              description: "Fiyatın veya stoğun sıfırlanması gibi kritik değişiklikler 2 saatten uzun süredir /veri-uyarilari'nda bekliyor. Eşik yer tutucudur."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogcriticalanomalyunreviewed"
+
+  - interval: 1m
+    name: 5xx oranı yüksekken uyarır, düşük trafikte susar
+    input_series:
+      # 10 istek/sn toplam, 0,5 istek/sn 5xx = %5.
+      - series: 'http_server_requests_seconds_count{job="commerce-api",instance="api:8081",status="200",uri="/api/v1/catalog/products"}'
+        values: "0+570x40"
+      - series: 'http_server_requests_seconds_count{job="commerce-api",instance="api:8081",status="500",uri="/api/v1/catalog/products"}'
+        values: "0+30x40"
+      # Sağlık probu 5xx verse de sayılmaz.
+      - series: 'http_server_requests_seconds_count{job="commerce-api",instance="api:8081",status="503",uri="/actuator/health"}'
+        values: "0+600x40"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: CommerceHttp5xxRateHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: CommerceHttp5xxRateHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api }
+            exp_annotations:
+              summary: "API isteklerinin %2'sinden fazlası 5xx ile bitiyor"
+              description: "Son 5 dakikada 5xx oranı 5%. Eşik yer tutucudur (%2, dakikada en az ~6 istek)."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercehttp5xxratehigh"
+
+  - interval: 1m
+    name: 5xx oranı yüksek ama trafik çok düşükse alarm yok
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="commerce-api",instance="api:8081",status="200",uri="/api/v1/catalog/products"}'
+        values: "0+1x40"
+      - series: 'http_server_requests_seconds_count{job="commerce-api",instance="api:8081",status="500",uri="/api/v1/catalog/products"}'
+        values: "0+1x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: CommerceHttp5xxRateHigh
+        exp_alerts: []
+
+  - interval: 1m
+    name: bağlantı havuzunda bekleyen istek kritik alarm üretir
+    input_series:
+      - series: 'hikaricp_connections_pending{job="commerce-api",instance="api:8081",pool="HikariPool-1"}'
+        values: "0 0 3x20"
+      - series: 'hikaricp_connections_active{job="commerce-api",instance="api:8081",pool="HikariPool-1"}'
+        values: "10x22"
+      - series: 'hikaricp_connections_max{job="commerce-api",instance="api:8081",pool="HikariPool-1"}'
+        values: "10x22"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CommerceDbPoolExhausted
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: CommerceDbPoolExhausted
+        exp_alerts:
+          - exp_labels: { severity: critical, service: commerce-api, instance: "api:8081", pool: HikariPool-1 }
+            exp_annotations:
+              summary: "Veritabanı bağlantısı bekleyen istekler var (api:8081)"
+              description: "Havuz tükendiği için istekler 5 dakikadır bağlantı bekliyor; zaman aşımı ve 5xx kaçınılmaz."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercedbpoolexhausted"
+      - eval_time: 15m
+        alertname: CommerceDbPoolSaturated
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api, instance: "api:8081", pool: HikariPool-1 }
+            exp_annotations:
+              summary: "Veritabanı bağlantı havuzu dolmak üzere (api:8081, 100%)"
+              description: "Etkin bağlantı oranı 10 dakikadır %90 ve üstünde. Yavaş sorgu, sızan bağlantı ya da yük artışı olabilir. Eşik yer tutucudur."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercedbpoolsaturated"
+
+  - interval: 1m
+    name: sistem durumu sorgusu hata verince (NaN) göstergeler okunamıyor alarmı
+    input_series:
+      - series: 'commerce_system_health_status{job="commerce-api",instance="api:8081",check="durable_jobs"}'
+        values: "0 0 NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN"
+      - series: 'commerce_system_health_status{job="commerce-api",instance="api:8081",check="order_export"}'
+        values: "0x22"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: CommerceHealthGaugesUnreadable
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: CommerceHealthGaugesUnreadable
+        exp_alerts:
+          - exp_labels: { severity: warning, service: commerce-api, instance: "api:8081" }
+            exp_annotations:
+              summary: "Kuyruk ve senkron göstergeleri okunamıyor (api:8081)"
+              description: "Sistem durumu sorgusu 10 dakikadır hata veriyor (çoğunlukla veritabanı bağlantısı). Bu durumda kuyruk alarmları da çalışamaz."
+              runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercehealthgaugesunreadable"

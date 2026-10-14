@@ -304,6 +304,11 @@ class SystemHealthIntegrationTests {
         assertThat(body).contains("commerce_system_health_status{check=\"payment_reconciliation\"}");
         assertThat(body).doesNotContain("@example.test");
 
+        // Every catalogued gauge is backed by a real check metric (a typo in the catalogue would stay NaN).
+        SystemHealthMetrics.CATALOGUE.forEach((check, metrics) -> metrics.forEach(metric ->
+            assertThat(body).as(check + "/" + metric)
+                .containsPattern("commerce_system_backlog\\{check=\"" + check + "\",metric=\"" + metric + "\"\\} (?!NaN)\\S+")));
+
         // Health probes stay open for the platform.
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }

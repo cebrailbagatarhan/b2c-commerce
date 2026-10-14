@@ -1,0 +1,319 @@
+# Prometheus alert rules for the 29 Harf commerce-api (N21).
+#
+# EŞİKLER YER TUTUCUDUR: sayılar işletmeyle (sipariş hacmi, vardiya saatleri, kabul edilen gecikme)
+# konuşulup ayarlanmadan gerçek satış açılışına taşınmaz. Uygulamanın kendi /sistem-durumu eşikleri
+# (SYSTEM_HEALTH_*) ayrıdır; burada `for:` süreleri ve oranlar Prometheus tarafında ayrıca ayarlanır.
+#
+# Yalnız commerce-api'nin gerçekten yayınladığı metrik adları kullanılır:
+#   commerce_system_backlog{check,metric}  commerce_system_health_status{check}
+#       -> services/commerce-api/.../system/SystemHealthMetrics.java (CATALOGUE)
+#   http_server_requests_seconds_{count,bucket}{status,uri}
+#       -> Spring MVC; kovalar management.metrics.distribution.slo ile açılır (application.yml)
+#   hikaricp_connections_{active,max,pending}{pool}          -> HikariCP/Micrometer
+#   jvm_gc_live_data_size_bytes, jvm_gc_max_data_size_bytes  -> Micrometer JvmGcMetrics
+#   up{job="commerce-api"}                                   -> Prometheus scrape
+# Gauge'lar veritabanındaki ortak kuyruğu okur; birden çok API örneği aynı değeri verir, bu yüzden
+# `max by (check)` ile tekilleştirilir. `connected` = 0 ise sağlayıcı kapalıdır ve kuyruktaki kayıtların
+# beklemesi normaldir; yaş/derinlik alarmları o durumda susar.
+#
+# Her alarmın Türkçe müdahale bölümü: docs/gpt-5.6/N21_CANLI_VERITABANI.md ("Alarm kuralları ve ilk müdahale").
+# Doğrulama: promtool check rules infra/observability/alerts.yml && promtool test rules infra/observability/alerts.test.yml
+
+groups:
+  - name: commerce-api-platform
+    rules:
+      - alert: CommerceApiMetricsDown
+        expr: up{job="commerce-api"} == 0
+        for: 5m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "commerce-api metrik uç noktası yanıt vermiyor ({{ $labels.instance }})"
+          description: "Prometheus 5 dakikadır commerce-api'yi okuyamıyor. Uygulama kapalı olabilir ya da METRICS_TOKEN / ağ erişimi bozulmuş olabilir; diğer tüm alarmlar bu sırada kör kalır."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commerceapimetricsdown"
+
+      - alert: CommerceHealthGaugesUnreadable
+        # NaN != NaN olduğu için yalnız sistem durumu sorgusu hata veren örnek yakalanır.
+        expr: count by (instance) (commerce_system_health_status{job="commerce-api"} != commerce_system_health_status{job="commerce-api"}) > 0
+        for: 10m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "Kuyruk ve senkron göstergeleri okunamıyor ({{ $labels.instance }})"
+          description: "Sistem durumu sorgusu 10 dakikadır hata veriyor (çoğunlukla veritabanı bağlantısı). Bu durumda kuyruk alarmları da çalışamaz."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercehealthgaugesunreadable"
+
+      - alert: CommerceHttp5xxRateHigh
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="commerce-api",status=~"5..",uri!~"/actuator.*"}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="commerce-api",uri!~"/actuator.*"}[5m]))
+          ) > 0.02
+          and sum(rate(http_server_requests_seconds_count{job="commerce-api",uri!~"/actuator.*"}[5m])) > 0.1
+        for: 10m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "API isteklerinin %2'sinden fazlası 5xx ile bitiyor"
+          description: "Son 5 dakikada 5xx oranı {{ $value | humanizePercentage }}. Eşik yer tutucudur (%2, dakikada en az ~6 istek)."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercehttp5xxratehigh"
+      - alert: CommerceHttp5xxRateHigh
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="commerce-api",status=~"5..",uri!~"/actuator.*"}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="commerce-api",uri!~"/actuator.*"}[5m]))
+          ) > 0.10
+          and sum(rate(http_server_requests_seconds_count{job="commerce-api",uri!~"/actuator.*"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "API isteklerinin %10'undan fazlası 5xx ile bitiyor"
+          description: "Son 5 dakikada 5xx oranı {{ $value | humanizePercentage }}. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercehttp5xxratehigh"
+
+      - alert: CommerceHttpLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="commerce-api",uri!~"/actuator.*"}[5m]))) > 1
+          and sum(rate(http_server_requests_seconds_count{job="commerce-api",uri!~"/actuator.*"}[5m])) > 0.1
+        for: 15m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "API gecikmesi yüksek: p95 1 saniyenin üstünde"
+          description: "Son 5 dakikada p95 yanıt süresi {{ $value | humanizeDuration }}. Kovalar 0,1/0,25/0,5/1/2,5/5 sn olduğundan değer kova içinde doğrusal yaklaşıktır. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercehttplatencyhigh"
+      - alert: CommerceHttpLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="commerce-api",uri!~"/actuator.*"}[5m]))) > 2.5
+          and sum(rate(http_server_requests_seconds_count{job="commerce-api",uri!~"/actuator.*"}[5m])) > 0.1
+        for: 10m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "API gecikmesi çok yüksek: p95 2,5 saniyenin üstünde"
+          description: "Son 5 dakikada p95 yanıt süresi {{ $value | humanizeDuration }}. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercehttplatencyhigh"
+
+      - alert: CommerceDbPoolSaturated
+        expr: max by (instance, pool) (hikaricp_connections_active{job="commerce-api"} / hikaricp_connections_max{job="commerce-api"}) >= 0.9
+        for: 10m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "Veritabanı bağlantı havuzu dolmak üzere ({{ $labels.instance }}, {{ $value | humanizePercentage }})"
+          description: "Etkin bağlantı oranı 10 dakikadır %90 ve üstünde. Yavaş sorgu, sızan bağlantı ya da yük artışı olabilir. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercedbpoolsaturated"
+
+      - alert: CommerceDbPoolExhausted
+        expr: max by (instance, pool) (hikaricp_connections_pending{job="commerce-api"}) > 0
+        for: 5m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "Veritabanı bağlantısı bekleyen istekler var ({{ $labels.instance }})"
+          description: "Havuz tükendiği için istekler 5 dakikadır bağlantı bekliyor; zaman aşımı ve 5xx kaçınılmaz."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercedbpoolexhausted"
+
+      - alert: CommerceJvmHeapHigh
+        # GC sonrası canlı veri / en yüksek yığın: anlık dalgalanmaya değil gerçek doluluğa bakar.
+        # Seri, ilk büyük GC'den sonra oluşur; öncesinde alarm sessizdir.
+        expr: max by (instance) (jvm_gc_live_data_size_bytes{job="commerce-api"} / jvm_gc_max_data_size_bytes{job="commerce-api"}) > 0.85
+        for: 15m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "JVM yığını GC sonrası %85'in üstünde dolu ({{ $labels.instance }})"
+          description: "Canlı veri yığın sınırına yaklaşıyor ({{ $value | humanizePercentage }}); bellek sızıntısı ya da yetersiz bellek ayarı. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercejvmheaphigh"
+      - alert: CommerceJvmHeapHigh
+        expr: max by (instance) (jvm_gc_live_data_size_bytes{job="commerce-api"} / jvm_gc_max_data_size_bytes{job="commerce-api"}) > 0.95
+        for: 10m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "JVM yığını GC sonrası %95'in üstünde dolu ({{ $labels.instance }})"
+          description: "OutOfMemoryError ve yeniden başlatma riski yüksek ({{ $value | humanizePercentage }}). Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-commercejvmheaphigh"
+
+  - name: commerce-queues
+    rules:
+      # DEAD = otomatik yeniden denemeler tükendi veya sağlayıcı kalıcı hata verdi; insan müdahalesi gerekir.
+      - alert: QueueItemsDead
+        expr: |
+          (max by (check) (commerce_system_backlog{job="commerce-api",metric="dead",check=~"order_export|invoice_documents|carrier_shipments|notification_outbox|durable_jobs|search_outbox|stock_alert_events|price_alert_events"}) >= 1)
+          < 10
+        for: 10m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "{{ $labels.check }}: {{ $value }} başarısız (DEAD) kayıt"
+          description: "Kuyrukta otomatik yeniden denemesi tükenmiş kayıt var. Eşik yer tutucudur (1 uyarı, 10 kritik)."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueitemsdead"
+      - alert: QueueItemsDead
+        expr: max by (check) (commerce_system_backlog{job="commerce-api",metric="dead",check=~"order_export|invoice_documents|carrier_shipments|notification_outbox|durable_jobs|search_outbox|stock_alert_events|price_alert_events"}) >= 10
+        for: 10m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "{{ $labels.check }}: {{ $value }} başarısız (DEAD) kayıt birikti"
+          description: "Çok sayıda kalıcı hata; muhtemelen sağlayıcı/yapılandırma sorunu. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueitemsdead"
+
+      - alert: QueueOldestItemStale
+        # Sağlayıcısı kapalı (connected == 0) kuyruklarda bekleme normaldir; bu kuyruklar `unless` ile elenir.
+        expr: |
+          max by (check) (commerce_system_backlog{job="commerce-api",metric="oldest",check=~"order_export|invoice_documents|carrier_shipments|notification_outbox|durable_jobs|search_outbox|stock_alert_events|price_alert_events"}) > 1800
+          unless on (check) max by (check) (commerce_system_backlog{job="commerce-api",metric="connected"} == 0)
+        for: 10m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "{{ $labels.check }}: en eski bekleyen kayıt {{ $value | humanizeDuration }} önce hazırdı"
+          description: "İşçi çalışmıyor ya da sağlayıcı yanıt vermiyor olabilir. Eşik yer tutucudur (30 dk uyarı, 2 saat kritik)."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueoldestitemstale"
+      - alert: QueueOldestItemStale
+        expr: |
+          max by (check) (commerce_system_backlog{job="commerce-api",metric="oldest",check=~"order_export|invoice_documents|carrier_shipments|notification_outbox|durable_jobs|search_outbox|stock_alert_events|price_alert_events"}) > 7200
+          unless on (check) max by (check) (commerce_system_backlog{job="commerce-api",metric="connected"} == 0)
+        for: 10m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "{{ $labels.check }}: kuyruk {{ $value | humanizeDuration }}dir ilerlemiyor"
+          description: "Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queueoldestitemstale"
+
+      - alert: QueueDepthHigh
+        expr: |
+          max by (check) (commerce_system_backlog{job="commerce-api",metric=~"pending|ready",check=~"order_export|invoice_documents|carrier_shipments|notification_outbox|durable_jobs|search_outbox|stock_alert_events|price_alert_events"}) > 500
+          unless on (check) max by (check) (commerce_system_backlog{job="commerce-api",metric="connected"} == 0)
+        for: 15m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "{{ $labels.check }}: {{ $value }} kayıt işlenmeyi bekliyor"
+          description: "Kuyruk birikiyor (işleme hızı gelen işten düşük). Eşik yer tutucudur (500 uyarı, 2000 kritik); gerçek sipariş hacmine göre ayarlanmalı."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queuedepthhigh"
+      - alert: QueueDepthHigh
+        expr: |
+          max by (check) (commerce_system_backlog{job="commerce-api",metric=~"pending|ready",check=~"order_export|invoice_documents|carrier_shipments|notification_outbox|durable_jobs|search_outbox|stock_alert_events|price_alert_events"}) > 2000
+          unless on (check) max by (check) (commerce_system_backlog{job="commerce-api",metric="connected"} == 0)
+        for: 15m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "{{ $labels.check }}: {{ $value }} kayıt birikti"
+          description: "Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-queuedepthhigh"
+
+      - alert: NotificationDeliveryUnknown
+        # UNKNOWN_DELIVERY otomatik tekrar gönderilmez; bir operatör "Gönderildi say" veya "Yeniden gönder" demelidir.
+        expr: max(commerce_system_backlog{job="commerce-api",check="notification_outbox",metric="unknown"}) > 0
+        for: 30m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "{{ $value }} e-posta bildiriminin teslimatı belirsiz (UNKNOWN_DELIVERY)"
+          description: "Sağlayıcıya gittiği ama sonucu bilinmeyen e-postalar operatör kararı bekliyor (/bildirimler). Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-notificationdeliveryunknown"
+
+  - name: commerce-payments
+    rules:
+      - alert: PaymentReconciliationDead
+        expr: max(commerce_system_backlog{job="commerce-api",check="payment_reconciliation",metric="dead"}) >= 1
+        for: 5m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "{{ $value }} ödeme uzlaştırma işi başarısız (DEAD)"
+          description: "Tahsilat ile sipariş arasındaki fark otomatik çözülemedi; para alınmış ama sipariş ödenmemiş (veya tersi) olabilir."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-paymentreconciliationdead"
+
+      - alert: PaymentReconciliationStale
+        expr: max(commerce_system_backlog{job="commerce-api",check="payment_reconciliation",metric="oldest"}) > 1800
+        for: 10m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "Ödeme uzlaştırma kuyruğunda {{ $value | humanizeDuration }}dir bekleyen kayıt var"
+          description: "Açık uzlaştırma işleri ilerlemiyor. Eşik yer tutucudur (30 dk uyarı, 2 saat kritik)."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-paymentreconciliationstale"
+      - alert: PaymentReconciliationStale
+        expr: max(commerce_system_backlog{job="commerce-api",check="payment_reconciliation",metric="oldest"}) > 7200
+        for: 10m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "Ödeme uzlaştırma kuyruğu {{ $value | humanizeDuration }}dir ilerlemiyor"
+          description: "Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-paymentreconciliationstale"
+
+      - alert: RefundNeedsAttention
+        expr: max(commerce_system_backlog{job="commerce-api",check="refunds",metric="attention"}) > 0
+        for: 10m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "{{ $value }} para iadesi elle inceleme bekliyor"
+          description: "Sağlayıcı sonucu belirsiz kalan iade var; yeniden göndermeden önce sağlayıcı panelinden doğrulanmalı."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-refundneedsattention"
+
+      - alert: ReservationExpiryOverdue
+        expr: max(commerce_system_backlog{job="commerce-api",check="reservation_expiry",metric="overdue"}) > 0
+        for: 15m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "{{ $value }} ödenmemiş siparişin stok rezervasyonu süresi geçtiği halde kapanmadı"
+          description: "Süre dolum işçisi (ORDER_RESERVATION_EXPIRY_WORKER_ENABLED) çalışmıyor olabilir; stok boşuna ayrılmış kalır."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-reservationexpiryoverdue"
+
+  - name: commerce-catalog
+    rules:
+      - alert: CatalogSyncFailing
+        expr: |
+          (max(commerce_system_backlog{job="commerce-api",check="catalog_sync",metric="failed24h"}) >= 1) < 5
+        for: 15m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "Son 24 saatte {{ $value }} başarısız katalog senkronu"
+          description: "Netsis/ERP senkronu hata veriyor. Eşik yer tutucudur (1 uyarı, 5 kritik)."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogsyncfailing"
+      - alert: CatalogSyncFailing
+        expr: max(commerce_system_backlog{job="commerce-api",check="catalog_sync",metric="failed24h"}) >= 5
+        for: 15m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "Son 24 saatte {{ $value }} başarısız katalog senkronu"
+          description: "Fiyat ve stok verisi eskimiş olabilir. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogsyncfailing"
+
+      - alert: CatalogSyncStuck
+        expr: max(commerce_system_backlog{job="commerce-api",check="catalog_sync",metric="stuck"}) > 0
+        for: 15m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "{{ $value }} katalog senkronu bir saatten uzun süredir RUNNING"
+          description: "Senkron çalışması takılmış olabilir (kilit/zaman aşımı)."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogsyncstuck"
+
+      - alert: CatalogSyncStale
+        # since_success: son başarılı senkrondan beri saniye (-1 = hiç başarı yok). Uygulama yalnız senkron işçisi
+        # açıkken sistem durumunu uyarıya çeker; `health_status >= 1` koşulu işçisi kapalı ortamları susturur.
+        expr: |
+          max(commerce_system_backlog{job="commerce-api",check="catalog_sync",metric="since_success"}) > 21600
+          and on () max(commerce_system_health_status{job="commerce-api",check="catalog_sync"}) >= 1
+        for: 10m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "Son başarılı katalog senkronu {{ $value | humanizeDuration }} önce"
+          description: "Fiyat ve stok eskiyor. Eşik yer tutucudur (6 saat uyarı, 24 saat kritik)."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogsyncstale"
+      - alert: CatalogSyncStale
+        expr: |
+          max(commerce_system_backlog{job="commerce-api",check="catalog_sync",metric="since_success"}) > 86400
+          and on () max(commerce_system_health_status{job="commerce-api",check="catalog_sync"}) >= 1
+        for: 10m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "Katalog senkronu {{ $value | humanizeDuration }}dir başarılı olmadı"
+          description: "Mağaza eski fiyat/stok gösteriyor olabilir. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogsyncstale"
+
+      - alert: CatalogCriticalAnomalyUnreviewed
+        expr: max(commerce_system_backlog{job="commerce-api",check="catalog_anomalies",metric="critical"}) > 0
+        for: 15m
+        labels: { severity: warning, service: commerce-api }
+        annotations:
+          summary: "{{ $value }} incelenmemiş KRİTİK stok/fiyat uyarısı"
+          description: "Fiyatın sıfırlanması, stok sıfırlanması gibi kritik değişiklikler /veri-uyarilari'nda inceleme bekliyor. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogcriticalanomalyunreviewed"
+      - alert: CatalogCriticalAnomalyUnreviewed
+        expr: |
+          max(commerce_system_backlog{job="commerce-api",check="catalog_anomalies",metric="critical"}) > 0
+          and on () max(commerce_system_backlog{job="commerce-api",check="catalog_anomalies",metric="oldest"}) > 7200
+        for: 15m
+        labels: { severity: critical, service: commerce-api }
+        annotations:
+          summary: "Kritik stok/fiyat uyarısı 2 saatten uzun süredir incelenmedi"
+          description: "Fiyatın veya stoğun sıfırlanması gibi kritik değişiklikler 2 saatten uzun süredir /veri-uyarilari'nda bekliyor. Eşik yer tutucudur."
+          runbook: "docs/gpt-5.6/N21_CANLI_VERITABANI.md#alarm-catalogcriticalanomalyunreviewed"

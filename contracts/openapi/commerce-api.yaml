@@ -1792,6 +1792,47 @@ paths:
         "403": { description: Rol veya CSRF yetersiz. }
         "404": { description: Anomali bulunamadı. }
 
+  /api/v1/telemetry/web-vitals:
+    post:
+      operationId: ingestWebVitals
+      summary: Mağazadan gelen anonim saha web vitals örneklerini saatlik histogramlara ekler.
+      description: >-
+        Kimlik doğrulama ve CSRF gerekmez (navigator.sendBeacon ile mağaza BFF'i üzerinden gelir). Gövde en çok
+        `webvitals.max-body-bytes` bayttır; değerler sabit kümeden doğrulanır (metrik, cihaz sınıfı, rota şablonu).
+        URL, sorgu dizesi, IP, kullanıcı aracısı veya çerez saklanmaz. Rota yalnız izinli şablonlardan biri olabilir
+        (örn. `/urun/[slug]`). Derece istemciden doğrulanır ama saklanmaz; kova değerden hesaplanır. İstemci
+        başına dakikada sınır uygulanır. Özellik kapalıysa 204 döner ve hiçbir şey saklanmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebVitalsBatch" }
+          text/plain:
+            schema: { type: string }
+      responses:
+        "204": { description: Kabul edildi (veya özellik kapalı). }
+        "400": { description: Geçersiz gövde, alan veya değer. }
+        "413": { description: Gövde çok büyük. }
+        "429":
+          description: Hız sınırı aşıldı.
+          headers:
+            Retry-After: { schema: { type: integer } }
+  /api/v1/admin/analytics/web-vitals:
+    get:
+      operationId: getWebVitalsSummary
+      summary: Rota, metrik ve cihaz sınıfı başına saha web vitals p75 değerleri.
+      description: ADMIN ve MANAGEMENT. p75, saatlik histogram kovalarından hesaplanır (kova içinde doğrusal yaklaşık).
+      parameters:
+        - { name: window, in: query, required: false, schema: { type: string, enum: ["24h", "7d"], default: "24h" } }
+      responses:
+        "200":
+          description: Özet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebVitalsSummary" }
+        "400": { description: Geçersiz pencere. }
+        "403": { description: Rol yetersiz. }
+
   /api/v1/account/csrf:
     get:
       operationId: getAccountCsrf
@@ -6770,6 +6811,63 @@ components:
         unreviewedWarning: { type: integer, format: int64 }
         unreviewedTotal: { type: integer, format: int64 }
         oldestUnreviewedCritical: { type: string, format: date-time, nullable: true }
+    WebVitalsBatch:
+      type: object
+      additionalProperties: false
+      required: [device, samples]
+      properties:
+        device: { type: string, enum: [mobile, desktop] }
+        samples:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { $ref: "#/components/schemas/WebVitalsSample" }
+    WebVitalsSample:
+      type: object
+      additionalProperties: false
+      required: [name, value, rating, route, navigationType]
+      properties:
+        name: { type: string, enum: [LCP, INP, CLS, TTFB, FCP] }
+        value: { type: number, minimum: 0, description: "Milisaniye (CLS birimsiz). Üst sınır metriğe göre değişir." }
+        rating: { type: string, enum: [good, needs-improvement, poor] }
+        route: { type: string, maxLength: 64, description: "Rota şablonu, örn. /urun/[slug]; gerçek URL değil." }
+        navigationType: { type: string, enum: [navigate, reload, back-forward, back-forward-cache, prerender, restore, soft-navigation] }
+    WebVitalsSummary:
+      type: object
+      required: [window, from, generatedAt, minReliableSamples, thresholds, rows]
+      properties:
+        window: { type: string, enum: ["24h", "7d"] }
+        from: { type: string, format: date-time }
+        generatedAt: { type: string, format: date-time }
+        minReliableSamples: { type: integer }
+        thresholds:
+          type: array
+          items: { $ref: "#/components/schemas/WebVitalsThreshold" }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/WebVitalsRow" }
+    WebVitalsThreshold:
+      type: object
+      required: [metric, unit, good, poor]
+      properties:
+        metric: { type: string, enum: [LCP, INP, CLS, TTFB, FCP] }
+        unit: { type: string, description: "ms veya boş (CLS)." }
+        good: { type: number }
+        poor: { type: number }
+    WebVitalsRow:
+      type: object
+      required: [route, metric, device, samples, rating, good, needsImprovement, poor, lowSample]
+      properties:
+        route: { type: string }
+        metric: { type: string, enum: [LCP, INP, CLS, TTFB, FCP] }
+        device: { type: string, enum: [mobile, desktop] }
+        samples: { type: integer, format: int64 }
+        p75: { type: number, nullable: true }
+        rating: { type: string, enum: [good, needs-improvement, poor], nullable: true }
+        good: { type: integer, format: int64 }
+        needsImprovement: { type: integer, format: int64 }
+        poor: { type: integer, format: int64 }
+        lowSample: { type: boolean, description: "Örnek sayısı minReliableSamples altındaysa true." }
     SalesForecast:
       type: object
       required: [dataQuality, method, sampleDays, paidOrdersInSample, actualRevenue7d, actualRevenueSample, note]

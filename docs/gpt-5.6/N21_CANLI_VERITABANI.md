@@ -88,3 +88,167 @@ Yayın ancak ayrıca yetkilendirildiğinde, önce bu rehberdeki staging/yedek/ka
 | commerce-api | `/services/commerce-api/**` |
 
 Bu tablo mevcut eski ayarların kaydıdır. Admin ortak UI paketini de kullandığından yayını yeniden açarken `/packages/ui/**` izlemesi ayrıca değerlendirilmelidir. Watch patterns elle redeploy işlemini engellemez; yayın yetkisi yerine geçmez.
+
+
+## Alarm kuralları ve ilk müdahale
+
+Prometheus alarm kuralları kodla birlikte tutulur: [`infra/observability/alerts.yml`](../../infra/observability/alerts.yml). Birim testleri `alerts.test.yml`, yerel Prometheus + Alertmanager (`--profile observability`) için [rehber](../../infra/observability/README.md). CI `observability-rules` işi sabit sürümlü `promtool` ile `check rules` ve `test rules` çalıştırır.
+
+**Bu bir canlı alarm kanıtı değildir.** Kurallar sentetik serilerle sınanır; gerçek Prometheus/Alertmanager kurulumu, bildirim alıcıları, nöbet çizelgesi ve test alarmı N21 kapsamında hâlâ eksiktir. Alertmanager yapılandırmasında gerçek alıcı yoktur.
+
+**Eşikler yer tutucudur.** Aşağıdaki sayılar işletmeyle (sipariş hacmi, mesai/nöbet saatleri, kabul edilen gecikme) konuşulup ayarlanmadan gerçek satış açılışına taşınmaz:
+
+| Alarm grubu | Uyarı | Kritik | `for` |
+|---|---|---|---|
+| 5xx oranı (istek ≥ ~6/dk iken) | > %2 | > %10 | 10 dk / 5 dk |
+| HTTP p95 gecikme | > 1 sn | > 2,5 sn | 15 dk / 10 dk |
+| DB havuzu | etkin/maks ≥ %90 | bekleyen bağlantı > 0 | 10 dk / 5 dk |
+| JVM GC sonrası canlı veri / maks | > %85 | > %95 | 15 dk / 10 dk |
+| Kuyrukta DEAD kayıt | 1–9 | ≥ 10 | 10 dk |
+| Kuyruktaki en eski kayıt yaşı | > 30 dk | > 2 saat | 10 dk |
+| Kuyruk derinliği (`pending`/`ready`) | > 500 | > 2000 | 15 dk |
+| Belirsiz e-posta teslimatı | > 0 | — | 30 dk |
+| Ödeme uzlaştırma DEAD | — | ≥ 1 | 5 dk |
+| Ödeme uzlaştırma yaşı | > 30 dk | > 2 saat | 10 dk |
+| Katalog senkronu başarısız (24 sa) | ≥ 1 | ≥ 5 | 15 dk |
+| Son başarılı katalog senkronu | > 6 sa | > 24 sa | 10 dk |
+| İncelenmemiş KRİTİK stok/fiyat uyarısı | > 0 | en eskisi > 2 sa | 15 dk |
+
+Uygulamanın `/sistem-durumu` eşikleri (`SYSTEM_HEALTH_*`) bunlardan bağımsızdır; iki yerin tutarlı kalması operasyonun sorumluluğundadır. Gauge'lar `GET /actuator/prometheus` (Bearer `METRICS_TOKEN`) üzerinden `commerce_system_backlog{check,metric}` ve `commerce_system_health_status{check}` olarak okunur. `order_export`, `invoice_documents` ve `carrier_shipments` için `metric="connected"` 0 ise sağlayıcı kapalıdır; bu kuyruklarda yaş ve derinlik alarmları susar (bekleme normaldir), DEAD alarmı çalışmaya devam eder.
+
+Önem düzeyi: `critical` ilgili kişiyi mesai dışında da uyandırmalıdır (işletme karar verir); `warning` mesai içinde bilet/kanal mesajıdır. Aşağıdaki "kim" sütunu önerilen ilk sahiptir, gerçek nöbet atamaları işletmeye aittir.
+
+Genel ilk adım: admin panelde `/sistem-durumu` ilgili kartı açın (kart, uyarıyı üreten sayıları ve ilgili ekrana bağlantıyı gösterir); aynı anda birden çok kuyruk kırmızıysa önce `CommerceApiMetricsDown` ve veritabanı alarmlarına bakın, çünkü kök neden genellikle oradadır.
+
+<a id="alarm-commerceapimetricsdown"></a>
+### CommerceApiMetricsDown (kritik)
+
+- **Anlamı:** Prometheus 5 dakikadır `commerce-api` metriklerini okuyamıyor. Uygulama çökmüş, yeniden başlıyor, `METRICS_TOKEN` değişmiş ya da ağ yolu kopmuş olabilir. Bu sırada diğer alarmlar kördür.
+- **İlk kontroller:** `GET /actuator/health/readiness` yanıtı; barındırma sağlayıcısında son dağıtım/yeniden başlatma; uygulama logunda (`requestId` korelasyonlu) başlangıç hatası; Prometheus tarafında hedef sayfasındaki hata metni (401 = token, 404 = `METRICS_TOKEN` boş, bağlantı hatası = ağ).
+- **Kim:** Geliştirici / altyapı nöbetçisi. Mağaza da kapalıysa işletme yöneticisi bilgilendirilir.
+
+<a id="alarm-commercehealthgaugesunreadable"></a>
+### CommerceHealthGaugesUnreadable (uyarı)
+
+- **Anlamı:** Sistem durumu sorgusu hata veriyor (gauge'lar `NaN`); çoğunlukla veritabanına ulaşılamıyor ya da sorgu zaman aşımına uğruyor. Kuyruk alarmları bu sırada güvenilmezdir.
+- **İlk kontroller:** `/sistem-durumu` sayfası açılıyor mu; DB bağlantı havuzu alarmları (`CommerceDbPool*`); veritabanı sağlayıcısı durumu ve bağlantı limiti; uygulama logunda `SystemHealthService` hataları.
+- **Kim:** Geliştirici / veritabanı sorumlusu.
+
+<a id="alarm-commercehttp5xxratehigh"></a>
+### CommerceHttp5xxRateHigh (uyarı / kritik)
+
+- **Anlamı:** Sağlık probu dışındaki isteklerin yüzde 2'den (kritik: yüzde 10) fazlası 5xx ile bitiyor. Müşteri sepet/ödeme/katalog işlemlerinde hata görüyor olabilir.
+- **İlk kontroller:** Hangi `uri` ve `status`'un arttığını Prometheus'ta `sum by (uri, status) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))` ile bulun; aynı anda DB havuzu, JVM yığını ve dış sağlayıcı (ödeme, Elasticsearch) alarmlarına bakın; logda `requestId` ile hatalı isteği izleyin; son dağıtım varsa geri alma değerlendirilir.
+- **Kim:** Geliştirici nöbetçisi; ödeme ucundaysa işletme yöneticisi de bilgilendirilir.
+
+<a id="alarm-commercehttplatencyhigh"></a>
+### CommerceHttpLatencyHigh (uyarı / kritik)
+
+- **Anlamı:** Son 5 dakikada p95 yanıt süresi 1 sn'yi (kritik: 2,5 sn) aştı. Kovalar 0,1/0,25/0,5/1/2,5/5 sn'dir; değer kova içinde doğrusal yaklaşıktır.
+- **İlk kontroller:** En yavaş `uri`'ler (`histogram_quantile` değerini `uri` kırılımıyla çalıştırın); DB havuzu ve yavaş sorgular; Elasticsearch/Redis/ödeme sağlayıcısı yanıt süreleri; yoğun bir toplu işlem (katalog senkronu, rapor dışa aktarma) çalışıyor mu.
+- **Kim:** Geliştirici.
+
+<a id="alarm-commercedbpoolsaturated"></a>
+### CommerceDbPoolSaturated (uyarı)
+
+- **Anlamı:** HikariCP etkin bağlantıları havuz üst sınırının yüzde 90'ında ve üstünde (10 dk). Yük artışı, yavaş sorgu ya da sızan bağlantı belirtisi.
+- **İlk kontroller:** PostgreSQL'de uzun süren sorgular ve kilit bekleyenler; son dağıtım; havuz boyutu ile veritabanı bağlantı limiti uyumu; aynı anda 5xx/gecikme alarmı var mı.
+- **Kim:** Geliştirici / veritabanı sorumlusu.
+
+<a id="alarm-commercedbpoolexhausted"></a>
+### CommerceDbPoolExhausted (kritik)
+
+- **Anlamı:** Havuz tükendi; istekler bağlantı bekliyor (`hikaricp_connections_pending > 0`, 5 dk). Zaman aşımı ve 5xx beklenir.
+- **İlk kontroller:** Önceki alarmla aynı; ek olarak takılı transaction (`idle in transaction`) ve kilit zincirleri. Geçici hafifletme olarak uygulamanın yeniden başlatılması yalnız kök neden kaydedildikten sonra düşünülür. Veriyi silen/ezen komut çalıştırılmaz.
+- **Kim:** Geliştirici nöbetçisi + veritabanı sorumlusu.
+
+<a id="alarm-commercejvmheaphigh"></a>
+### CommerceJvmHeapHigh (uyarı / kritik)
+
+- **Anlamı:** GC sonrası canlı veri, en yüksek yığının yüzde 85'ini (kritik: yüzde 95) aştı. Bellek sızıntısı ya da yetersiz bellek ayarı; sonunda `OutOfMemoryError` ve yeniden başlatma gelir. Seri ilk büyük GC'den sonra oluştuğundan yeni başlayan uygulamada alarm sessizdir.
+- **İlk kontroller:** Artış trendi (sürekli mi, dağıtımla mı başladı); büyük rapor/dışa aktarma işlemleri; kapsayıcı bellek sınırı ile `-Xmx`/`MaxRAMPercentage` uyumu.
+- **Kim:** Geliştirici.
+
+<a id="alarm-queueitemsdead"></a>
+### QueueItemsDead (uyarı: 1–9 / kritik: ≥ 10)
+
+- **Anlamı:** `check` etiketindeki kuyrukta otomatik yeniden denemeleri tükenmiş (DEAD) ya da sağlayıcının kalıcı reddettiği kayıt var. Kontroller: `order_export` (ERP aktarımı), `invoice_documents` (fatura; reddedilenler dahil), `carrier_shipments` (kargo), `notification_outbox` (e-posta), `durable_jobs`, `search_outbox`, `stock_alert_events`, `price_alert_events`.
+- **İlk kontroller:** `/sistem-durumu` kartındaki "son hata" metni (kişisel veri içermez) ve ilgili ekran: ERP için `/erp-aktarim`, fatura için `/faturalar`, kargo için `/depo`, e-posta için `/bildirimler`. Aynı hata birçok kayıtta tekrarlanıyorsa sağlayıcı ayarı/kimlik bilgisi ya da veri eşlemesi sorunudur; tek tek yeniden kuyruğa almadan önce nedeni düzeltin. Yeniden kuyruğa alma ADMIN yetkisiyle ve denetim kaydıyla yapılır; ERP/fatura/kargo kayıtlarında sağlayıcıda zaten oluşmuş bir kayıt olup olmadığı önce doğrulanır (çift sipariş/fatura/gönderi riski).
+- **Kim:** ERP/fatura/kargo için işletme operasyonu + ADMIN; e-posta için destek (SUPPORT) ve ADMIN; teknik kuyruklar için geliştirici.
+
+<a id="alarm-queueoldestitemstale"></a>
+### QueueOldestItemStale (uyarı / kritik)
+
+- **Anlamı:** Kuyruktaki en eski, işlenmeye hazır kayıt 30 dakikadan (kritik: 2 saat) uzun süredir bekliyor. İşçi çalışmıyor, kilitlenmiş ya da sağlayıcı yanıt vermiyor. `connected=0` olan (sağlayıcısı kapalı) kuyruklar için bu alarm üretilmez.
+- **İlk kontroller:** İlgili işçi bayrağı açık mı (`NOTIFICATION_WORKER_ENABLED`, `CATALOG_SYNC_WORKER_ENABLED`, `SEARCH_INDEX_WORKER_ENABLED`, `STOCK_ALERT_WORKER_ENABLED`, `ORDER_EXPORT_WORKER_ENABLED` ve sağlayıcı seçimleri `ORDER_EXPORT_PROVIDER`/`INVOICE_PROVIDER`/`CARRIER_PROVIDER`); uygulama logunda işçi hataları; sağlayıcı durum sayfası; `RUNNING` durumda kalan kayıtlar (kilit süresi dolunca yeniden alınır). Beklenmedik biçimde `connected=0` görünüyorsa sağlayıcı yapılandırması eksiktir.
+- **Kim:** Geliştirici; sağlayıcı kaynaklıysa işletme operasyonu.
+
+<a id="alarm-queuedepthhigh"></a>
+### QueueDepthHigh (uyarı / kritik)
+
+- **Anlamı:** Kuyrukta işlenmeyi bekleyen kayıt sayısı 500'ü (kritik: 2000) aştı ve 15 dakikadır yüksek. İşleme hızı gelen işten düşük ya da işçi yavaş.
+- **İlk kontroller:** Birikimin kaynağı (kampanya, toplu katalog güncellemesi, yoğun sipariş); `oldest` yaşı da artıyor mu (artıyorsa işçi duruyor, sabitse yalnız yoğunluk); sağlayıcı hız sınırları. Eşikler gerçek sipariş hacmine göre ayarlanmalıdır.
+- **Kim:** Geliştirici; ERP/kargo ise işletme operasyonu.
+
+<a id="alarm-notificationdeliveryunknown"></a>
+### NotificationDeliveryUnknown (uyarı)
+
+- **Anlamı:** E-posta sağlayıcısına gönderilmiş ama sonucu bilinmeyen (`UNKNOWN_DELIVERY`) bildirimler var. Çift e-posta riski nedeniyle otomatik yeniden gönderilmezler; bir operatör karar vermelidir.
+- **İlk kontroller:** `/bildirimler` ekranında belirsiz kayıtlar. Sağlayıcı panelinde gönderim kaydı varsa "Gönderildi say", yoksa "Yeniden gönder" seçilir (ikisi de denetim kaydı bırakır). Çok sayıda kayıt aynı anda belirsizleştiyse sağlayıcı kesintisi/SMTP zaman aşımı olabilir.
+- **Kim:** Destek (SUPPORT) / ADMIN.
+
+<a id="alarm-paymentreconciliationdead"></a>
+### PaymentReconciliationDead (kritik)
+
+- **Anlamı:** Ödeme uzlaştırma işi başarısız (DEAD): tahsilat ile sipariş durumu arasındaki fark (geç/yinelenen callback, tutar-para birimi uyuşmazlığı) otomatik çözülemedi. Müşteriden para alınmış ama sipariş ödenmemiş görünüyor olabilir (veya tersi).
+- **İlk kontroller:** `/odeme-uzlastirma` ekranında ilgili kayıt ve sipariş; ödeme sağlayıcısı panelinden gerçek tahsilat durumu; tutar ve para birimi. Sipariş durumunu elle değiştirmeden önce sağlayıcı kaydı doğrulanır; gerekirse iade süreci başlatılır (`/iadeler`, onay eşiği geçerlidir). Ödeme veya iade işlemleri idempotent anahtarla yürür; aynı işlemi elle tekrar göndermeyin.
+- **Kim:** İşletme yöneticisi (MANAGEMENT) / ADMIN; destek müşteriyi bilgilendirir.
+
+<a id="alarm-paymentreconciliationstale"></a>
+### PaymentReconciliationStale (uyarı / kritik)
+
+- **Anlamı:** Açık ödeme uzlaştırma kayıtlarının en eskisi 30 dakikadan (kritik: 2 saat) uzun süredir çözülmedi.
+- **İlk kontroller:** `/odeme-uzlastirma` ekranı; uzlaştırma işçisi çalışıyor mu ve sağlayıcıya ulaşabiliyor mu; webhook teslimleri (imza/sır hatası) ve sağlayıcıdan gelen gecikmeler.
+- **Kim:** Destek (SUPPORT) / MANAGEMENT; işçi sorunuysa geliştirici.
+
+<a id="alarm-refundneedsattention"></a>
+### RefundNeedsAttention (kritik)
+
+- **Anlamı:** Para iadesi sağlayıcıdan net sonuç alamadı ve elle inceleme bekliyor (`needs_attention`). Yeniden göndermek çift iade riski taşır.
+- **İlk kontroller:** `/iadeler` ilgili iade; ödeme sağlayıcısı panelinde iade kaydı var mı. Varsa sonuç elle işlenir, yoksa yetkili kişi yeniden deneme kararı verir. İade tutarı sunucuda sipariş satır anlık görüntüsünden hesaplanır; istemci değerine güvenilmez.
+- **Kim:** MANAGEMENT / ADMIN.
+
+<a id="alarm-reservationexpiryoverdue"></a>
+### ReservationExpiryOverdue (uyarı)
+
+- **Anlamı:** Ödemesi gelmemiş siparişlerin stok rezervasyon süresi dolduğu halde sipariş kapanmadı; stok boşuna ayrılı kalıyor.
+- **İlk kontroller:** `ORDER_RESERVATION_EXPIRY_WORKER_ENABLED` (varsayılan açık) ve işçi logları; `/sistem-durumu` "Süresi geçen rezervasyonlar" kartı.
+- **Kim:** Geliştirici.
+
+<a id="alarm-catalogsyncfailing"></a>
+### CatalogSyncFailing (uyarı / kritik)
+
+- **Anlamı:** Son 24 saatte katalog senkronu 1 (kritik: 5) veya daha fazla kez başarısız oldu. Fiyat ve stok verisi eskiyor olabilir.
+- **İlk kontroller:** `/sistem-durumu` katalog kartı ve son çalışma hata özeti; Netsis/ERP erişilebilirliği, kimlik bilgisi süresi, beklenmedik veri biçimi. Gerçek Netsis bağlantısı henüz kurulmadıysa sürücü `disabled`'dır ve bu alarm üretilmez. Netsis veritabanına doğrudan müdahale edilmez; yalnız desteklenen uygulama katmanı kullanılır.
+- **Kim:** Geliştirici + ERP sorumlusu.
+
+<a id="alarm-catalogsyncstuck"></a>
+### CatalogSyncStuck (uyarı)
+
+- **Anlamı:** Bir katalog senkronu bir saatten uzun süredir `RUNNING` durumda; takılmış olabilir (kilit veya zaman aşımı).
+- **İlk kontroller:** Uygulama logunda senkron çalışması; işlemin gerçekten sürüp sürmediği; kilit süresi (`CATALOG_SYNC_LOCK_TIMEOUT_SECONDS`) sonrasında yeni çalışma başlıyor mu.
+- **Kim:** Geliştirici.
+
+<a id="alarm-catalogsyncstale"></a>
+### CatalogSyncStale (uyarı / kritik)
+
+- **Anlamı:** Son başarılı senkrondan 6 saat (kritik: 24 saat) geçti. Mağaza eski fiyat/stok gösteriyor olabilir. Alarm yalnız senkron işçisi açıkken ve `/sistem-durumu` katalog kartı uyarı/kritikken çalışır.
+- **İlk kontroller:** Önceki iki katalog alarmı; işçi bayrağı ve zamanlama; ERP tarafında planlı bakım. Süre kritikse satışa açık ürünlerin fiyat/stok güvenilirliği için işletme bilgilendirilir.
+- **Kim:** Geliştirici + ERP sorumlusu; MANAGEMENT bilgilendirilir.
+
+<a id="alarm-catalogcriticalanomalyunreviewed"></a>
+### CatalogCriticalAnomalyUnreviewed (uyarı / kritik)
+
+- **Anlamı:** İncelenmemiş KRİTİK stok/fiyat uyarısı var (ör. fiyatın 0'a çekilmesi, stoğun sıfırlanması, açık siparişi olan SKU'nun pasifleştirilmesi). Kayıt değişikliği engellemez; hatalı veri mağazaya yansımış olabilir. 15 dakikada uyarı, en eskisi 2 saati aşınca kritik.
+- **İlk kontroller:** `/veri-uyarilari` ekranında kritik kayıtlar (kaynak: ERP senkronu mu panel düzenlemesi mi). Değişiklik hataysa ürün düzeltilir/yayından alınır; meşru ise "İncelendi" işaretlenir (denetimli). Sıfır fiyatlı ürün satışa açıksa önce yayından alın.
+- **Kim:** Depo (WAREHOUSE) / MANAGEMENT / ADMIN.

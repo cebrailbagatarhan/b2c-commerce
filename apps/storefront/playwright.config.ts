@@ -15,6 +15,8 @@ export default defineConfig({
     env: {
       ...process.env,
       STOREFRONT_CATALOG_SOURCE: process.env.STOREFRONT_CATALOG_SOURCE ?? "fixture",
+      // Every page view reports in tests (production default is a low sample); see e2e/web-vitals.spec.ts.
+      STOREFRONT_VITALS_SAMPLE_RATE: process.env.STOREFRONT_VITALS_SAMPLE_RATE ?? "1",
     },
   },
 });

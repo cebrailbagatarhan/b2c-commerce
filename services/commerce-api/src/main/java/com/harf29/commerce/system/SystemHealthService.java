@@ -227,6 +227,7 @@ public class SystemHealthService {
             """);
         Map<String, Long> metrics = metrics(row, "pending", "running", "dead", "oldest");
         boolean connected = orderExportGateway.enabled();
+        metrics.put("connected", connected ? 1L : 0L); // 0 = provider disabled: queued rows legitimately wait
         Level backlog = worst(
             byCount(metrics.get("pending"), props.backlogWarning(), props.backlogCritical()),
             byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
@@ -251,6 +252,7 @@ public class SystemHealthService {
             """);
         Map<String, Long> metrics = metrics(row, "pending", "running", "dead", "oldest");
         boolean connected = invoiceGateway.enabled();
+        metrics.put("connected", connected ? 1L : 0L); // 0 = provider disabled: queued rows legitimately wait
         Level backlog = worst(
             byCount(metrics.get("pending"), props.backlogWarning(), props.backlogCritical()),
             byCount(metrics.get("oldest"), props.ageWarningSeconds(), props.ageCriticalSeconds())
@@ -276,6 +278,7 @@ public class SystemHealthService {
             """);
         Map<String, Long> metrics = metrics(row, "pending", "running", "dead", "oldest");
         boolean connected = carrierGateway.enabled();
+        metrics.put("connected", connected ? 1L : 0L); // 0 = provider disabled: queued rows legitimately wait
         Level level = worst(
             byCount(metrics.get("dead"), props.deadWarning(), props.deadCritical()),
             byCount(metrics.get("pending"), props.backlogWarning(), props.backlogCritical()),

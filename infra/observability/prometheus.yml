@@ -1,0 +1,24 @@
+# Yerel Prometheus yapılandırması (compose profili "observability"). Üretim şablonu değildir:
+# gerçek ortamda hedef adresi, alıcılar ve token yönetimi sağlayıcıya göre ayarlanır.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: commerce-api
+    metrics_path: /actuator/prometheus
+    # METRICS_TOKEN (en az 16 karakter) uygulamayla aynı olmalı; dosya kapsayıcı açılırken ortam
+    # değişkeninden yazılır, repoda tutulmaz. Token yoksa uç nokta 404 verir ve hedef "down" görünür.
+    authorization:
+      type: Bearer
+      credentials_file: /tmp/metrics-token
+    static_configs:
+      - targets: ["commerce-api:8081"]
