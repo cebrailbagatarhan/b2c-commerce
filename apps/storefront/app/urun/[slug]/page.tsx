@@ -13,6 +13,8 @@ import { DeliveryInfo } from "@/app/components/delivery-info";
 import { ShareButtons } from "@/app/components/share-buttons";
 import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 import { ProductQuestions } from "@/app/components/product-questions";
+import { ProductReviews } from "@/app/components/product-reviews";
+import { loadPublicReviews, ratingForSeo } from "@/lib/product-review-data";
 import { ComplementaryRail } from "@/app/components/complementary-rail";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +51,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!catalog) redirect(`/arama?q=${encodeURIComponent(slug)}`);
 
   const { product, category, related } = catalog;
-  const campaigns = await loadActiveCampaigns({ category: product.categorySlug, product: product.slug });
+  const [campaigns, reviews] = await Promise.all([
+    loadActiveCampaigns({ category: product.categorySlug, product: product.slug }),
+    catalog.source === "api" ? loadPublicReviews(product.slug) : Promise.resolve(null),
+  ]);
 
   return (
     <>
@@ -60,7 +65,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             slug: product.slug, name: product.name, shortDescription: product.shortDescription, brand: product.brand,
             imageUrls: (product.images ?? []).map((image) => absoluteUrl(image.url)).filter((url): url is string => !!url),
             variants: product.variants ?? [],
-          })} />
+          }, process.env, ratingForSeo(reviews))} />
           <JsonLd data={breadcrumbJsonLd([
             { name: "Ana sayfa", path: "/" },
             ...(category ? [{ name: category.name, path: `/kategori/${category.slug}` }] : []),
@@ -99,6 +104,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div><dt>Satıcı</dt><dd>29 Harf AVM</dd></div>
           </dl>
         </section>
+
+        {catalog.source === "api" && <ProductReviews slug={product.slug} page={reviews} />}
 
         {catalog.source === "api" && <ProductQuestions slug={product.slug} />}
 

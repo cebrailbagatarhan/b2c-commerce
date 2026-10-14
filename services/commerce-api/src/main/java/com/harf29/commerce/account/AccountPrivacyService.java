@@ -109,6 +109,7 @@ public class AccountPrivacyService {
             where a.account_id = ? order by a.created_at, a.id
             """, accountId));
         result.put("productQuestions", com.harf29.commerce.productqa.ProductQaPrivacy.export(jdbc, accountId));
+        result.put("productReviews", com.harf29.commerce.productreview.ProductReviewPrivacy.export(jdbc, accountId));
         // Address and invoice/billing snapshots are personal data still stored with the order record.
         result.put("orders", parseJson(jdbc.queryForList("""
             select order_key as "orderKey", status, fulfilment_status as "fulfilmentStatus",
@@ -188,6 +189,7 @@ public class AccountPrivacyService {
         jdbc.update("delete from customer_favorites where account_id = ?", accountId);
         jdbc.update("delete from customer_addresses where account_id = ?", accountId);
         com.harf29.commerce.productqa.ProductQaPrivacy.erase(jdbc, accountId);
+        com.harf29.commerce.productreview.ProductReviewPrivacy.erase(jdbc, accountId);
         eraseCartsAndDrafts(accountId);
         eraseOptionalAccountTables(accountId);
 

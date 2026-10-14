@@ -274,6 +274,10 @@ product-qa:
   max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
   max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}
 
+product-review:
+  max-reviews-per-window: ${PRODUCT_REVIEW_MAX_PER_WINDOW:5}
+  max-pending-per-account: ${PRODUCT_REVIEW_MAX_PENDING_PER_ACCOUNT:10}
+
 mail:
   provider: ${MAIL_PROVIDER:smtp}
   dev-mailbox-size: ${MAIL_DEV_MAILBOX_SIZE:100}
