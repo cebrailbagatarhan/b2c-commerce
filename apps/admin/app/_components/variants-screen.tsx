@@ -4,12 +4,13 @@ import Link from "next/link";
 import { VariantCreator } from "./variant-creator";
 import { useEffect, useState, type FormEvent } from "react";
 import { adminGet, adminRequest } from "../../lib/admin-client";
-import type { Variant, VariantPage } from "../../lib/variants";
+import { isPackagedUnit, saleUnits, unitLabel, type SaleUnit, type Variant, type VariantPage } from "../../lib/variants";
 
-type Form = { skuCode: string; barcode: string; publicPrice: string; stockQuantity: string; vatRate: string; active: boolean };
+type Form = { skuCode: string; barcode: string; publicPrice: string; stockQuantity: string; vatRate: string; active: boolean; saleUnit: SaleUnit; packageQuantity: string };
 const formFor = (v: Variant): Form => ({
   skuCode: v.skuCode, barcode: v.barcode ?? "", publicPrice: v.publicPrice === null ? "" : String(v.publicPrice),
   stockQuantity: String(v.stockQuantity), vatRate: String(v.vatRate), active: v.active,
+  saleUnit: v.saleUnit ?? "ADET", packageQuantity: String(v.packageQuantity ?? 1),
 });
 const money = (value: number | null) => value === null ? "Fiyat yok" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(value);
 
@@ -56,6 +57,7 @@ export function VariantsScreen({ productId }: { productId: string }) {
         version: selected.version, skuCode: form.skuCode, barcode: form.barcode,
         publicPrice: form.publicPrice === "" ? null : Number(form.publicPrice),
         stockQuantity: Number(form.stockQuantity), vatRate: Number(form.vatRate), active: form.active,
+        saleUnit: form.saleUnit, packageQuantity: isPackagedUnit(form.saleUnit) ? Number(form.packageQuantity) : 1,
       });
       setSelected(updated); setForm(formFor(updated)); setRevision(value => value + 1);
       setMessage(updated.active ? "Varyant kaydedildi." : "Varyant pasife alındı. Geçmiş siparişler korunur.");
@@ -74,10 +76,10 @@ export function VariantsScreen({ productId }: { productId: string }) {
   return <div className="variant-workspace">
     <Link href="/urunler">← Ürünlere dön</Link>
     <div className="admin-page-heading"><h1>Varyantlar</h1><p>{data?.product.name ?? "Ürünün SKU ve barkod kayıtları"}</p></div>
-    <p className="admin-note">Her satır ayrı bir SKU’dur. Manuel kayıtları düzenleyebilir, silmeden pasife alabilirsiniz. Netsis kayıtları salt okunurdur. Birim ve seçenekler burada değiştirilmez.</p>
+    <p className="admin-note">Her satır ayrı bir SKU’dur. Manuel kayıtları düzenleyebilir, silmeden pasife alabilirsiniz. Netsis kayıtları salt okunurdur. Seçenek kombinasyonu sonradan değiştirilmez; yanlış kombinasyon için yeni varyant oluşturup eskisini pasife alın.</p>
     {message && <p className="admin-alert" role="status">{message}</p>}
     {selected && form && <section className="admin-section variant-editor" aria-label="Varyant düzenleyici">
-      <h2 id="variant-editor-title" tabIndex={-1}>{selected.skuCode}</h2><p>{selected.options || selected.variantKey} · Birim: {selected.unit}</p>
+      <h2 id="variant-editor-title" tabIndex={-1}>{selected.skuCode}</h2><p>{selected.options || selected.variantKey} · Satış birimi: {unitLabel(selected.saleUnit, selected.packageQuantity)}</p>
       {!editable && <p className="admin-note">Bu varyant Netsis tarafından yönetiliyor. Değişiklik için ERP kaynağını kullanın.</p>}
       <form onSubmit={save} className="admin-form">
         <fieldset disabled={busy || !editable}>
@@ -87,8 +89,12 @@ export function VariantsScreen({ productId }: { productId: string }) {
             <label>Varyant satış fiyatı<input type="number" min="0" max="999999999999.99" step="0.01" value={form.publicPrice} onChange={e => setForm({ ...form, publicPrice: e.target.value })} /></label>
             <label>Varyant stok miktarı<input required type="number" min="0" max="99999999999.999" step="0.001" value={form.stockQuantity} onChange={e => setForm({ ...form, stockQuantity: e.target.value })} /></label>
             <label>Varyant KDV yüzdesi<input required type="number" min="0" max="100" step="0.01" value={form.vatRate} onChange={e => setForm({ ...form, vatRate: e.target.value })} /></label>
+            <label>Satış birimi<select value={form.saleUnit} onChange={e => setForm({ ...form, saleUnit: e.target.value as SaleUnit, packageQuantity: isPackagedUnit(e.target.value) ? form.packageQuantity : "1" })}>
+              {saleUnits.map(unit => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
+            <label>Paket adedi<input required type="number" min="0.001" max="99999999999.999" step="0.001" disabled={!isPackagedUnit(form.saleUnit)} value={form.packageQuantity} onChange={e => setForm({ ...form, packageQuantity: e.target.value })} /></label>
             <label className="check-row"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> Varyant aktif</label>
           </div>
+          <p className="admin-note">Paket adedi yalnız kutu, paket ve koli için girilir (örnek: kutu + 12 = 12&apos;li kutu). Aynı barkod iki farklı paket içeriğine bağlanamaz; çakışma 409 ile reddedilir.</p>
           <p className="admin-note">Barkodun baştaki sıfırları korunur. Fiyat boşsa varyant mağazada görünmez. Stok fiziksel miktardır; rezervasyonlar ayrıca düşülür. Pasife alma yeni satışları durdurur, mevcut siparişleri iptal etmez.</p>
           <button className="primary-action" disabled={!dirty} type="submit">{busy ? "Kaydediliyor…" : "Varyantı kaydet"}</button>
         </fieldset>
@@ -108,7 +114,7 @@ export function VariantsScreen({ productId }: { productId: string }) {
       {loading ? <p role="status">Varyantlar yükleniyor…</p> : listError ? <div role="alert"><p>{listError}</p><button className="table-action" onClick={() => setRevision(value => value + 1)}>Varyantları tekrar yükle</button></div> : <>
         <div className="variant-list">{data?.items.map(variant => <article key={variant.id}>
           <div><strong>{variant.skuCode}</strong><p>{variant.options || variant.variantKey}</p><small>Barkod: {variant.barcode ?? "Yok"}</small></div>
-          <div><span className="source-badge">{variant.sourceKind === "ERP" ? "NETSIS" : "MANUEL"}</span><p>{variant.active ? "Aktif" : "Pasif"} · {money(variant.publicPrice)}</p><small>Stok: {variant.stockQuantity} {variant.unit}</small></div>
+          <div><span className="source-badge">{variant.sourceKind === "ERP" ? "NETSIS" : "MANUEL"}</span><p>{variant.active ? "Aktif" : "Pasif"} · {money(variant.publicPrice)}</p><small>Stok: {variant.stockQuantity} · Birim: {unitLabel(variant.saleUnit, variant.packageQuantity)}</small></div>
           <button className="table-action" disabled={busy || dirty} onClick={() => choose(variant)} aria-label={`${variant.skuCode} varyantını aç`}>İncele / düzenle</button>
         </article>)}</div>
         {data?.items.length === 0 && <p>Filtreye uygun varyant bulunamadı.</p>}

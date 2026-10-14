@@ -4,6 +4,7 @@ import { Button } from "@29harf/ui";
 import { StoreHeader } from "@/app/components/store-header";
 import { useCart } from "@/app/cart/cart-provider";
 import type { ServerCartLine } from "@/lib/cart-client";
+import { saleUnitLabel } from "@/lib/sale-unit";
 import { DeliveryInfo } from "@/app/components/delivery-info";
 import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
@@ -77,6 +78,9 @@ export default function CartPage() {
                     <span>{line.brand ?? "29 Harf AVM"}</span>
                     <h2><a href={`/urun/${line.productSlug}`}>{line.productName}</a></h2>
                     <small>SKU: {line.skuCode} · {line.available ? "Satışa açık" : "Stok/satış durumu değişti"}</small>
+                    {saleUnitLabel(line.saleUnit, line.packageQuantity) && (
+                      <small className="cart-line__unit">Satış birimi: {saleUnitLabel(line.saleUnit, line.packageQuantity)}</small>
+                    )}
                     {line.priceChanged && (
                       <p className="account-message" role="status">
                         Fiyat değişti: sepete eklenirken {money(line.observedUnitPrice)}, güncel {money(line.currentUnitPrice)}.

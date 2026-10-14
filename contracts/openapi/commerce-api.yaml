@@ -4854,6 +4854,8 @@ components:
         stockQuantity: { type: number, minimum: 0, maximum: 99999999999.999, multipleOf: 0.001 }
         vatRate: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
         active: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE], description: "Satış birimi. Yoksa ADET kabul edilir; barkod aynı anda iki farklı birim/paket adedine bağlanamaz (409)." }
+        packageQuantity: { type: number, minimum: 0.001, multipleOf: 0.001, description: "Bir satış birimindeki ürün adedi. KUTU/PAKET/KOLI dışındaki birimlerde 1 olmalı. Yoksa mevcut değer korunur (yeni varyantta 1)." }
     AdminVariantOptionInput:
       type: object
       required: [attributeCode, attributeName, optionCode, optionLabel]
@@ -4872,7 +4874,7 @@ components:
             attributeId: { type: integer, format: int64 }
     AdminVariant:
       type: object
-      required: [id, version, sourceKind, variantKey, options, skuCode, barcode, unit, publicPrice, stockQuantity, vatRate, active]
+      required: [id, version, sourceKind, variantKey, options, skuCode, barcode, unit, publicPrice, stockQuantity, vatRate, active, saleUnit, packageQuantity]
       properties:
         id: { type: integer, format: int64 }
         version: { type: integer, format: int64, minimum: 0 }
@@ -4886,6 +4888,8 @@ components:
         stockQuantity: { type: number }
         vatRate: { type: number }
         active: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE] }
+        packageQuantity: { type: number, minimum: 0.001 }
     AdminVariantEdit:
       type: object
       required: [version, skuCode, barcode, publicPrice, stockQuantity, vatRate, active]
@@ -4897,6 +4901,8 @@ components:
         stockQuantity: { type: number, minimum: 0, maximum: 99999999999.999, multipleOf: 0.001 }
         vatRate: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
         active: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE], description: "Satış birimi. Yoksa ADET kabul edilir; barkod aynı anda iki farklı birim/paket adedine bağlanamaz (409)." }
+        packageQuantity: { type: number, minimum: 0.001, multipleOf: 0.001, description: "Bir satış birimindeki ürün adedi. KUTU/PAKET/KOLI dışındaki birimlerde 1 olmalı. Yoksa mevcut değer korunur (yeni varyantta 1)." }
     AdminVariantPage:
       type: object
       required: [product, items, total, page, size]
@@ -5237,6 +5243,10 @@ components:
         qualityIssues:
           type: array
           items: { type: string, enum: [MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK] }
+        primarySkuId: { type: [integer, "null"], format: int64, description: Eski ürün formunun düzenlediği SKU. }
+        primarySkuVersion: { type: [integer, "null"], format: int64, description: Bu SKU'nun yönetim sürümü; PATCH skuVersion alanında geri gönderilir. }
+        saleUnit: { type: [string, "null"], enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE, null] }
+        packageQuantity: { type: [number, "null"] }
     ReturnLineInput:
       type: object
       required:
@@ -6099,6 +6109,8 @@ components:
         priceChanged: { type: boolean }
         stockChanged: { type: boolean }
         available: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE] }
+        packageQuantity: { type: number, minimum: 0.001, description: "KUTU/PAKET/KOLI için kutudaki adet; mağaza \"12'li kutu\" gösterir." }
     CartView:
       type: object
       required: [ownerType, version, items, itemCount, hasChanges]
@@ -6947,6 +6959,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicCatalogImage"
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE] }
+        packageQuantity: { type: number, minimum: 0.001 }
     PublicCatalogProduct:
       type: object
       required: [slug, name, images, variants]
@@ -7292,6 +7306,14 @@ components:
         vatRate: { type: number, minimum: 0, maximum: 100 }
         publicationStatus: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
         active: { type: boolean }
+        skuVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Düzenlenen SKU'nun (ürün satırındaki primarySkuVersion) yönetim sürümü. Gönderilip güncel değerle
+            eşleşmezse 409 döner. Birden fazla varyantı olan üründe SKU/barkod/fiyat/stok alanları için zorunludur;
+            tek SKU'lu üründe geriye uyumluluk için isteğe bağlıdır.
     AdminCatalogCategory:
       type: object
       required: [id, slug, name]

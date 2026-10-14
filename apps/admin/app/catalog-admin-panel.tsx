@@ -73,6 +73,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   const [form, setForm] = useState<ProductForm>(emptyProduct);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingSource, setEditingSource] = useState<"ERP" | "ADMIN" | null>(null);
+  const [editingSkuVersion, setEditingSkuVersion] = useState<number | null>(null);
   const [media, setMedia] = useState<AdminMedia[]>([]);
   const [busy, setBusy] = useState(false);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
@@ -150,6 +151,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   function startNew() {
     setEditingId(null);
     setEditingSource(null);
+    setEditingSkuVersion(null);
     setMedia([]);
     setForm({
       ...emptyProduct,
@@ -161,6 +163,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
     setEditingId(product.id);
     setEditingSource(product.sourceKind);
     setCodeCount(product.skuCount);
+    setEditingSkuVersion(product.primarySkuVersion ?? null);
     setForm({
       name: product.name,
       slug: product.slug,
@@ -200,6 +203,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
         setEditingId(created.id);
         setEditingSource(created.sourceKind);
         setCodeCount(created.skuCount);
+        setEditingSkuVersion(created.primarySkuVersion ?? null);
         onMessage("Ürün oluşturuldu. Şimdi üç görsel ve bir kısa video yükleyebilirsin.");
       } else {
         const common = {
@@ -211,7 +215,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           publicationStatus: form.publicationStatus,
           active: form.active,
         };
-        await adminRequest<AdminProduct>(
+        const saved = await adminRequest<AdminProduct>(
           `catalog/products/${editingId}`,
           "PATCH",
           editingSource === "ADMIN"
@@ -222,9 +226,12 @@ export function CatalogAdminPanel({ onMessage }: Props) {
                 publicPrice: Number(form.publicPrice),
                 stockQuantity: Number(form.stockQuantity),
                 vatRate: Number(form.vatRate),
+                // Optimistic version of the edited SKU: a concurrent variant edit makes this a 409.
+                ...(editingSkuVersion === null ? {} : { skuVersion: editingSkuVersion }),
               }
             : common,
         );
+        setEditingSkuVersion(saved.primarySkuVersion ?? null);
         onMessage(
           editingSource === "ERP"
             ? "Netsis ürününün B2C içerik/yayın alanları güncellendi; fiyat ve stok ERP yönetiminde kaldı."

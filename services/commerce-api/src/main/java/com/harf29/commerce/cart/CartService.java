@@ -286,7 +286,9 @@ public class CartService {
             item.imageUrl(),
             priceChanged,
             stockChanged,
-            available
+            available,
+            item.saleUnit(),
+            item.packageQuantity()
         );
     }
 
@@ -307,7 +309,9 @@ public class CartService {
         String imageUrl,
         boolean priceChanged,
         boolean stockChanged,
-        boolean available
+        boolean available,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 
     public record CartView(

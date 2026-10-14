@@ -63,6 +63,10 @@ public class AdminCatalogService {
                    sku.public_price,
                    sku.stock_quantity,
                    sku.vat_rate,
+                   sku.id as primary_sku_id,
+                   sku.management_version as primary_sku_version,
+                   sku.sale_unit,
+                   sku.package_quantity,
                    coalesce(media.images, 0) as image_count,
                    coalesce(media.videos, 0) as video_count,
                    p.updated_at,
@@ -85,7 +89,8 @@ public class AdminCatalogService {
                 limit 1
             ) c on true
             left join lateral (
-                select s.sku_code, s.barcode, s.public_price, s.stock_quantity, s.vat_rate
+                select s.id, s.management_version, s.sale_unit, s.package_quantity,
+                       s.sku_code, s.barcode, s.public_price, s.stock_quantity, s.vat_rate
                 from catalog_skus s
                 where s.product_id = p.id
                 order by s.is_active desc, s.id
@@ -120,7 +125,11 @@ public class AdminCatalogService {
                 rs.getInt("video_count"),
                 rs.getObject("updated_at", OffsetDateTime.class),
                 rs.getInt("sku_count"),
-                qualityIssues(rs)
+                qualityIssues(rs),
+                (Long) rs.getObject("primary_sku_id"),
+                (Long) rs.getObject("primary_sku_version"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             );
 
     public List<ProductRow> products(int limit) {
@@ -230,6 +239,7 @@ public class AdminCatalogService {
         ProductInput value = validate(input, true);
         long categoryId = categoryId(value.categorySlug());
         Long brandId = upsertBrand(value.brandName());
+        BarcodePackageGuard.check(jdbc, emptyToNull(value.barcode()), SaleUnit.ADET, BigDecimal.ONE.setScale(3), 0);
 
         Long productId = jdbc.queryForObject("""
             insert into catalog_products(
@@ -326,13 +336,23 @@ public class AdminCatalogService {
                 );
             }
             SkuState sku = skuState(productId);
-            if (!"ADMIN".equals(jdbc.queryForObject("select source_kind from catalog_skus where id = ?", String.class, sku.id())))
+            if (!"ADMIN".equals(sku.sourceKind()))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Netsis kaynaklı SKU panelden değiştirilemez.");
+            // The legacy form edits "the" SKU. With several variants that is ambiguous, so the
+            // versioned variant API is the only path; a single SKU stays compatible without a version.
+            Long skuCount = jdbc.queryForObject("select count(*) from catalog_skus where product_id = ?", Long.class, productId);
+            if (patch.skuVersion() == null && skuCount != null && skuCount > 1)
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Bu ürünün birden fazla varyantı var. SKU, barkod, fiyat ve stok alanlarını Varyantlar ekranından düzenleyin.");
+            if (patch.skuVersion() != null && patch.skuVersion() != sku.version())
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Varyant başka bir işlem tarafından değiştirildi. Güncel kaydı yükleyip yeniden düzenleyin.");
             String skuCode = patch.skuCode() == null ? sku.skuCode() : validSku(patch.skuCode());
             String barcode = patch.barcode() == null ? sku.barcode() : validBarcode(patch.barcode());
             BigDecimal price = patch.publicPrice() == null ? sku.publicPrice() : money(patch.publicPrice(), "publicPrice");
             BigDecimal stock = patch.stockQuantity() == null ? sku.stockQuantity() : stock(patch.stockQuantity());
             BigDecimal vat = patch.vatRate() == null ? sku.vatRate() : vat(patch.vatRate());
+            BarcodePackageGuard.check(jdbc, barcode, SaleUnit.parse(sku.saleUnit()), sku.packageQuantity(), sku.id());
             jdbc.update("""
                 update catalog_skus
                 set sku_code = ?, barcode = ?, public_price = ?, stock_quantity = ?,
@@ -388,7 +408,8 @@ public class AdminCatalogService {
 
     private SkuState skuState(long productId) {
         return jdbc.query("""
-            select id, sku_code, barcode, public_price, stock_quantity, vat_rate
+            select id, sku_code, barcode, public_price, stock_quantity, vat_rate,
+                   source_kind, management_version, sale_unit, package_quantity
             from catalog_skus
             where product_id = ?
             order by is_active desc, id
@@ -401,7 +422,11 @@ public class AdminCatalogService {
                 rs.getString("barcode"),
                 rs.getBigDecimal("public_price"),
                 rs.getBigDecimal("stock_quantity"),
-                rs.getBigDecimal("vat_rate")
+                rs.getBigDecimal("vat_rate"),
+                rs.getString("source_kind"),
+                rs.getLong("management_version"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             ),
             productId
         ).stream().findFirst().orElseThrow(
@@ -552,8 +577,17 @@ public class AdminCatalogService {
         BigDecimal stockQuantity,
         BigDecimal vatRate,
         String publicationStatus,
-        Boolean active
-    ) {}
+        Boolean active,
+        /** Management version of the SKU being edited; see {@link ProductRow#primarySkuVersion()}. */
+        Long skuVersion
+    ) {
+        public ProductPatch(String name, String slug, String description, String brandName, String categorySlug,
+                            String skuCode, String barcode, BigDecimal publicPrice, BigDecimal stockQuantity,
+                            BigDecimal vatRate, String publicationStatus, Boolean active) {
+            this(name, slug, description, brandName, categorySlug, skuCode, barcode, publicPrice,
+                stockQuantity, vatRate, publicationStatus, active, null);
+        }
+    }
 
     public record ProductRow(
         long id,
@@ -577,7 +611,12 @@ public class AdminCatalogService {
         int videoCount,
         OffsetDateTime updatedAt,
         int skuCount,
-        List<String> qualityIssues
+        List<String> qualityIssues,
+        /** The SKU the legacy product form edits (first active, then lowest id) and its optimistic version. */
+        Long primarySkuId,
+        Long primarySkuVersion,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 
     public record ProductPage(List<ProductRow> items, long total, int page, int size) {}
@@ -603,6 +642,10 @@ public class AdminCatalogService {
         String barcode,
         BigDecimal publicPrice,
         BigDecimal stockQuantity,
-        BigDecimal vatRate
+        BigDecimal vatRate,
+        String sourceKind,
+        long version,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 }

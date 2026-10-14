@@ -62,6 +62,8 @@ type ApiVariant = {
   stockQuantity: number;
   options: ApiOption[];
   images: ApiImage[];
+  saleUnit?: string | null;
+  packageQuantity?: number | null;
 };
 
 export type ApiProduct = {
@@ -209,6 +211,7 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     variants: product.variants.filter(v => v.publicPrice !== null).map(v => ({
       skuCode: v.skuCode, barcode: v.barcode, label: v.options.map(o => o.label).join(" / ") || v.variantKey,
       priceMinor: minor(v.publicPrice!), stockQuantity: v.stockQuantity,
+      saleUnit: v.saleUnit ?? null, packageQuantity: v.packageQuantity ?? null,
     })),
   };
 }

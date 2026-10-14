@@ -1,15 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const first = { id: 1, version: 0, sourceKind: "ADMIN", variantKey: "red", options: "Renk: Kırmızı", skuCode: "FIRST-000", barcode: "0000129", unit: "AD", publicPrice: 10, stockQuantity: 5, vatRate: 20, active: true };
+const first = { id: 1, version: 0, sourceKind: "ADMIN", variantKey: "red", options: "Renk: Kırmızı", skuCode: "FIRST-000", barcode: "0000129", unit: "AD", publicPrice: 10, stockQuantity: 5, vatRate: 20, active: true, saleUnit: "ADET", packageQuantity: 1 };
 async function mock(page: Page, role = "ADMIN") {
   const state = { items: [{ ...first }, { ...first, id: 2, skuCode: "SECOND-000", barcode: "0000229", variantKey: "blue", options: "Renk: Mavi" }, { ...first, id: 3, skuCode: "ERP-000", sourceKind: "ERP" }],
-    writes: [] as { id: number; body: Record<string, unknown> }[], queries: [] as URL[], conflict: false, fail: false, createConflict: false };
+    writes: [] as { id: number; body: Record<string, unknown> }[], queries: [] as URL[], conflict: false, fail: false, createConflict: false, barcodeConflict: false, creates: [] as Record<string, unknown>[] };
   await page.route("**/api/csrf", route => route.fulfill({ json: { token: "test-only" } }));
   await page.route("**/api/admin/**", route => {
     const request = route.request(), url = new URL(request.url()), key = url.pathname.slice(11);
     if (key === "auth/me") return route.fulfill({ json: { id: 1, email: "variants@example.test", roles: [role] } });
     if (key === "catalog/products/1/variants") {
       if (request.method() === "POST") {
+        state.creates.push(request.postDataJSON());
+        if (state.barcodeConflict) return route.fulfill({ status: 409, json: { error: "Bu barkod başka bir SKU'da farklı birim veya paket adediyle kayıtlı. Aynı barkod iki farklı paket içeriğini temsil edemez; barkodu veya paket bilgisini düzeltin." } });
         if (state.createConflict) return route.fulfill({ status: 409, json: { error: "Bu seçenek kombinasyonu zaten var." } });
         const value = { ...first, ...request.postDataJSON(), id: 4, options: "Renk: Yeşil" };
         state.items.push(value); return route.fulfill({ status: 201, json: value });
@@ -121,4 +123,37 @@ for (const width of [320, 1440]) test(`create option variant preserves failed fo
   state.createConflict = false; await page.getByRole("button", { name: "Varyantı oluştur", exact: true }).click();
   await expect(page.locator(".variant-creator").getByRole("status")).toContainText("oluşturuldu");
   expect(state.items.at(-1)).toMatchObject({ skuCode: "000NEW", barcode: "000987", active: false, publicPrice: null });
+});
+
+for (const width of [320, 1440]) test(`package unit is edited, shown as 12'li kutu and barcode conflict keeps the form at ${width}px`, async ({ page }) => {
+  const state = await mock(page); await page.setViewportSize({ width, height: 950 });
+  await page.goto("/urunler/1/varyantlar");
+  await page.getByRole("button", { name: "SECOND-000 varyantını aç" }).click();
+  await expect(page.getByLabel("Paket adedi")).toBeDisabled();
+  await page.getByLabel("Satış birimi").selectOption("KUTU");
+  await expect(page.getByLabel("Paket adedi")).toBeEnabled();
+  await page.getByLabel("Paket adedi").fill("12");
+  await page.getByRole("button", { name: "Varyantı kaydet", exact: true }).click();
+  await expect(page.locator(".variant-workspace > .admin-alert")).toContainText("Varyant kaydedildi");
+  expect(state.writes.at(-1)?.body).toMatchObject({ saleUnit: "KUTU", packageQuantity: 12, version: 0 });
+  await expect(page.locator("#variant-editor-title + p")).toContainText("12'li kutu");
+  await expect(page.locator(".variant-list article").nth(1)).toContainText("Birim: 12'li kutu");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({ path: `test-results/variants-package-${width}.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Yeni varyant oluştur", exact: true }).click();
+  await page.getByRole("button", { name: "Seçenekleri bul" }).click();
+  await page.getByRole("button", { name: "Renk: Yeşil", exact: true }).click();
+  await page.getByLabel("Yeni varyant SKU", { exact: true }).fill("000BOX");
+  await page.getByLabel("Yeni varyant barkodu", { exact: true }).fill("0000129");
+  await page.getByLabel("Yeni varyant satış birimi").selectOption("PAKET");
+  await page.getByLabel("Yeni varyant paket adedi").fill("6");
+  state.barcodeConflict = true; await page.getByRole("button", { name: "Varyantı oluştur", exact: true }).click();
+  await expect(page.locator(".variant-creator").getByRole("alert")).toContainText("farklı paket içeriğini");
+  await expect(page.getByLabel("Yeni varyant paket adedi")).toHaveValue("6");
+  expect(state.creates.at(-1)).toMatchObject({ saleUnit: "PAKET", packageQuantity: 6, optionIds: [11] });
+  state.barcodeConflict = false; await page.getByLabel("Yeni varyant barkodu", { exact: true }).fill("0000555");
+  await page.getByRole("button", { name: "Varyantı oluştur", exact: true }).click();
+  await expect(page.locator(".variant-creator").getByRole("status")).toContainText("oluşturuldu");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
