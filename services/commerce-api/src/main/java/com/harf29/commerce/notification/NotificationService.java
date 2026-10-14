@@ -79,12 +79,36 @@ public class NotificationService {
 
     /** After a confirmed change: tells the old address the login e-mail is now a different one. */
     public void enqueueEmailChanged(long accountId, String oldEmail, String maskedNewEmail) {
+        enqueueEmailChanged(accountId, oldEmail, maskedNewEmail, null, 0);
+    }
+
+    /** Same, with a one-time undo link (undoToken null or hours 0 means no undo window). */
+    public void enqueueEmailChanged(
+        long accountId, String oldEmail, String maskedNewEmail, String undoToken, long undoHours
+    ) {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("newEmailMasked", maskedNewEmail);
+        if (undoToken != null && undoHours > 0) {
+            payload.put("undoToken", undoToken);
+            payload.put("undoHours", undoHours);
+        }
         outbox.enqueue(
             "EMAIL_CHANGED:" + accountId + ":" + java.util.UUID.randomUUID(),
             accountId,
             oldEmail,
             "EMAIL_CHANGED",
-            json.writeValueAsString(Map.of("newEmailMasked", maskedNewEmail))
+            json.writeValueAsString(payload)
+        );
+    }
+
+    /** After an undo: tells the restored address what happened and carries a fresh password-reset link. */
+    public void enqueueEmailChangeUndone(long accountId, String restoredEmail, String resetToken) {
+        outbox.enqueue(
+            "EMAIL_CHANGE_UNDONE:" + accountId + ":" + tokens.sha256(resetToken),
+            accountId,
+            restoredEmail,
+            "EMAIL_CHANGE_UNDONE",
+            json.writeValueAsString(Map.of("token", resetToken))
         );
     }
 

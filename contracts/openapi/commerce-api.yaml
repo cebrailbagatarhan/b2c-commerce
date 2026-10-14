@@ -1996,6 +1996,34 @@ paths:
         "204": { description: Bekleyen değişiklik iptal edildi. }
         "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
         "429": { description: Rate limit. }
+  /api/v1/account/email-change/undo:
+    post:
+      operationId: undoCustomerEmailChange
+      summary: ESKİ adrese gelen tek kullanımlık bağlantıyla onaylanmış e-posta değişikliğini geri alır.
+      description: >-
+        Oturum gerektirmez. Bağlantı onaydan sonra yalnız `CUSTOMER_EMAIL_CHANGE_UNDO_HOURS` (varsayılan 72,
+        0 = kapalı) saat geçerlidir ve bir kez kullanılır; yalnız hash'i saklanır. Eski giriş adresi aynı
+        hesapta geri gelir, hesabın TÜM oturumları kapatılır, bekleyen parola sıfırlama/doğrulama
+        bağlantıları iptal edilir, bekleyen e-posta değişikliği geçersiz kılınır ve eski adrese yeni bir
+        parola sıfırlama bağlantısı gönderilir. Adres bu arada değiştirilmişse, başka hesap eski adresi
+        almışsa veya süre dolmuşsa aynı genel hata döner. İstemci adresi bazında rate limit uygulanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
+      responses:
+        "200":
+          description: Değişiklik geri alındı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [undone]
+                properties:
+                  undone: { type: boolean }
+        "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
+        "429": { description: Rate limit. }
   /api/v1/account/sessions:
     get:
       operationId: listCustomerSessions
