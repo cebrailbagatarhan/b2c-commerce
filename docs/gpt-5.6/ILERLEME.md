@@ -12,7 +12,7 @@
 
 Birleştirmede üç ajan sistem durumu kontrol listesine ekleme yaptığı için test beklentisi 12 kontrol oldu. İade detayı ekranı iade ve erişilebilirlik değişikliklerini birlikte alır. Yeni tablolara da klavye odağı verildi. Fiyat alarmı testi yeni bildirim alanına uyarlandı. Bildirim kuyruğu vadesi gelen kayıtları artık veritabanı saatiyle seçer: uygulama ile PostgreSQL arasındaki saniyelik saat sapması yeni kayıtları bekletiyordu. Bu, 13 Ekim'deki test gevşetmesinin kalıcı çözümüdür.
 
-Doğrulama: yerelde commerce-api tam paket TEST_SONUCU; storefront/admin `tsc`, admin `next build` ve admin Playwright paketi 128/128 (erişilebilirlik dahil). CI_SONUCU Gerçek ödeme/iade sağlayıcısı, Netsis, kargo ve e-posta yok; canlı deployment yok.
+Doğrulama: [PR #45](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/pull/45) CI'ında sekiz işin tamamı başarılı — commerce-api 304 Java/PostgreSQL testi (0 hata/atlama), admin 128, storefront 45 Playwright testi (erişilebilirlik dahil), DB→API→mağaza 12 test ve demo ödeme akışı 1 test, kontrat, PostgreSQL kalıcılık, yerel kurulum ve Windows başlatıcı. Yerelde storefront/admin `tsc`, admin `next build` ve admin Playwright 128/128 geçti; yerel tam backend koşusu makine kaynak sıkıntısıyla yarıda kesildi, tam paket CI'da doğrulandı. Gerçek ödeme/iade sağlayıcısı, Netsis, kargo ve e-posta yok; canlı deployment yok.
 
 ## 14 Ekim 2026 — 2. dalga: ERP aktarım iskeleti, depo, destek merkezi, ürün soru-cevap
 
