@@ -32,7 +32,9 @@ for (const width of [320, 390, 1440]) {
     await product.click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await capture(page, `product-${width}`);
-    const search = page.getByRole("combobox", { name: "Ürün, kategori veya marka ara" });
+    // Live site may still run the pre-autocomplete header (searchbox) until the next release.
+    const search = page.getByRole("combobox", { name: "Ürün, kategori veya marka ara" })
+      .or(page.getByRole("searchbox", { name: "Ürün, kategori veya marka ara" }));
     await search.fill("defter");
     await search.press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("defter");
