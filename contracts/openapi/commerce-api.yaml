@@ -506,6 +506,53 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PublicProductQuestionPage" }
         "404": { description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş. }
+  /api/v1/catalog/products/{slug}/reviews:
+    get:
+      operationId: listPublicProductReviews
+      summary: Ürünün yayınlanmış doğrulanmış değerlendirmeleri ve gerçek puan özeti.
+      description: >-
+        Yalnız PUBLISHED, ödenmiş siparişe bağlı ve satırı tamamen iade edilmemiş değerlendirmeler sayılır
+        (summary ve liste aynı kümeyi kullanır). Ortalama sunucuda hesaplanır, yarım yukarı yuvarlanarak tek ondalıkla verilir;
+        değerlendirme yoksa count 0 ve average null olur, varsayılan puan yoktur. Yazan kişi maskelenir ("A*** Y." veya "Müşteri");
+        e-posta, hesap veya sipariş bilgisi dönmez. Mağaza yanıtının yazarı her zaman "29 Harf AVM"dir.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        "200":
+          description: Özet ve en yeni önce değerlendirmeler.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicProductReviewPage" }
+        "404": { description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş. }
+  /api/v1/catalog/ratings:
+    get:
+      operationId: listProductRatings
+      summary: Ürün kartları için toplu puan (yalnız değerlendirmesi olan ürünler).
+      description: >-
+        En fazla 48 slug. Sayılan değerlendirmesi olmayan veya görünür olmayan ürünler yanıtta yer almaz;
+        kartlar puanı yalnızca count > 0 iken gösterir.
+      parameters:
+        - in: query
+          name: slugs
+          required: true
+          style: form
+          explode: false
+          schema: { type: array, items: { type: string }, maxItems: 48 }
+      responses:
+        "200":
+          description: Puanlar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductRatingList" }
   /api/v1/catalog/products/{slug}/complementary:
     get:
       operationId: listComplementaryProducts
@@ -2484,6 +2531,209 @@ paths:
         "403": { description: Yetki veya CSRF hatası. }
         "404": { description: Soru yok. }
         "409": { description: Yalnız PUBLISHED soru gizlenebilir. }
+  /api/v1/account/product-reviews:
+    get:
+      operationId: listMyProductReviews
+      summary: Oturum sahibinin kendi değerlendirmeleri ve durumları.
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin değerlendirmeleri (en yeni önce).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductReviewPage" }
+        "401": { description: Oturum yok. }
+    post:
+      operationId: submitProductReview
+      summary: Satın alınmış ve teslim edilmiş ürünü değerlendir (moderasyon sonrası yayımlanır; clientRequestId ile idempotent).
+      description: >-
+        Giriş yapmış, e-postası doğrulanmış müşteri; ürünü içeren ödenmiş (PAID), teslim edilmiş (DELIVERED) ve satırı tamamen
+        iade edilmemiş bir sipariş gerekir. Her müşteri bir ürünü bir kez değerlendirir; yalnız reddedilmiş değerlendirme
+        düzeltilip yeniden gönderilebilir. Puan 1-5; başlık (3-120) ve metin (10-2000) isteğe bağlıdır, web adresi, e-posta ve
+        telefon numarası içeren metinler reddedilir. Hesap ve istemci adresi başına hız sınırı ile bekleyen değerlendirme sınırı vardır.
+        Aynı hesap ve clientRequestId aynı değerlendirmeyi döndürür (200).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitProductReviewRequest" }
+      responses:
+        "200":
+          description: Aynı clientRequestId ile daha önce kaydedilmiş değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductReview" }
+        "201":
+          description: Değerlendirme PENDING olarak kaydedildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductReview" }
+        "400": { description: Puan veya metin kuralları ya da geçersiz istek numarası. }
+        "401": { description: Oturum yok. }
+        "403": { description: CSRF, doğrulanmamış hesap, satın alma yok, teslim edilmemiş veya tamamen iade edilmiş. }
+        "404": { description: Ürün yok veya yayında değil. }
+        "409": { description: Ürün zaten değerlendirilmiş, istek numarası başka içerik için kullanılmış veya bekleyen sınırı doldu. }
+        "429": { description: Oran sınırı aşıldı. }
+  /api/v1/account/product-reviews/awaiting:
+    get:
+      operationId: listProductsAwaitingReview
+      summary: Değerlendirme bekleyen ürünler (teslim edilmiş, iade edilmemiş, henüz değerlendirilmemiş; ürün başına bir).
+      responses:
+        "200":
+          description: Uygun satın almalar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductsAwaitingReview" }
+        "401": { description: Oturum yok. }
+  /api/v1/admin/product-reviews:
+    get:
+      operationId: listAdminProductReviews
+      summary: Değerlendirme moderasyon kuyruğu (bekleyenler en eski önce).
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli. Yazanın kimliği dönmez.
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [PENDING, PUBLISHED, REJECTED, HIDDEN] }
+        - in: query
+          name: productSlug
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Kuyruk ve durum sayıları.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReviewQueue" }
+        "400": { description: Geçersiz durum. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/product-reviews/{id}:
+    get:
+      operationId: getAdminProductReview
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+        "404": { description: Değerlendirme yok. }
+  /api/v1/admin/product-reviews/{id}/reply:
+    post:
+      operationId: replyAdminProductReview
+      summary: Değerlendirmeyi "29 Harf AVM" adıyla yanıtla veya yanıtı düzenle (önceki metin denetim kaydında kalır).
+      description: Yalnız PENDING veya PUBLISHED değerlendirme. CSRF korumalı.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reply]
+              properties:
+                reply: { type: string, minLength: 2, maxLength: 1000 }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "400": { description: Yanıt uzunluğu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: Değerlendirme reddedilmiş veya gizlenmiş. }
+  /api/v1/admin/product-reviews/{id}/publish:
+    post:
+      operationId: publishAdminProductReview
+      summary: Değerlendirmeyi yayımla (PENDING veya HIDDEN; idempotent).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: REJECTED değerlendirme yayımlanamaz. }
+  /api/v1/admin/product-reviews/{id}/reject:
+    post:
+      operationId: rejectAdminProductReview
+      summary: Bekleyen değerlendirmeyi gerekçeyle reddet (gerekçe yazana gösterilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductReviewReason" }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "400": { description: Gerekçe zorunlu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: Yalnız PENDING değerlendirme reddedilebilir. }
+  /api/v1/admin/product-reviews/{id}/hide:
+    post:
+      operationId: hideAdminProductReview
+      summary: Yayımlanmış değerlendirmeyi gizle (isteğe bağlı gerekçe; puandan çıkar, yeniden yayımlanabilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductReviewReason" }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: Yalnız PUBLISHED değerlendirme gizlenebilir. }
   /api/v1/admin/payments/reconciliation:
     get:
       operationId: listPaymentReconciliation
@@ -6834,6 +7084,173 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AdminProductQuestion" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+    ProductReviewStatus:
+      type: string
+      enum: [PENDING, PUBLISHED, REJECTED, HIDDEN]
+    ProductReviewReply:
+      type: object
+      required: [author, body, repliedAt]
+      properties:
+        author: { type: string, description: Her zaman "29 Harf AVM". }
+        body: { type: string }
+        repliedAt: { type: string, format: date-time }
+    ProductReviewSummary:
+      type: object
+      required: [count, distribution]
+      properties:
+        count: { type: integer, format: int64, description: Puana sayılan yayınlanmış değerlendirme adedi. }
+        average:
+          type: number
+          nullable: true
+          description: Ortalama (yarım yukarı, tek ondalık); count 0 ise null.
+        distribution:
+          type: object
+          description: Puana göre adet ("5".."1").
+          additionalProperties: { type: integer, format: int64 }
+    PublicProductReview:
+      type: object
+      required: [key, reviewerDisplay, rating, reviewedAt]
+      properties:
+        key: { type: string, format: uuid }
+        reviewerDisplay: { type: string, description: Maskeli ad ("A*** Y.") veya "Müşteri". }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true }
+        body: { type: string, nullable: true }
+        reviewedAt: { type: string, format: date-time }
+        reply:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductReviewReply" }]
+    PublicProductReviewPage:
+      type: object
+      required: [summary, items, page, size, totalItems, hasMore]
+      properties:
+        summary: { $ref: "#/components/schemas/ProductReviewSummary" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PublicProductReview" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        hasMore: { type: boolean }
+    ProductRating:
+      type: object
+      required: [slug, count, average]
+      properties:
+        slug: { type: string }
+        count: { type: integer, format: int64, minimum: 1 }
+        average: { type: number }
+    ProductRatingList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProductRating" }
+    SubmitProductReviewRequest:
+      type: object
+      required: [productSlug, rating, clientRequestId]
+      properties:
+        productSlug: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true, minLength: 3, maxLength: 120 }
+        body: { type: string, nullable: true, minLength: 10, maxLength: 2000 }
+        clientRequestId: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+    MyProductReview:
+      type: object
+      required: [key, productSlug, productName, rating, status, createdAt, countsTowardRating]
+      properties:
+        key: { type: string, format: uuid }
+        productSlug: { type: string }
+        productName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true }
+        body: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/ProductReviewStatus" }
+        rejectReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        countsTowardRating:
+          type: boolean
+          description: Yayında ve satırı tamamen iade edilmemişse true; iade sonrası yayında olsa bile false olabilir.
+        reply:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductReviewReply" }]
+    MyProductReviewPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MyProductReview" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+    ProductAwaitingReview:
+      type: object
+      required: [productSlug, productName, skuCode, orderKey]
+      properties:
+        productSlug: { type: string }
+        productName: { type: string }
+        skuCode: { type: string }
+        orderKey: { type: string }
+        deliveredAt: { type: string, format: date-time, nullable: true }
+    ProductsAwaitingReview:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProductAwaitingReview" }
+    ProductReviewReason:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 300 }
+    AdminProductReviewReply:
+      type: object
+      required: [author, body, repliedAt]
+      properties:
+        author: { type: string }
+        body: { type: string }
+        repliedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AdminProductReview:
+      type: object
+      required: [id, key, productId, productSlug, productName, rating, reviewerDisplay, status, createdAt,
+                 skuCode, orderKey, fullyRefunded, countsTowardRating]
+      properties:
+        id: { type: integer, format: int64 }
+        key: { type: string, format: uuid }
+        productId: { type: integer, format: int64 }
+        productSlug: { type: string }
+        productName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true }
+        body: { type: string, nullable: true }
+        reviewerDisplay: { type: string }
+        status: { $ref: "#/components/schemas/ProductReviewStatus" }
+        reason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        moderatedAt: { type: string, format: date-time, nullable: true }
+        skuCode: { type: string, description: Satın alma anlık görüntüsü (sipariş satırı SKU'su). }
+        orderKey: { type: string }
+        fullyRefunded: { type: boolean, description: Bağlı sipariş satırı tamamen iade edildi; puana sayılmaz. }
+        countsTowardRating: { type: boolean }
+        reply:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AdminProductReviewReply" }]
+    AdminProductReviewQueue:
+      type: object
+      required: [items, page, size, totalItems, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminProductReview" }
         page: { type: integer }
         size: { type: integer }
         totalItems: { type: integer, format: int64 }
