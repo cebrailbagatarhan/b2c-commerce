@@ -80,19 +80,21 @@ public class AdminCatalogSkuService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz sayfalama.");
         }
         Query q = query(query, source, publication, category, quality);
-        Long total = jdbc.queryForObject("select count(*) " + q.from(), Long.class, q.args().toArray());
+        Long total = jdbc.queryForObject(q.countSql(), Long.class, q.args().toArray());
         List<Object> args = new ArrayList<>(q.args());
-        String sql = SELECT + q.from();
+        StringBuilder keys = new StringBuilder("select s.id ").append(Query.BASE).append(q.where());
         if (after != null) {
-            sql += " and s.id > ?";
+            keys.append(" and s.id > ?");
             args.add(after);
         }
-        sql += " order by s.id limit ?";
+        keys.append(" order by s.id limit ?");
         args.add(size + 1);
         if (after == null && page > 0) {
-            sql += " offset ?";
+            keys.append(" offset ?");
             args.add((long) page * size);
         }
+        // Keys first, details (category lookup, option labels, duplicate check) only for the page rows.
+        String sql = SELECT + "from (" + keys + ") k join catalog_skus s on s.id = k.id " + Query.DETAIL_JOINS + " order by s.id";
         List<SkuRow> rows = jdbc.query(sql, MAPPER, args.toArray());
         boolean more = rows.size() > size;
         List<SkuRow> items = more ? rows.subList(0, size) : rows;
@@ -136,7 +138,7 @@ public class AdminCatalogSkuService {
     ) {
         Query q = query(query, source, publication, category, quality);
         Long total = snapshot.execute(status ->
-            jdbc.queryForObject("select count(*) " + q.from(), Long.class, q.args().toArray()));
+            jdbc.queryForObject(q.countSql(), Long.class, q.args().toArray()));
         long rows = total == null ? 0 : total;
         if (rows > maxExportRows) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -162,7 +164,7 @@ public class AdminCatalogSkuService {
             long[] count = {0};
             jdbc.query(connection -> {
                 PreparedStatement statement = connection.prepareStatement(
-                    SELECT + plan.query().from() + " order by s.id limit " + (maxExportRows + 1),
+                    SELECT + Query.BASE_WITH_DETAILS + plan.query().where() + " order by s.id limit " + (maxExportRows + 1),
                     ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
                 statement.setFetchSize(FETCH_SIZE);
                 List<Object> args = plan.query().args();
@@ -212,14 +214,37 @@ public class AdminCatalogSkuService {
                 """;
             for (int i = 0; i < 6; i++) args.add(like);
         }
-        args.addAll(filter.args());
-        // "where true" is always the first clause of Filter.where(), so the semi-join can follow directly.
-        String from = FROM + " where true" + textPredicate
-            + " and s.product_id in (select r.id from " + base + " r" + filter.where() + ")" + skuPredicate;
-        return new Query(from, List.copyOf(args));
+        // Filter.where() always starts with "where true", so its conditions can be embedded as a semi-join;
+        // when it is only that (no product filter at all) the semi-join is skipped altogether.
+        boolean everyProduct = filter.where().equals(" where true");
+        if (!everyProduct) args.addAll(filter.args());
+        String where = " where true" + textPredicate
+            + (everyProduct ? "" : " and s.product_id in (select r.id from " + base + " r" + filter.where() + ")")
+            + skuPredicate;
+        return new Query(where, List.copyOf(args));
     }
 
-    record Query(String from, List<Object> args) {}
+    /** {@code where} is a complete where clause over the aliases s (sku), p (product) and b (brand). */
+    record Query(String where, List<Object> args) {
+        static final String BASE = """
+            from catalog_skus s
+            join catalog_products p on p.id = s.product_id
+            left join catalog_brands b on b.id = p.brand_id
+            """;
+        static final String DETAIL_JOINS = """
+            join catalog_products p on p.id = s.product_id
+            left join catalog_brands b on b.id = p.brand_id
+            left join lateral (
+                select c.name from catalog_product_categories pc join catalog_categories c on c.id = pc.category_id
+                where pc.product_id = p.id and pc.is_primary order by pc.sort_order, c.id limit 1
+            ) cat on true
+            """;
+        static final String BASE_WITH_DETAILS = "from catalog_skus s " + DETAIL_JOINS;
+
+        String countSql() {
+            return "select count(*) " + BASE + where;
+        }
+    }
 
     /** Opaque to callers: produced by {@link #planExport} and consumed by {@link #stream}. */
     public record ExportPlan(Query query, long rows) {}
@@ -241,15 +266,7 @@ public class AdminCatalogSkuService {
                 and exists (select 1 from catalog_skus o where o.barcode = s.barcode and o.id <> s.id)) as duplicate_barcode,
                (not s.is_active or s.stock_quantity <= 0) as no_stock
         """;
-    private static final String FROM = """
-        from catalog_skus s
-        join catalog_products p on p.id = s.product_id
-        left join catalog_brands b on b.id = p.brand_id
-        left join lateral (
-            select c.name from catalog_product_categories pc join catalog_categories c on c.id = pc.category_id
-            where pc.product_id = p.id and pc.is_primary order by pc.sort_order, c.id limit 1
-        ) cat on true
-        """;
+    private static final String FROM = Query.BASE_WITH_DETAILS;
 
     private static SkuRow MAPPER_ROW(ResultSet rs) throws SQLException {
         return new SkuRow(

@@ -25,6 +25,12 @@ async function mockCatalog(page: Page) {
       state.queries.push(url);
       return state.failExport ? route.fulfill({ status: 422, json: { error: "Dışa aktarma en fazla 5000 üründür. Filtreleri daraltın; eksik dosya üretilmedi." } }) : route.fulfill({ json: { items: [product, { ...product, id: 29, name: "=HYPERLINK(unsafe)", skuCode: "00999", barcode: "0000000000029" }], total: 2, page: 0, size: 5000 } });
     }
+    if (key === "catalog/saved-filters") return route.fulfill({ json: [] });
+    if (key.endsWith("/missing-attributes")) return route.fulfill({ json: [] });
+    if (key.endsWith("/skus")) return route.fulfill({ json: { items: [
+      { skuId: 1, productId: 1, skuCode: "00129", barcode: product.barcode, active: true, stockQuantity: 0, options: null },
+      { skuId: 2, productId: 1, skuCode: "SECONDARY-001", barcode: "0000000000029", active: false, stockQuantity: 5, options: null },
+    ], total: 2, page: 0, size: 25, nextAfter: null } });
     if (key.endsWith("/codes")) return route.fulfill({ json: [{ id: 1, skuCode: "00129", barcode: product.barcode, active: true, stockQuantity: 0 }, { id: 2, skuCode: "SECONDARY-001", barcode: "0000000000029", active: false, stockQuantity: 5 }] });
     if (key.endsWith("/media")) return route.fulfill({ json: [] });
     if (route.request().method() === "PATCH") { state.patches.push(route.request().postDataJSON()); return route.fulfill({ json: product }); }

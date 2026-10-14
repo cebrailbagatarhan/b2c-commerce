@@ -94,7 +94,7 @@ test("all sections have their own URL and load only their data", async ({ page }
   await expect(page.getByRole("heading", { name: "Üye ve satış görünümü" })).toBeVisible();
   await expect.poll(() => [...state.requests].sort()).toEqual(["analytics/catalog-anomalies/summary", "auth/me", "catalog-health", "overview", "system-health", "work-queue"]);
   const routes = [
-    ["Ürünler", "/urunler", "Ürünler", ["catalog/products/search", "catalog/categories", "catalog/sync"]],
+    ["Ürünler", "/urunler", "Ürünler", ["catalog/products/search", "catalog/categories", "catalog/sync", "catalog/saved-filters"]],
     ["Kampanyalar", "/kampanyalar", "Kampanyalar", ["campaigns", "catalog/categories", "catalog/products"]],
     ["Üyeler", "/uyeler", "Üyeler ve giriş durumu", ["members"]],
     ["Siparişler", "/siparisler", "Son siparişler", ["order-search"]],
