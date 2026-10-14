@@ -1,0 +1,65 @@
+/* Delivery/trust block, share row and recently viewed rail. */
+.delivery {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--h29-color-line);
+  border-radius: 12px;
+  background: #fff;
+}
+.delivery h2 { margin: 0; font-size: 13px; line-height: 1.3; color: var(--h29-color-ink); }
+.delivery ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.delivery li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; font-size: 12px; line-height: 1.5; color: #475467; }
+.delivery li > strong { color: #344054; font-weight: 750; }
+.delivery a { color: var(--h29-color-brand-700); font-weight: 700; }
+
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.share > span { font-size: 12px; font-weight: 750; color: #475467; }
+.shareButton {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--h29-color-line); border-radius: 10px;
+  background: #fff; color: var(--h29-color-ink);
+  font: 700 12px/1 var(--h29-font-sans); text-decoration: none; cursor: pointer;
+}
+.shareButton:hover { background: var(--h29-color-brand-100); }
+.shareButton:focus-visible { outline: 3px solid rgba(81, 64, 184, .35); outline-offset: 2px; }
+.shareStatus { min-height: 1.2em; margin: 0; width: 100%; font-size: 11px; color: var(--h29-color-success); }
+
+.rail { padding: 40px 0 10px; }
+.railHead { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.railHead h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.clear {
+  min-height: 44px; padding: 0 12px; border: 0; background: transparent;
+  color: var(--h29-color-brand-700); font: 750 12px/1 var(--h29-font-sans); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.clear:focus-visible { outline: 3px solid rgba(81, 64, 184, .35); outline-offset: 2px; }
+.railList {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 190px);
+  gap: 12px; margin: 0; padding: 0 0 8px; list-style: none;
+  overflow-x: auto; scroll-snap-type: x proximity;
+}
+.railItem { scroll-snap-align: start; }
+.railCard {
+  display: grid; gap: 6px; height: 100%; padding: 10px;
+  border: 1px solid var(--h29-color-line); border-radius: 12px; background: #fff;
+  color: inherit; text-decoration: none;
+}
+.railCard:hover { border-color: var(--h29-color-brand-400); }
+.railCard:focus-visible { outline: 3px solid rgba(81, 64, 184, .35); outline-offset: 2px; }
+.railMedia { aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: #f5f3fa; }
+.railMedia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.railBrand { font-size: 10px; font-weight: 800; color: var(--h29-color-brand-700); }
+.railName {
+  font-size: 12px; font-weight: 650; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.railPrice { font-size: 14px; font-weight: 850; color: var(--h29-color-brand-900); }
+
+@media (max-width: 780px) {
+  .delivery li { grid-template-columns: 1fr; gap: 0; }
+  .railList { grid-auto-columns: minmax(140px, 46%); }
+}

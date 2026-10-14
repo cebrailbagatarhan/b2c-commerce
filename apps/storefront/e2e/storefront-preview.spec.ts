@@ -11,7 +11,7 @@ test("desktop storefront home to category to product", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Kırtasiye" })).toBeVisible();
   await page.getByRole("link", { name: /daily grid spiralli defter ürününü incele/i }).click();
   await expect(page.getByRole("heading", { name: "Daily Grid Spiralli Defter" })).toBeVisible();
-  await expect(page.getByText(/bu görsel önizlemede sepete ekleme kapalıdır/i)).toBeVisible();
+  await expect(page.getByRole("complementary").getByText(/bu görsel önizlemede sepete ekleme kapalıdır/i)).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-product-1440.png", fullPage: true });
 });
 
@@ -27,9 +27,9 @@ test("mobile category filter, empty state and product sticky action", async ({ p
   await page.screenshot({ path: "test-results/storefront-category-empty-390.png", fullPage: true });
 
   await page.goto("/urun/daily-grid-defter");
-  await expect(page.locator(".mobile-buybar")).toBeVisible();
-  await expect(page.locator(".mobile-buybar").getByRole("button", { name: "Kapalı" })).toBeDisabled();
-  await expect(page.getByText(/bu görsel önizlemede sepete ekleme kapalıdır/i)).toBeVisible();
+  await expect(page.locator(".mobile-buybar:visible")).toBeVisible();
+  await expect(page.locator(".mobile-buybar:visible").getByRole("button", { name: "Kapalı" })).toBeDisabled();
+  await expect(page.getByRole("complementary").getByText(/bu görsel önizlemede sepete ekleme kapalıdır/i)).toBeVisible();
   await page.screenshot({ path: "test-results/storefront-product-mobile-390.png", fullPage: true });
 });
 
@@ -42,16 +42,16 @@ test("category controlled error state", async ({ page }) => {
 test("global search keeps filters in URL", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const search = page.getByRole("searchbox", { name: /ürün, kategori veya marka ara/i });
+  const search = page.getByRole("combobox", { name: /ürün, kategori veya marka ara/i });
   await search.fill("defter");
   await search.press("Enter");
 
   await expect(page).toHaveURL(/\/arama\?q=defter/);
   await expect(page.getByRole("heading", { name: /defter.*sonuçlar/i })).toBeVisible();
-  await expect(page.getByText("Daily Grid Spiralli Defter")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Daily Grid Spiralli Defter", exact: true })).toBeVisible();
 
   await page.goto("/arama?q=defter&category=kirtasiye&minPrice=0&maxPrice=500&sort=price-asc");
-  await expect(page.getByRole("combobox", { name: "Kategori" })).toHaveValue("kirtasiye");
+  await expect(page.getByRole("combobox", { name: "Kategori", exact: true })).toHaveValue("kirtasiye");
   await expect(page.getByLabel("Min. fiyat")).toHaveValue("0");
   await expect(page.getByLabel("Maks. fiyat")).toHaveValue("500");
   await expect(page.getByRole("combobox", { name: "Sıralama" })).toHaveValue("price-asc");

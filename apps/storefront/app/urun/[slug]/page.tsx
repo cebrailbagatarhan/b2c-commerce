@@ -9,6 +9,9 @@ import { CampaignStrip } from "@/app/components/campaign-strip";
 import { ProductPurchasePanel } from "./purchase-panel";
 import { loadActiveCampaigns, loadProductCatalog } from "@/lib/catalog-data";
 import { ProductGallery } from "./product-gallery";
+import { DeliveryInfo } from "@/app/components/delivery-info";
+import { ShareButtons } from "@/app/components/share-buttons";
+import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +80,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         <section className="product-detail">
           <ProductGallery product={product} />
-          <ProductPurchasePanel key={product.slug} product={product} />
+          <ProductPurchasePanel key={product.slug} product={product}>
+            <DeliveryInfo />
+            <ShareButtons title={product.name} path={`/urun/${encodeURIComponent(product.slug)}`} canonical={canonicalUrl(`/urun/${encodeURIComponent(product.slug)}`)} />
+          </ProductPurchasePanel>
         </section>
 
         <section className="product-specs">
@@ -98,6 +104,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div className="product-rail product-rail--related">{related.map((item) => <StoreProductCard product={item} key={item.id} />)}</div>
           </section>
         )}
+
+        <RecentlyViewedRail recordSlug={product.slug} />
       </main>
     </>
   );

@@ -435,6 +435,14 @@ paths:
         - in: query
           name: size
           schema: { type: integer, minimum: 1, maximum: 60, default: 24 }
+        - in: query
+          name: slugs
+          description: >-
+            Virgülle ayrılmış ürün slug listesi ("son baktıklarım" gibi istemci listeleri için).
+            Verilirse page/size yok sayılır; en fazla 24 benzersiz slug işlenir, yalnız şu anda
+            yayında ve satılabilir ürünler istek sırasıyla döner (yayında olmayan, gelecek tarihli
+            veya pasif ürünler sessizce atlanır). Yanıt önbelleklenmez (Cache-Control no-store).
+          schema: { type: string, maxLength: 5400 }
       responses:
         "200":
           description: Public ürün sayfası.
@@ -442,7 +450,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicCatalogPage"
-        "400": { description: Geçersiz pagination. }
+        "400": { description: Geçersiz pagination veya biçimsiz slug. }
   /api/v1/catalog/sitemap:
     get:
       operationId: getPublicCatalogSitemap
@@ -577,6 +585,20 @@ paths:
                 items: { type: string }
         "400": { description: Geçersiz öneri sorgusu. }
 
+  /api/v1/pricing/shipping-info:
+    get:
+      operationId: getShippingInfo
+      summary: Kargo ücreti, ücretsiz kargo eşiği ve (tanımlıysa) tahmini sevk süresini döndürür.
+      description: >-
+        Salt okunur, herkese açık. Sevk süresi iş günü aralığıdır ve yalnız yönetici
+        PRICING_DISPATCH_MIN/MAX_BUSINESS_DAYS tanımladıysa dolar; aksi halde alanlar null'dır ve
+        teslimat tarihi vaat edilmez.
+      responses:
+        "200":
+          description: Kargo kuralı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShippingInfo" }
   /api/v1/cart:
     get:
       operationId: getCart
@@ -649,6 +671,29 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CartView" }
         "403": { description: CSRF doğrulaması başarısız. }
+  /api/v1/cart/reorder/{orderKey}:
+    post:
+      operationId: reorderToCart
+      summary: Müşterinin geçmiş siparişindeki SKU'ları güncel fiyat ve stokla sepete ekler.
+      description: >-
+        Sipariş snapshot'ı yalnız SKU ve adedi sağlar; fiyat ve stok her zaman canlı katalogdan gelir.
+        Yayında olmayan SKU atlanır (UNAVAILABLE), stok biten atlanır (OUT_OF_STOCK), stok veya satır
+        limitine göre azaltılan satırlar reduced olarak döner. Tekrarlanan çağrı sepetteki adedi
+        stok/limit sınırına kadar artırır.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eklenen, azaltılan ve atlanan satırlar ile güncel sepet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReorderResult" }
+        "401": { description: Müşteri oturumu yok. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş bulunamadı veya müşteriye ait değil. }
   /api/v1/cart/merge:
     post:
       operationId: mergeGuestCart
@@ -3983,6 +4028,35 @@ components:
       required: [quantity]
       properties:
         quantity: { type: integer, minimum: 0, maximum: 20 }
+    ShippingInfo:
+      type: object
+      required: [currency, shippingGross, freeShippingThreshold]
+      properties:
+        currency: { type: string, enum: [TRY] }
+        shippingGross: { type: number, description: KDV dahil kargo ücreti. }
+        freeShippingThreshold: { type: number, description: Bu tutar ve üzeri sepetlerde kargo ücretsiz. }
+        dispatchMinBusinessDays: { type: integer, nullable: true, minimum: 0 }
+        dispatchMaxBusinessDays: { type: integer, nullable: true, minimum: 0 }
+    ReorderOutcome:
+      type: object
+      required: [skuCode, productName, requested, quantity]
+      properties:
+        skuCode: { type: string }
+        productName: { type: string }
+        requested: { type: integer }
+        quantity: { type: integer, description: Sepete eklenen adet (atlananlarda 0). }
+        reason:
+          type: string
+          nullable: true
+          enum: [UNAVAILABLE, OUT_OF_STOCK, STOCK_LIMITED, LINE_LIMIT, CART_FULL]
+    ReorderResult:
+      type: object
+      required: [added, reduced, skipped, cart]
+      properties:
+        added: { type: array, items: { $ref: "#/components/schemas/ReorderOutcome" } }
+        reduced: { type: array, items: { $ref: "#/components/schemas/ReorderOutcome" } }
+        skipped: { type: array, items: { $ref: "#/components/schemas/ReorderOutcome" } }
+        cart: { $ref: "#/components/schemas/CartView" }
     CartLine:
       type: object
       required: [skuCode, productSlug, productName, quantity, observedUnitPrice, currency, priceChanged, stockChanged, available]

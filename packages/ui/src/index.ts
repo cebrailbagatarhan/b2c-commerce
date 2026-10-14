@@ -5,3 +5,4 @@ export { Dialog, Drawer, Modal } from "./dialog";
 export { Header, type HeaderLink, type HeaderProps } from "./header";
 export { ProductCard, type ProductCardProps } from "./product-card";
 export { MenuIcon, SearchIcon, UserIcon, HeartIcon, CartIcon, CloseIcon, ChevronRightIcon } from "./icons";
+export { SearchBox, type SearchSuggestFn } from "./search-box";
