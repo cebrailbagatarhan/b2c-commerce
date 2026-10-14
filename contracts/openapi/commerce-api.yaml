@@ -1681,6 +1681,93 @@ paths:
         "403": { description: Rol yetersiz veya CSRF başarısız. }
         "404": { description: Sipariş yok. }
         "409": { description: Çözülecek açık kayıt yok. }
+  /api/v1/admin/order-exports:
+    get:
+      operationId: listOrderExports
+      summary: Ödenmiş siparişlerin ERP aktarım işleri; duruma ve sipariş/belge anahtarına göre süzülür (ADMIN, MANAGEMENT, SUPPORT salt okunur).
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [PENDING, IN_PROGRESS, EXPORTED, FAILED, DEAD] }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Aktarım işleri ve duruma göre sayılar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportPage" }
+        "400": { description: Geçersiz durum filtresi veya arama ifadesi. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/order-exports/{orderKey}:
+    get:
+      operationId: getOrderExport
+      summary: Tek siparişin ERP aktarım durumu; iş yoksa (ör. ödenmemiş sipariş) exists=false döner. Adres/PII içermez.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Aktarım ayrıntısı.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportDetail" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Sipariş yok. }
+  /api/v1/admin/order-exports/{orderKey}/retry:
+    post:
+      operationId: retryOrderExport
+      summary: PENDING/FAILED/DEAD aktarım işini hemen yeniden denenecek hale getirir (idempotent; ADMIN, MANAGEMENT). Yalnız gerçek geçiş denetim kaydı yazar.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: changed=false ise iş zaten aktarılmış, çalışıyor veya sırada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya aktarım işi yok. }
+  /api/v1/admin/order-exports/{orderKey}/manual:
+    post:
+      operationId: markOrderExportedManually
+      summary: Olağanüstü durumda siparişi zorunlu ERP referansı ve notla elle aktarıldı işaretler (ADMIN, MANAGEMENT). Denetim kaydı yazar; aynı referansla tekrar çağrı etkisizdir.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderExportManualRequest" }
+      responses:
+        "200":
+          description: Sonuç.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderExportActionResult" }
+        "400": { description: Referans veya not eksik/geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz veya CSRF başarısız. }
+        "404": { description: Sipariş veya aktarım işi yok. }
+        "409": { description: Aktarım işleniyor veya farklı referansla zaten aktarılmış. }
   /api/v1/admin/invoices:
     get:
       operationId: listInvoicePreparations
@@ -2803,7 +2890,7 @@ components:
       type: object
       required: [key, title, status, metrics, message, href]
       properties:
-        key: { type: string, enum: [durable_jobs, catalog_sync, search_outbox, notification_outbox, stock_alert_events, reservation_expiry, payment_reconciliation] }
+        key: { type: string, enum: [durable_jobs, catalog_sync, search_outbox, notification_outbox, stock_alert_events, reservation_expiry, payment_reconciliation, order_export] }
         title: { type: string }
         status: { type: string, enum: [ok, warning, critical] }
         metrics: { type: object, additionalProperties: { type: integer, format: int64 } }
@@ -4640,10 +4727,79 @@ components:
               companyName: { type: [string, "null"] }
               status: { type: string, enum: [NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER] }
               preparedAt: { type: [string, "null"], format: date-time }
+    OrderExportItem:
+      type: object
+      required: [id, orderKey, orderStatus, grandTotal, currency, externalKey, status, attempts, outcomeUnknown]
+      properties:
+        id: { type: integer, format: int64 }
+        orderKey: { type: string }
+        orderStatus: { type: string }
+        grandTotal: { type: number }
+        currency: { type: string }
+        externalKey: { type: string, description: "ERP'ye giden sabit idempotency anahtarı." }
+        status: { type: string, enum: [PENDING, IN_PROGRESS, EXPORTED, FAILED, DEAD] }
+        attempts: { type: integer }
+        nextAttemptAt: { type: [string, "null"], format: date-time }
+        outcomeUnknown: { type: boolean, description: "Zaman aşımı sonrası belge ERP'de olabilir; yeniden göndermeden önce sorgulanır." }
+        erpDocumentRef: { type: [string, "null"] }
+        exportMethod: { type: [string, "null"], enum: [AUTOMATIC, MANUAL, null] }
+        manualNote: { type: [string, "null"] }
+        lastError: { type: [string, "null"], description: "Temizlenmiş teknik hata; müşteriye gösterilmez." }
+        lastAttemptAt: { type: [string, "null"], format: date-time }
+        exportedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    OrderExportPage:
+      type: object
+      required: [items, page, size, hasNext, counts, gatewayEnabled]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderExportItem" }
+        page: { type: integer }
+        size: { type: integer }
+        hasNext: { type: boolean }
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+        gatewayEnabled: { type: boolean, description: "false ise ERP bağlantısı yapılandırılmadı; işler PENDING bekler." }
+    OrderExportDetail:
+      type: object
+      required: [exists, gatewayEnabled, gatewayProvider]
+      properties:
+        exists: { type: boolean }
+        job:
+          oneOf:
+            - { $ref: "#/components/schemas/OrderExportItem" }
+            - { type: "null" }
+        gatewayEnabled: { type: boolean }
+        gatewayProvider: { type: string, enum: [disabled, fake] }
+    OrderExportActionResult:
+      type: object
+      required: [changed, status]
+      properties:
+        changed: { type: boolean }
+        status: { type: string }
+    OrderExportManualRequest:
+      type: object
+      required: [erpReference, note]
+      properties:
+        erpReference: { type: string, minLength: 1, maxLength: 200 }
+        note: { type: string, minLength: 5, maxLength: 1000 }
+    AccountOrderProcessing:
+      type: object
+      description: Müşteriye nötr işleme durumu; ERP referansı, hata veya yeniden deneme bilgisi içermez.
+      required: [state, message]
+      properties:
+        state: { type: string, enum: [RECEIVED, PROCESSING] }
+        message: { type: string }
     AccountOrderDetail:
       type: object
       required: [order, lines, events, shipments, cancellationAllowed, invoice]
       properties:
+        processing:
+          oneOf:
+            - { $ref: "#/components/schemas/AccountOrderProcessing" }
+            - { type: "null" }
         order:
           type: object
           required: [orderKey, status, currency, grandTotal]

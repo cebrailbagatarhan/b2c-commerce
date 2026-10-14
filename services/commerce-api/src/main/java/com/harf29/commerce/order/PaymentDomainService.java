@@ -26,6 +26,7 @@ public class PaymentDomainService {
     private final CartRepository carts;
     private final NotificationService notifications;
     private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
+    private final com.harf29.commerce.orderexport.OrderExportService orderExports;
 
     public PaymentDomainService(
         PaymentAttemptRepository payments,
@@ -36,8 +37,10 @@ public class PaymentDomainService {
         CheckoutDraftRepository drafts,
         CartRepository carts,
         NotificationService notifications,
-        com.harf29.commerce.invoicing.InvoicePreparationService invoices
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices,
+        com.harf29.commerce.orderexport.OrderExportService orderExports
     ) {
+        this.orderExports = orderExports;
         this.payments = payments;
         this.orders = orders;
         this.reservations = reservations;
@@ -96,6 +99,8 @@ public class PaymentDomainService {
             reservations.consume(order.id(), now);
             orders.markPaid(order.id(), now);
             invoices.preparePaid(order.id(), null);
+            // Same transaction as PAID: a paid order always has exactly one ERP export job.
+            orderExports.enqueueIfPaid(order.id());
             history.addEvent(
                 order.id(),
                 "PAYMENT_CAPTURED",

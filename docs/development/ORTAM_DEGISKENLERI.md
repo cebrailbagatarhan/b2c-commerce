@@ -89,6 +89,21 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `PAYMENT_FAKE_WEBHOOK_SECRET` | boş | üretimde kullanılmaz | Demo sağlayıcının webhook imza anahtarı (en az 32 karakter; yerelde başlatıcı üretir) | evet |
 | `PAYMENT_FAKE_MAX_SKEW_SECONDS` | `300` | hayır | Demo webhook imzasındaki zaman damgası toleransı | hayır |
 
+### ERP sipariş aktarımı (N15 iç hazırlık)
+
+Ödenen her sipariş aynı transaction'da bir `order_export_jobs` kaydı açar; kayıt hiçbir koşulda kaybolmaz. Gerçek Netsis adapter'ı henüz yoktur (`DIS_BAGIMLILIK`: endpoint, kimlik doğrulama, firma/şube/depo, belge tipi, müşteri eşlemesi). Bu değişkenler adapter'dan bağımsız altyapıyı ayarlar.
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `ORDER_EXPORT_PROVIDER` | `disabled` | gerçek adapter ve EXT kanıtı olmadan `disabled` | `disabled` hiçbir aktarım yapmaz; işler "ERP bağlantısı yapılandırılmadı" notuyla sırada bekler, deneme hakkı yakılmaz. `fake` bellek içi demo ERP'dir ve `ACCOUNT_PREVIEW_MODE=true` olmadan veya `prod`/`production`/`live` profilinde açılmaz | hayır |
+| `ORDER_EXPORT_WORKER_ENABLED` | `false` | gerçek adapter bağlanınca **evet** | Aktarım işçisi (SKIP LOCKED + kilit süresi; birden çok kopyada güvenli) | hayır |
+| `ORDER_EXPORT_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
+| `ORDER_EXPORT_BATCH_SIZE` | `10` | hayır | Tur başına iş | hayır |
+| `ORDER_EXPORT_MAX_ATTEMPTS` | `10` | hayır | En çok deneme; sonra iş `DEAD` olur ve `/erp-aktarim` ekranından elle yönetilir | hayır |
+| `ORDER_EXPORT_LEASE_SECONDS` | `120` | hayır | İş kilidi süresi; süresi dolan iş "sonuç belirsiz" sayılıp yeniden gönderilmeden önce ERP'de dış anahtarla sorgulanır | hayır |
+| `ORDER_EXPORT_BACKOFF_BASE_SECONDS` | `30` | hayır | Üstel geri çekilmenin ilk beklemesi (her denemede ikiye katlanır) | hayır |
+| `ORDER_EXPORT_BACKOFF_MAX_SECONDS` | `3600` | hayır | Geri çekilme üst sınırı | hayır |
+
 ### Hesap, e-posta, sepet, ödeme akışı
 
 | Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
@@ -187,6 +202,7 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 - [ ] `NOTIFICATION_WORKER_ENABLED=true` — `ACCOUNT_MAIL_ENABLED=true` ve SMTP ayarlarıyla birlikte; yoksa doğrulama/sipariş e-postaları gönderilmez.
 - [ ] `STOCK_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "gelince haber ver" olayları birikir.
 - [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
+- [ ] `ORDER_EXPORT_WORKER_ENABLED=true` + `ORDER_EXPORT_PROVIDER` — **yalnız** gerçek Netsis adapter'ı, test belgesi ve timeout/tekrar kurtarma EXT kanıtı hazır olduğunda. O zamana kadar `disabled` kalır: ödenen siparişler `order_export_jobs` içinde sırada bekler, `/sistem-durumu` "ERP sipariş aktarımı" kartı uyarı gösterir ve `/erp-aktarim` ekranından izlenir. `fake` canlıda açılamaz.
 - [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `SEARCH_INDEX_REBUILD_ON_START`.
 - [ ] Doğrulama: yayın sonrası `/sistem-durumu` sayfasında tüm kartlar "Normal"; `METRICS_TOKEN` ile `/actuator/prometheus` yanıt veriyor ve `commerce_system_backlog` gauge'ları görünüyor.
 
