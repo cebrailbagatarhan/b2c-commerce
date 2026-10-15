@@ -83,11 +83,19 @@ public class PromotionRepository {
             where s.id = ?
             """, String.class, skuId);
         List<String> categories = jdbc.queryForList("""
-            select c.slug
-            from catalog_skus s
-            join catalog_product_categories pc on pc.product_id = s.product_id
-            join catalog_categories c on c.id = pc.category_id
-            where s.id = ? and c.is_active = true
+            with recursive covered(id, parent_id, slug) as (
+                select c.id, c.parent_id, c.slug
+                from catalog_skus s
+                join catalog_product_categories pc on pc.product_id = s.product_id
+                join catalog_categories c on c.id = pc.category_id
+                where s.id = ? and c.is_active = true
+                union
+                select parent.id, parent.parent_id, parent.slug
+                from covered
+                join catalog_categories parent on parent.id = covered.parent_id
+                where parent.is_active = true
+            )
+            select slug from covered
             """, String.class, skuId);
         return new Facets(brand.isEmpty() ? null : brand.getFirst(), Set.copyOf(categories));
     }
@@ -104,13 +112,26 @@ public class PromotionRepository {
             select b.slug from catalog_products p join catalog_brands b on b.id = p.brand_id where p.slug = ?
             """, String.class, productSlug);
         List<String> categories = jdbc.queryForList("""
-            select c.slug from catalog_products p
-            join catalog_product_categories pc on pc.product_id = p.id
-            join catalog_categories c on c.id = pc.category_id
-            where p.slug = ? and c.is_active = true
+            with recursive covered(id, parent_id, slug) as (
+                select c.id, c.parent_id, c.slug from catalog_products p
+                join catalog_product_categories pc on pc.product_id = p.id
+                join catalog_categories c on c.id = pc.category_id
+                where p.slug = ? and c.is_active = true
+                union
+                select parent.id, parent.parent_id, parent.slug
+                from covered
+                join catalog_categories parent on parent.id = covered.parent_id
+                where parent.is_active = true
+            )
+            select slug from covered
             """, String.class, productSlug);
         return java.util.Optional.of(new Facets(brand.isEmpty() ? null : brand.getFirst(), Set.copyOf(categories)));
     }
 
+    /**
+     * {@code categorySlugs} holds the product's own active categories <em>and</em> their active ancestors, so a
+     * promotion targeting a parent category covers every descendant. The walk stops at the first inactive
+     * ancestor. Coupons keep the direct-membership rule ({@code CatalogPriceRepository.matchesTarget}).
+     */
     public record Facets(String brandSlug, Set<String> categorySlugs) {}
 }

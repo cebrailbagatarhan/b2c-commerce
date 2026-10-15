@@ -19,10 +19,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class StaffAdminController {
     private final StaffAdminService service;
     private final StaffAuditQueryService auditQuery;
+    private final StaffTotpRekeyService rekey;
 
-    public StaffAdminController(StaffAdminService service, StaffAuditQueryService auditQuery) {
+    public StaffAdminController(StaffAdminService service, StaffAuditQueryService auditQuery, StaffTotpRekeyService rekey) {
         this.service = service;
         this.auditQuery = auditQuery;
+        this.rekey = rekey;
+    }
+
+    /** Re-encrypts staff TOTP secrets with the current key. Dry run by default; writing needs STAFF_TOTP_REKEY_ENABLED. */
+    @PostMapping("/staff/two-factor-rekey")
+    @PreAuthorize("hasRole('ADMIN')")
+    public StaffTotpRekeyService.Report rekeyTwoFactor(
+        @AuthenticationPrincipal StaffPrincipal principal,
+        @RequestParam(defaultValue = "true") boolean dryRun
+    ) {
+        return rekey.run(dryRun, principal.staffId());
     }
 
     @GetMapping("/staff")

@@ -15,6 +15,11 @@ public class StaffAdminErrors {
             .body(Map.of("error", error.getReason() == null ? "İşlem yapılamadı." : error.getReason()));
     }
 
+    @ExceptionHandler(StaffTotpCipher.TwoFactorUnavailableException.class)
+    ResponseEntity<Map<String, String>> twoFactorUnavailable(StaffTotpCipher.TwoFactorUnavailableException error) {
+        return ResponseEntity.status(503).body(Map.of("error", error.getMessage()));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException error) {
         // Never expose SQL; the unique index is the race-safe authority for e-mail uniqueness.

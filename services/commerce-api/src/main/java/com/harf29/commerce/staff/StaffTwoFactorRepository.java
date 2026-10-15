@@ -97,16 +97,51 @@ public class StaffTwoFactorRepository {
             """, step, staffId, step) == 1;
     }
 
+    // ---- key rotation ---------------------------------------------------------------------------
+
+    /** Accounts whose secret is not encrypted with the given (current) key, oldest first. */
+    public List<Long> staffIdsNotOnKey(String currentFingerprint) {
+        return jdbc.query("""
+            select staff_account_id from staff_totp_credentials
+             where key_fingerprint <> ? order by staff_account_id
+            """, (rs, n) -> rs.getLong(1), currentFingerprint);
+    }
+
+    public int countCredentials() {
+        Integer count = jdbc.queryForObject("select count(*) from staff_totp_credentials", Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    /** Replaces the ciphertext only if the row still carries the fingerprint the caller decrypted with. */
+    public boolean rekey(long staffId, String expectedFingerprint, byte[] ciphertext, String newFingerprint) {
+        return jdbc.update("""
+            update staff_totp_credentials
+               set secret_ciphertext = ?, key_fingerprint = ?, updated_at = now()
+             where staff_account_id = ? and key_fingerprint = ?
+            """, ciphertext, newFingerprint, staffId, expectedFingerprint) == 1;
+    }
+
+    /** Accounts holding unused recovery codes hashed under an unknown or older key. */
+    public int accountsWithRecoveryCodesNotOnKey(String currentFingerprint) {
+        Integer count = jdbc.queryForObject("""
+            select count(distinct staff_account_id) from staff_recovery_codes
+             where used_at is null
+               and (hash_key_fingerprint is null or hash_key_fingerprint <> ?)
+            """, Integer.class, currentFingerprint);
+        return count == null ? 0 : count;
+    }
+
     public boolean delete(long staffId) {
         return jdbc.update("delete from staff_totp_credentials where staff_account_id = ?", staffId) > 0;
     }
 
     // ---- recovery codes -------------------------------------------------------------------------
 
-    public void replaceRecoveryCodes(long staffId, List<String> hashes) {
+    public void replaceRecoveryCodes(long staffId, List<String> hashes, String hashKeyFingerprint) {
         jdbc.update("delete from staff_recovery_codes where staff_account_id = ?", staffId);
         for (String hash : hashes) {
-            jdbc.update("insert into staff_recovery_codes(staff_account_id, code_hash) values (?, ?)", staffId, hash);
+            jdbc.update("insert into staff_recovery_codes(staff_account_id, code_hash, hash_key_fingerprint) values (?, ?, ?)",
+                staffId, hash, hashKeyFingerprint);
         }
     }
 
@@ -114,12 +149,15 @@ public class StaffTwoFactorRepository {
         jdbc.update("delete from staff_recovery_codes where staff_account_id = ?", staffId);
     }
 
-    /** Burns an unused code; true only for the single caller that wins the update. */
-    public boolean useRecoveryCode(long staffId, String hash) {
+    /**
+     * Burns an unused code whose hash is any of the candidates (the same code hashed under the current
+     * and each previous key); true only for the single caller that wins the update.
+     */
+    public boolean useRecoveryCode(long staffId, List<String> candidateHashes) {
         return jdbc.update("""
             update staff_recovery_codes set used_at = now()
-             where staff_account_id = ? and code_hash = ? and used_at is null
-            """, staffId, hash) == 1;
+             where staff_account_id = ? and code_hash = any (?) and used_at is null
+            """, staffId, (Object) candidateHashes.toArray(new String[0])) == 1;
     }
 
     public int unusedRecoveryCodes(long staffId) {

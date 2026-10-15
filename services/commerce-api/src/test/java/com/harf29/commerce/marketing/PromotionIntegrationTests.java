@@ -67,6 +67,7 @@ class PromotionIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired PricingService pricing;
+    @Autowired com.harf29.commerce.pricing.CatalogPriceRepository catalogPrice;
 
     Cookie admin, manager, content, support;
 
@@ -299,6 +300,55 @@ class PromotionIntegrationTests {
             new QuoteLineInput("PROMO-3", BigDecimal.ONE)), "PROMOKUPON");
         assertThat(exclusiveQuote.lines().get(0).discount()).isEqualByComparingTo("5.00");
         assertThat(exclusiveQuote.lines().get(1).discount()).isEqualByComparingTo("10.00");
+    }
+
+    // ------------------------------------------------------------------ category inheritance
+
+    @Test
+    void parentCategoryTargetCoversDescendantsButCouponsKeepDirectMembership() throws Exception {
+        Long child = jdbc.queryForObject("select id from catalog_categories where slug = 'promo-kitap'", Long.class);
+        Long middle = jdbc.queryForObject("insert into catalog_categories(slug,name,sort_order,is_active) values('promo-orta','Orta',2,true) returning id", Long.class);
+        Long root = jdbc.queryForObject("insert into catalog_categories(slug,name,sort_order,is_active) values('promo-kok','Kök',3,true) returning id", Long.class);
+        jdbc.update("insert into catalog_categories(slug,name,sort_order,is_active) values('promo-kardes','Kardeş',4,true)");
+        jdbc.update("update catalog_categories set parent_id = ? where id = ?", middle, child);
+        jdbc.update("update catalog_categories set parent_id = ? where id = ?", root, middle);
+
+        // The root covers the grandchild's products; a sibling category covers nothing; unrelated products stay out.
+        createViaApi(admin, percent("Kökte %10", "CATEGORY", List.of("promo-kok"), "10.00"));
+        createViaApi(admin, percent("Kardeşte %50", "CATEGORY", List.of("promo-kardes"), "50.00"));
+        Quote quote = pricing.quote(List.of(new QuoteLineInput("PROMO-1", new BigDecimal("2")),
+            new QuoteLineInput("PROMO-3", BigDecimal.ONE)), null);
+        assertThat(quote.promotions()).hasSize(1);
+        assertThat(quote.promotions().getFirst().name()).isEqualTo("Kökte %10");
+        assertThat(quote.lines().get(0).promotionName()).isEqualTo("Kökte %10");
+        assertThat(quote.lines().get(0).promotionDiscount()).isEqualByComparingTo("10.00");
+        assertThat(quote.lines().get(1).promotionId()).isNull();
+
+        // A direct match still works and an intermediate target works too.
+        createViaApi(admin, percent("Ortada %20", "CATEGORY", List.of("promo-orta"), "20.00"));
+        Quote middleWins = pricing.quote(List.of(new QuoteLineInput("PROMO-2", new BigDecimal("1"))), null);
+        assertThat(middleWins.promotions()).hasSize(1);   // one promotion per line; equal priority -> lower id ("Kökte")
+        assertThat(middleWins.promotions().getFirst().name()).isEqualTo("Kökte %10");
+
+        // The public badge uses the same inheritance.
+        Map<String, Object> badge = base("Kökte 3 al 2 öde", "BUY_X_PAY_Y", "CATEGORY", List.of("promo-kok"));
+        badge.put("buyQuantity", 3);
+        badge.put("payQuantity", 2);
+        badge.put("priority", 1);
+        createViaApi(admin, badge);
+        assertThat(body(mvc.perform(get("/api/v1/marketing/promotions/product/promo-defter")).andReturn()).size()).isEqualTo(1);
+        assertThat(body(mvc.perform(get("/api/v1/marketing/promotions/product/promo-diger")).andReturn()).size()).isZero();
+
+        // An inactive ancestor cuts the chain: the root is hidden, so its promotion no longer reaches the product.
+        jdbc.update("update catalog_categories set is_active = false where id = ?", root);
+        Quote cut = pricing.quote(List.of(new QuoteLineInput("PROMO-1", BigDecimal.ONE)), null);
+        assertThat(cut.promotions().stream().map(p -> p.name())).doesNotContain("Kökte %10", "Kökte 3 al 2 öde");
+        jdbc.update("update catalog_categories set is_active = true where id = ?", root);
+
+        // Coupons are deliberately unchanged: direct membership only.
+        var sku = catalogPrice.findSellableSku("PROMO-1").orElseThrow();
+        assertThat(catalogPrice.matchesTarget(sku, "CATEGORY", "promo-orta")).isFalse();
+        assertThat(catalogPrice.matchesTarget(sku, "CATEGORY", "promo-kok")).isFalse();
     }
 
     // ------------------------------------------------------------------ public badge
