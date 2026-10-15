@@ -24,6 +24,25 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole("button", { name: "Giriş yap" }).click();
 }
 
+test("customer account registration answers the same for an address that already has an account", async ({ page, browser, baseURL }) => {
+  test.skip(apiOnly, "Runs only in the API integration job.");
+  const email = `browser-dup-${unique()}@example.test`;
+  const password = "DuplicatePass-123";
+  await signUp(page, email, password);
+
+  // A second visitor registers the same address: no error, no account data, same neutral copy.
+  const other = await browser.newContext({ baseURL });
+  const second = await other.newPage();
+  await second.goto("/hesap/giris");
+  await second.getByRole("button", { name: "Üye ol", exact: true }).click();
+  await second.getByLabel("E-posta").fill(email);
+  await second.getByLabel("Parola").fill("SomeoneElse-456");
+  await second.getByRole("button", { name: "Hesap oluştur" }).click();
+  await expect(second.getByText("Doğrulama bağlantısı e-postana gönderildi.")).toBeVisible();
+  await expect(second.getByText(/zaten|mevcut|already/i).first()).toHaveCount(0);
+  await other.close();
+});
+
 test("customer account security: profile, export, sessions, password change and deletion", async ({ page, browser, baseURL }) => {
   test.skip(apiOnly, "Runs only in the API integration job.");
   const email = `browser-sec-${unique()}@example.test`;

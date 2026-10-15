@@ -173,6 +173,9 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS` | `20` | hayır | E-posta başına giriş denemesi | hayır |
 | `ACCOUNT_RESET_MAX_ATTEMPTS` | `5` | hayır | Sıfırlama isteği sınırı | hayır |
 | `ACCOUNT_REGISTER_MAX_ATTEMPTS` | `5` | hayır | Kayıt sınırı | hayır |
+| `ACCOUNT_IP_LOGIN_MAX_ATTEMPTS` | `150` | hayır | İstemci adresi başına toplam müşteri girişi denemesi (tüm e-postalar birlikte; e-posta+IP sınırına ek). Başarılı giriş bu sayacı sıfırlamaz. Ofis/NAT arkasındaki gerçek kullanıcılar için cömert; CI'da yükseltilir | hayır |
+| `ACCOUNT_IP_REGISTER_MAX_ATTEMPTS` | `30` | hayır | İstemci adresi başına toplam kayıt isteği (zaten kayıtlı adresler dahil) | hayır |
+| `ACCOUNT_IP_RESET_MAX_ATTEMPTS` | `30` | hayır | İstemci adresi başına toplam parola sıfırlama / doğrulama yeniden gönderme isteği | hayır |
 | `ACCOUNT_RATE_WINDOW_MINUTES` | `15` | hayır | Hız sınırı penceresi | hayır |
 | `ACCOUNT_RATE_BLOCK_MINUTES` | `15` | hayır | Engelleme süresi | hayır |
 | `ACCOUNT_MAIL_ENABLED` | `false` | e-posta gönderilecekse **evet** | Hesap e-postaları | hayır |
@@ -238,6 +241,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `STAFF_SESSION_TTL_HOURS` | `12` | hayır | Personel oturum süresi | hayır |
 | `STAFF_LOGIN_MAX_ATTEMPTS` | `8` | hayır | IP başına giriş denemesi | hayır |
 | `STAFF_LOGIN_EMAIL_MAX_ATTEMPTS` | `30` | hayır | E-posta başına giriş denemesi | hayır |
+| `STAFF_IP_LOGIN_MAX_ATTEMPTS` | `60` | hayır | İstemci adresi başına toplam personel girişi denemesi (tüm e-postalar birlikte) | hayır |
 | `STAFF_BOOTSTRAP_EMAIL` | boş | ilk kurulumda | İlk yönetici e-postası; ilk girişten sonra kaldırılması önerilir | hayır |
 | `STAFF_BOOTSTRAP_PASSWORD` | boş | ilk kurulumda | İlk yönetici parolası; ilk girişten sonra kaldır, parolayı değiştir | evet |
 | `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD` | `false` | **kapalı kalmalı** | Var olan yöneticinin parolasını ezer (acil durum) | hayır |

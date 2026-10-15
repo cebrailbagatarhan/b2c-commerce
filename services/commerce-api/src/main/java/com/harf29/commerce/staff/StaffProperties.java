@@ -11,6 +11,8 @@ public class StaffProperties {
     private int sessionTtlHours = 12;
     private int loginMaxAttempts = 8;
     private int loginEmailMaxAttempts = 30;
+    // Aggregate per-client-address login limit across all e-mails.
+    private int ipLoginMaxAttempts = 60;
     private String bootstrapEmail = "";
     private String bootstrapPassword = "";
     private boolean bootstrapResetExistingPassword;
@@ -29,6 +31,8 @@ public class StaffProperties {
     public void setSessionTtlHours(int value) { this.sessionTtlHours = value; }
     public int getLoginMaxAttempts() { return loginMaxAttempts; }
     public void setLoginMaxAttempts(int value) { this.loginMaxAttempts = value; }
+    public int getIpLoginMaxAttempts() { return ipLoginMaxAttempts; }
+    public void setIpLoginMaxAttempts(int value) { this.ipLoginMaxAttempts = value; }
     public int getLoginEmailMaxAttempts() { return loginEmailMaxAttempts; }
     public void setLoginEmailMaxAttempts(int value) { this.loginEmailMaxAttempts = value; }
     public String getBootstrapEmail() { return bootstrapEmail; }

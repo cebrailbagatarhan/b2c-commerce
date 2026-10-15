@@ -342,12 +342,12 @@ class AccountSecurityPrivacyIntegrationTests {
             .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
             .andExpect(status().isCreated()).andReturn();
         JsonNode node = json.readTree(registered.getResponse().getContentAsString());
-        mvc.perform(post("/api/v1/account/verify-email")
+        MvcResult verified = mvc.perform(post("/api/v1/account/verify-email")
             .cookie(csrfCookie()).header("X-CSRF-Token", CSRF)
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"token\":\"" + node.path("testVerificationToken").asText() + "\"}"))
-            .andExpect(status().isOk());
-        return node.path("account").path("id").asLong();
+            .andExpect(status().isOk()).andReturn();
+        return json.readTree(verified.getResponse().getContentAsString()).path("id").asLong();
     }
 
     private String login(String email, String password) throws Exception {

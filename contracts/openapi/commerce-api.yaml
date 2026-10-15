@@ -1991,6 +1991,12 @@ paths:
     post:
       operationId: registerCustomer
       summary: E-posta ile tüketici hesabı oluşturur.
+      description: >-
+        Adres zaten kayıtlıysa da yanıt aynıdır (201, `accepted: true`); adres varlığı sızdırılmaz.
+        Bu durumda adres sahibine e-posta gider ("bu adresle zaten hesabın var" ve parola yenileme
+        bağlantısı; doğrulanmamış hesapta yeni doğrulama bağlantısı), adres başına rate window'da en
+        fazla bir kez. Hesap hiçbir yanıtta dönmez; giriş için doğrulama ve `/login` gerekir.
+        Rate limit hem e-posta+istemci adresi hem de istemci adresi başına toplam uygulanır.
       requestBody:
         required: true
         content:
@@ -2002,7 +2008,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RegistrationResponse" }
-        "400": { description: Geçersiz veya mevcut hesap. }
+        "400": { description: Geçersiz e-posta veya parola. }
         "403": { description: CSRF doğrulaması başarısız. }
         "429": { description: Rate limit. }
         "503": { description: Production e-posta sağlayıcısı yapılandırılmamış veya ulaşılamıyor. }
@@ -7807,12 +7813,12 @@ components:
         email: { type: string, format: email, maxLength: 320 }
     RegistrationResponse:
       type: object
-      required: [account]
+      required: [accepted]
       properties:
-        account: { $ref: "#/components/schemas/PublicAccount" }
+        accepted: { type: boolean }
         testVerificationToken:
           type: [string, "null"]
-          description: Yalnız açıkça etkinleştirilmiş preview/test ortamında döner.
+          description: Yalnız açıkça etkinleştirilmiş preview/test ortamında döner (yeni kayıtta).
     VerificationResendResponse:
       type: object
       required: [accepted]
