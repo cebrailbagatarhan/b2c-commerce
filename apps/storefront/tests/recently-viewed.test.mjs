@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   RECENTLY_VIEWED_KEY,
   RECENTLY_VIEWED_MAX,
+  batchLookupPath,
   clearRecentlyViewed,
   parseSlugs,
   pushSlug,
@@ -31,7 +32,8 @@ test("most recent slug comes first and duplicates move to the front", () => {
   assert.deepEqual(pushSlug([], "yeni-urun"), ["yeni-urun"]);
 });
 
-test("list is capped at 12 entries", () => {
+test("list is capped at 20 entries", () => {
+  assert.equal(RECENTLY_VIEWED_MAX, 20);
   let list = [];
   for (let i = 0; i < 20; i += 1) list = pushSlug(list, `urun-${i}`);
   assert.equal(list.length, RECENTLY_VIEWED_MAX);
@@ -69,4 +71,35 @@ test("blocked or missing storage never throws", () => {
 test("rail excludes the product currently on screen", () => {
   assert.deepEqual(railSlugs(["a", "b", "c"], "a"), ["b", "c"]);
   assert.deepEqual(railSlugs(["a", "b"]), ["a", "b"]);
+});
+
+test("a stored list longer than the cap is trimmed when read", () => {
+  const stored = JSON.stringify(Array.from({ length: 35 }, (_, i) => `urun-${i}`));
+  const read = parseSlugs(stored);
+  assert.equal(read.length, 20);
+  assert.equal(read[0], "urun-0");
+  assert.equal(railSlugs(read).length, 20);
+});
+
+test("only slugs are persisted: no timestamps, counts or identifiers", () => {
+  const storage = memoryStorage();
+  recordRecentlyViewed(storage, "bir");
+  recordRecentlyViewed(storage, "iki");
+  const raw = storage.getItem(RECENTLY_VIEWED_KEY);
+  assert.deepEqual(JSON.parse(raw), ["iki", "bir"]);
+  assert.ok(JSON.parse(raw).every((entry) => typeof entry === "string"));
+});
+
+test("clearing removes the key itself, not just the entries", () => {
+  const storage = memoryStorage({ [RECENTLY_VIEWED_KEY]: '["a"]', other: "keep" });
+  clearRecentlyViewed(storage);
+  assert.equal(storage.getItem(RECENTLY_VIEWED_KEY), null);
+  assert.equal(storage.getItem("other"), "keep");
+});
+
+test("the lookup request carries only valid, encoded slugs and at most 20 of them", () => {
+  assert.equal(batchLookupPath(["a", "b-2"]), "/api/v1/catalog/products?slugs=a,b-2");
+  assert.equal(batchLookupPath(["ok", "../evil", "A B", "x?y=1"]), "/api/v1/catalog/products?slugs=ok");
+  const many = Array.from({ length: 40 }, (_, i) => `u-${i}`);
+  assert.equal(batchLookupPath(many).split("=")[1].split(",").length, 20);
 });

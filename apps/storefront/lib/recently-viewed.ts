@@ -1,11 +1,17 @@
 /**
- * "Son baktıklarım": per-device list of product slugs in localStorage. No server tracking.
+ * "Son baktıkların": per-device list of product slugs in localStorage. No server tracking.
  * Pure helpers take a Storage-like object so they can be unit-tested; every access is guarded
  * because storage can be missing or throw (private mode, blocked site data).
+ *
+ * KVKK: the list never leaves the browser. It is not stored in a cookie, not attached to an account and not sent
+ * anywhere as a list of its own; the only network use is the public, anonymous catalog lookup
+ * (`GET /api/v1/catalog/products?slugs=a,b`) that fetches current names and prices of those public product slugs.
+ * That request carries no identifier, no cookie-based profile and no history beyond the slugs being looked up.
+ * "Temizle" removes the key. Nothing here can identify a person.
  */
 
 export const RECENTLY_VIEWED_KEY = "29harf:recently-viewed:v1";
-export const RECENTLY_VIEWED_MAX = 12;
+export const RECENTLY_VIEWED_MAX = 20;
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -77,4 +83,9 @@ export function browserStorage(): StorageLike | null {
 /** Slugs to look up for the rail: the stored list without the product currently on screen. */
 export function railSlugs(stored: string[], excludeSlug?: string): string[] {
   return stored.filter((slug) => slug !== excludeSlug).slice(0, RECENTLY_VIEWED_MAX);
+}
+
+/** The only request this feature makes: a public batch lookup that contains nothing but product slugs. */
+export function batchLookupPath(slugs: string[]): string {
+  return `/api/v1/catalog/products?slugs=${slugs.filter(isValidSlug).slice(0, RECENTLY_VIEWED_MAX).map(encodeURIComponent).join(",")}`;
 }
