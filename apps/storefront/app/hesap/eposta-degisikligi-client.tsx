@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { accountMutation } from "@/lib/account-client";
 
-type Mode = "confirm" | "cancel";
+type Mode = "confirm" | "cancel" | "undo";
 
 const copy: Record<Mode, { title: string; intro: string; action: string; done: string; doneTitle: string }> = {
   confirm: {
@@ -20,6 +20,13 @@ const copy: Record<Mode, { title: string; intro: string; action: string; done: s
     doneTitle: "Değişiklik iptal edildi",
     done: "Giriş adresin değişmedi.",
   },
+  undo: {
+    title: "E-posta değişikliğini geri al",
+    intro: "Hesabının giriş adresi eski adresine döndürülecek, tüm cihazlardaki oturumlar kapatılacak ve bekleyen parola bağlantıları iptal edilecek. Eski adresine parolanı yenilemen için yeni bir bağlantı göndereceğiz. Değişikliği sen yaptıysan bu işlemi yapma.",
+    action: "Değişikliği geri al",
+    doneTitle: "E-posta değişikliği geri alındı",
+    done: "Giriş adresin eski adresine döndü ve tüm oturumların kapatıldı. Parolanı yenilemen için eski adresine bir bağlantı gönderdik; hesabına başkası erişmiş olabileceği için parolanı yenilemeni öneririz.",
+  },
 };
 
 /** Opens from a mailed link. The action needs an explicit click so mail scanners that follow links cannot trigger it. */
@@ -31,7 +38,7 @@ export function EmailChangeLinkClient({ token, mode }: { token: string; mode: Mo
   async function run() {
     setStatus("busy");
     try {
-      await accountMutation(mode === "confirm" ? "email-change/confirm" : "email-change/cancel", "POST", { token });
+      await accountMutation(`email-change/${mode}`, "POST", { token });
       setStatus("success");
     } catch (error) {
       setStatus("error");
@@ -59,8 +66,8 @@ export function EmailChangeLinkClient({ token, mode }: { token: string; mode: Mo
         </button>
       )}
       {(status === "success" || status === "error") && (
-        <a className="h29-button h29-button--primary h29-button--md" href={mode === "confirm" && status === "success" ? "/hesap/giris" : "/hesabim"}>
-          {mode === "confirm" && status === "success" ? "Giriş ekranına git" : "Hesabıma git"}
+        <a className="h29-button h29-button--primary h29-button--md" href={(mode === "confirm" || mode === "undo") && status === "success" ? "/hesap/giris" : "/hesabim"}>
+          {(mode === "confirm" || mode === "undo") && status === "success" ? "Giriş ekranına git" : "Hesabıma git"}
         </a>
       )}
     </section>

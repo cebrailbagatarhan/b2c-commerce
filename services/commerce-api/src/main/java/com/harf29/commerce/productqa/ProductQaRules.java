@@ -61,6 +61,22 @@ public final class ProductQaRules {
         return text;
     }
 
+    /**
+     * Shared content filter (used by product reviews as well): "URL", "EMAIL" or "PHONE" when the
+     * normalised text carries a link, e-mail address or phone number, otherwise null.
+     */
+    public static String contactProblem(String normalisedText) {
+        if (URL.matcher(normalisedText).find()) return "URL";
+        if (EMAIL.matcher(normalisedText).find()) return "EMAIL";
+        if (PHONE.matcher(normalisedText).find()) return "PHONE";
+        return null;
+    }
+
+    /** Collapses control characters and whitespace; same normalisation as questions. */
+    public static String normaliseText(String raw) {
+        return normalise(raw);
+    }
+
     public static String answer(String raw) {
         String text = normalise(raw);
         if (text.length() < ANSWER_MIN || text.length() > ANSWER_MAX) {

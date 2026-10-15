@@ -49,6 +49,22 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 
 **Metrik uç noktası tasarımı.** Railway yalnız servis portunu yönlendirir ve sağlık kontrolü ana porta gider; ayrı yönetim portu (`management.server.port`) sağlık uç noktalarını da taşıyacağından platform kontrolünü bozardı. Bu yüzden `/actuator/prometheus` ana portta kalır ama `MetricsAccessFilter` ile **Bearer token olmadan kapalıdır** (token yoksa 404, yanlışsa 401). Mağaza ve panel BFF'leri yalnız `/api/**` yolunu proxy'ler, tarayıcı bu uca erişemez. Toplayıcıyı (Prometheus/Grafana Agent) mümkünse Railway özel ağından çalıştır ve token'ı secret olarak ver. `/actuator/health` (liveness/readiness) açık kalır. Metrik etiketleri sabit kümedir (`check`, `metric`); kimlik, e-posta veya içerik etiket olmaz.
 
+### Saha web vitals (N20)
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `WEB_VITALS_ENABLED` | `true` | hayır | `false` iken `POST /api/v1/telemetry/web-vitals` 204 döner ve hiçbir şey saklamaz | hayır |
+| `WEB_VITALS_MAX_REQUESTS_PER_MINUTE_PER_CLIENT` | `30` | hayır | İstemci adresi başına dakikada istek sınırı (API örneği başına, bellekte) | hayır |
+| `WEB_VITALS_MAX_REQUESTS_PER_MINUTE_GLOBAL` | `3000` | hayır | Tüm istemciler için dakikada toplam sınır (API örneği başına); veritabanını taşkından korur | hayır |
+| `WEB_VITALS_RETENTION_ENABLED` | `true` | hayır | Eski saatlik sayaçları silen işçi | hayır |
+| `WEB_VITALS_RETENTION_DAYS` | `30` | hayır | Saatlik sayaçların saklanma süresi (gün); panel en çok 7 günü okur | hayır |
+
+**Ne toplanır, ne toplanmaz.** Mağaza tarayıcısı `web-vitals` paketiyle LCP, INP, CLS, TTFB ve FCP ölçer; `navigator.sendBeacon` ile mağazanın `/api/telemetry/web-vitals` BFF yoluna, oradan API'ye gönderir. Gönderilen alanlar yalnız metrik adı, değer, Google derecesi, **rota şablonu** (`/urun/[slug]`; gerçek URL, sorgu dizesi veya ürün adresi asla), cihaz sınıfı (görünüm genişliği 768 px altı = mobil) ve gezinme türüdür. BFF çerez, Authorization ve User-Agent başlıklarını API'ye iletmez; istemci adresi yalnız hız sınırı için bellekte tutulur, saklanmaz ve loglanmaz. Veritabanında ham olay yoktur: `web_vitals_hourly` tablosu saat × rota × metrik × cihaz × histogram kovası başına sayaç tutar (V40). p75 bu sayaçlardan hesaplanır; kova kenarları Google eşiklerini içerir, bu yüzden derece kesin, p75 değeri kova içinde doğrusal yaklaşıktır. Gezinme türü doğrulanır ama saklanmaz.
+
+**Rıza.** Mağazada şu an çerez/analitik rıza mekanizması yoktur; bu özellik kimlik, çerez veya kalıcı tanımlayıcı üretmediği için rıza olmadan çalışır. Tarayıcının Do Not Track ve Global Privacy Control sinyallerine uyulur (ölçüm yapılmaz). Hukuki değerlendirme (KVKK aydınlatma metni, gerekirse rıza şartı) işletmeye aittir; rıza zorunlu görülürse `STOREFRONT_VITALS_SAMPLE_RATE=0` ile kapatılır ve rıza mekanizması eklenince açılır. Aydınlatma metninde bu ölçüm belirtilmelidir.
+
+**Bilinen sınırlar.** LCP, FCP ve TTFB açılış sayfasının rotasına, INP ve CLS sayfa ömrü sonundaki rotaya yazılır (çok sayfalı oturumlarda yaklaşıktır). Hız sınırı API örneği başınadır; birden çok örnekte etkin sınır örnek sayısıyla çarpılır. Ölçüm alanı verisidir: gerçek trafik olmadan değer birikmez, laboratuvar ölçümü (`npm run measure:vitals`) yerine geçmez.
+
 ### Katalog, medya, arama
 
 | Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
@@ -150,6 +166,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ACCOUNT_PASSWORD_RESET_TTL_MINUTES` | `20` | hayır | Parola sıfırlama süresi | hayır |
 | `ACCOUNT_EMAIL_CHANGE_TTL_MINUTES` | `60` | hayır | E-posta değişikliği onay/iptal bağlantısı süresi | hayır |
 | `ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS` | `5` | hayır | Hesap başına e-posta değişikliği isteği sınırı (pencere başına, yanlış parola dahil; istemci adresi başına 4 katı) | hayır |
+| `CUSTOMER_EMAIL_CHANGE_UNDO_HOURS` | `72` | hayır | Onaylanmış e-posta değişikliğinin ESKİ adresten tek kullanımlık bağlantıyla geri alınabileceği süre (saat, en çok 720). `0` geri almayı kapatır; bağlantı mailde yer almaz | hayır |
 | `ACCOUNT_LOGIN_MAX_ATTEMPTS` | `6` | hayır | IP başına giriş denemesi | hayır |
 | `ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS` | `20` | hayır | E-posta başına giriş denemesi | hayır |
 | `ACCOUNT_RESET_MAX_ATTEMPTS` | `5` | hayır | Sıfırlama isteği sınırı | hayır |
@@ -231,6 +248,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `COMMERCE_API_BASE_URL` | storefront, admin | `http://127.0.0.1:8081` | `COMMERCE_API_SERVER_URL` yoksa | Yedek API adresi | hayır |
 | `STOREFRONT_CATALOG_SOURCE` | storefront | `api` | **`api` (veya boş)**; `fixture` yalnız demo/test | `fixture` demo katalog kullanır, gerçek veri değildir | hayır |
 | `STOREFRONT_MAINTENANCE_MODE` | storefront | kapalı | hayır | `true` iken mağaza bakım sayfası gösterir | hayır |
+| `STOREFRONT_VITALS_SAMPLE_RATE` | storefront | `0.05` | hayır | Saha web vitals (N20) örnekleme oranı: sayfa yüklemelerinin bu kesri ölçer ve gönderir. `0` kapatır, `1` hepsini ölçer; geçersiz değer varsayılana düşer. Çalışma zamanı değeridir, yeniden derleme gerekmez | hayır |
 | `PORT` | storefront (3000), admin (3001) | platform verir | Platform verir | Dinleme portu | hayır |
 | `LOCAL_CHECK_PHASE` | yalnız yerel e2e | boş | hayır | Yerel kabul testi aşaması; canlıda yok | hayır |
 

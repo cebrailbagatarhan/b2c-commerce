@@ -2,10 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { adminGet, adminRequest } from "../../lib/admin-client";
-import type { Variant } from "../../lib/variants";
+import { isPackagedUnit, saleUnits, type SaleUnit, type Variant } from "../../lib/variants";
 
 type Option = { id: number; attributeId: number; attributeCode: string; attributeName: string; optionCode: string; optionLabel: string };
-const empty = { skuCode: "", barcode: "", publicPrice: "", stockQuantity: "0", vatRate: "20", active: false };
+const empty = { skuCode: "", barcode: "", publicPrice: "", stockQuantity: "0", vatRate: "20", active: false, saleUnit: "ADET" as SaleUnit, packageQuantity: "1" };
 const blankOption = { attributeCode: "", attributeName: "", optionCode: "", optionLabel: "" };
 export function VariantCreator({ productId, disabled, onCreated }: { productId: string; disabled: boolean; onCreated: (variant: Variant) => void }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
@@ -34,7 +34,8 @@ export function VariantCreator({ productId, disabled, onCreated }: { productId: 
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     try {
       const variant = await adminRequest<Variant>(path, "POST", { ...form, optionIds: chosen.map(o => o.id),
-        publicPrice: form.publicPrice === "" ? null : Number(form.publicPrice), stockQuantity: Number(form.stockQuantity), vatRate: Number(form.vatRate) });
+        publicPrice: form.publicPrice === "" ? null : Number(form.publicPrice), stockQuantity: Number(form.stockQuantity), vatRate: Number(form.vatRate),
+        packageQuantity: isPackagedUnit(form.saleUnit) ? Number(form.packageQuantity) : 1 });
       setForm(empty); setChosen([]); setOpen(false); setMessage("Yeni varyant oluşturuldu."); onCreated(variant);
     } catch (e) { setError(e instanceof Error ? e.message : "Varyant oluşturulamadı."); }
     finally { setBusy(false); }
@@ -44,7 +45,7 @@ export function VariantCreator({ productId, disabled, onCreated }: { productId: 
     {message && <p role="status">{message}</p>}
     {open && <>
       <h2>Seçenek kombinasyonu</h2>
-      <p>Her özellikten bir seçenek seçin. Satış birimi mevcut üründen alınır; paket dönüşümü yapılmaz. Yeni kayıt varsayılan olarak pasiftir.</p>
+      <p>Her özellikten bir seçenek seçin. Satış birimi ve paket adedini aşağıda siz belirlersiniz; hiçbir dönüşüm tahmin edilmez. Yeni kayıt varsayılan olarak pasiftir.</p>
       {error && <p role="alert">{error}</p>}
       <form className="ops-filters" onSubmit={event => { event.preventDefault(); void findOptions(); }}>
         <label>Özellik veya seçenek ara<input maxLength={100} value={query} onChange={e => setQuery(e.target.value)} /></label>
@@ -73,8 +74,12 @@ export function VariantCreator({ productId, disabled, onCreated }: { productId: 
           <label>Yeni varyant fiyatı<input type="number" min="0" max="999999999999.99" step="0.01" value={form.publicPrice} onChange={e => setForm({ ...form, publicPrice: e.target.value })} /></label>
           <label>Yeni varyant stok miktarı<input required type="number" min="0" max="99999999999.999" step="0.001" value={form.stockQuantity} onChange={e => setForm({ ...form, stockQuantity: e.target.value })} /></label>
           <label>Yeni varyant KDV<input required type="number" min="0" max="100" step="0.01" value={form.vatRate} onChange={e => setForm({ ...form, vatRate: e.target.value })} /></label>
+          <label>Yeni varyant satış birimi<select value={form.saleUnit} onChange={e => setForm({ ...form, saleUnit: e.target.value as SaleUnit, packageQuantity: isPackagedUnit(e.target.value) ? form.packageQuantity : "1" })}>
+            {saleUnits.map(unit => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
+          <label>Yeni varyant paket adedi<input required type="number" min="0.001" max="99999999999.999" step="0.001" disabled={!isPackagedUnit(form.saleUnit)} value={form.packageQuantity} onChange={e => setForm({ ...form, packageQuantity: e.target.value })} /></label>
           <label className="check-row"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> Yeni varyant aktif</label>
         </div>
+        <p className="admin-note">Paket adedi yalnız kutu, paket ve koli için girilir (kutu + 12 = 12&apos;li kutu). Aynı barkod farklı birim veya paket adedine bağlanamaz.</p>
         <button className="primary-action" type="submit" disabled={chosen.length === 0 || chosen.length > 6}>Varyantı oluştur</button>
       </fieldset></form>
     </>}

@@ -19,6 +19,7 @@ public class AccountProperties {
     private int exportMaxAttempts = 3;
     private int emailChangeMaxAttempts = 5;
     private long emailChangeTtlMinutes = 60;
+    private long emailChangeUndoHours = 72;
     private int deleteMaxAttempts = 5;
     private int couponFailureMaxAttempts = 10;
     private int couponFailureAccountMaxAttempts = 20;
@@ -51,6 +52,9 @@ public class AccountProperties {
     public void setPasswordChangeMaxAttempts(int value) { this.passwordChangeMaxAttempts = value; }
     public int getEmailChangeMaxAttempts() { return emailChangeMaxAttempts; }
     public void setEmailChangeMaxAttempts(int value) { this.emailChangeMaxAttempts = value; }
+    /** Hours the old address may undo a confirmed e-mail change; 0 turns the undo link off. */
+    public long getEmailChangeUndoHours() { return emailChangeUndoHours; }
+    public void setEmailChangeUndoHours(long value) { this.emailChangeUndoHours = Math.max(0, Math.min(value, 24 * 30)); }
     public long getEmailChangeTtlMinutes() { return emailChangeTtlMinutes; }
     public void setEmailChangeTtlMinutes(long value) { this.emailChangeTtlMinutes = value; }
     public int getExportMaxAttempts() { return exportMaxAttempts; }

@@ -506,6 +506,53 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PublicProductQuestionPage" }
         "404": { description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş. }
+  /api/v1/catalog/products/{slug}/reviews:
+    get:
+      operationId: listPublicProductReviews
+      summary: Ürünün yayınlanmış doğrulanmış değerlendirmeleri ve gerçek puan özeti.
+      description: >-
+        Yalnız PUBLISHED, ödenmiş siparişe bağlı ve satırı tamamen iade edilmemiş değerlendirmeler sayılır
+        (summary ve liste aynı kümeyi kullanır). Ortalama sunucuda hesaplanır, yarım yukarı yuvarlanarak tek ondalıkla verilir;
+        değerlendirme yoksa count 0 ve average null olur, varsayılan puan yoktur. Yazan kişi maskelenir ("A*** Y." veya "Müşteri");
+        e-posta, hesap veya sipariş bilgisi dönmez. Mağaza yanıtının yazarı her zaman "29 Harf AVM"dir.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        "200":
+          description: Özet ve en yeni önce değerlendirmeler.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicProductReviewPage" }
+        "404": { description: Ürün yok, pasif, taslak veya henüz yayın zamanı gelmemiş. }
+  /api/v1/catalog/ratings:
+    get:
+      operationId: listProductRatings
+      summary: Ürün kartları için toplu puan (yalnız değerlendirmesi olan ürünler).
+      description: >-
+        En fazla 48 slug. Sayılan değerlendirmesi olmayan veya görünür olmayan ürünler yanıtta yer almaz;
+        kartlar puanı yalnızca count > 0 iken gösterir.
+      parameters:
+        - in: query
+          name: slugs
+          required: true
+          style: form
+          explode: false
+          schema: { type: array, items: { type: string }, maxItems: 48 }
+      responses:
+        "200":
+          description: Puanlar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductRatingList" }
   /api/v1/catalog/products/{slug}/complementary:
     get:
       operationId: listComplementaryProducts
@@ -1745,6 +1792,47 @@ paths:
         "403": { description: Rol veya CSRF yetersiz. }
         "404": { description: Anomali bulunamadı. }
 
+  /api/v1/telemetry/web-vitals:
+    post:
+      operationId: ingestWebVitals
+      summary: Mağazadan gelen anonim saha web vitals örneklerini saatlik histogramlara ekler.
+      description: >-
+        Kimlik doğrulama ve CSRF gerekmez (navigator.sendBeacon ile mağaza BFF'i üzerinden gelir). Gövde en çok
+        `webvitals.max-body-bytes` bayttır; değerler sabit kümeden doğrulanır (metrik, cihaz sınıfı, rota şablonu).
+        URL, sorgu dizesi, IP, kullanıcı aracısı veya çerez saklanmaz. Rota yalnız izinli şablonlardan biri olabilir
+        (örn. `/urun/[slug]`). Derece istemciden doğrulanır ama saklanmaz; kova değerden hesaplanır. İstemci
+        başına dakikada sınır uygulanır. Özellik kapalıysa 204 döner ve hiçbir şey saklanmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebVitalsBatch" }
+          text/plain:
+            schema: { type: string }
+      responses:
+        "204": { description: Kabul edildi (veya özellik kapalı). }
+        "400": { description: Geçersiz gövde, alan veya değer. }
+        "413": { description: Gövde çok büyük. }
+        "429":
+          description: Hız sınırı aşıldı.
+          headers:
+            Retry-After: { schema: { type: integer } }
+  /api/v1/admin/analytics/web-vitals:
+    get:
+      operationId: getWebVitalsSummary
+      summary: Rota, metrik ve cihaz sınıfı başına saha web vitals p75 değerleri.
+      description: ADMIN ve MANAGEMENT. p75, saatlik histogram kovalarından hesaplanır (kova içinde doğrusal yaklaşık).
+      parameters:
+        - { name: window, in: query, required: false, schema: { type: string, enum: ["24h", "7d"], default: "24h" } }
+      responses:
+        "200":
+          description: Özet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebVitalsSummary" }
+        "400": { description: Geçersiz pencere. }
+        "403": { description: Rol yetersiz. }
+
   /api/v1/account/csrf:
     get:
       operationId: getAccountCsrf
@@ -1994,6 +2082,34 @@ paths:
             schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
       responses:
         "204": { description: Bekleyen değişiklik iptal edildi. }
+        "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
+        "429": { description: Rate limit. }
+  /api/v1/account/email-change/undo:
+    post:
+      operationId: undoCustomerEmailChange
+      summary: ESKİ adrese gelen tek kullanımlık bağlantıyla onaylanmış e-posta değişikliğini geri alır.
+      description: >-
+        Oturum gerektirmez. Bağlantı onaydan sonra yalnız `CUSTOMER_EMAIL_CHANGE_UNDO_HOURS` (varsayılan 72,
+        0 = kapalı) saat geçerlidir ve bir kez kullanılır; yalnız hash'i saklanır. Eski giriş adresi aynı
+        hesapta geri gelir, hesabın TÜM oturumları kapatılır, bekleyen parola sıfırlama/doğrulama
+        bağlantıları iptal edilir, bekleyen e-posta değişikliği geçersiz kılınır ve eski adrese yeni bir
+        parola sıfırlama bağlantısı gönderilir. Adres bu arada değiştirilmişse, başka hesap eski adresi
+        almışsa veya süre dolmuşsa aynı genel hata döner. İstemci adresi bazında rate limit uygulanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChangeTokenRequest" }
+      responses:
+        "200":
+          description: Değişiklik geri alındı.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [undone]
+                properties:
+                  undone: { type: boolean }
         "400": { description: Bağlantı geçersiz, kullanılmış veya süresi dolmuş. }
         "429": { description: Rate limit. }
   /api/v1/account/sessions:
@@ -2484,6 +2600,209 @@ paths:
         "403": { description: Yetki veya CSRF hatası. }
         "404": { description: Soru yok. }
         "409": { description: Yalnız PUBLISHED soru gizlenebilir. }
+  /api/v1/account/product-reviews:
+    get:
+      operationId: listMyProductReviews
+      summary: Oturum sahibinin kendi değerlendirmeleri ve durumları.
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: Yalnız oturum sahibinin değerlendirmeleri (en yeni önce).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductReviewPage" }
+        "401": { description: Oturum yok. }
+    post:
+      operationId: submitProductReview
+      summary: Satın alınmış ve teslim edilmiş ürünü değerlendir (moderasyon sonrası yayımlanır; clientRequestId ile idempotent).
+      description: >-
+        Giriş yapmış, e-postası doğrulanmış müşteri; ürünü içeren ödenmiş (PAID), teslim edilmiş (DELIVERED) ve satırı tamamen
+        iade edilmemiş bir sipariş gerekir. Her müşteri bir ürünü bir kez değerlendirir; yalnız reddedilmiş değerlendirme
+        düzeltilip yeniden gönderilebilir. Puan 1-5; başlık (3-120) ve metin (10-2000) isteğe bağlıdır, web adresi, e-posta ve
+        telefon numarası içeren metinler reddedilir. Hesap ve istemci adresi başına hız sınırı ile bekleyen değerlendirme sınırı vardır.
+        Aynı hesap ve clientRequestId aynı değerlendirmeyi döndürür (200).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitProductReviewRequest" }
+      responses:
+        "200":
+          description: Aynı clientRequestId ile daha önce kaydedilmiş değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductReview" }
+        "201":
+          description: Değerlendirme PENDING olarak kaydedildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProductReview" }
+        "400": { description: Puan veya metin kuralları ya da geçersiz istek numarası. }
+        "401": { description: Oturum yok. }
+        "403": { description: CSRF, doğrulanmamış hesap, satın alma yok, teslim edilmemiş veya tamamen iade edilmiş. }
+        "404": { description: Ürün yok veya yayında değil. }
+        "409": { description: Ürün zaten değerlendirilmiş, istek numarası başka içerik için kullanılmış veya bekleyen sınırı doldu. }
+        "429": { description: Oran sınırı aşıldı. }
+  /api/v1/account/product-reviews/awaiting:
+    get:
+      operationId: listProductsAwaitingReview
+      summary: Değerlendirme bekleyen ürünler (teslim edilmiş, iade edilmemiş, henüz değerlendirilmemiş; ürün başına bir).
+      responses:
+        "200":
+          description: Uygun satın almalar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductsAwaitingReview" }
+        "401": { description: Oturum yok. }
+  /api/v1/admin/product-reviews:
+    get:
+      operationId: listAdminProductReviews
+      summary: Değerlendirme moderasyon kuyruğu (bekleyenler en eski önce).
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli. Yazanın kimliği dönmez.
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [PENDING, PUBLISHED, REJECTED, HIDDEN] }
+        - in: query
+          name: productSlug
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Kuyruk ve durum sayıları.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReviewQueue" }
+        "400": { description: Geçersiz durum. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+  /api/v1/admin/product-reviews/{id}:
+    get:
+      operationId: getAdminProductReview
+      description: ADMIN/MANAGEMENT/SUPPORT/CONTENT personel oturumu gerekli.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki hatası. }
+        "404": { description: Değerlendirme yok. }
+  /api/v1/admin/product-reviews/{id}/reply:
+    post:
+      operationId: replyAdminProductReview
+      summary: Değerlendirmeyi "29 Harf AVM" adıyla yanıtla veya yanıtı düzenle (önceki metin denetim kaydında kalır).
+      description: Yalnız PENDING veya PUBLISHED değerlendirme. CSRF korumalı.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reply]
+              properties:
+                reply: { type: string, minLength: 2, maxLength: 1000 }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "400": { description: Yanıt uzunluğu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: Değerlendirme reddedilmiş veya gizlenmiş. }
+  /api/v1/admin/product-reviews/{id}/publish:
+    post:
+      operationId: publishAdminProductReview
+      summary: Değerlendirmeyi yayımla (PENDING veya HIDDEN; idempotent).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: REJECTED değerlendirme yayımlanamaz. }
+  /api/v1/admin/product-reviews/{id}/reject:
+    post:
+      operationId: rejectAdminProductReview
+      summary: Bekleyen değerlendirmeyi gerekçeyle reddet (gerekçe yazana gösterilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductReviewReason" }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "400": { description: Gerekçe zorunlu. }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: Yalnız PENDING değerlendirme reddedilebilir. }
+  /api/v1/admin/product-reviews/{id}/hide:
+    post:
+      operationId: hideAdminProductReview
+      summary: Yayımlanmış değerlendirmeyi gizle (isteğe bağlı gerekçe; puandan çıkar, yeniden yayımlanabilir).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductReviewReason" }
+      responses:
+        "200":
+          description: Güncel değerlendirme.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProductReview" }
+        "401": { description: Oturum gerekli. }
+        "403": { description: Yetki veya CSRF hatası. }
+        "404": { description: Değerlendirme yok. }
+        "409": { description: Yalnız PUBLISHED değerlendirme gizlenebilir. }
   /api/v1/admin/payments/reconciliation:
     get:
       operationId: listPaymentReconciliation
@@ -3755,7 +4074,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE, MISSING_REQUIRED_ATTRIBUTE], default: ALL }
         - in: query
           name: page
           schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
@@ -3791,7 +4110,7 @@ paths:
           schema: { type: string, maxLength: 180, default: '' }
         - in: query
           name: quality
-          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE], default: ALL }
+          schema: { type: string, enum: [ALL, MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK, MISSING_CATEGORY, MISSING_PRICE, LONG_NAME, NO_STOCK_ACTIVE, MISSING_REQUIRED_ATTRIBUTE], default: ALL }
       responses:
         '200':
           description: Filtreli ürünler ve toplam kayıt sayısı.
@@ -3802,6 +4121,209 @@ paths:
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
         '422': { description: 5000 ürün sınırı aşıldı; filtreyi daraltın. }
+  /api/v1/admin/catalog/skus:
+    get:
+      operationId: listAdminCatalogSkus
+      summary: Filtrelenmiş katalogun SKU düzeyinde sayfalı listesi (kod incelemesi).
+      description: >-
+        ADMIN, MANAGEMENT veya CONTENT. SKU kimliğine göre kararlı sıralama; `page` (offset) ya da `after` (keyset)
+        ile sayfalanır, `total` her zaman gerçek eşleşme sayısıdır. Serbest metin SKU/barkodda yalnız o SKU'yu,
+        ürün adı/marka/kategoride ürünün tüm SKU'larını getirir. MISSING_BARCODE, DUPLICATE_BARCODE, NO_STOCK ve
+        NO_STOCK_ACTIVE kontrollerinde yalnız sorunlu SKU'lar listelenir.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 200, default: '' } }
+        - { in: query, name: source, schema: { type: string, enum: [ALL, ERP, ADMIN], default: ALL } }
+        - { in: query, name: publication, schema: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED], default: ALL } }
+        - { in: query, name: category, schema: { type: string, maxLength: 180, default: '' } }
+        - { in: query, name: quality, schema: { type: string, default: ALL } }
+        - { in: query, name: page, schema: { type: integer, minimum: 0, default: 0 } }
+        - { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { in: query, name: after, schema: { type: integer, format: int64, minimum: 0 }, description: Keyset; önceki yanıttaki nextAfter. }
+      responses:
+        '200':
+          description: SKU sayfası.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSkuPage' }
+        '400': { description: Geçersiz filtre veya sayfalama. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/catalog/skus/export:
+    get:
+      operationId: exportAdminCatalogSkus
+      summary: Filtrelenmiş katalogun TÜM SKU'larını CSV veya XLSX olarak akıtır.
+      description: >-
+        ADMIN, MANAGEMENT veya CONTENT. Sunucuda tek REPEATABLE READ snapshot'tan akıtılır; sayfa ile sınırlı değildir.
+        Türkçe başlıklar; SKU/barkod metin hücresidir (baştaki sıfırlar korunur); CSV'de formül tetikleyen metin
+        kesme işaretiyle başlar, XLSX'te formül nesnesi yazılmaz. `catalog.export.max-skus` (varsayılan 250000)
+        aşılırsa hiçbir bayt yazılmadan 422 döner. Her indirme denetim kaydına yazılır.
+      parameters:
+        - { in: query, name: format, schema: { type: string, enum: [xlsx, csv], default: xlsx } }
+        - { in: query, name: q, schema: { type: string, maxLength: 200, default: '' } }
+        - { in: query, name: source, schema: { type: string, enum: [ALL, ERP, ADMIN], default: ALL } }
+        - { in: query, name: publication, schema: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED], default: ALL } }
+        - { in: query, name: category, schema: { type: string, maxLength: 180, default: '' } }
+        - { in: query, name: quality, schema: { type: string, default: ALL } }
+      responses:
+        '200':
+          description: Dosya.
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '400': { description: Geçersiz filtre veya biçim. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '422': { description: Sınır aşıldı; filtreyi daraltın, dosya üretilmedi. }
+  /api/v1/admin/catalog/products/{productId}/skus:
+    get:
+      operationId: listAdminCatalogProductSkus
+      summary: Bir ürünün tüm SKU'ları (sayfalı, SKU/barkod/varyantta arama).
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+        - { in: query, name: q, schema: { type: string, maxLength: 200, default: '' } }
+        - { in: query, name: page, schema: { type: integer, minimum: 0, default: 0 } }
+        - { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: SKU sayfası.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSkuPage' }
+        '404': { description: Ürün yok. }
+  /api/v1/admin/catalog/saved-filters:
+    get:
+      operationId: listAdminCatalogSavedFilters
+      summary: Personelin kendi ve paylaşılan kayıtlı katalog filtreleri.
+      responses:
+        '200':
+          description: Filtreler.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminCatalogSavedFilter' } }
+    post:
+      operationId: createAdminCatalogSavedFilter
+      summary: Kayıtlı filtre oluşturur (paylaşım yalnız ADMIN; kişi başı 50). Denetim kaydı yazılır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                shared: { type: boolean }
+                filters: { type: object, additionalProperties: { type: string } }
+      responses:
+        '201':
+          description: Oluşturuldu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSavedFilter' }
+        '400': { description: Geçersiz ad veya filtre. }
+        '403': { description: Paylaşım için ADMIN gerekir. }
+        '409': { description: Aynı ad var veya kota doldu. }
+  /api/v1/admin/catalog/saved-filters/{id}:
+    put:
+      operationId: updateAdminCatalogSavedFilter
+      summary: Filtreyi yeniden adlandırır, günceller veya paylaşımı değiştirir (sürüm kontrollü, denetimli).
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, format: int64 }
+                name: { type: string }
+                shared: { type: boolean }
+                filters: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200':
+          description: Güncellendi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogSavedFilter' }
+        '403': { description: Paylaşılan filtreyi yalnız ADMIN değiştirir. }
+        '404': { description: Yok veya başkasının özel filtresi. }
+        '409': { description: Sürüm veya ad çakışması. }
+    delete:
+      operationId: deleteAdminCatalogSavedFilter
+      summary: Filtreyi siler (sahibi kendi özelini, ADMIN paylaşılanı). Denetimli.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '204': { description: Silindi. }
+        '403': { description: Paylaşılan filtreyi yalnız ADMIN siler. }
+        '404': { description: Yok veya başkasının özel filtresi. }
+  /api/v1/admin/catalog/attributes:
+    get:
+      operationId: listAdminCatalogAttributes
+      summary: Tanımlı katalog özellikleri.
+      responses:
+        '200':
+          description: Özellikler.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminCatalogAttribute' } }
+  /api/v1/admin/catalog/required-attributes:
+    get:
+      operationId: listAdminCatalogRequiredAttributes
+      summary: Zorunlu özellik tanımlı kategoriler.
+      responses:
+        '200':
+          description: Kategori kuralları.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminCatalogCategoryRequirement' } }
+  /api/v1/admin/catalog/categories/{categoryId}/required-attributes:
+    put:
+      operationId: replaceAdminCatalogRequiredAttributes
+      summary: Kategorinin zorunlu özellik kümesini değiştirir (ADMIN, MANAGEMENT; denetimli).
+      description: Alt kategoriler kuralı devralır. Yalnız MISSING_REQUIRED_ATTRIBUTE uyarısını besler; kaydı veya yayını engellemez.
+      parameters:
+        - { in: path, name: categoryId, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                attributeIds: { type: array, maxItems: 30, items: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Güncel kural.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCatalogCategoryRequirement' }
+        '400': { description: Bilinmeyen özellik veya 30 sınırı. }
+        '403': { description: Rol yetkisiz. }
+        '404': { description: Kategori yok. }
+  /api/v1/admin/catalog/products/{productId}/missing-attributes:
+    get:
+      operationId: listAdminCatalogProductMissingAttributes
+      summary: Ürünün eksik zorunlu kategori özellikleri.
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Eksik özellikler.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer, format: int64 }
+                    code: { type: string }
+                    name: { type: string }
+                    requiredByCategory: { type: string }
+        '404': { description: Ürün yok. }
   /api/v1/admin/catalog/products/{productId}/codes:
     get:
       operationId: getAdminCatalogProductCodes
@@ -4854,6 +5376,8 @@ components:
         stockQuantity: { type: number, minimum: 0, maximum: 99999999999.999, multipleOf: 0.001 }
         vatRate: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
         active: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE], description: "Satış birimi. Yoksa ADET kabul edilir; barkod aynı anda iki farklı birim/paket adedine bağlanamaz (409)." }
+        packageQuantity: { type: number, minimum: 0.001, multipleOf: 0.001, description: "Bir satış birimindeki ürün adedi. KUTU/PAKET/KOLI dışındaki birimlerde 1 olmalı. Yoksa mevcut değer korunur (yeni varyantta 1)." }
     AdminVariantOptionInput:
       type: object
       required: [attributeCode, attributeName, optionCode, optionLabel]
@@ -4872,7 +5396,7 @@ components:
             attributeId: { type: integer, format: int64 }
     AdminVariant:
       type: object
-      required: [id, version, sourceKind, variantKey, options, skuCode, barcode, unit, publicPrice, stockQuantity, vatRate, active]
+      required: [id, version, sourceKind, variantKey, options, skuCode, barcode, unit, publicPrice, stockQuantity, vatRate, active, saleUnit, packageQuantity]
       properties:
         id: { type: integer, format: int64 }
         version: { type: integer, format: int64, minimum: 0 }
@@ -4886,6 +5410,8 @@ components:
         stockQuantity: { type: number }
         vatRate: { type: number }
         active: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE] }
+        packageQuantity: { type: number, minimum: 0.001 }
     AdminVariantEdit:
       type: object
       required: [version, skuCode, barcode, publicPrice, stockQuantity, vatRate, active]
@@ -4897,6 +5423,8 @@ components:
         stockQuantity: { type: number, minimum: 0, maximum: 99999999999.999, multipleOf: 0.001 }
         vatRate: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
         active: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE], description: "Satış birimi. Yoksa ADET kabul edilir; barkod aynı anda iki farklı birim/paket adedine bağlanamaz (409)." }
+        packageQuantity: { type: number, minimum: 0.001, multipleOf: 0.001, description: "Bir satış birimindeki ürün adedi. KUTU/PAKET/KOLI dışındaki birimlerde 1 olmalı. Yoksa mevcut değer korunur (yeni varyantta 1)." }
     AdminVariantPage:
       type: object
       required: [product, items, total, page, size]
@@ -5190,6 +5718,68 @@ components:
           items: { $ref: "#/components/schemas/PublicCollection" }
         page: { type: integer, minimum: 0 }
         totalItems: { type: integer, minimum: 0 }
+    AdminCatalogSkuPage:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              skuId: { type: integer, format: int64 }
+              productId: { type: integer, format: int64 }
+              productName: { type: string }
+              productSlug: { type: string }
+              productSource: { type: string, enum: [ERP, ADMIN] }
+              skuSource: { type: string, enum: [ERP, ADMIN] }
+              publicationStatus: { type: string }
+              productActive: { type: boolean }
+              brandName: { type: string, nullable: true }
+              categoryName: { type: string, nullable: true }
+              skuCode: { type: string }
+              barcode: { type: string, nullable: true }
+              variantKey: { type: string }
+              unit: { type: string }
+              publicPrice: { type: number, nullable: true }
+              vatRate: { type: number }
+              stockQuantity: { type: number }
+              active: { type: boolean }
+              updatedAt: { type: string, format: date-time }
+              options: { type: string, nullable: true }
+              missingBarcode: { type: boolean }
+              duplicateBarcode: { type: boolean }
+              noStock: { type: boolean }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        size: { type: integer }
+        nextAfter: { type: integer, format: int64, nullable: true }
+    AdminCatalogSavedFilter:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        shared: { type: boolean }
+        mine: { type: boolean }
+        ownerLabel: { type: string }
+        filters: { type: object, additionalProperties: { type: string } }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+        editable: { type: boolean }
+    AdminCatalogAttribute:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        name: { type: string }
+        dataType: { type: string }
+    AdminCatalogCategoryRequirement:
+      type: object
+      properties:
+        categoryId: { type: integer, format: int64 }
+        categorySlug: { type: string }
+        categoryName: { type: string }
+        attributes: { type: array, items: { $ref: '#/components/schemas/AdminCatalogAttribute' } }
     AdminCatalogProductPage:
       type: object
       required: [items, total, page, size]
@@ -5237,6 +5827,10 @@ components:
         qualityIssues:
           type: array
           items: { type: string, enum: [MISSING_BARCODE, DUPLICATE_BARCODE, MISSING_IMAGE, MISSING_DESCRIPTION, NO_STOCK] }
+        primarySkuId: { type: [integer, "null"], format: int64, description: Eski ürün formunun düzenlediği SKU. }
+        primarySkuVersion: { type: [integer, "null"], format: int64, description: Bu SKU'nun yönetim sürümü; PATCH skuVersion alanında geri gönderilir. }
+        saleUnit: { type: [string, "null"], enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE, null] }
+        packageQuantity: { type: [number, "null"] }
     ReturnLineInput:
       type: object
       required:
@@ -6099,6 +6693,8 @@ components:
         priceChanged: { type: boolean }
         stockChanged: { type: boolean }
         available: { type: boolean }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE] }
+        packageQuantity: { type: number, minimum: 0.001, description: "KUTU/PAKET/KOLI için kutudaki adet; mağaza \"12'li kutu\" gösterir." }
     CartView:
       type: object
       required: [ownerType, version, items, itemCount, hasChanges]
@@ -6508,6 +7104,63 @@ components:
         unreviewedWarning: { type: integer, format: int64 }
         unreviewedTotal: { type: integer, format: int64 }
         oldestUnreviewedCritical: { type: string, format: date-time, nullable: true }
+    WebVitalsBatch:
+      type: object
+      additionalProperties: false
+      required: [device, samples]
+      properties:
+        device: { type: string, enum: [mobile, desktop] }
+        samples:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { $ref: "#/components/schemas/WebVitalsSample" }
+    WebVitalsSample:
+      type: object
+      additionalProperties: false
+      required: [name, value, rating, route, navigationType]
+      properties:
+        name: { type: string, enum: [LCP, INP, CLS, TTFB, FCP] }
+        value: { type: number, minimum: 0, description: "Milisaniye (CLS birimsiz). Üst sınır metriğe göre değişir." }
+        rating: { type: string, enum: [good, needs-improvement, poor] }
+        route: { type: string, maxLength: 64, description: "Rota şablonu, örn. /urun/[slug]; gerçek URL değil." }
+        navigationType: { type: string, enum: [navigate, reload, back-forward, back-forward-cache, prerender, restore, soft-navigation] }
+    WebVitalsSummary:
+      type: object
+      required: [window, from, generatedAt, minReliableSamples, thresholds, rows]
+      properties:
+        window: { type: string, enum: ["24h", "7d"] }
+        from: { type: string, format: date-time }
+        generatedAt: { type: string, format: date-time }
+        minReliableSamples: { type: integer }
+        thresholds:
+          type: array
+          items: { $ref: "#/components/schemas/WebVitalsThreshold" }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/WebVitalsRow" }
+    WebVitalsThreshold:
+      type: object
+      required: [metric, unit, good, poor]
+      properties:
+        metric: { type: string, enum: [LCP, INP, CLS, TTFB, FCP] }
+        unit: { type: string, description: "ms veya boş (CLS)." }
+        good: { type: number }
+        poor: { type: number }
+    WebVitalsRow:
+      type: object
+      required: [route, metric, device, samples, rating, good, needsImprovement, poor, lowSample]
+      properties:
+        route: { type: string }
+        metric: { type: string, enum: [LCP, INP, CLS, TTFB, FCP] }
+        device: { type: string, enum: [mobile, desktop] }
+        samples: { type: integer, format: int64 }
+        p75: { type: number, nullable: true }
+        rating: { type: string, enum: [good, needs-improvement, poor], nullable: true }
+        good: { type: integer, format: int64 }
+        needsImprovement: { type: integer, format: int64 }
+        poor: { type: integer, format: int64 }
+        lowSample: { type: boolean, description: "Örnek sayısı minReliableSamples altındaysa true." }
     SalesForecast:
       type: object
       required: [dataQuality, method, sampleDays, paidOrdersInSample, actualRevenue7d, actualRevenueSample, note]
@@ -6840,6 +7493,173 @@ components:
         counts:
           type: object
           additionalProperties: { type: integer, format: int64 }
+    ProductReviewStatus:
+      type: string
+      enum: [PENDING, PUBLISHED, REJECTED, HIDDEN]
+    ProductReviewReply:
+      type: object
+      required: [author, body, repliedAt]
+      properties:
+        author: { type: string, description: Her zaman "29 Harf AVM". }
+        body: { type: string }
+        repliedAt: { type: string, format: date-time }
+    ProductReviewSummary:
+      type: object
+      required: [count, distribution]
+      properties:
+        count: { type: integer, format: int64, description: Puana sayılan yayınlanmış değerlendirme adedi. }
+        average:
+          type: number
+          nullable: true
+          description: Ortalama (yarım yukarı, tek ondalık); count 0 ise null.
+        distribution:
+          type: object
+          description: Puana göre adet ("5".."1").
+          additionalProperties: { type: integer, format: int64 }
+    PublicProductReview:
+      type: object
+      required: [key, reviewerDisplay, rating, reviewedAt]
+      properties:
+        key: { type: string, format: uuid }
+        reviewerDisplay: { type: string, description: Maskeli ad ("A*** Y.") veya "Müşteri". }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true }
+        body: { type: string, nullable: true }
+        reviewedAt: { type: string, format: date-time }
+        reply:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductReviewReply" }]
+    PublicProductReviewPage:
+      type: object
+      required: [summary, items, page, size, totalItems, hasMore]
+      properties:
+        summary: { $ref: "#/components/schemas/ProductReviewSummary" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PublicProductReview" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        hasMore: { type: boolean }
+    ProductRating:
+      type: object
+      required: [slug, count, average]
+      properties:
+        slug: { type: string }
+        count: { type: integer, format: int64, minimum: 1 }
+        average: { type: number }
+    ProductRatingList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProductRating" }
+    SubmitProductReviewRequest:
+      type: object
+      required: [productSlug, rating, clientRequestId]
+      properties:
+        productSlug: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true, minLength: 3, maxLength: 120 }
+        body: { type: string, nullable: true, minLength: 10, maxLength: 2000 }
+        clientRequestId: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+    MyProductReview:
+      type: object
+      required: [key, productSlug, productName, rating, status, createdAt, countsTowardRating]
+      properties:
+        key: { type: string, format: uuid }
+        productSlug: { type: string }
+        productName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true }
+        body: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/ProductReviewStatus" }
+        rejectReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        countsTowardRating:
+          type: boolean
+          description: Yayında ve satırı tamamen iade edilmemişse true; iade sonrası yayında olsa bile false olabilir.
+        reply:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/ProductReviewReply" }]
+    MyProductReviewPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MyProductReview" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+    ProductAwaitingReview:
+      type: object
+      required: [productSlug, productName, skuCode, orderKey]
+      properties:
+        productSlug: { type: string }
+        productName: { type: string }
+        skuCode: { type: string }
+        orderKey: { type: string }
+        deliveredAt: { type: string, format: date-time, nullable: true }
+    ProductsAwaitingReview:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProductAwaitingReview" }
+    ProductReviewReason:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 300 }
+    AdminProductReviewReply:
+      type: object
+      required: [author, body, repliedAt]
+      properties:
+        author: { type: string }
+        body: { type: string }
+        repliedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AdminProductReview:
+      type: object
+      required: [id, key, productId, productSlug, productName, rating, reviewerDisplay, status, createdAt,
+                 skuCode, orderKey, fullyRefunded, countsTowardRating]
+      properties:
+        id: { type: integer, format: int64 }
+        key: { type: string, format: uuid }
+        productId: { type: integer, format: int64 }
+        productSlug: { type: string }
+        productName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, nullable: true }
+        body: { type: string, nullable: true }
+        reviewerDisplay: { type: string }
+        status: { $ref: "#/components/schemas/ProductReviewStatus" }
+        reason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        moderatedAt: { type: string, format: date-time, nullable: true }
+        skuCode: { type: string, description: Satın alma anlık görüntüsü (sipariş satırı SKU'su). }
+        orderKey: { type: string }
+        fullyRefunded: { type: boolean, description: Bağlı sipariş satırı tamamen iade edildi; puana sayılmaz. }
+        countsTowardRating: { type: boolean }
+        reply:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AdminProductReviewReply" }]
+    AdminProductReviewQueue:
+      type: object
+      required: [items, page, size, totalItems, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminProductReview" }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
     StockAlert:
       type: object
       required: [skuCode, variantKey, productName, productSlug, createdAt]
@@ -6947,6 +7767,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicCatalogImage"
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE] }
+        packageQuantity: { type: number, minimum: 0.001 }
     PublicCatalogProduct:
       type: object
       required: [slug, name, images, variants]
@@ -7292,6 +8114,14 @@ components:
         vatRate: { type: number, minimum: 0, maximum: 100 }
         publicationStatus: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
         active: { type: boolean }
+        skuVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Düzenlenen SKU'nun (ürün satırındaki primarySkuVersion) yönetim sürümü. Gönderilip güncel değerle
+            eşleşmezse 409 döner. Birden fazla varyantı olan üründe SKU/barkod/fiyat/stok alanları için zorunludur;
+            tek SKU'lu üründe geriye uyumluluk için isteğe bağlıdır.
     AdminCatalogCategory:
       type: object
       required: [id, slug, name]

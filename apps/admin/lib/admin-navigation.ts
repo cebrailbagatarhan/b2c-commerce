@@ -13,6 +13,7 @@ export const adminSections = [
   { id: "returns", href: "/iadeler", label: "İadeler", description: "İade talepleri ve ürün kabulü", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "warehouse", href: "/depo", label: "Depo", description: "Sipariş toplama, paketleme ve toplama listeleri", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE"] },
   { id: "productQuestions", href: "/soru-cevap", label: "Soru & Cevap", description: "Ürün soruları, cevaplar ve moderasyon", roles: ["ADMIN", "MANAGEMENT", "SUPPORT", "CONTENT"] },
+  { id: "productReviews", href: "/degerlendirmeler", label: "Değerlendirmeler", description: "Doğrulanmış ürün değerlendirmeleri ve moderasyon", roles: ["ADMIN", "MANAGEMENT", "SUPPORT", "CONTENT"] },
   { id: "invoices", href: "/faturalar", label: "Faturalar", description: "Fatura hazırlığı ve entegrasyon durumu", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "orderExports", href: "/erp-aktarim", label: "ERP aktarımı", description: "Ödenmiş siparişlerin ERP'ye aktarımı ve yeniden deneme", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "cannedReplies", href: "/destek/hazir-yanitlar", label: "Hazır yanıtlar", description: "Destek ekibi için yanıt şablonları", roles: ["ADMIN", "MANAGEMENT"] },
@@ -26,6 +27,7 @@ export const adminSections = [
   { id: "anomalies", href: "/veri-uyarilari", label: "Veri uyarıları", description: "Anormal stok ve fiyat değişiklikleri", roles: ["ADMIN", "MANAGEMENT", "WAREHOUSE", "CONTENT"] },
   { id: "staff", href: "/personel", label: "Personel", description: "Personel hesapları ve roller", roles: ["ADMIN"] },
   { id: "systemHealth", href: "/sistem-durumu", label: "Sistem durumu", description: "İş kuyrukları, senkronizasyon ve uzlaştırma", roles: ["ADMIN", "MANAGEMENT"] },
+  { id: "webVitals", href: "/performans", label: "Performans", description: "Saha web vitals: LCP, INP, CLS p75 değerleri", roles: ["ADMIN", "MANAGEMENT"] },
   { id: "audit", href: "/denetim", label: "Denetim kaydı", description: "Yönetici işlem geçmişi", roles: ["ADMIN", "MANAGEMENT"] },
 ] as const;
 

@@ -82,6 +82,12 @@ management:
     metrics:
       export:
         enabled: true
+  metrics:
+    distribution:
+      # Fixed latency buckets (_bucket series) so Prometheus can compute histogram_quantile for the
+      # HTTP latency alert (infra/observability). A handful of SLO buckets, not a full histogram.
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s,2500ms,5s
   endpoint:
     health:
       probes:
@@ -116,6 +122,7 @@ account:
   password-reset-ttl-minutes: ${ACCOUNT_PASSWORD_RESET_TTL_MINUTES:20}
   email-change-ttl-minutes: ${ACCOUNT_EMAIL_CHANGE_TTL_MINUTES:60}
   email-change-max-attempts: ${ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS:5}
+  email-change-undo-hours: ${CUSTOMER_EMAIL_CHANGE_UNDO_HOURS:72}
   login-max-attempts: ${ACCOUNT_LOGIN_MAX_ATTEMPTS:6}
   login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
@@ -273,6 +280,19 @@ price-alert:
 product-qa:
   max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
   max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}
+
+product-review:
+  max-reviews-per-window: ${PRODUCT_REVIEW_MAX_PER_WINDOW:5}
+  max-pending-per-account: ${PRODUCT_REVIEW_MAX_PENDING_PER_ACCOUNT:10}
+
+# Field web vitals (RUM, N20): anonymous hourly histograms, see V40__web_vitals.sql.
+webvitals:
+  enabled: ${WEB_VITALS_ENABLED:true}
+  max-requests-per-minute-per-client: ${WEB_VITALS_MAX_REQUESTS_PER_MINUTE_PER_CLIENT:30}
+  max-requests-per-minute-global: ${WEB_VITALS_MAX_REQUESTS_PER_MINUTE_GLOBAL:3000}
+  retention:
+    enabled: ${WEB_VITALS_RETENTION_ENABLED:true}
+    days: ${WEB_VITALS_RETENTION_DAYS:30}
 
 mail:
   provider: ${MAIL_PROVIDER:smtp}

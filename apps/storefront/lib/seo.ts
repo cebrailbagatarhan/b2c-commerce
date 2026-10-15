@@ -105,8 +105,11 @@ export type SeoProduct = {
 
 const GTIN = /^(\d{8}|\d{12}|\d{13}|\d{14})$/;
 
-/** Product JSON-LD from real catalog data only: no ratings, no reviews, no invented stock. */
-export function productJsonLd(product: SeoProduct, env: EnvLike = process.env) {
+/** Real, server-computed rating of published verified reviews; absent unless count > 0. */
+export type SeoRating = { average: number; count: number };
+
+/** Product JSON-LD from real catalog data only: aggregateRating solely from counted reviews, no invented stock. */
+export function productJsonLd(product: SeoProduct, env: EnvLike = process.env, rating: SeoRating | null = null) {
   const url = canonicalUrl("/urun/" + product.slug, env);
   const offers = product.variants
     .filter((variant) => variant.priceMinor > 0)
@@ -131,6 +134,9 @@ export function productJsonLd(product: SeoProduct, env: EnvLike = process.env) {
     ...(product.imageUrls.length ? { image: product.imageUrls } : {}),
     ...(url ? { url } : {}),
     ...(offers.length ? { offers: offers.length === 1 ? offers[0] : offers } : {}),
+    ...(rating && rating.count > 0 && Number.isFinite(rating.average) && rating.average >= 1 && rating.average <= 5
+      ? { aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average.toFixed(1), reviewCount: rating.count, bestRating: "5", worstRating: "1" } }
+      : {}),
   };
 }
 

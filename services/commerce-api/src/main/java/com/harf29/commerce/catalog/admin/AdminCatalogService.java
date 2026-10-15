@@ -63,6 +63,10 @@ public class AdminCatalogService {
                    sku.public_price,
                    sku.stock_quantity,
                    sku.vat_rate,
+                   sku.id as primary_sku_id,
+                   sku.management_version as primary_sku_version,
+                   sku.sale_unit,
+                   sku.package_quantity,
                    coalesce(media.images, 0) as image_count,
                    coalesce(media.videos, 0) as video_count,
                    p.updated_at,
@@ -73,7 +77,26 @@ public class AdminCatalogService {
                    not exists (select 1 from catalog_skus s where s.product_id = p.id and s.is_active and s.stock_quantity > 0) as no_stock,
                    not exists (select 1 from catalog_media_assets m where m.product_id = p.id and m.media_kind = 'IMAGE')
                      and not exists (select 1 from catalog_product_images i where i.product_id = p.id
-                                     or i.sku_id in (select s.id from catalog_skus s where s.product_id = p.id)) as missing_image
+                                     or i.sku_id in (select s.id from catalog_skus s where s.product_id = p.id)) as missing_image,
+                   -- V41: a required attribute (own category or an ancestor) has no value on the product and is
+                   -- not provided as a variant option by any of its SKUs. The first exists() is an uncorrelated
+                   -- init plan, so the rest costs nothing while no category defines a required attribute.
+                   (exists (select 1 from catalog_category_required_attributes)
+                    and exists (
+                        with recursive cats(id, parent_id) as (
+                            select c.id, c.parent_id from catalog_product_categories pc
+                            join catalog_categories c on c.id = pc.category_id where pc.product_id = p.id
+                            union
+                            select c.id, c.parent_id from catalog_categories c join cats on c.id = cats.parent_id
+                        )
+                        select 1 from cats join catalog_category_required_attributes ra on ra.category_id = cats.id
+                        where not exists (select 1 from catalog_product_attribute_values v
+                                          where v.product_id = p.id and v.attribute_id = ra.attribute_id
+                                            and nullif(trim(v.value_text), '') is not null)
+                          and not exists (select 1 from catalog_sku_option_values sov
+                                          join catalog_skus s on s.id = sov.sku_id
+                                          where s.product_id = p.id and sov.attribute_id = ra.attribute_id)
+                    )) as missing_required_attribute
             from catalog_products p
             left join catalog_brands b on b.id = p.brand_id
             left join lateral (
@@ -85,7 +108,8 @@ public class AdminCatalogService {
                 limit 1
             ) c on true
             left join lateral (
-                select s.sku_code, s.barcode, s.public_price, s.stock_quantity, s.vat_rate
+                select s.id, s.management_version, s.sale_unit, s.package_quantity,
+                       s.sku_code, s.barcode, s.public_price, s.stock_quantity, s.vat_rate
                 from catalog_skus s
                 where s.product_id = p.id
                 order by s.is_active desc, s.id
@@ -120,7 +144,11 @@ public class AdminCatalogService {
                 rs.getInt("video_count"),
                 rs.getObject("updated_at", OffsetDateTime.class),
                 rs.getInt("sku_count"),
-                qualityIssues(rs)
+                qualityIssues(rs),
+                (Long) rs.getObject("primary_sku_id"),
+                (Long) rs.getObject("primary_sku_version"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             );
 
     public List<ProductRow> products(int limit) {
@@ -144,11 +172,37 @@ public class AdminCatalogService {
         if (page < 0 || page > 1_000_000 || size < 1 || size > maxSize) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz sayfalama.");
         }
+        Filter filter = buildFilter(query, source, publication, category, quality);
+        List<Object> args = new ArrayList<>(filter.args());
+        String from = " from (" + PRODUCT_SQL + ") r" + filter.where();
+        // The total only needs the derived data-quality columns when a quality check is applied; otherwise a
+        // plain product+brand relation is enough (about 20x cheaper on a 100k-product catalog).
+        String countFrom = filter.quality()
+            ? from
+            : " from (select p.*, b.name as brand_name from catalog_products p left join catalog_brands b on b.id = p.brand_id) r" + filter.where();
+        Long total = jdbc.queryForObject("select count(*)" + countFrom, Long.class, args.toArray());
+        args.add(size); args.add((long) page * size);
+        List<ProductRow> items = jdbc.query("select r.*" + from + " order by r.updated_at desc, r.id desc limit ? offset ?", PRODUCT_MAPPER, args.toArray());
+        return new ProductPage(items, total == null ? 0 : total, page, size);
+    }
+
+    /**
+     * Where-clause over the product alias {@code r} (see {@link #PRODUCT_SQL}) plus its bind values. Shared by
+     * the product list, the data-quality counts and the SKU-level list/export so all of them filter identically.
+     * {@code derived} is false when only plain catalog_products columns are referenced, so a caller may use
+     * {@code catalog_products r} instead of the (expensive) full product query; {@code quality} is true when a
+     * data-quality check needs the derived columns of {@link #PRODUCT_SQL}.
+     */
+    record Filter(String where, List<Object> args, boolean derived, boolean quality) {}
+
+    Filter buildFilter(String query, String source, String publication, String category, String quality) {
         String q = query == null ? "" : query.trim();
         if (q.length() > 200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arama en fazla 200 karakter olabilir.");
         List<Object> args = new ArrayList<>();
         StringBuilder where = new StringBuilder(" where true");
+        boolean derived = !"ALL".equals(quality);
         if (!q.isEmpty()) {
+            derived = true; // brand_name comes from a join
             String like = "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
             where.append("""
                  and (r.name ilike ? escape '!' or r.slug ilike ? escape '!' or r.brand_name ilike ? escape '!'
@@ -182,13 +236,15 @@ public class AdminCatalogService {
             case "MISSING_PRICE" -> " and not exists (select 1 from catalog_skus s where s.product_id = r.id and s.is_active and s.public_price > 0)";
             case "LONG_NAME" -> " and char_length(r.name) > " + LONG_NAME_THRESHOLD;
             case "NO_STOCK_ACTIVE" -> " and r.is_active and r.no_stock";
+            case "MISSING_REQUIRED_ATTRIBUTE" -> " and r.missing_required_attribute";
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz ürün kontrolü.");
         });
-        String from = " from (" + PRODUCT_SQL + ") r" + where;
-        Long total = jdbc.queryForObject("select count(*)" + from, Long.class, args.toArray());
-        args.add(size); args.add((long) page * size);
-        List<ProductRow> items = jdbc.query("select r.*" + from + " order by r.updated_at desc, r.id desc limit ? offset ?", PRODUCT_MAPPER, args.toArray());
-        return new ProductPage(items, total == null ? 0 : total, page, size);
+        return new Filter(where.toString(), List.copyOf(args), derived, !"ALL".equals(quality));
+    }
+
+    /** The full product query, for callers that need the derived data-quality columns. */
+    static String productSql() {
+        return PRODUCT_SQL;
     }
 
     public List<ProductCode> codes(long productId) {
@@ -207,6 +263,7 @@ public class AdminCatalogService {
         if (rs.getBoolean("missing_image")) issues.add("MISSING_IMAGE");
         if (rs.getString("description") == null || rs.getString("description").isBlank()) issues.add("MISSING_DESCRIPTION");
         if (rs.getBoolean("no_stock")) issues.add("NO_STOCK");
+        if (rs.getBoolean("missing_required_attribute")) issues.add("MISSING_REQUIRED_ATTRIBUTE");
         return List.copyOf(issues);
     }
 
@@ -230,6 +287,7 @@ public class AdminCatalogService {
         ProductInput value = validate(input, true);
         long categoryId = categoryId(value.categorySlug());
         Long brandId = upsertBrand(value.brandName());
+        BarcodePackageGuard.check(jdbc, emptyToNull(value.barcode()), SaleUnit.ADET, BigDecimal.ONE.setScale(3), 0);
 
         Long productId = jdbc.queryForObject("""
             insert into catalog_products(
@@ -326,13 +384,23 @@ public class AdminCatalogService {
                 );
             }
             SkuState sku = skuState(productId);
-            if (!"ADMIN".equals(jdbc.queryForObject("select source_kind from catalog_skus where id = ?", String.class, sku.id())))
+            if (!"ADMIN".equals(sku.sourceKind()))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Netsis kaynaklı SKU panelden değiştirilemez.");
+            // The legacy form edits "the" SKU. With several variants that is ambiguous, so the
+            // versioned variant API is the only path; a single SKU stays compatible without a version.
+            Long skuCount = jdbc.queryForObject("select count(*) from catalog_skus where product_id = ?", Long.class, productId);
+            if (patch.skuVersion() == null && skuCount != null && skuCount > 1)
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Bu ürünün birden fazla varyantı var. SKU, barkod, fiyat ve stok alanlarını Varyantlar ekranından düzenleyin.");
+            if (patch.skuVersion() != null && patch.skuVersion() != sku.version())
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Varyant başka bir işlem tarafından değiştirildi. Güncel kaydı yükleyip yeniden düzenleyin.");
             String skuCode = patch.skuCode() == null ? sku.skuCode() : validSku(patch.skuCode());
             String barcode = patch.barcode() == null ? sku.barcode() : validBarcode(patch.barcode());
             BigDecimal price = patch.publicPrice() == null ? sku.publicPrice() : money(patch.publicPrice(), "publicPrice");
             BigDecimal stock = patch.stockQuantity() == null ? sku.stockQuantity() : stock(patch.stockQuantity());
             BigDecimal vat = patch.vatRate() == null ? sku.vatRate() : vat(patch.vatRate());
+            BarcodePackageGuard.check(jdbc, barcode, SaleUnit.parse(sku.saleUnit()), sku.packageQuantity(), sku.id());
             jdbc.update("""
                 update catalog_skus
                 set sku_code = ?, barcode = ?, public_price = ?, stock_quantity = ?,
@@ -388,7 +456,8 @@ public class AdminCatalogService {
 
     private SkuState skuState(long productId) {
         return jdbc.query("""
-            select id, sku_code, barcode, public_price, stock_quantity, vat_rate
+            select id, sku_code, barcode, public_price, stock_quantity, vat_rate,
+                   source_kind, management_version, sale_unit, package_quantity
             from catalog_skus
             where product_id = ?
             order by is_active desc, id
@@ -401,7 +470,11 @@ public class AdminCatalogService {
                 rs.getString("barcode"),
                 rs.getBigDecimal("public_price"),
                 rs.getBigDecimal("stock_quantity"),
-                rs.getBigDecimal("vat_rate")
+                rs.getBigDecimal("vat_rate"),
+                rs.getString("source_kind"),
+                rs.getLong("management_version"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             ),
             productId
         ).stream().findFirst().orElseThrow(
@@ -552,8 +625,17 @@ public class AdminCatalogService {
         BigDecimal stockQuantity,
         BigDecimal vatRate,
         String publicationStatus,
-        Boolean active
-    ) {}
+        Boolean active,
+        /** Management version of the SKU being edited; see {@link ProductRow#primarySkuVersion()}. */
+        Long skuVersion
+    ) {
+        public ProductPatch(String name, String slug, String description, String brandName, String categorySlug,
+                            String skuCode, String barcode, BigDecimal publicPrice, BigDecimal stockQuantity,
+                            BigDecimal vatRate, String publicationStatus, Boolean active) {
+            this(name, slug, description, brandName, categorySlug, skuCode, barcode, publicPrice,
+                stockQuantity, vatRate, publicationStatus, active, null);
+        }
+    }
 
     public record ProductRow(
         long id,
@@ -577,7 +659,12 @@ public class AdminCatalogService {
         int videoCount,
         OffsetDateTime updatedAt,
         int skuCount,
-        List<String> qualityIssues
+        List<String> qualityIssues,
+        /** The SKU the legacy product form edits (first active, then lowest id) and its optimistic version. */
+        Long primarySkuId,
+        Long primarySkuVersion,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 
     public record ProductPage(List<ProductRow> items, long total, int page, int size) {}
@@ -603,6 +690,10 @@ public class AdminCatalogService {
         String barcode,
         BigDecimal publicPrice,
         BigDecimal stockQuantity,
-        BigDecimal vatRate
+        BigDecimal vatRate,
+        String sourceKind,
+        long version,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 }

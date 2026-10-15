@@ -40,6 +40,8 @@ export type ServerCartLine = {
   priceChanged: boolean;
   stockChanged: boolean;
   available: boolean;
+  saleUnit?: string | null;
+  packageQuantity?: number | null;
 };
 
 export type ServerCart = {

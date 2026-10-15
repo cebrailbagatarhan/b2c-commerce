@@ -76,6 +76,17 @@ test("product JSON-LD uses real price/stock and never invents ratings", () => {
   assert.equal(productJsonLd({ slug: "a", name: "A", imageUrls: [], variants: [{ skuCode: "x", barcode: "bad", priceMinor: 100 }] }, on).gtin, undefined);
 });
 
+test("product JSON-LD emits aggregateRating only for real counted reviews", () => {
+  const product = { slug: "defter", name: "Defter", imageUrls: [], variants: [{ skuCode: "S1", priceMinor: 100, stockQuantity: 1 }] };
+  for (const rating of [null, undefined, { average: 4.5, count: 0 }, { average: Number.NaN, count: 3 }, { average: 0, count: 2 }, { average: 6, count: 2 }]) {
+    assert.equal(productJsonLd(product, on, rating).aggregateRating, undefined, JSON.stringify(rating));
+  }
+  const ld = productJsonLd(product, on, { average: 4.3, count: 12 });
+  assert.deepEqual(ld.aggregateRating, {
+    "@type": "AggregateRating", ratingValue: "4.3", reviewCount: 12, bestRating: "5", worstRating: "1",
+  });
+});
+
 test("breadcrumb and website JSON-LD", () => {
   const crumbs = breadcrumbJsonLd([{ name: "Ana sayfa", path: "/" }, { name: "Defter", path: "/kategori/defter" }], on);
   assert.equal(crumbs.itemListElement[1].position, 2);

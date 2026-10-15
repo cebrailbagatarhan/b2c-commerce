@@ -18,6 +18,10 @@ import {
 import { ReportExportButtons } from "./_components/report-export-buttons";
 import { ComplementaryLinksEditor } from "./_components/complementary-links-editor";
 import { catalogRows, catalogQuality } from "../lib/catalog-export";
+import { CatalogSavedFilters } from "./_components/catalog-saved-filters";
+import { CatalogSkuExport } from "./_components/catalog-sku-export";
+import { MissingRequiredAttributes, ProductSkuList } from "./_components/product-sku-list";
+import type { CatalogFilters } from "../lib/catalog-ops";
 
 type Props = {
   onMessage: (message: string) => void;
@@ -73,6 +77,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   const [form, setForm] = useState<ProductForm>(emptyProduct);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingSource, setEditingSource] = useState<"ERP" | "ADMIN" | null>(null);
+  const [editingSkuVersion, setEditingSkuVersion] = useState<number | null>(null);
   const [media, setMedia] = useState<AdminMedia[]>([]);
   const [busy, setBusy] = useState(false);
   const [mediaBusy, setMediaBusy] = useState<string | null>(null);
@@ -88,6 +93,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
   const [codeCount, setCodeCount] = useState(0);
   const [codesLoading, setCodesLoading] = useState(false);
   const [codesError, setCodesError] = useState("");
+  const [skuListOpen, setSkuListOpen] = useState(false);
   const filterParams = new URLSearchParams(filters).toString();
   const load = useCallback(async () => { setRevision(value => value + 1); }, []);
 
@@ -128,6 +134,8 @@ export function CatalogAdminPanel({ onMessage }: Props) {
     return () => controller.abort();
   }, [filterParams, page, revision]);
 
+  useEffect(() => { setSkuListOpen(false); }, [editingId]);
+
   useEffect(() => {
     setMedia([]); setCodes([]); setCodesError("");
     if (editingId === null) { setCodesLoading(false); return; }
@@ -147,9 +155,17 @@ export function CatalogAdminPanel({ onMessage }: Props) {
     event.preventDefault(); setPage(0); setFilters({ q: productQuery.trim(), ...filterDraft });
   }
 
+  function applySavedFilter(saved: CatalogFilters) {
+    setProductQuery(saved.q);
+    setFilterDraft({ source: saved.source, publication: saved.publication, category: saved.category, quality: saved.quality });
+    setFilters(saved);
+    setPage(0);
+  }
+
   function startNew() {
     setEditingId(null);
     setEditingSource(null);
+    setEditingSkuVersion(null);
     setMedia([]);
     setForm({
       ...emptyProduct,
@@ -161,6 +177,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
     setEditingId(product.id);
     setEditingSource(product.sourceKind);
     setCodeCount(product.skuCount);
+    setEditingSkuVersion(product.primarySkuVersion ?? null);
     setForm({
       name: product.name,
       slug: product.slug,
@@ -200,6 +217,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
         setEditingId(created.id);
         setEditingSource(created.sourceKind);
         setCodeCount(created.skuCount);
+        setEditingSkuVersion(created.primarySkuVersion ?? null);
         onMessage("Ürün oluşturuldu. Şimdi üç görsel ve bir kısa video yükleyebilirsin.");
       } else {
         const common = {
@@ -211,7 +229,7 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           publicationStatus: form.publicationStatus,
           active: form.active,
         };
-        await adminRequest<AdminProduct>(
+        const saved = await adminRequest<AdminProduct>(
           `catalog/products/${editingId}`,
           "PATCH",
           editingSource === "ADMIN"
@@ -222,9 +240,12 @@ export function CatalogAdminPanel({ onMessage }: Props) {
                 publicPrice: Number(form.publicPrice),
                 stockQuantity: Number(form.stockQuantity),
                 vatRate: Number(form.vatRate),
+                // Optimistic version of the edited SKU: a concurrent variant edit makes this a 409.
+                ...(editingSkuVersion === null ? {} : { skuVersion: editingSkuVersion }),
               }
             : common,
         );
+        setEditingSkuVersion(saved.primarySkuVersion ?? null);
         onMessage(
           editingSource === "ERP"
             ? "Netsis ürününün B2C içerik/yayın alanları güncellendi; fiyat ve stok ERP yönetiminde kaldı."
@@ -409,13 +430,11 @@ export function CatalogAdminPanel({ onMessage }: Props) {
               <strong>Medya · 3 görsel + 1 video</strong>
               <small>{editingId === null ? "Önce ürünü oluştur" : form.name}</small>
             </div>
-            {editingId !== null && <details className="catalog-codes">
+            {editingId !== null && <details className="catalog-codes" key={editingId} onToggle={event => setSkuListOpen(event.currentTarget.open)}>
               <summary>Ürünün SKU ve barkodları ({codeCount})</summary>
-              <p className="admin-note">İlk 200 SKU gösterilir. Bu liste salt okunurdur; Netsis kodlarını ERP üzerinden düzeltin.</p>
-              {codesLoading && <p role="status">Kodlar yükleniyor…</p>}
-              {codesError && <p role="alert">{codesError}</p>}
-              <ul>{codes.map(code => <li key={code.id}><strong>{code.skuCode}</strong> · {code.barcode ?? "Barkod yok"} · {code.active ? "Aktif" : "Pasif"} · Stok: {code.stockQuantity}</li>)}</ul>
+              {skuListOpen && <ProductSkuList productId={editingId} />}
             </details>}
+            {editingId !== null && <MissingRequiredAttributes productId={editingId} />}
             {editingId !== null && <p><Link className="table-action" href={`/urunler/${editingId}/varyantlar`}>Tüm varyantları yönet</Link>{codes.length > 0 && <> <Link className="table-action" href={`/etiketler?ids=${codes.map(code => code.id).join(",")}`}>Etiket yazdır</Link></>}</p>}
             {editingId !== null && <ComplementaryLinksEditor key={editingId} productId={editingId} />}
             <div className="media-grid">
@@ -436,12 +455,15 @@ export function CatalogAdminPanel({ onMessage }: Props) {
           <button type="submit" className="primary-action">Filtreleri uygula</button>
           <button type="button" className="table-action" onClick={() => { const cleared = { source: "ALL", publication: "ALL", category: "", quality: "ALL" }; setProductQuery(""); setFilterDraft(cleared); setFilters({ q: "", ...cleared }); setPage(0); }}>Temizle</button>
         </form>
+        <CatalogSavedFilters current={filters} onApply={applySavedFilter} />
         <p className="admin-note">Arama tüm SKU ve barkodları kapsar. Tablo ilk SKU’nun fiyat/stok/kodunu gösterir; diğer kodları Düzenle → Ürünün SKU ve barkodları bölümünde görebilirsiniz. Kontroller uyarıdır; yayın durumunu otomatik değiştirmez.</p>
         <div className="catalog-export">
           <strong>Uygulanan filtreleri dışa aktar</strong>
           <p className="admin-note">Tüm eşleşmeler, en fazla 5000 ürün. Sınır aşılırsa filtreyi daraltın. Kodların baştaki sıfırlarını korumak için Excel kullanın; CSV’yi metin sütunlarıyla içe aktarın.</p>
           <ReportExportButtons name="katalog" formats={["csv", "xlsx"]} rows={async () => catalogRows((await adminGet<AdminProductPage>(`catalog/products/export?${filterParams}`)).items)} />
         </div>
+        <CatalogSkuExport filters={filters} />
+        <p className="admin-note"><Link className="table-action" href="/urunler/kodlar">Kod incelemesi (tüm SKU’lar, sayfalı)</Link></p>
         {listLoading && <p role="status">Ürünler yükleniyor…</p>}
         {listError && <div role="alert"><p>{listError}</p><button className="table-action" type="button" onClick={() => void load()}>Ürünleri tekrar yükle</button></div>}
 
