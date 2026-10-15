@@ -127,12 +127,35 @@ account:
   login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
   register-max-attempts: ${ACCOUNT_REGISTER_MAX_ATTEMPTS:5}
+  ip-login-max-attempts: ${ACCOUNT_IP_LOGIN_MAX_ATTEMPTS:150}
+  ip-register-max-attempts: ${ACCOUNT_IP_REGISTER_MAX_ATTEMPTS:30}
+  ip-reset-max-attempts: ${ACCOUNT_IP_RESET_MAX_ATTEMPTS:30}
   rate-window-minutes: ${ACCOUNT_RATE_WINDOW_MINUTES:15}
   rate-block-minutes: ${ACCOUNT_RATE_BLOCK_MINUTES:15}
   mail:
     enabled: ${ACCOUNT_MAIL_ENABLED:false}
     from: ${ACCOUNT_MAIL_FROM:}
     storefront-base-url: ${ACCOUNT_MAIL_STOREFRONT_BASE_URL:}
+
+private-documents:
+  # Where NEW invoices, carrier labels and export files are written: database (default) or s3. Old rows keep their backend.
+  backend: ${PRIVATE_DOCUMENTS_BACKEND:database}
+  s3:
+    enabled: ${PRIVATE_DOCUMENTS_S3_ENABLED:false}
+    endpoint: ${PRIVATE_DOCUMENTS_S3_ENDPOINT:}
+    region: ${PRIVATE_DOCUMENTS_S3_REGION:us-east-1}
+    bucket: ${PRIVATE_DOCUMENTS_S3_BUCKET:}
+    prefix: ${PRIVATE_DOCUMENTS_S3_PREFIX:private/}
+    access-key: ${PRIVATE_DOCUMENTS_S3_ACCESS_KEY:}
+    secret-key: ${PRIVATE_DOCUMENTS_S3_SECRET_KEY:}
+    path-style: ${PRIVATE_DOCUMENTS_S3_PATH_STYLE:true}
+    sse: ${PRIVATE_DOCUMENTS_S3_SSE:AES256}
+    kms-key-id: ${PRIVATE_DOCUMENTS_S3_KMS_KEY_ID:}
+  backfill:
+    enabled: ${PRIVATE_DOCUMENTS_BACKFILL_ENABLED:false}
+    dry-run: ${PRIVATE_DOCUMENTS_BACKFILL_DRY_RUN:true}
+    batch-size: ${PRIVATE_DOCUMENTS_BACKFILL_BATCH_SIZE:100}
+    max-rows: ${PRIVATE_DOCUMENTS_BACKFILL_MAX_ROWS:0}
 
 preview:
   catalog:
@@ -283,6 +306,17 @@ product-qa:
 
 product-review:
   max-reviews-per-window: ${PRODUCT_REVIEW_MAX_PER_WINDOW:5}
+
+# "Bunu alanlar bunları da aldı" (N23). The scheduled job is OFF by default; staff can always run it from the panel.
+recommendations:
+  job-enabled: ${RECOMMENDATIONS_JOB_ENABLED:false}
+  job-interval-ms: ${RECOMMENDATIONS_JOB_INTERVAL_MS:21600000}
+  job-initial-delay-ms: ${RECOMMENDATIONS_JOB_INITIAL_DELAY_MS:300000}
+  # k-anonymity floor: values below 3 are raised to 3.
+  min-support: ${RECOMMENDATIONS_MIN_SUPPORT:3}
+  window-days: ${RECOMMENDATIONS_WINDOW_DAYS:365}
+  max-order-products: ${RECOMMENDATIONS_MAX_ORDER_PRODUCTS:30}
+  per-product-limit: ${RECOMMENDATIONS_PER_PRODUCT_LIMIT:20}
   max-pending-per-account: ${PRODUCT_REVIEW_MAX_PENDING_PER_ACCOUNT:10}
 
 # Field web vitals (RUM, N20): anonymous hourly histograms, see V40__web_vitals.sql.
@@ -313,6 +347,7 @@ staff:
   session-ttl-hours: ${STAFF_SESSION_TTL_HOURS:12}
   login-max-attempts: ${STAFF_LOGIN_MAX_ATTEMPTS:8}
   login-email-max-attempts: ${STAFF_LOGIN_EMAIL_MAX_ATTEMPTS:30}
+  ip-login-max-attempts: ${STAFF_IP_LOGIN_MAX_ATTEMPTS:60}
   bootstrap-email: ${STAFF_BOOTSTRAP_EMAIL:}
   bootstrap-password: ${STAFF_BOOTSTRAP_PASSWORD:}
   bootstrap-reset-existing-password: ${STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD:false}
@@ -320,6 +355,10 @@ staff:
   # Base64 of 32 random bytes. No default: dev/test generate an ephemeral key (with a warning),
   # a production profile refuses to enrol anyone without it and fails to start when roles require 2FA.
   totp-encryption-key: ${STAFF_TOTP_ENCRYPTION_KEY:}
+  # Comma separated older keys, decrypt-only (key rotation). Secrets are re-encrypted with the current key at sign-in.
+  totp-encryption-key-previous: ${STAFF_TOTP_ENCRYPTION_KEY_PREVIOUS:}
+  # Allows the admin-triggered bulk re-encryption to write (a dry run is always allowed). Default off.
+  totp-rekey-enabled: ${STAFF_TOTP_REKEY_ENABLED:false}
   # Comma separated roles that must use a second factor; empty = optional. Recommended: ADMIN,MANAGEMENT.
   two-factor-required-roles: ${STAFF_2FA_REQUIRED_ROLES:}
   two-factor-issuer: ${STAFF_2FA_ISSUER:29 Harf AVM}

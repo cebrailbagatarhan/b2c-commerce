@@ -1,4 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 // UI error and layout cases use isolated mock responses; these are not live login evidence.
 for (const width of [320, 390, 1440]) {

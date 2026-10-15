@@ -15,6 +15,10 @@ public class AccountProperties {
     private int loginEmailMaxAttempts = 20;
     private int resetMaxAttempts = 5;
     private int registerMaxAttempts = 5;
+    // Aggregate per-client-address limits (all e-mails together); generous, NAT/office friendly.
+    private int ipLoginMaxAttempts = 150;
+    private int ipRegisterMaxAttempts = 30;
+    private int ipResetMaxAttempts = 30;
     private int passwordChangeMaxAttempts = 5;
     private int exportMaxAttempts = 3;
     private int emailChangeMaxAttempts = 5;
@@ -48,6 +52,12 @@ public class AccountProperties {
     public void setResetMaxAttempts(int resetMaxAttempts) { this.resetMaxAttempts = resetMaxAttempts; }
     public int getRegisterMaxAttempts() { return registerMaxAttempts; }
     public void setRegisterMaxAttempts(int registerMaxAttempts) { this.registerMaxAttempts = registerMaxAttempts; }
+    public int getIpLoginMaxAttempts() { return ipLoginMaxAttempts; }
+    public void setIpLoginMaxAttempts(int value) { this.ipLoginMaxAttempts = value; }
+    public int getIpRegisterMaxAttempts() { return ipRegisterMaxAttempts; }
+    public void setIpRegisterMaxAttempts(int value) { this.ipRegisterMaxAttempts = value; }
+    public int getIpResetMaxAttempts() { return ipResetMaxAttempts; }
+    public void setIpResetMaxAttempts(int value) { this.ipResetMaxAttempts = value; }
     public int getPasswordChangeMaxAttempts() { return passwordChangeMaxAttempts; }
     public void setPasswordChangeMaxAttempts(int value) { this.passwordChangeMaxAttempts = value; }
     public int getEmailChangeMaxAttempts() { return emailChangeMaxAttempts; }

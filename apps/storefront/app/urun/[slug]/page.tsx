@@ -18,6 +18,7 @@ import { ProductQuestions } from "@/app/components/product-questions";
 import { ProductReviews } from "@/app/components/product-reviews";
 import { loadPublicReviews, ratingForSeo } from "@/lib/product-review-data";
 import { ComplementaryRail } from "@/app/components/complementary-rail";
+import { AlsoBoughtShelf } from "@/app/components/also-bought-shelf";
 
 export const dynamic = "force-dynamic";
 
@@ -115,6 +116,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         {catalog.source === "api" && <ProductQuestions slug={product.slug} />}
 
         {catalog.source === "api" && <ComplementaryRail slug={product.slug} />}
+
+        {/* Curated products come first; the co-purchase shelf never repeats them (the API leaves them out).
+            STOREFRONT_ALSO_BOUGHT_FIXTURE=1 is only for the mock-API browser tests that run on fixture products. */}
+        {(catalog.source === "api" || process.env.STOREFRONT_ALSO_BOUGHT_FIXTURE === "1") && <AlsoBoughtShelf slug={product.slug} />}
 
         {related.length > 0 && (
           <section className="market-section" aria-labelledby="related-title">

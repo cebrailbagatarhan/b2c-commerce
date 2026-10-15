@@ -66,6 +66,32 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 
 **Bilinen sınırlar.** LCP, FCP ve TTFB açılış sayfasının rotasına, INP ve CLS sayfa ömrü sonundaki rotaya yazılır (çok sayfalı oturumlarda yaklaşıktır). Hız sınırı API örneği başınadır; birden çok örnekte etkin sınır örnek sayısıyla çarpılır. Ölçüm alanı verisidir: gerçek trafik olmadan değer birikmez, laboratuvar ölçümü (`npm run measure:vitals`) yerine geçmez.
 
+### Özel belge depolama (fatura, kargo etiketi, katalog dışa aktarma dosyası)
+
+Bu belgeler kişisel veri taşır; **herkese açık medya kovasına/CDN'e konmaz**. İndirme her zaman API'den akıtılarak, mevcut yetki ve denetimle yapılır; imzalı veya uzun ömürlü URL verilmez. Her satır kendi `storage_backend` + `storage_key` değerini taşır (V46): eski satırlar `database`'te okunmaya devam eder, yeni satırlar yapılandırılan arka uca yazılır.
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `PRIVATE_DOCUMENTS_BACKEND` | `database` | hayır | Yeni belgelerin yazılacağı yer: `database` veya `s3` | hayır |
+| `PRIVATE_DOCUMENTS_S3_ENABLED` | `false` | `s3` kullanılırsa `true` | S3 deposunu kurar (arka uç `database` iken de eski/aktarılan satırları okumak için açık kalmalı) | hayır |
+| `PRIVATE_DOCUMENTS_S3_ENDPOINT` | boş | S3 uyumlu (MinIO vb.) için | Uç nokta; AWS S3'te boş | hayır |
+| `PRIVATE_DOCUMENTS_S3_REGION` | `us-east-1` | hayır | Bölge | hayır |
+| `PRIVATE_DOCUMENTS_S3_BUCKET` | boş | S3 açıksa | **Özel** kova; medya kovasından ayrı olmalı, herkese açık erişim kapalı | hayır |
+| `PRIVATE_DOCUMENTS_S3_PREFIX` | `private/` | hayır | Nesne anahtarı öneki | hayır |
+| `PRIVATE_DOCUMENTS_S3_ACCESS_KEY` | boş | S3 açıksa | Yalnız bu kovaya yazma/okuma/silme yetkili anahtar (medya anahtarından ayrı) | evet |
+| `PRIVATE_DOCUMENTS_S3_SECRET_KEY` | boş | S3 açıksa | Gizli anahtar | evet |
+| `PRIVATE_DOCUMENTS_S3_PATH_STYLE` | `true` | hayır | Path-style adresleme (MinIO için gerekli) | hayır |
+| `PRIVATE_DOCUMENTS_S3_SSE` | `AES256` | hayır | Sunucu tarafı şifreleme başlığı: `AES256`, `aws:kms` veya `none` (`none` yalnız şifreleme yapılandırılmamış yerel MinIO için) | hayır |
+| `PRIVATE_DOCUMENTS_S3_KMS_KEY_ID` | boş | `aws:kms` ise isteğe bağlı | KMS anahtar kimliği | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_ENABLED` | `false` | hayır | Açılışta bir kez, `database`'teki belgeleri S3'e kopyalar | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_DRY_RUN` | `true` | hayır | `true` iken yalnız aday sayısını raporlar, hiçbir şey yazmaz | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_BATCH_SIZE` | `100` | hayır | Tur başına satır (en çok 1000) | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_MAX_ROWS` | `0` | hayır | Koşu başına üst sınır (0 = sınırsız) | hayır |
+
+Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `storage_backend='database'` satırlar taranır; nesne yazıldıktan sonra geri okunur, boyut + SHA-256 uyuşursa aynı komutla satır `s3` olur ve `bytea` sütunu NULL'lanır, uyuşmazsa satır dokunulmadan kalır ve hatalı sayılır. Her koşu `PRIVATE_DOCUMENT_BACKFILL` olarak denetim kaydına yazılır. Önerilen sıra: `S3_ENABLED=true` → `BACKFILL_ENABLED=true` (dry-run) → sayıyı kontrol et → `BACKFILL_DRY_RUN=false` → bitince `BACKFILL_ENABLED=false`.
+
+**Yerel deneme (MinIO).** `HARF_LOCAL_MINIO_PASSWORD` (en az 16 karakter) verip `docker compose -f compose.local.yml --profile storage up` ile MinIO ve `harf-private` kovası (herkese açık erişimsiz, sürümlemeli) açılır; API için `PRIVATE_DOCUMENTS_S3_ENABLED=true PRIVATE_DOCUMENTS_BACKEND=s3` verilir. Yerel MinIO'da KMS kurulu olmadığından compose `PRIVATE_DOCUMENTS_S3_SSE=none` kullanır. MinIO imaj etiketleri sabittir ancak bu depoda Docker olmadığı için compose dosyası çalıştırılarak doğrulanmadı.
+
 ### Katalog, medya, arama
 
 | Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
@@ -173,6 +199,9 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS` | `20` | hayır | E-posta başına giriş denemesi | hayır |
 | `ACCOUNT_RESET_MAX_ATTEMPTS` | `5` | hayır | Sıfırlama isteği sınırı | hayır |
 | `ACCOUNT_REGISTER_MAX_ATTEMPTS` | `5` | hayır | Kayıt sınırı | hayır |
+| `ACCOUNT_IP_LOGIN_MAX_ATTEMPTS` | `150` | hayır | İstemci adresi başına toplam müşteri girişi denemesi (tüm e-postalar birlikte; e-posta+IP sınırına ek). Başarılı giriş bu sayacı sıfırlamaz. Ofis/NAT arkasındaki gerçek kullanıcılar için cömert; CI'da yükseltilir | hayır |
+| `ACCOUNT_IP_REGISTER_MAX_ATTEMPTS` | `30` | hayır | İstemci adresi başına toplam kayıt isteği (zaten kayıtlı adresler dahil) | hayır |
+| `ACCOUNT_IP_RESET_MAX_ATTEMPTS` | `30` | hayır | İstemci adresi başına toplam parola sıfırlama / doğrulama yeniden gönderme isteği | hayır |
 | `ACCOUNT_RATE_WINDOW_MINUTES` | `15` | hayır | Hız sınırı penceresi | hayır |
 | `ACCOUNT_RATE_BLOCK_MINUTES` | `15` | hayır | Engelleme süresi | hayır |
 | `ACCOUNT_MAIL_ENABLED` | `false` | e-posta gönderilecekse **evet** | Hesap e-postaları | hayır |
@@ -238,11 +267,14 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `STAFF_SESSION_TTL_HOURS` | `12` | hayır | Personel oturum süresi | hayır |
 | `STAFF_LOGIN_MAX_ATTEMPTS` | `8` | hayır | IP başına giriş denemesi | hayır |
 | `STAFF_LOGIN_EMAIL_MAX_ATTEMPTS` | `30` | hayır | E-posta başına giriş denemesi | hayır |
+| `STAFF_IP_LOGIN_MAX_ATTEMPTS` | `60` | hayır | İstemci adresi başına toplam personel girişi denemesi (tüm e-postalar birlikte) | hayır |
 | `STAFF_BOOTSTRAP_EMAIL` | boş | ilk kurulumda | İlk yönetici e-postası; ilk girişten sonra kaldırılması önerilir | hayır |
 | `STAFF_BOOTSTRAP_PASSWORD` | boş | ilk kurulumda | İlk yönetici parolası; ilk girişten sonra kaldır, parolayı değiştir | evet |
 | `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD` | `false` | **kapalı kalmalı** | Var olan yöneticinin parolasını ezer (acil durum) | hayır |
 | `STAFF_BOOTSTRAP_RESET_2FA` | `false` | **kapalı kalmalı** | `STAFF_BOOTSTRAP_EMAIL` hesabının iki adımlı doğrulamasını ve kurtarma kodlarını siler, oturumlarını kapatır (denetim kaydı `STAFF_BOOTSTRAP_2FA_RESET`). Son ADMIN cihazını ve kurtarma kodlarını kaybettiyse acil durum yoludur; işlem sonrası kapatın | hayır |
-| `STAFF_TOTP_ENCRYPTION_KEY` | boş | **evet, 2FA kullanılacaksa** | TOTP sırlarını (AES-256-GCM) ve kurtarma kodu özetlerini (HMAC-SHA-256) koruyan anahtar: 32 rastgele baytın Base64'ü (`openssl rand -base64 32`). **Varsayılanı yoktur.** `prod`/`production`/`live` profilinde anahtar yoksa kurulum kapalıdır ve `STAFF_2FA_REQUIRED_ROLES` doluysa API açılmaz. Geliştirme/test profillerinde anahtar yoksa her açılışta geçici anahtar üretilir ve uyarı loglanır (sırlar yeniden başlatmada okunamaz olur; yalnız yerel kullanım). Anahtarı değiştirmek mevcut 2FA kayıtlarını okunamaz yapar: kayıtlı personelin 2FA'sı yöneticiler tarafından sıfırlanıp yeniden kurulmalıdır. Repoya, loga ve ekran görüntüsüne yazmayın | **evet** |
+| `STAFF_TOTP_ENCRYPTION_KEY` | boş | **evet, 2FA kullanılacaksa** | TOTP sırlarını (AES-256-GCM) ve kurtarma kodu özetlerini (HMAC-SHA-256) koruyan anahtar: 32 rastgele baytın Base64'ü (`openssl rand -base64 32`). **Varsayılanı yoktur.** `prod`/`production`/`live` profilinde anahtar yoksa kurulum kapalıdır ve `STAFF_2FA_REQUIRED_ROLES` doluysa API açılmaz. Geliştirme/test profillerinde anahtar yoksa her açılışta geçici anahtar üretilir ve uyarı loglanır (sırlar yeniden başlatmada okunamaz olur; yalnız yerel kullanım). Anahtarı doğrudan değiştirmek mevcut kayıtları okunamaz yapar; döndürmek için eski anahtarı `STAFF_TOTP_ENCRYPTION_KEY_PREVIOUS` içine taşıyın. Repoya, loga ve ekran görüntüsüne yazmayın | **evet** |
+| `STAFF_TOTP_ENCRYPTION_KEY_PREVIOUS` | boş | hayır (yalnız anahtar döndürürken) | Virgülle ayrılmış eski anahtarlar (Base64, 32 bayt); **yalnız okuma** içindir, yeni veri hep güncel anahtarla yazılır. Güncel anahtar olmadan verilirse API açılmaz. Döndürme: (1) yeni anahtarı `STAFF_TOTP_ENCRYPTION_KEY`'e, eskisini `..._PREVIOUS`'a koyun; (2) personel girişte (TOTP veya kurtarma kodu) sırrı kendiliğinden güncel anahtarla yeniden şifrelenir; (3) hiç girmeyenler için ADMIN `POST /api/v1/admin/staff/two-factor-rekey` ile önce deneme (`dryRun=true`, varsayılan, yalnız okur) sonra gerçek çalıştırma yapar; (4) rapordaki `unreadable` 0 olunca eski anahtar listeden çıkarılır. Hangi anahtarla yazıldığı satırda parmak izi olarak saklanır; listede olmayan anahtarın kayıtları okunmaz (kapalı hata, 503). **Kurtarma kodu özetleri geri hesaplanamaz:** eski anahtarla üretilmiş kodlar `..._PREVIOUS` listesinde kaldığı sürece çalışır; eski anahtarı çıkarmadan önce `recoveryCodeAccountsToRegenerate` sayısındaki personelin kodlarını yenileyin (V48 öncesi kodların anahtarı bilinmediğinden bu sayıya dahildir) | **evet** |
+| `STAFF_TOTP_REKEY_ENABLED` | `false` | hayır | Toplu yeniden şifreleme uç noktasının yazmasına izin verir; kapalıyken yalnız `dryRun=true` çalışır, gerçek çalıştırma 409 verir. Çalıştırma denetim kaydına (`STAFF_2FA_REKEY`, yalnız sayılar) yazılır. İş bittikten sonra kapatın | hayır |
 | `STAFF_2FA_REQUIRED_ROLES` | boş | **öneri: `ADMIN,MANAGEMENT`** | Virgülle ayrılmış roller; bu rollerden birine sahip personel iki adımlı doğrulamayı kurmadan panelin hiçbir bölümünü kullanamaz (yalnız `/guvenlik` kurulumu, parola değişimi ve çıkış açık; sunucu `TWO_FACTOR_ENROLMENT_REQUIRED` ile 403 verir) ve kapatamaz. Boş = herkes için isteğe bağlı. Açmadan önce `STAFF_TOTP_ENCRYPTION_KEY`'i verin ve en az iki ADMIN'in kurulumunu tamamlayın | hayır |
 | `STAFF_2FA_ISSUER` | `29 Harf AVM` | hayır | Doğrulama uygulamasında görünen yayıncı adı | hayır |
 | `STAFF_2FA_MAX_ATTEMPTS` | `5` | hayır | İkinci adımda hesap başına (ve bilet başına) yanlış kod sınırı (3-20). Aşılınca bilet yanar, hesap `ACCOUNT_RATE_BLOCK_MINUTES` boyunca doğru kodla bile kilitli kalır | hayır |
@@ -257,8 +289,17 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `STOREFRONT_CATALOG_SOURCE` | storefront | `api` | **`api` (veya boş)**; `fixture` yalnız demo/test | `fixture` demo katalog kullanır, gerçek veri değildir | hayır |
 | `STOREFRONT_MAINTENANCE_MODE` | storefront | kapalı | hayır | `true` iken mağaza bakım sayfası gösterir | hayır |
 | `STOREFRONT_VITALS_SAMPLE_RATE` | storefront | `0.05` | hayır | Saha web vitals (N20) örnekleme oranı: sayfa yüklemelerinin bu kesri ölçer ve gönderir. `0` kapatır, `1` hepsini ölçer; geçersiz değer varsayılana düşer. Çalışma zamanı değeridir, yeniden derleme gerekmez | hayır |
+| `STOREFRONT_CSP_MODE` | storefront | `enforce` | hayır | Content-Security-Policy (istek başına nonce, `proxy.ts`): `enforce` uygular, `report-only` yalnız raporlar (ihlaller tarayıcı konsolunda), `off` kapatır. Çalışma zamanı değeri | hayır |
+| `STOREFRONT_CSP_MEDIA_ORIGINS` | storefront | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | **medya CDN'i kullanılıyorsa evet** | `img-src`/`media-src` için virgülle ayrılmış ek kökenler (S3/CDN görsel sunucusu). Yalnız http(s) kökeni kabul edilir; yol atılır. Ürün görselleri farklı bir alan adından geliyorsa burada olmalıdır, yoksa görseller engellenir | hayır |
+| `STOREFRONT_CSP_CONNECT_ORIGINS` | storefront | boş | hayır | `connect-src` için ek kökenler (aynı kökene giden BFF ve web vitals işareti zaten serbest) | hayır |
+| `STOREFRONT_CSP_FORM_ACTION_ORIGINS` | storefront | boş | gerçek ödeme sağlayıcısı formla yönlendirirse | `form-action` için ek kökenler (barındırılan ödeme sayfası) | hayır |
+| `ADMIN_CSP_MODE` | admin | `enforce` | hayır | Panel için aynı (`enforce` / `report-only` / `off`) | hayır |
+| `ADMIN_CSP_MEDIA_ORIGINS` | admin | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | medya CDN'i kullanılıyorsa evet | Panel görselleri için `img-src`/`media-src` ek kökenleri | hayır |
+| `ADMIN_CSP_CONNECT_ORIGINS` | admin | boş | hayır | `connect-src` için ek kökenler | hayır |
 | `PORT` | storefront (3000), admin (3001) | platform verir | Platform verir | Dinleme portu | hayır |
 | `LOCAL_CHECK_PHASE` | yalnız yerel e2e | boş | hayır | Yerel kabul testi aşaması; canlıda yok | hayır |
+
+**CSP.** Politika `script-src 'self' 'nonce-…' 'strict-dynamic'` (betikte `unsafe-inline` yok), `style-src 'self' 'nonce-…'` (satır içi `style=""` öznitelikleri yalnız `style-src-attr` ile serbest), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'`. Nonce bütün sayfaların istek başına işlenmesini gerektirir (kök layout `force-dynamic`); önbelleğe alınan/statik sayfa nonce alamaz. Geliştirme modunda (`next dev`) React için `unsafe-eval` eklenir. Yeni bir harici alan adı (CDN, ödeme, analitik) eklenirken ilgili `*_CSP_*` değişkeni güncellenmelidir; önce `report-only` ile denenebilir.
 
 İstek korelasyonu: BFF'ler (`apps/*/lib/upstream-headers.ts`) API'ye `X-Request-Id` iletir (geçerliyse gelen, değilse yeni UUID). API aynı değeri MDC `requestId` anahtarıyla loglara yazar ve yanıt başlığında döndürür; JSON loglarda ECS biçiminde `requestId` alanı olarak görünür.
 
@@ -284,6 +325,10 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 İlgili belgeler: [Yerel kullanım](YEREL_KULLANIM.md), [N21 canlı veritabanı kabulü](../gpt-5.6/N21_CANLI_VERITABANI.md).
 
 ## Hesap ve personel güvenliği notları (6. tur)
+
+**Kayıtta hesap numaralandırma (7. tur).** Zaten kayıtlı bir e-postayla kayıt, yeni kayıtla aynı yanıtı verir (201, `{accepted: true}`; yanıtta hesap yoktur). Adres sahibine e-posta gider: doğrulanmış hesaba "bu adresle zaten hesabın var" ve parola yenileme bağlantısı, doğrulanmamış hesaba yeni doğrulama bağlantısı; adres başına hız sınırı penceresinde (`ACCOUNT_RATE_WINDOW_MINUTES`) en çok bir kez, böylece form bir posta kutusunu doldurmak için kullanılamaz. Giriş, parola sıfırlama ve doğrulama yeniden gönderme yanıtları zaten tekdüzedir; kayıtta ve girişte bilinmeyen/bilinen adres için bcrypt maliyeti eşitlenir. Yalnız `ACCOUNT_EXPOSE_TEST_TOKENS=true` (önizleme/test) iken, yeni kayıtta dönen test doğrulama token'ı mevcut adreste dönmez ve e-posta kuyruğa yazılmaz; üretimde bu mod engellidir.
+
+**IP başına toplam hız sınırları (7. tur).** E-posta+IP ve e-posta başına sınırlara ek olarak istemci adresi başına (tüm e-postalar birlikte) müşteri girişi (`ACCOUNT_IP_LOGIN_MAX_ATTEMPTS`, 150), kayıt (`ACCOUNT_IP_REGISTER_MAX_ATTEMPTS`, 30), parola sıfırlama ve doğrulama yeniden gönderme (`ACCOUNT_IP_RESET_MAX_ATTEMPTS`, 30) ve personel girişi (`STAFF_IP_LOGIN_MAX_ATTEMPTS`, 60) sayılır; pencere ve engelleme süresi `ACCOUNT_RATE_WINDOW_MINUTES` / `ACCOUNT_RATE_BLOCK_MINUTES`. İstemci adresi `COMMERCE_TRUSTED_PROXIES` ile çözülür; vekil listesi geniş bırakılırsa `X-Forwarded-For` ile atlatılabilir. Başarılı giriş bu sayaçları sıfırlamaz. CI ve yerel compose tek IP'den çok kayıt yaptığı için bu sınırları 100000'e çıkarır; üretim varsayılanları gevşetilmez.
 
 **Müşteri oturum listesi (Hesabım > Hesap güvenliği).** Liste yalnız çağıranın kendi oturumlarını verir (sahiplik SQL koşulundadır; başka hesabın oturum numarası 404 döner). Yanıt yalnız şu alanları taşır: oturum numarası, açılış ve son kullanım zamanı, bitiş zamanı, "Bu cihaz" işareti ve cihaz özeti. Cihaz özeti User-Agent'tan yalnız "Tarayıcı · İşletim sistemi" ailesine indirgenir (örn. "Chrome · Windows"); ham User-Agent, sürüm numarası ve **IP adresi hiç saklanmaz ve gösterilmez** (kaba konum ipucu da verilmez: yanlış güven verir, IP saklamayı gerektirir). Oturum belirteci sunucudan çıkmaz; veritabanında yalnız SHA-256 özeti vardır. Tek oturum kapatma ve "diğer tüm cihazlardaki oturumları kapat" yetkisi yalnız sahibindedir.
 

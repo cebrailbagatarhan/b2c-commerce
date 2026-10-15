@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../labels.css";
 import { adminGet } from "../../lib/admin-client";
+import { readCspNonce } from "../../lib/csp-nonce";
 import {
   SUPPORTED_DPI, SYMBOLOGY_LABELS, labelCss, TEMPLATES, defaultSettings, geometry, minModuleDots, pagesHtml, planPrint, printDocument,
   sanitizeSettings, templateById, testSheetHtml, MAX_LABELS,
@@ -43,7 +44,7 @@ function printInFrame(html: string, title: string, geo: ReturnType<typeof geomet
   frame.setAttribute("aria-hidden", "true");
   frame.setAttribute("data-label-print", "true");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
-  frame.srcdoc = printDocument(html, geo, title);
+  frame.srcdoc = printDocument(html, geo, title, readCspNonce());
   frame.onload = () => {
     frame.contentWindow?.focus();
     frame.contentWindow?.print();
@@ -55,6 +56,9 @@ function printInFrame(html: string, title: string, geo: ReturnType<typeof geomet
 function Preview({ html, pageW, pageH, pageCount, css }: { html: string; pageW: number; pageH: number; pageCount: number; css: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  // The style element is created in the browser with the page nonce (strict CSP); never during SSR.
+  const [nonce, setNonce] = useState<string | null>(null);
+  useEffect(() => setNonce(readCspNonce()), []);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -66,7 +70,7 @@ function Preview({ html, pageW, pageH, pageCount, css }: { html: string; pageW: 
   }, [pageW]);
   return (
     <div className="label-preview" ref={ref} data-page-count={pageCount}>
-      <style>{css}</style>
+      {nonce !== null && <style nonce={nonce || undefined}>{css}</style>}
       <div className="label-preview__stage" style={{ width: pageW * MM_PX * scale, height: (pageH * MM_PX + 12) * Math.max(1, Math.min(pageCount, PREVIEW_PAGES)) * scale }}>
         <div className="label-preview__pages" style={{ width: pageW * MM_PX, transform: `scale(${scale})` }} dangerouslySetInnerHTML={{ __html: html }} />
       </div>

@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./csp": "./src/csp.ts"
   },
   "peerDependencies": {
     "react": "19.3.0",

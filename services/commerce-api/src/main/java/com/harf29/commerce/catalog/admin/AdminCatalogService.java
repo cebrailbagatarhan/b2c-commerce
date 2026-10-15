@@ -267,6 +267,22 @@ public class AdminCatalogService {
         return List.copyOf(issues);
     }
 
+    /** Active brands whose name or slug contains {@code q} (blank = first {@code limit} by name), for pickers. */
+    public List<BrandRow> brands(String q, int limit) {
+        String term = q == null ? "" : q.trim();
+        if (term.length() > 100) term = term.substring(0, 100);
+        String like = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        return jdbc.query("""
+            select id, slug, name
+            from catalog_brands
+            where is_active = true and (name ilike ? escape '!' or slug ilike ? escape '!')
+            order by name, id
+            limit ?
+            """,
+            (rs, rowNum) -> new BrandRow(rs.getLong("id"), rs.getString("slug"), rs.getString("name")),
+            like, like, Math.max(1, Math.min(limit, 50)));
+    }
+
     public List<CategoryRow> categories() {
         return jdbc.query("""
             select id, slug, name
@@ -681,6 +697,7 @@ public class AdminCatalogService {
     public record ProductCode(long id, String skuCode, String barcode, boolean active, BigDecimal stockQuantity) {}
 
     public record CategoryRow(long id, String slug, String name) {}
+    public record BrandRow(long id, String slug, String name) {}
 
     private record ProductState(
         long id,

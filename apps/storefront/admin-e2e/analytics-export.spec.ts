@@ -3,6 +3,12 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const overview = { membersTotal: 29, membersVerified: 20, activeMembers7d: 7, logins7d: 12, paidOrders7d: 3, revenue7d: 1234.56, paidOrders30d: 9, revenue30d: 9876.54 };
 const sales = { dataQuality: "INSUFFICIENT", method: "WEIGHTED", sampleDays: 1, paidOrdersInSample: 1, actualRevenue7d: 129.90, actualRevenueSample: 129.90, forecastRevenue7d: null, forecastRevenue30d: null, forecastOrders7d: null, note: 'Yetersiz veri; "özel" açıklama\nİkinci satır' };

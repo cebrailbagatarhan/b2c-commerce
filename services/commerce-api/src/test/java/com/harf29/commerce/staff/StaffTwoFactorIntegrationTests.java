@@ -11,6 +11,7 @@ import com.harf29.commerce.approval.ApprovalService;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,12 +48,17 @@ class StaffTwoFactorIntegrationTests {
     static final String SUPPORT_EMAIL = "support-2fa@example.test";
     static final String SUPPORT_PASSWORD = "SupportStrongPass-123";
     static final String CSRF = "staff-2fa-csrf-token";
+    /** Rotation fixtures: a current key and one older key, both fixed so the context is deterministic. */
+    static final String CURRENT_KEY = Base64.getEncoder().encodeToString("current-key-0123456789abcdefghij".getBytes(StandardCharsets.US_ASCII));
+    static final String OLD_KEY = Base64.getEncoder().encodeToString("older-key-9876543210zyxwvutsrqp!".getBytes(StandardCharsets.US_ASCII));
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("staff.bootstrap-email", () -> ADMIN_EMAIL);
         registry.add("staff.bootstrap-password", () -> ADMIN_PASSWORD);
         registry.add("staff.session-cookie-name", () -> "29harf_staff");
+        registry.add("staff.totp-encryption-key", () -> CURRENT_KEY);
+        registry.add("staff.totp-encryption-key-previous", () -> OLD_KEY);
         registry.add("staff.cookie-secure", () -> "false");
         registry.add("account.session-cookie-name", () -> "29harf_customer_2fa");
         registry.add("notification.worker-enabled", () -> "false");
@@ -63,6 +69,7 @@ class StaffTwoFactorIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired StaffProperties staffProperties;
+    @Autowired StaffTotpCipher currentCipher;
     @Autowired ApprovalProperties approvalProperties;
     @Autowired ApprovalService approvals;
     @Autowired StaffBootstrapSeeder bootstrapSeeder;
@@ -367,7 +374,174 @@ class StaffTwoFactorIntegrationTests {
         assertThat(loginRaw(ADMIN_EMAIL, ADMIN_PASSWORD).path("twoFactorRequired").isMissingNode()).isTrue();
     }
 
+    // ---- key rotation ---------------------------------------------------------------------------
+
+    @Test
+    void signInReEncryptsAnOldKeySecretWithTheCurrentKeyAndKeepsReplayProtection() throws Exception {
+        byte[] secret = enrolAdmin();
+        long adminId = adminId();
+        StaffTotpCipher old = oldCipher();
+        moveToOldKey(adminId, secret, old);
+        assertThat(fingerprintOf(adminId)).isEqualTo(old.fingerprint()).isNotEqualTo(currentCipher.fingerprint());
+
+        long step = currentStep() + 1;
+        String challenge = challengeFor(ADMIN_EMAIL, ADMIN_PASSWORD);
+        mvc.perform(secondStep(challenge, Totp.code(secret, step))).andExpect(status().isOk());
+
+        // Lazy rotation: now on the current key, still the same secret, and the step stays spent.
+        assertThat(fingerprintOf(adminId)).isEqualTo(currentCipher.fingerprint());
+        byte[] stored = jdbc.queryForObject("select secret_ciphertext from staff_totp_credentials", byte[].class);
+        assertThat(currentCipher.decrypt(adminId, stored)).isEqualTo(secret);
+        assertThat(jdbc.queryForObject("select last_used_step from staff_totp_credentials", Long.class)).isEqualTo(step);
+        String again = challengeFor(ADMIN_EMAIL, ADMIN_PASSWORD);
+        mvc.perform(secondStep(again, Totp.code(secret, step))).andExpect(status().isBadRequest());
+        mvc.perform(secondStep(again, Totp.code(secret, step - 1))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void recoveryCodeIssuedUnderAnOldKeyStillWorksOnceAndRotatesTheSecret() throws Exception {
+        byte[] secret = enrolAdmin();
+        long adminId = adminId();
+        StaffTotpCipher old = oldCipher();
+        moveToOldKey(adminId, secret, old);
+        jdbc.update("delete from staff_recovery_codes");
+        jdbc.update("insert into staff_recovery_codes(staff_account_id, code_hash, hash_key_fingerprint) values (?, ?, ?)",
+            adminId, old.hashRecoveryCode("ABCDE23456"), old.fingerprint());
+        // A legacy row (written before V48) has no fingerprint at all.
+        jdbc.update("insert into staff_recovery_codes(staff_account_id, code_hash) values (?, ?)",
+            adminId, old.hashRecoveryCode("FGHJK45678"));
+
+        mvc.perform(secondStep(challengeFor(ADMIN_EMAIL, ADMIN_PASSWORD), "abcde-23456")).andExpect(status().isOk());
+        assertThat(fingerprintOf(adminId)).isEqualTo(currentCipher.fingerprint());
+        mvc.perform(secondStep(challengeFor(ADMIN_EMAIL, ADMIN_PASSWORD), "ABCDE23456")).andExpect(status().isBadRequest());
+        mvc.perform(secondStep(challengeFor(ADMIN_EMAIL, ADMIN_PASSWORD), "FGHJK-45678")).andExpect(status().isOk());
+
+        // Recovery codes generated now are hashed under (and tagged with) the current key.
+        Cookie session = rawSession(ADMIN_EMAIL);
+        long step = currentStep() + 1;
+        mvc.perform(postJson("/api/v1/admin/auth/2fa/recovery-codes", session,
+            Map.of("password", ADMIN_PASSWORD, "code", Totp.code(secret, step)))).andExpect(status().isOk());
+        assertThat(jdbc.queryForList("select distinct hash_key_fingerprint from staff_recovery_codes", String.class))
+            .containsExactly(currentCipher.fingerprint());
+    }
+
+    @Test
+    void aKeyThatIsNotConfiguredFailsClosedAndNeverIssuesASession() throws Exception {
+        byte[] secret = enrolAdmin();
+        long adminId = adminId();
+        StaffTotpCipher stranger = cipherFor(Base64.getEncoder().encodeToString("ZYXWVUTSRQPONMLKZYXWVUTSRQPONMLK".getBytes(StandardCharsets.US_ASCII)));
+        moveToOldKey(adminId, secret, stranger);
+
+        MvcResult result = mvc.perform(secondStep(challengeFor(ADMIN_EMAIL, ADMIN_PASSWORD), Totp.code(secret, currentStep() + 1)))
+            .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(503);
+        assertThat(result.getResponse().getHeader("Set-Cookie")).isNull();
+        // Nothing was rewritten and the row is untouched.
+        assertThat(fingerprintOf(adminId)).isEqualTo(stranger.fingerprint());
+    }
+
+    @Test
+    void rekeyJobDryRunReportsWithoutWritingAndRealRunIsOffByDefault() throws Exception {
+        byte[] secret = enrolAdmin();
+        long adminId = adminId();
+        StaffTotpCipher old = oldCipher();
+        moveToOldKey(adminId, secret, old);
+        Cookie admin = rawSession(ADMIN_EMAIL);
+
+        JsonNode dry = json.readTree(mvc.perform(postJson("/api/v1/admin/staff/two-factor-rekey", admin, Map.of()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(dry.path("dryRun").asBoolean()).isTrue();
+        assertThat(dry.path("total").asInt()).isEqualTo(1);
+        assertThat(dry.path("rotated").asInt()).isEqualTo(1);
+        assertThat(dry.path("unreadable").asInt()).isZero();
+        assertThat(dry.path("previousKeysConfigured").asInt()).isEqualTo(1);
+        assertThat(fingerprintOf(adminId)).isEqualTo(old.fingerprint());
+
+        // Writing needs the explicit switch; the default is off.
+        assertThat(staffProperties.isTotpRekeyEnabled()).isFalse();
+        mvc.perform(postJson("/api/v1/admin/staff/two-factor-rekey?dryRun=false", admin, Map.of()))
+            .andExpect(status().isConflict());
+        assertThat(fingerprintOf(adminId)).isEqualTo(old.fingerprint());
+    }
+
+    @Test
+    void rekeyJobRotatesEveryReadableSecretAndReportsTheRest() throws Exception {
+        byte[] adminSecret = enrolAdmin();
+        long adminId = adminId();
+        long supportId = seed(SUPPORT_EMAIL, SUPPORT_PASSWORD, "SUPPORT");
+        byte[] supportSecret = enrolStaff(SUPPORT_EMAIL, SUPPORT_PASSWORD);
+        StaffTotpCipher old = oldCipher();
+        StaffTotpCipher stranger = cipherFor(Base64.getEncoder().encodeToString("0987654321zyxwvu0987654321zyxwvu".getBytes(StandardCharsets.US_ASCII)));
+        moveToOldKey(adminId, adminSecret, old);
+        moveToOldKey(supportId, supportSecret, stranger);
+        Cookie admin = rawSession(ADMIN_EMAIL);
+
+        staffProperties.setTotpRekeyEnabled(true);
+        try {
+            JsonNode report = json.readTree(mvc.perform(postJson("/api/v1/admin/staff/two-factor-rekey?dryRun=false", admin, Map.of()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(report.path("dryRun").asBoolean()).isFalse();
+            assertThat(report.path("total").asInt()).isEqualTo(2);
+            assertThat(report.path("rotated").asInt()).isEqualTo(1);
+            assertThat(report.path("unreadable").asInt()).isEqualTo(1);
+            assertThat(report.path("alreadyCurrent").asInt()).isZero();
+
+            assertThat(fingerprintOf(adminId)).isEqualTo(currentCipher.fingerprint());
+            byte[] stored = jdbc.queryForObject("select secret_ciphertext from staff_totp_credentials where staff_account_id = ?",
+                byte[].class, adminId);
+            assertThat(currentCipher.decrypt(adminId, stored)).isEqualTo(adminSecret);
+            assertThat(fingerprintOf(supportId)).isEqualTo(stranger.fingerprint()); // unreadable: untouched
+
+            // Idempotent: a second run has nothing readable left to do.
+            JsonNode second = json.readTree(mvc.perform(postJson("/api/v1/admin/staff/two-factor-rekey?dryRun=false", admin, Map.of()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(second.path("rotated").asInt()).isZero();
+            assertThat(second.path("alreadyCurrent").asInt()).isEqualTo(1);
+            assertThat(second.path("unreadable").asInt()).isEqualTo(1);
+            assertThat(jdbc.queryForObject("""
+                select count(*) from staff_audit_events where action = 'STAFF_2FA_REKEY'
+                   and metadata::text not like '%secret%'
+                """, Long.class)).isEqualTo(2L);
+        } finally {
+            staffProperties.setTotpRekeyEnabled(false);
+        }
+    }
+
+    @Test
+    void rekeyJobIsAdminOnly() throws Exception {
+        seed(SUPPORT_EMAIL, SUPPORT_PASSWORD, "SUPPORT");
+        Cookie support = rawSession(SUPPORT_EMAIL);
+        mvc.perform(postJson("/api/v1/admin/staff/two-factor-rekey", support, Map.of())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/staff/two-factor-rekey").cookie(csrf()).header(AccountCsrfFilter.HEADER_NAME, CSRF))
+            .andExpect(status().isUnauthorized());
+    }
+
     // ---- helpers --------------------------------------------------------------------------------
+
+    private long adminId() {
+        return jdbc.queryForObject("select id from staff_accounts where normalized_email = ?", Long.class, ADMIN_EMAIL);
+    }
+
+    private String fingerprintOf(long staffId) {
+        return jdbc.queryForObject("select key_fingerprint from staff_totp_credentials where staff_account_id = ?",
+            String.class, staffId);
+    }
+
+    private static StaffTotpCipher cipherFor(String base64Key) {
+        StaffProperties properties = new StaffProperties();
+        properties.setTotpEncryptionKey(base64Key);
+        return new StaffTotpCipher(properties, new org.springframework.mock.env.MockEnvironment());
+    }
+
+    private static StaffTotpCipher oldCipher() {
+        return cipherFor(OLD_KEY);
+    }
+
+    /** Puts the credential back into the state before a rotation: encrypted under {@code writer}. */
+    private void moveToOldKey(long staffId, byte[] secret, StaffTotpCipher writer) {
+        jdbc.update("update staff_totp_credentials set secret_ciphertext = ?, key_fingerprint = ? where staff_account_id = ?",
+            writer.encrypt(staffId, secret), writer.fingerprint(), staffId);
+    }
 
     private long currentStep() {
         return Totp.stepAt(System.currentTimeMillis() / 1000);

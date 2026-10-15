@@ -17,6 +17,23 @@
 .promotion-history { margin-top: 12px; padding: 12px; border: 1px solid #e2e7e5; border-radius: 12px; background: #fff; }
 .promotion-history ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; }
 .promotion-history li { overflow-wrap: anywhere; }
+/* Target picker (combobox + chips). Everything wraps; nothing is wider than its column at 320px. */
+.target-picker { position: relative; display: grid; gap: 6px; min-width: 0; }
+.target-picker__label { font-weight: 600; }
+.target-picker__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.target-picker__chip { display: inline-flex; align-items: stretch; max-width: 100%; min-width: 0; border: 1px solid #c9d3cf; border-radius: 999px; background: #fff; }
+.target-picker__chip-text { display: grid; padding: 4px 4px 4px 12px; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.target-picker__chip-text small { color: #4b5565; }
+.target-picker__remove { flex: none; min-width: 44px; min-height: 44px; margin: -1px -1px -1px 0; border: 0; border-radius: 0 999px 999px 0; background: transparent; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.target-picker__remove:hover { background: #eef2f0; }
+.target-picker__box { position: relative; min-width: 0; }
+.target-picker__list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 260px; overflow-y: auto; border: 1px solid #c9d3cf; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(16 24 40 / 14%); }
+.target-picker__list[hidden] { display: none; }
+.target-picker__option { display: grid; gap: 2px; padding: 10px 12px; border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; min-height: 44px; }
+.target-picker__option small { color: #4b5565; }
+.target-picker__option.is-active, .target-picker__option:hover { background: #e8f1ee; outline: 1px solid #0b5b4c; }
+.target-picker__status { margin-top: 4px; padding: 8px 12px; border: 1px dashed #c9d3cf; border-radius: 8px; color: #4b5565; overflow-wrap: anywhere; }
+.target-picker__hint { color: #4b5565; overflow-wrap: anywhere; }
 .promotion-readonly { margin: 0 0 12px; }
 @media (max-width: 480px) {
   .promotion-table table { min-width: 0; }

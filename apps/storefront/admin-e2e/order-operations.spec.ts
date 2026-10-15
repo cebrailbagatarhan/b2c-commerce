@@ -1,4 +1,10 @@
 import {expect,test} from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 for(const width of [320,1440]) test(`order details and return decisions at ${width}px`,async({page})=>{
  let noteCount=0;let assigned=false;let returnStatus="SUBMITTED";let version=0;let fail=true;
  const request=()=>({returnKey:"ret_test",orderKey:"ord_test",reason:"DAMAGED",comment:"Test müşteri açıklaması",status:returnStatus,version,refundStatus:returnStatus==="RECEIVED"?"WAITING_PROVIDER":"NOT_STARTED",refundEnabled:false,createdAt:"2026-09-28T10:00:00Z",lines:[{lineNo:1,productName:"Test ürün",skuCode:"SKU-01",quantity:1}],events:[{status:returnStatus,actorType:"STAFF",message:"Test durum kaydı",createdAt:"2026-09-28T10:00:00Z"}]});

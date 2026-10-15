@@ -11,6 +11,7 @@ import {
   readRecentlyViewed,
   recordRecentlyViewed,
   railSlugs,
+  batchLookupPath,
 } from "@/lib/recently-viewed";
 import styles from "./store-extras.module.css";
 
@@ -37,7 +38,7 @@ export function RecentlyViewedRail({ recordSlug, excludeSlug }: { recordSlug?: s
     if (slugs.length === 0) return;
 
     const controller = new AbortController();
-    fetch(`/api/v1/catalog/products?slugs=${slugs.map(encodeURIComponent).join(",")}`, {
+    fetch(batchLookupPath(slugs), {
       signal: controller.signal,
       cache: "no-store",
       headers: { Accept: "application/json" },

@@ -34,6 +34,10 @@ services:
       STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD: "false"
       ACCOUNT_PREVIEW_MODE: "true"
       ACCOUNT_EXPOSE_TEST_TOKENS: "true"
+      ACCOUNT_IP_LOGIN_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_REGISTER_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_RESET_MAX_ATTEMPTS: "100000"
+      STAFF_IP_LOGIN_MAX_ATTEMPTS: "100000"
       ACCOUNT_COOKIE_SECURE: "false"
       ACCOUNT_SESSION_COOKIE_NAME: 29harf_local_session
       CART_COOKIE_SECURE: "false"
@@ -50,6 +54,16 @@ services:
       SEARCH_ELASTICSEARCH_ENABLED: "false"
       SEARCH_INDEX_WORKER_ENABLED: "false"
       CATALOG_MEDIA_ENABLED: "false"
+      # Ozel belgeler (fatura, kargo etiketi, disa aktarma dosyasi): varsayilan veritabani. MinIO ile denemek icin
+      # `--profile storage` ile baslatip PRIVATE_DOCUMENTS_BACKEND=s3 verin; bkz. docs/development/ORTAM_DEGISKENLERI.md.
+      PRIVATE_DOCUMENTS_BACKEND: ${PRIVATE_DOCUMENTS_BACKEND:-database}
+      PRIVATE_DOCUMENTS_S3_ENABLED: ${PRIVATE_DOCUMENTS_S3_ENABLED:-false}
+      PRIVATE_DOCUMENTS_S3_ENDPOINT: http://minio:9000
+      PRIVATE_DOCUMENTS_S3_BUCKET: harf-private
+      PRIVATE_DOCUMENTS_S3_ACCESS_KEY: harf-local
+      PRIVATE_DOCUMENTS_S3_SECRET_KEY: ${HARF_LOCAL_MINIO_PASSWORD:-}
+      # Yerel MinIO'da sunucu tarafli sifreleme icin KMS ayari yoktur; uretimde AES256/aws:kms kullanin.
+      PRIVATE_DOCUMENTS_S3_SSE: none
       ACCOUNT_MAIL_ENABLED: "false"
       NOTIFICATION_WORKER_ENABLED: "false"
       STOCK_ALERT_WORKER_ENABLED: "false"
@@ -109,6 +123,34 @@ services:
       timeout: 10s
       retries: 12
 
+  # Yalniz `--profile storage` ile acilir: ozel belgeler icin S3 uyumlu yerel kova (herkese acik degildir, CDN yoktur).
+  # Sifre: HARF_LOCAL_MINIO_PASSWORD (en az 16 karakter; ornegin `openssl rand -hex 16`). Imaj surumleri sabittir.
+  minio:
+    profiles: ["storage"]
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: harf-local
+      MINIO_ROOT_PASSWORD: ${HARF_LOCAL_MINIO_PASSWORD:-}
+    volumes:
+      - minio:/data
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+
+  minio-setup:
+    profiles: ["storage"]
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_PASSWORD: ${HARF_LOCAL_MINIO_PASSWORD:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        until mc alias set local http://minio:9000 harf-local "$$MINIO_ROOT_PASSWORD"; do sleep 1; done &&
+        mc mb --ignore-existing local/harf-private &&
+        mc anonymous set none local/harf-private &&
+        mc version enable local/harf-private
+
   # Yalniz `--profile observability` ile acilir; varsayilan baslatma bu servisleri icermez.
   prometheus:
     profiles: ["observability"]
@@ -138,4 +180,5 @@ services:
     ports: ["127.0.0.1:9093:9093"]
 
 volumes:
+  minio:
   postgres:

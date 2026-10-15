@@ -1,4 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation (JSON-LD, hydration).
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 test("DB to API to storefront catalog integration", async ({ page }) => {
   test.skip(process.env.STOREFRONT_CATALOG_SOURCE !== "api", "Runs only in N07 API integration job.");

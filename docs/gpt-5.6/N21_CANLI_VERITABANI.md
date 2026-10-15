@@ -70,6 +70,17 @@ DB dump global roller/sağlayıcı konfigürasyonu veya S3 görsellerini yedekle
 5. Yeni sipariş/ödeme oluştuysa eski yedeği production üzerine yükleme: bu kayıtları kaybettirir. Önce yazımı durdur, etkilenen sipariş/ödeme aralığını çıkar; ileri düzeltme veya yeni kayıtları koruyan mutabakat planı uygula.
 6. Worker'ları ve trafiği kontrollü aç; hatalı ödeme, stok farkı, başarısız işler, DB disk/bağlantı kullanımı ve son başarılı yedek yaşını izle.
 
+## Özel belge depolama: yedek ve geri yükleme etkisi (7. tur, V46)
+
+`PRIVATE_DOCUMENTS_BACKEND=s3` ile yazılan **yeni** faturalar, kargo etiketleri ve katalog dışa aktarma dosyaları artık veritabanında değil, özel S3 kovasındadır. Sonuçlar:
+
+- `pg_dump` yedeği bu belgelerin baytlarını **içermez**; yalnız satır, `storage_backend='s3'` ve `storage_key` bulunur. DB tek başına geri yüklenirse satırlar durur ama nesne yoksa indirme 404/410 verir.
+- Kova için ayrı yedek şarttır: sürümleme (versioning) açık, silme koruması/yaşam döngüsü tanımlı, mümkünse ikinci bölge/hesapta çoğaltma. Kova yedeği ile DB yedeğinin zamanı birlikte kaydedilir; restore provasında “DB'deki her `s3` satırının nesnesi var mı” sayımı yapılır.
+- Fatura belgeleri yasal saklama kapsamındadır; kova yaşam döngüsü kuralı fatura öneklerini (`private/invoice/`) süresiz/yasal süre boyunca tutmalıdır. Kargo etiketi ve dışa aktarma önekleri (`private/carrier-label/`, `private/catalog-export/`) kısa ömürlüdür; uygulama bunları iptal/süre dolumunda kendisi siler.
+- Kovanın herkese açık erişimi kapalı kalır; erişim anahtarı yalnız bu kovaya yetkili olmalı ve medya anahtarından ayrı tutulmalıdır.
+- Geri dönüş: `PRIVATE_DOCUMENTS_BACKEND=database` yapmak yalnız yeni yazımları değiştirir; `s3` satırları okunabilmek için `PRIVATE_DOCUMENTS_S3_ENABLED=true` kalmalıdır. Aktarım işi (backfill) DB baytlarını yalnız doğrulamadan sonra NULL'lar, bu yüzden aktarımdan **önce** alınan DB yedeği hâlâ baytları taşır; aktarım bitince bu yedeklerin saklama süresi belgelenmelidir.
+- Bu teslimde gerçek bir S3/MinIO sunucusuna karşı koşu yapılmadı (ortamda Docker ve ağ yok); testler süreç içi S3 ikizi kullanır. İlk gerçek kovada dry-run + küçük `MAX_ROWS` ile denenmelidir.
+
 ## Bu teslimin kanıt sınırı
 
 `postgres-persistence` CI işi disposable bir Compose projesinde örnek kayıt/tutarla container replacement + pg_dump/pg_restore denemesi yapar. Mevcut API testleri boş test DB'sinde Flyway ve uygulama bütünlüğünü doğrular. **Bunlar gerçek production veri restore'u, gerçek sağlayıcı disk dayanıklılığı veya Netsis/ödeme kabulünün yerine geçmez.** Bu üç kanıt alınmadan “canlı veritabanı hazır, sorun olmaz” denmez.

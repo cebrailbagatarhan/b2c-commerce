@@ -9,6 +9,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 @Service
 public class AccountService {
@@ -55,18 +56,23 @@ public class AccountService {
             throw new IllegalArgumentException("Preview accounts must use @example.test.");
         }
 
+        rateLimits.consume("register-ip", ipSubject(clientKey), properties.getIpRegisterMaxAttempts());
         rateLimits.consume(
             "register",
             normalized + ":" + clientKey,
             properties.getRegisterMaxAttempts()
         );
 
+        // Same bcrypt cost on both paths so timing does not reveal an existing address.
+        String passwordHash = passwords.encode(password);
+        Optional<CustomerAccount> existing = accounts.findByNormalizedEmail(normalized);
+        if (existing.isPresent()) {
+            notifyExistingOwner(existing.orElseThrow(), normalized);
+            return new RegistrationResult(true, null);
+        }
+
         try {
-            CustomerAccount account = accounts.create(
-                normalized,
-                normalized,
-                passwords.encode(password)
-            );
+            CustomerAccount account = accounts.create(normalized, normalized, passwordHash);
             String verificationToken = tokens.randomToken();
             accountTokens.create(
                 account.id(),
@@ -84,12 +90,45 @@ public class AccountService {
                 clientHash(clientKey)
             );
             return new RegistrationResult(
-                publicAccount(account),
+                true,
                 properties.isExposeTestTokens() ? verificationToken : null
             );
         } catch (DuplicateKeyException exception) {
-            throw new IllegalArgumentException("Account already exists.");
+            // Lost a race with a concurrent registration of the same address: answer the same way.
+            // The failed statement poisoned the transaction, so roll it back quietly.
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return new RegistrationResult(true, null);
         }
+    }
+
+    /**
+     * Registering an address that already has an account answers exactly like a new registration;
+     * the owner gets the news by e-mail instead. Unverified owners get a fresh verification link,
+     * verified ones a "you already have an account" notice with a reset link. At most one notice
+     * per address per rate window, so the form cannot be used to spam a mailbox.
+     */
+    private void notifyExistingOwner(CustomerAccount account, String normalized) {
+        if ("DELETED".equals(account.status()) || properties.isExposeTestTokens()) return;
+        if (!rateLimits.tryConsume("register-notice", normalized, 1)) return;
+        if (!account.verified()) {
+            String verificationToken = tokens.randomToken();
+            accountTokens.create(
+                account.id(),
+                "VERIFY_EMAIL",
+                tokens.sha256(verificationToken),
+                Instant.now().plus(properties.getVerificationTtlMinutes(), ChronoUnit.MINUTES)
+            );
+            notifications.enqueueVerification(account.id(), normalized, verificationToken);
+            return;
+        }
+        String resetToken = tokens.randomToken();
+        accountTokens.create(
+            account.id(),
+            "PASSWORD_RESET",
+            tokens.sha256(resetToken),
+            Instant.now().plus(properties.getPasswordResetTtlMinutes(), ChronoUnit.MINUTES)
+        );
+        notifications.enqueueAccountExists(account.id(), normalized, resetToken);
     }
 
     @Transactional
@@ -116,6 +155,7 @@ public class AccountService {
 
     public LoginResult login(String email, String password, String clientKey, String userAgent) {
         String normalized = AccountValidation.normalizedEmail(email);
+        rateLimits.consume("login-ip", ipSubject(clientKey), properties.getIpLoginMaxAttempts());
         rateLimits.consume(
             "login",
             normalized + ":" + clientKey,
@@ -182,6 +222,7 @@ public class AccountService {
     @Transactional
     public PasswordResetRequestResult requestPasswordReset(String email, String clientKey) {
         String normalized = AccountValidation.normalizedEmail(email);
+        rateLimits.consume("password-reset-ip", ipSubject(clientKey), properties.getIpResetMaxAttempts());
         rateLimits.consume(
             "password-reset",
             normalized + ":" + clientKey,
@@ -219,6 +260,7 @@ public class AccountService {
     public VerificationResendResult resendVerification(String email, String clientKey) {
         String normalized = AccountValidation.normalizedEmail(email);
 
+        rateLimits.consume("password-reset-ip", ipSubject(clientKey), properties.getIpResetMaxAttempts());
         rateLimits.consume(
             "verification-resend",
             normalized + ":" + clientKey,
@@ -281,6 +323,10 @@ public class AccountService {
         );
     }
 
+    private static String ipSubject(String clientKey) {
+        return clientKey == null || clientKey.isBlank() ? "unknown" : clientKey;
+    }
+
     private String clientHash(String clientKey) {
         String value = clientKey == null || clientKey.isBlank() ? "unknown" : clientKey;
         return tokens.sha256(value);
@@ -297,7 +343,7 @@ public class AccountService {
         long id, String email, boolean emailVerified,
         String fullName, String phone, int version
     ) {}
-    public record RegistrationResult(PublicAccount account, String testVerificationToken) {}
+    public record RegistrationResult(boolean accepted, String testVerificationToken) {}
     public record LoginResult(PublicAccount account, String sessionToken, Instant expiresAt) {}
     public record PasswordResetRequestResult(boolean accepted, String testResetToken) {}
     public record VerificationResendResult(boolean accepted, String testVerificationToken) {}

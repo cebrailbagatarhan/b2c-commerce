@@ -185,7 +185,8 @@ class CatalogOperationsIntegrationTests {
         assertThat(response.getHeader("Cache-Control")).contains("no-store");
         String body = response.getContentAsString(StandardCharsets.UTF_8);
         assertThat(body).startsWith("﻿\"Ürün ID\";\"SKU ID\";\"Ürün adı\"");
-        assertThat(body).contains("\"Fiyat (TRY)\"").contains("\"Barkod\"").contains("\"Kontroller\"");
+        assertThat(body).contains("\"Fiyat (TRY)\"").contains("\"Barkod\"").contains("\"Kontroller\"")
+            .contains("\"Birim (ERP)\"").contains("\"Satış birimi\"").contains("\"Paket adedi\"");
         String[] lines = body.split("\r\n");
         assertThat(lines).hasSize(1 + 251); // header + all matching SKUs
         // Leading zeros survive in the file; formulas are neutralised with an apostrophe.
@@ -198,6 +199,14 @@ class CatalogOperationsIntegrationTests {
         String filtered = mvc.perform(get("/api/v1/admin/catalog/skus/export?format=csv&q=0012345").cookie(admin))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(filtered.split("\r\n")).hasSize(2);
+
+        // Sale unit and package quantity come from the SKU, not from the ERP unit text.
+        jdbc.update("update catalog_skus set sale_unit = 'KUTU', package_quantity = 12 where sku_code = '0012345'");
+        String packaged = mvc.perform(get("/api/v1/admin/catalog/skus/export?format=csv&q=0012345").cookie(admin))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String[] packagedLines = packaged.split("\r\n");
+        assertThat(packagedLines[0]).contains("\"Birim (ERP)\";\"Satış birimi\";\"Paket adedi\";\"Fiyat (TRY)\"");
+        assertThat(packagedLines[1]).contains("\"Kutu\"").containsPattern("\"Kutu\";\"12(?:[.,]0+)?\";");
 
         // The export is audited with its filters and row count.
         Map<String, Object> audit = jdbc.queryForMap(
@@ -222,7 +231,11 @@ class CatalogOperationsIntegrationTests {
             .contains("<t xml:space=\"preserve\">=1+1</t>")
             .contains("<t xml:space=\"preserve\">Ürün adı</t>");
         assertThat(sheet).doesNotContain("<f>").doesNotContain("<f ");
-        assertThat(sheet).contains("<autoFilter ref=\"A1:T2\"/>");
+        assertThat(sheet).contains("<autoFilter ref=\"A1:V2\"/>");
+        // The ERP unit stays under its own label; the sale unit and the package quantity follow it.
+        assertThat(sheet).contains("<t xml:space=\"preserve\">Birim (ERP)</t>")
+            .contains("<t xml:space=\"preserve\">Satış birimi</t>")
+            .contains("<t xml:space=\"preserve\">Paket adedi</t>");
     }
 
     @Test

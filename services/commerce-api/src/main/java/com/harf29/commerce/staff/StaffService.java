@@ -47,6 +47,11 @@ public class StaffService {
     public LoginResult login(String email, String password, String clientKey) {
         String normalized = StaffRepository.normalize(email);
         rateLimits.consume(
+            "staff-login-ip",
+            clientKey == null ? "unknown" : clientKey,
+            properties.getIpLoginMaxAttempts()
+        );
+        rateLimits.consume(
             "staff-login",
             normalized + ":" + (clientKey == null ? "unknown" : clientKey),
             properties.getLoginMaxAttempts()

@@ -1,6 +1,12 @@
 import { execFileSync } from "node:child_process";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation (JSON-LD, hydration).
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 // Browser coverage of verified product reviews against a real API (STOREFRONT_CATALOG_SOURCE=api).
 // A review needs a PAID, DELIVERED order line, which has no customer-facing way to be created in a

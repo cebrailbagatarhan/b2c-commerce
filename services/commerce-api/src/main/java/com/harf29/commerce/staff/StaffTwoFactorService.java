@@ -43,6 +43,7 @@ public class StaffTwoFactorService {
     static final int RECOVERY_CODE_COUNT = 10;
     private static final String RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(StaffTwoFactorService.class);
     static final String INVALID_CODE = "Doğrulama kodu hatalı veya süresi geçmiş.";
 
     private final StaffTwoFactorRepository repository;
@@ -153,7 +154,7 @@ public class StaffTwoFactorService {
             if (step < 0) return null;
             if (!repository.activate(staffId, step)) return null;
             List<String> fresh = newRecoveryCodes();
-            repository.replaceRecoveryCodes(staffId, fresh.stream().map(this::hashRecovery).toList());
+            repository.replaceRecoveryCodes(staffId, fresh.stream().map(this::hashRecovery).toList(), cipher.fingerprint());
             return fresh;
         });
         if (codes == null) throw new IllegalArgumentException(INVALID_CODE);
@@ -174,7 +175,7 @@ public class StaffTwoFactorService {
             throw new IllegalArgumentException(INVALID_CODE);
         }
         List<String> fresh = newRecoveryCodes();
-        repository.replaceRecoveryCodes(staffId, fresh.stream().map(this::hashRecovery).toList());
+        repository.replaceRecoveryCodes(staffId, fresh.stream().map(this::hashRecovery).toList(), cipher.fingerprint());
         audit.record(staffId, "STAFF_2FA_RECOVERY_REGENERATED", "STAFF_ACCOUNT", Long.toString(staffId),
             Map.of("changed", List.of("recoveryCodes"), "recoveryCodes", RECOVERY_CODE_COUNT));
         return fresh;
@@ -303,23 +304,39 @@ public class StaffTwoFactorService {
         if (credential == null || code == null) return Verification.INVALID;
         String digits = normalizeDigits(code);
         if (digits.length() == Totp.DIGITS && digits.chars().allMatch(Character::isDigit)) {
-            long step = Totp.matchingStep(secretOf(staffId, credential), digits,
-                Totp.stepAt(clock.instant().getEpochSecond()), WINDOW_STEPS);
-            if (step >= 0 && repository.consumeStep(staffId, step)) return Verification.TOTP;
+            byte[] secret = secretOf(staffId, credential);
+            long step = Totp.matchingStep(secret, digits, Totp.stepAt(clock.instant().getEpochSecond()), WINDOW_STEPS);
+            if (step >= 0 && repository.consumeStep(staffId, step)) {
+                rotateLazily(staffId, credential, secret);
+                return Verification.TOTP;
+            }
             return Verification.INVALID;
         }
         String recovery = normalizeRecovery(code);
-        if (recovery.length() == 10 && repository.useRecoveryCode(staffId, hashRecovery(recovery))) {
+        if (recovery.length() == 10 && repository.useRecoveryCode(staffId, cipher.recoveryCodeHashCandidates(recovery))) {
+            rotateLazily(staffId, credential, null);
             return Verification.RECOVERY;
         }
         return Verification.INVALID;
     }
 
+    /** Reads with the key the row was written with (current or a configured previous key); anything else fails closed. */
     private byte[] secretOf(long staffId, StaffTwoFactorRepository.Credential credential) {
-        if (!credential.keyFingerprint().equals(cipher.fingerprint())) {
-            throw new StaffTotpCipher.TwoFactorUnavailableException(StaffTotpCipher.UNREADABLE);
+        return cipher.decrypt(staffId, credential.secretCiphertext(), credential.keyFingerprint());
+    }
+
+    /**
+     * Lazy key rotation: after a successful second step the secret is re-encrypted with the current
+     * key. Best effort and inside the credential row lock; a failure must never block a valid sign-in.
+     */
+    private void rotateLazily(long staffId, StaffTwoFactorRepository.Credential credential, byte[] knownSecret) {
+        if (cipher.isCurrent(credential.keyFingerprint())) return;
+        try {
+            byte[] secret = knownSecret != null ? knownSecret : secretOf(staffId, credential);
+            repository.rekey(staffId, credential.keyFingerprint(), cipher.encrypt(staffId, secret), cipher.fingerprint());
+        } catch (RuntimeException exception) {
+            log.warn("Could not re-encrypt the second-factor secret of staff {} with the current key.", staffId);
         }
-        return cipher.decrypt(staffId, credential.secretCiphertext());
     }
 
     // ---- helpers --------------------------------------------------------------------------------

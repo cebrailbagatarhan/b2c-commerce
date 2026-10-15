@@ -74,6 +74,7 @@ class CarrierIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     @Autowired CarrierShipmentService carrier;
+    @Autowired com.harf29.commerce.storage.PrivateDocumentStores stores;
     @Autowired CarrierWorker worker;
     @Autowired CarrierGateway gateway;
     @Autowired CarrierProperties properties;
@@ -140,7 +141,9 @@ class CarrierIntegrationTests {
         assertThat((String) row.get("tracking_number")).startsWith("DEMO");
         assertThat(row.get("public_tracking_url")).isNull();
         assertThat(row.get("label_format")).isEqualTo("PDF");
-        assertThat(((byte[]) row.get("label_content"))).startsWith("%PDF".getBytes());
+        // bytes live in the column (database backend) or in the bucket (s3 backend); the store port reads both
+        assertThat(stores.forBackend((String) row.get("label_storage_backend")).get((String) row.get("label_storage_key")).orElseThrow())
+            .startsWith("%PDF".getBytes());
         assertThat(row.get("idempotency_key")).isEqualTo("b2c:c1:pkg-1:g1");
 
         Map<String, Object> shipment = jdbc.queryForMap("select * from commerce_shipments");
@@ -365,7 +368,11 @@ class CarrierIntegrationTests {
     @Test
     void cancelBeforePickupWorksAfterPickupIsRefusedAndReshipUsesNewGeneration() throws Exception {
         String carrierId = createdShipment("c1");
+        Map<String, Object> labelRow = jdbc.queryForMap("select label_storage_backend, label_storage_key from carrier_shipments");
+        assertThat(stores.forBackend((String) labelRow.get("label_storage_backend")).exists((String) labelRow.get("label_storage_key"))).isTrue();
         var view = carrier.cancel(adminId, "c1", "pkg-1");
+        // the label (recipient address) is removed from the store too, not only from the row
+        assertThat(stores.forBackend((String) labelRow.get("label_storage_backend")).exists((String) labelRow.get("label_storage_key"))).isFalse();
         assertThat(view.items().getFirst().status()).isEqualTo("CANCELLED");
         assertThat(fake().isCancelled(carrierId)).isTrue();
         assertThat(jdbc.queryForObject("select status from commerce_shipments", String.class)).isEqualTo("CANCELLED");
@@ -485,7 +492,7 @@ class CarrierIntegrationTests {
 
     // ---- helpers ---------------------------------------------------------
 
-    private String createdShipment(String orderKey) {
+    String createdShipment(String orderKey) {
         order(orderKey, "PAID", "UNFULFILLED", "PAKETLENDI");
         carrier.request(adminId, orderKey, input(null, 1, "2", null));
         assertThat(worker.runOnce()).isEqualTo(1);

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  draftFrom, emptyDraft, isoToIstanbulLocal, istanbulLocalToIso, promotionStatus, ruleSummary, toInput,
+  MAX_TARGETS, addTarget, draftFrom, emptyDraft, isoToIstanbulLocal, istanbulLocalToIso, matchesQuery, promotionStatus, removeTarget,
+  ruleSummary, toInput, withScope,
 } from "../lib/promotions.ts";
 
 const money = (value) => `${value.toFixed(2)} TL`;
@@ -35,7 +36,7 @@ test("rule summaries read naturally for every type", () => {
 });
 
 test("request body only carries the fields of the chosen type and parses Turkish decimals", () => {
-  const draft = { ...draftFrom(rule()), targetKeys: "kitap, kirtasiye;oyuncak", percentOff: "12,5", maxDiscount: "40,00" };
+  const draft = { ...draftFrom(rule()), targets: [{ slug: "kitap", name: "Kitap" }, { slug: "kirtasiye", name: "Kırtasiye" }, { slug: "oyuncak", name: "Oyuncak" }, { slug: "kitap", name: "Kitap (yinelenen)" }], percentOff: "12,5", maxDiscount: "40,00" };
   const body = toInput(draft);
   assert.deepEqual(body.targetKeys, ["kitap", "kirtasiye", "oyuncak"]);
   assert.equal(body.percentOff, 12.5);
@@ -43,8 +44,40 @@ test("request body only carries the fields of the chosen type and parses Turkish
   assert.equal(body.fixedOff, null);
   assert.equal(body.buyQuantity, null);
   assert.equal(body.version, 1);
-  const threshold = toInput({ ...emptyDraft(), type: "THRESHOLD_FIXED", targetScope: "ALL", targetKeys: "x", fixedOff: "25", thresholdGross: "200" });
+  const threshold = toInput({ ...emptyDraft(), type: "THRESHOLD_FIXED", targetScope: "ALL", targets: [{ slug: "x", name: "x" }], fixedOff: "25", thresholdGross: "200" });
   assert.deepEqual(threshold.targetKeys, []);
   assert.equal(threshold.percentOff, null);
   assert.equal(threshold.version, null);
+});
+
+test("a loaded rule becomes slug chips and goes back to the API as the same slugs", () => {
+  const draft = draftFrom(rule({ targetKeys: ["kitap", "defter"] }));
+  assert.deepEqual(draft.targets, [{ slug: "kitap", name: "kitap" }, { slug: "defter", name: "defter" }]);
+  assert.deepEqual(toInput(draft).targetKeys, ["kitap", "defter"]);
+});
+
+test("targets are added once, capped at the server limit and removed by slug", () => {
+  let targets = [];
+  targets = addTarget(targets, { slug: "a", name: "A" });
+  assert.equal(addTarget(targets, { slug: "a", name: "A again" }), targets);
+  assert.equal(addTarget(targets, { slug: "b", name: "B" }).length, 2);
+  assert.deepEqual(removeTarget(addTarget(targets, { slug: "b", name: "B" }), "a").map((t) => t.slug), ["b"]);
+  const full = Array.from({ length: MAX_TARGETS }, (_, i) => ({ slug: `s${i}`, name: `S${i}` }));
+  assert.equal(addTarget(full, { slug: "extra", name: "Extra" }), full);
+});
+
+test("changing the target kind drops the old slugs; keeping it keeps them", () => {
+  const draft = { ...emptyDraft(), targets: [{ slug: "kitap", name: "Kitap" }] };
+  assert.equal(withScope(draft, "CATEGORY"), draft);
+  assert.deepEqual(withScope(draft, "BRAND").targets, []);
+  assert.equal(withScope(draft, "BRAND").targetScope, "BRAND");
+});
+
+test("category filter is Turkish aware and ignores accents", () => {
+  assert.ok(matchesQuery("Kırtasiye Ürünleri", "kirtasiye"));
+  assert.ok(matchesQuery("Işık", "ışık"));
+  assert.ok(matchesQuery("IŞIK", "isik"));
+  assert.ok(matchesQuery("İstanbul", "istanbul"));
+  assert.ok(!matchesQuery("Defter", "kalem"));
+  assert.ok(matchesQuery("Defter", "  "));
 });
