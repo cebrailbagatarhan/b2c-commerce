@@ -259,6 +259,60 @@ class SalesReportIntegrationTests {
     }
 
     @Test
+    void promotionDiscountIsReportedAsAggregateAndSplitFromCouponDiscount() throws Exception {
+        long p1 = order("PR1", accountA, "PAID", "2026-11-05T10:00:00Z", "KUP10", "200.00", "30.00", "79.90", "208.25", "41.65", "249.90", null);
+        line(p1, 1, sku1, "S-1", "Product One", "2", "200.00", "30.00", "141.67", "28.33", "170.00");
+        long p2 = order("PR2", accountB, "PAID", "2026-11-06T10:00:00Z", null, "100.00", "10.00", "79.90", "158.25", "31.65", "189.90", null);
+        line(p2, 1, sku2, "S-2", "Product Two", "1", "100.00", "10.00", "75.00", "15.00", "90.00");
+        long p3 = order("PR3", accountC, "PAID", "2026-11-07T10:00:00Z", "KUP5", "100.00", "5.00", "79.90", "158.25", "31.65", "174.90", null);
+        line(p3, 1, sku2, "S-2", "Product Two", "1", "100.00", "5.00", "79.17", "15.83", "95.00");
+        // An unpaid order with a promotion must not be reported.
+        long unpaid = order("PR4", accountC, "AWAITING_PAYMENT", null, null, "100.00", "50.00", "0.00", "41.67", "8.33", "50.00", "2026-11-08T10:00:00Z");
+        for (long[] promo : new long[][] {{p1, 20}, {p2, 10}, {unpaid, 50}}) {
+            jdbc.update("update commerce_orders set promotion_discount = ? where id = ?", new BigDecimal(promo[1]), promo[0]);
+        }
+        promotion(p1, 11, "Kitapta %15", "PERCENT_OFF", "15.00");
+        promotion(p1, 12, "3 al 2 öde", "BUY_X_PAY_Y", "5.00");
+        promotion(p2, 11, "Kitapta %15", "PERCENT_OFF", "10.00");
+        promotion(unpaid, 11, "Kitapta %15", "PERCENT_OFF", "50.00");
+
+        Cookie admin = login("report-admin@example.test");
+        String november = "from=2026-11-01&to=2026-11-30";
+        JsonNode promotions = call("promotions?" + november, admin);
+        assertThat(promotions.path("paidOrders").asLong()).isEqualTo(3);
+        assertThat(promotions.path("promotionOrders").asLong()).isEqualTo(2);
+        assertMoney(promotions.path("promotionOrderSharePercent"), "66.67");
+        assertMoney(promotions.path("totalDiscount"), "30.00");
+        JsonNode rows = promotions.path("rows");
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0).path("name").asText()).isEqualTo("Kitapta %15");
+        assertThat(rows.get(0).path("orders").asLong()).isEqualTo(2);
+        assertMoney(rows.get(0).path("discount"), "25.00");
+        assertMoney(rows.get(0).path("averageDiscount"), "12.50");
+        assertThat(rows.get(1).path("name").asText()).isEqualTo("3 al 2 öde");
+        assertMoney(rows.get(1).path("discount"), "5.00");
+        assertThat(promotions.toString()).doesNotContain("@example.test", "accountId", "email");
+
+        JsonNode totals = call("overview?" + november + "&group=month", admin).path("totals");
+        assertMoney(totals.path("discount"), "45.00");
+        assertMoney(totals.path("promotionDiscount"), "30.00");
+        JsonNode coupons = call("coupons?" + november, admin);
+        assertMoney(coupons.path("totalDiscount"), "15.00");   // coupon part only: 10.00 + 5.00
+        assertThat(coupons.path("rows").get(0).path("code").asText()).isEqualTo("KUP10");
+        assertMoney(coupons.path("rows").get(0).path("discount"), "10.00");
+
+        mvc.perform(get(BASE + "promotions?" + november).cookie(login("report-support@example.test")))
+            .andExpect(status().isForbidden());
+    }
+
+    private void promotion(long orderId, long promotionId, String name, String type, String discount) {
+        jdbc.update("""
+            insert into commerce_order_promotions(order_id, promotion_id, promotion_name, promo_type, discount, stackable_with_coupon)
+            values (?, ?, ?, ?, ?, false)
+            """, orderId, promotionId, name, type, new BigDecimal(discount));
+    }
+
+    @Test
     void returnRateExcludesRejectedAndWithdrawn() throws Exception {
         Cookie admin = login("report-admin@example.test");
         JsonNode products = call("returns?" + SEPTEMBER + "&dimension=product", admin);
@@ -302,7 +356,7 @@ class SalesReportIntegrationTests {
 
     @Test
     void onlyManagementAndAdminCanRead() throws Exception {
-        for (String path : new String[] {"overview", "categories", "brands", "products", "coupons", "returns"}) {
+        for (String path : new String[] {"overview", "categories", "brands", "products", "coupons", "promotions", "returns"}) {
             mvc.perform(get(BASE + path + "?" + SEPTEMBER)).andExpect(status().isUnauthorized());
             for (String email : new String[] {"report-support@example.test", "report-warehouse@example.test", "report-content@example.test"}) {
                 mvc.perform(get(BASE + path + "?" + SEPTEMBER).cookie(login(email))).andExpect(status().isForbidden());

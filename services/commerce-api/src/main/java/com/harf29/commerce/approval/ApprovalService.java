@@ -32,6 +32,7 @@ public class ApprovalService {
     public static final String TYPE_REFUND = "REFUND";
     public static final String TYPE_STAFF_PASSWORD_RESET = "STAFF_PASSWORD_RESET";
     public static final String TYPE_STAFF_ROLE_ESCALATION = "STAFF_ROLE_ESCALATION";
+    public static final String TYPE_STAFF_TWO_FACTOR_RESET = "STAFF_TWO_FACTOR_RESET";
     static final Set<String> APPROVER_ROLES = Set.of("ADMIN", "MANAGEMENT");
     static final String TARGET = "APPROVAL";
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApprovalService.class);

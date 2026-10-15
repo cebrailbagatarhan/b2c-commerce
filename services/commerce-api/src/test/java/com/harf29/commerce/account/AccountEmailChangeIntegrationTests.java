@@ -421,6 +421,8 @@ class AccountEmailChangeIntegrationTests {
         mvc.perform(get("/api/v1/account/me").cookie(sessionCookie(phone))).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/account/me").cookie(sessionCookie(laptop))).andExpect(status().isUnauthorized());
         tryLogin("uma2@example.test", PASSWORD, 401);
+        // The old password is dead too: the restored address cannot sign in until the reset completes.
+        tryLogin("uma@example.test", PASSWORD, 401);
 
         // Single use.
         mvc.perform(csrf(post("/api/v1/account/email-change/undo"), null)
@@ -433,11 +435,13 @@ class AccountEmailChangeIntegrationTests {
         var undoneMail = outbox.recent(10).stream().filter(r -> r.templateKey().equals("EMAIL_CHANGE_UNDONE")).findFirst().orElseThrow();
         assertThat(undoneMail.recipientEmail()).isEqualTo("uma@example.test");
         assertThat(templates.render(undoneMail).text())
-            .contains("https://shop.example.test/hesap/parola-yenile?token=" + freshReset);
+            .contains("https://shop.example.test/hesap/parola-yenile?token=" + freshReset)
+            .contains("geçersiz kılındı");
         mvc.perform(csrf(post("/api/v1/account/password/reset/confirm"), null)
             .content("{\"token\":\"" + freshReset + "\",\"newPassword\":\"AnotherPass-456\"}"))
             .andExpect(status().isNoContent());
         tryLogin("uma@example.test", "AnotherPass-456", 200);
+        tryLogin("uma@example.test", PASSWORD, 401);
 
         assertThat(jdbc.queryForObject(
             "select count(*) from customer_access_events where event_type = 'EMAIL_CHANGE_UNDONE'", Integer.class)).isEqualTo(1);

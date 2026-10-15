@@ -1,4 +1,6 @@
-export const importColumns = ["skuCode", "barcode", "publicPrice", "stockQuantity", "vatRate", "name", "slug", "categorySlug", "brandName", "description"] as const;
+export const importColumns = ["skuCode", "barcode", "publicPrice", "stockQuantity", "vatRate", "name", "slug", "categorySlug", "brandName", "description", "saleUnit", "packageQuantity"] as const;
+/** Files made from the earlier template (without the unit columns) stay valid: blank = keep existing / ADET,1. */
+const legacyColumnCount = 10;
 export type ImportRow = Record<typeof importColumns[number], string>;
 export type ImportLine = { row: number; action: "CREATE" | "UPDATE"; input: ImportRow; before: Record<string,string>; after: Record<string,string>; errors: string[] };
 export type ImportPreview = { id: string; lines: ImportLine[]; valid: boolean; status: "PREVIEW" | "APPLIED" };
@@ -40,12 +42,15 @@ export async function readImportFile(file: File): Promise<ImportRow[]> {
     });
   } else throw new Error("CSV veya XLSX dosyası seçin.");
   const header=matrix.shift()?.map(s=>s.trim());
-  if(!header||header.length!==importColumns.length||header.some((s,i)=>s!==importColumns[i]))throw new Error("Sütun adları ve sırası şablonla aynı olmalı.");
+  const legacyHeader=!!header&&header.length>=legacyColumnCount&&header.slice(legacyColumnCount).every(s=>s==="")
+    &&header.slice(0,legacyColumnCount).every((s,i)=>s===importColumns[i]);
+  if(!header||!(legacyHeader||(header.length===importColumns.length&&header.every((s,i)=>s===importColumns[i]))))throw new Error("Sütun adları ve sırası şablonla aynı olmalı.");
+  const width=header.length;
   const rows=matrix.filter(row=>row.some(s=>s.trim()!==""));
   if(rows.length===0||rows.length>200)throw new Error("Dosya 1–200 veri satırı içermeli.");
   return rows.map((row,index)=>{
-    if(row.length!==importColumns.length)throw new Error(`Satır ${index+2}: sütun sayısı hatalı.`);
-    return Object.fromEntries(importColumns.map((key,i)=>[key,row[i]])) as ImportRow;
+    if(row.length!==width)throw new Error(`Satır ${index+2}: sütun sayısı hatalı.`);
+    return Object.fromEntries(importColumns.map((key,i)=>[key,row[i]??""])) as ImportRow;
   });
 }
 export async function downloadImportTemplate() {

@@ -36,8 +36,12 @@ public class StaffController {
         this.clientAddresses = clientAddresses;
     }
 
+    /**
+     * Step one. Returns the staff profile and sets the session cookie, or, when a second factor is
+     * due, {@code {"twoFactorRequired":true,"challenge":...}} without any cookie.
+     */
     @PostMapping("/login")
-    public StaffService.PublicStaff login(
+    public Object login(
         @RequestBody LoginRequest request,
         HttpServletRequest http,
         HttpServletResponse response
@@ -47,6 +51,24 @@ public class StaffController {
             request.password(),
             clientKey(http)
         );
+        return respond(login, response);
+    }
+
+    /** Step two: the ticket from step one plus an authenticator or recovery code. */
+    @PostMapping("/login/2fa")
+    public Object loginSecondStep(
+        @RequestBody TwoFactorLoginRequest request,
+        HttpServletRequest http,
+        HttpServletResponse response
+    ) {
+        return respond(service.completeTwoFactor(request.challenge(), request.code(), clientKey(http)), response);
+    }
+
+    private Object respond(StaffService.LoginResult login, HttpServletResponse response) {
+        response.addHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (login.challenge() != null) {
+            return Map.of("twoFactorRequired", true, "challenge", login.challenge());
+        }
         Duration maxAge = Duration.between(
             OffsetDateTime.now(ZoneOffset.UTC),
             login.expiresAt()
@@ -109,6 +131,16 @@ public class StaffController {
             .body(Map.of("error", exception.getMessage()));
     }
 
+    @ExceptionHandler(StaffTwoFactorService.TwoFactorChallengeException.class)
+    ResponseEntity<Map<String, String>> challengeGone(StaffTwoFactorService.TwoFactorChallengeException exception) {
+        return ResponseEntity.status(HttpStatus.GONE).body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(StaffTotpCipher.TwoFactorUnavailableException.class)
+    ResponseEntity<Map<String, String>> twoFactorUnavailable(StaffTotpCipher.TwoFactorUnavailableException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", exception.getMessage()));
+    }
+
     private String clientKey(HttpServletRequest request) {
         return clientAddresses.resolve(request);
     }
@@ -124,5 +156,6 @@ public class StaffController {
     }
 
     public record LoginRequest(String email, String password) {}
+    public record TwoFactorLoginRequest(String challenge, String code) {}
     public record PasswordChangeRequest(String currentPassword, String newPassword) {}
 }

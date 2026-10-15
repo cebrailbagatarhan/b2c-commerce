@@ -1,5 +1,6 @@
 package com.harf29.commerce.order;
 
+import com.harf29.commerce.pricing.PricingService.AppliedPromotion;
 import com.harf29.commerce.pricing.PricingService.Quote;
 import com.harf29.commerce.pricing.PricingService.QuoteLine;
 import java.math.BigDecimal;
@@ -99,12 +100,12 @@ public class OrderRepository {
                 vat_total, grand_total, coupon_code, shipping_method,
                 shipping_address_snapshot, billing_address_snapshot,
                 terms_version, terms_accepted_at, quote_fingerprint,
-                reservation_expires_at
+                reservation_expires_at, promotion_discount
             )
             values (
                 ?, ?, ?, ?, 'AWAITING_PAYMENT',
                 ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                ?::jsonb, ?::jsonb, ?, ?, ?, ?
+                ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?
             )
             returning id, order_key, account_id, checkout_draft_id, idempotency_key, status,
                       currency, merchandise_gross, discount, shipping_gross, net_total,
@@ -133,17 +134,39 @@ public class OrderRepository {
             termsVersion,
             termsAcceptedAt,
             quoteFingerprint,
-            reservationExpiresAt
+            reservationExpiresAt,
+            quote.promotionDiscount()
         );
+    }
+
+    /** Snapshot of the automatic promotions applied to the order (one row per promotion). */
+    public void insertPromotions(long orderId, List<AppliedPromotion> applied) {
+        for (AppliedPromotion promotion : applied) {
+            jdbc.update("""
+                insert into commerce_order_promotions(
+                    order_id, promotion_id, promotion_name, promo_type, discount, stackable_with_coupon
+                )
+                values (?, ?, ?, ?, ?, ?)
+                """,
+                orderId,
+                promotion.id(),
+                promotion.name(),
+                promotion.type(),
+                promotion.discount(),
+                promotion.stackableWithCoupon()
+            );
+        }
     }
 
     public void insertLine(long orderId, int lineNo, long skuId, QuoteLine line) {
         jdbc.update("""
             insert into commerce_order_lines(
                 order_id, line_no, sku_id, sku_code, product_slug, product_name,
-                quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross
+                quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross,
+                sale_unit, package_quantity, promotion_id, promotion_name, promotion_discount
             )
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, s.sale_unit, s.package_quantity, ?, ?, ?
+            from catalog_skus s where s.id = ?
             """,
             orderId,
             lineNo,
@@ -158,14 +181,19 @@ public class OrderRepository {
             line.discount(),
             line.net(),
             line.vat(),
-            line.gross()
+            line.gross(),
+            line.promotionId(),
+            line.promotionName(),
+            line.promotionDiscount(),
+            skuId
         );
     }
 
     public List<OrderLineRow> lines(long orderId) {
         return jdbc.query("""
             select order_id, line_no, sku_id, sku_code, product_slug, product_name,
-                   quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross
+                   quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross,
+                   sale_unit, package_quantity
             from commerce_order_lines
             where order_id = ?
             order by line_no
@@ -184,7 +212,9 @@ public class OrderRepository {
                 rs.getBigDecimal("discount"),
                 rs.getBigDecimal("net"),
                 rs.getBigDecimal("vat"),
-                rs.getBigDecimal("gross")
+                rs.getBigDecimal("gross"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             ),
             orderId
         );
@@ -305,6 +335,9 @@ public class OrderRepository {
         BigDecimal discount,
         BigDecimal net,
         BigDecimal vat,
-        BigDecimal gross
+        BigDecimal gross,
+        /** Snapshot at order time; null for orders created before V42 (unit unknown). */
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 }

@@ -75,6 +75,9 @@ export type OrderLine = {
   discount: number;
   vat: number;
   gross: number;
+  /** Sale unit and package size at order time; null for orders placed before the unit was recorded. */
+  saleUnit?: string | null;
+  packageQuantity?: number | null;
 };
 
 export type OrderEvent = {

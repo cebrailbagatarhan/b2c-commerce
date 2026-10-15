@@ -163,6 +163,7 @@ public class OrderService {
         );
 
         billingProfiles.snapshotOrder(order.id(), draft.id());
+        orders.insertPromotions(order.id(), quote.promotions());
 
         cartItems.stream()
             .sorted(Comparator.comparingLong(ItemRow::skuId))

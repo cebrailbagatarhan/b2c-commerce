@@ -227,6 +227,15 @@ export async function loadActiveCampaigns(input?: { category?: string; product?:
   ) ?? [];
 }
 
+export type ProductPromotionBadge = { id: number; name: string; buyQuantity: number; payQuantity: number; label: string };
+
+/** Active "X al Y öde" rules for a product; empty on fixture data or API failure. */
+export async function loadProductPromotions(slug: string) {
+  if (source() === "fixture") return [] as ProductPromotionBadge[];
+  return (
+    await apiGet<ProductPromotionBadge[]>(`/api/v1/marketing/promotions/product/${encodeURIComponent(slug)}`)
+  ) ?? [];
+}
 
 export async function loadHomeCatalog() {
   if (source() === "fixture") {

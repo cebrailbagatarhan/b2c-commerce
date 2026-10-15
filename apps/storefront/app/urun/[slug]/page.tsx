@@ -1,3 +1,4 @@
+import { loadProductRatings } from "@/lib/product-rating-server";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -7,7 +8,8 @@ import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
 import { ProductPurchasePanel } from "./purchase-panel";
-import { loadActiveCampaigns, loadProductCatalog } from "@/lib/catalog-data";
+import { loadActiveCampaigns, loadProductCatalog, loadProductPromotions } from "@/lib/catalog-data";
+import { PromotionBadges } from "@/app/components/promotion-badges";
 import { ProductGallery } from "./product-gallery";
 import { DeliveryInfo } from "@/app/components/delivery-info";
 import { ShareButtons } from "@/app/components/share-buttons";
@@ -51,9 +53,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!catalog) redirect(`/arama?q=${encodeURIComponent(slug)}`);
 
   const { product, category, related } = catalog;
-  const [campaigns, reviews] = await Promise.all([
+  const [campaigns, promotionBadges, reviews, ratings] = await Promise.all([
     loadActiveCampaigns({ category: product.categorySlug, product: product.slug }),
+    loadProductPromotions(product.slug),
     catalog.source === "api" ? loadPublicReviews(product.slug) : Promise.resolve(null),
+    loadProductRatings(related),
   ]);
 
   return (
@@ -79,6 +83,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <span>{catalog.source === "api" ? "Bu ortamda alışveriş akışını deneyebilirsiniz; gerçek ödeme alınmaz." : "Bu ürün, fiyat ve özellikler sentetik demo veridir."}</span>
         </div>
         <CampaignStrip campaigns={campaigns} />
+        <PromotionBadges badges={promotionBadges} />
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           <a href="/">Ana sayfa</a><span>/</span>
           {category ? <a href={`/kategori/${category.slug}`}>{category.name}</a> : <span>Katalog</span>}
@@ -114,7 +119,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         {related.length > 0 && (
           <section className="market-section" aria-labelledby="related-title">
             <div className="market-section__title"><div><span>Aynı kategoriden</span><h2 id="related-title">Bunlara da göz at</h2></div></div>
-            <div className="product-rail product-rail--related">{related.map((item) => <StoreProductCard product={item} key={item.id} />)}</div>
+            <div className="product-rail product-rail--related">{related.map((item) => <StoreProductCard product={item} ratings={ratings} key={item.id} />)}</div>
           </section>
         )}
 

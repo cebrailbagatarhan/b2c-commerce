@@ -104,6 +104,76 @@ class CatalogWorkflowIntegrationTests {
         assertThat(search.search(query).productIds()).doesNotContain(product);
         assertThat(search.search(new CatalogSearchQuery("%",List.of(),List.of(),null,null,Map.of(),CatalogSearchSort.RELEVANCE,0,60)).productIds()).isEmpty();
     }
+    // ---- 6. tur: sale unit and package quantity columns in the import --------------------------------------
+    AdminCatalogImportService.Row withUnit(AdminCatalogImportService.Row r,String unit,String quantity){
+        return new AdminCatalogImportService.Row(r.skuCode(),r.barcode(),r.publicPrice(),r.stockQuantity(),r.vatRate(),r.name(),r.slug(),r.categorySlug(),r.brandName(),r.description(),unit,quantity);
+    }
+    AdminCatalogImportService.Row plainUpdate(){return withUnit(new AdminCatalogImportService.Row(code,"","10","1","10","","","","",""),"","");}
+    void setUnit(String unit,String quantity){
+        var v=variants.detail(product,sku);
+        variants.update(staff,product,sku,new AdminVariantService.Edit(v.version(),v.skuCode(),v.barcode(),v.publicPrice(),v.stockQuantity(),v.vatRate(),v.active(),unit,new BigDecimal(quantity)));
+    }
+    List<String> errorsOf(AdminCatalogImportService.Row row){return imports.preview(staff,List.of(row)).lines().getFirst().errors();}
+    @Test void blankUnitColumnsKeepTheExistingUnitAndPreviewShowsUnitChanges(){
+        setUnit("KUTU","6");
+        var keep=imports.preview(staff,List.of(plainUpdate()));assertThat(keep.valid()).isTrue();
+        var line=keep.lines().getFirst();
+        assertThat(line.before()).containsEntry("saleUnit","KUTU").containsEntry("packageQuantity","6.000");
+        assertThat(line.after()).containsEntry("saleUnit","KUTU").containsEntry("packageQuantity","6.000");
+        imports.apply(staff,keep.id());
+        assertThat(variants.detail(product,sku).saleUnit()).isEqualTo("KUTU");
+
+        var change=imports.preview(staff,List.of(withUnit(plainUpdate(),"paket","24")));assertThat(change.valid()).isTrue();
+        assertThat(change.lines().getFirst().before()).containsEntry("saleUnit","KUTU").containsEntry("packageQuantity","6.000");
+        assertThat(change.lines().getFirst().after()).containsEntry("saleUnit","PAKET").containsEntry("packageQuantity","24.000");
+        assertThat(variants.detail(product,sku).saleUnit()).isEqualTo("KUTU"); // preview writes nothing
+        imports.apply(staff,change.id());
+        var saved=variants.detail(product,sku);assertThat(saved.saleUnit()).isEqualTo("PAKET");assertThat(saved.packageQuantity()).isEqualByComparingTo("24");
+
+        // Only the quantity given: the unit stays, the quantity changes.
+        imports.apply(staff,imports.preview(staff,List.of(withUnit(plainUpdate(),"","12"))).id());
+        assertThat(variants.detail(product,sku).packageQuantity()).isEqualByComparingTo("12");
+
+        // Back to a plain unit with a blank quantity: quantity becomes 1.
+        imports.apply(staff,imports.preview(staff,List.of(withUnit(plainUpdate(),"ADET",""))).id());
+        saved=variants.detail(product,sku);assertThat(saved.saleUnit()).isEqualTo("ADET");assertThat(saved.packageQuantity()).isEqualByComparingTo("1");
+    }
+    @Test void unitColumnsFollowTheVariantEditorRules(){
+        // Existing SKU is ADET/1.
+        assertThat(errorsOf(withUnit(plainUpdate(),"","3"))).anyMatch(e->e.contains("ADET biriminde paket adedi 1 olmalı"));
+        assertThat(errorsOf(withUnit(plainUpdate(),"KG","2"))).anyMatch(e->e.contains("KG biriminde paket adedi 1 olmalı"));
+        assertThat(errorsOf(withUnit(plainUpdate(),"KUTU",""))).anyMatch(e->e.contains("paket adedini de girin"));
+        assertThat(errorsOf(withUnit(plainUpdate(),"DESTE","2"))).anyMatch(e->e.contains("Geçersiz satış birimi"));
+        assertThat(errorsOf(withUnit(plainUpdate(),"KUTU","0"))).anyMatch(e->e.contains("sıfırdan büyük"));
+        assertThat(errorsOf(withUnit(plainUpdate(),"KUTU","1.2345"))).anyMatch(e->e.contains("Paket adedi"));
+        assertThat(errorsOf(withUnit(plainUpdate(),"KUTU","-2"))).anyMatch(e->e.contains("Paket adedi"));
+        var ok=imports.preview(staff,List.of(withUnit(plainUpdate(),"koli","6")));assertThat(ok.valid()).isTrue();
+        // An invalid row blocks the whole apply, nothing is written.
+        var bad=imports.preview(staff,List.of(withUnit(plainUpdate(),"KUTU","8"),withUnit(new AdminCatalogImportService.Row("NEWU-"+key,"","1","1","20","Birim","unit-"+key,"workflow","Workflow",""),"GRAM","2")));
+        assertThat(bad.valid()).isFalse();conflict(()->imports.apply(staff,bad.id()));
+        assertThat(variants.detail(product,sku).saleUnit()).isEqualTo("ADET");
+    }
+    @Test void newSkuDefaultsToAdetOneOrTakesTheGivenPackageUnit(){
+        var plain=withUnit(create("p"+key),"","");
+        var boxed=withUnit(create("b"+key),"KUTU","12");
+        var preview=imports.preview(staff,List.of(plain,boxed));assertThat(preview.valid()).isTrue();
+        assertThat(preview.lines().get(0).after()).containsEntry("saleUnit","ADET").containsEntry("packageQuantity","1.000");
+        assertThat(preview.lines().get(1).after()).containsEntry("saleUnit","KUTU").containsEntry("packageQuantity","12.000");
+        imports.apply(staff,preview.id());
+        assertThat(jdbc.queryForObject("select sale_unit||':'||package_quantity from catalog_skus where sku_code=?",String.class,"NEW-p"+key)).isEqualTo("ADET:1.000");
+        assertThat(jdbc.queryForObject("select sale_unit||':'||package_quantity from catalog_skus where sku_code=?",String.class,"NEW-b"+key)).isEqualTo("KUTU:12.000");
+        assertThat(errorsOf(withUnit(create("m"+key),"KUTU",""))).anyMatch(e->e.contains("paket adedini de girin"));
+        assertThat(errorsOf(withUnit(create("n"+key),"PAKET","0"))).anyMatch(e->e.contains("sıfırdan büyük"));
+        assertThat(errorsOf(withUnit(create("o"+key),"LITRE","2"))).anyMatch(e->e.contains("LITRE biriminde paket adedi 1 olmalı"));
+    }
+    @Test void oneBarcodeCannotStandForTwoPackageContentsInAnImport(){
+        String barcode="99"+key.replace("-","").substring(0,10);
+        catalog.create(staff,new AdminCatalogService.ProductInput("Barkod sahibi "+key,"owner-"+key,"Test","Workflow","workflow","OWN-"+key,barcode,BigDecimal.TEN,BigDecimal.ONE,BigDecimal.TEN,true));
+        var row=withUnit(new AdminCatalogImportService.Row("BARC-"+key,barcode,"1","1","20","Barkodlu","barc-"+key,"workflow","Workflow",""),"KUTU","12");
+        assertThat(errorsOf(row)).anyMatch(e->e.contains("farklı birim veya paket adediyle"));
+        // The previous 10-column shape still means "unit blank" and is rejected by the existing duplicate-barcode rule.
+        assertThat(errorsOf(new AdminCatalogImportService.Row("BARC2-"+key,barcode,"1","1","20","Barkodlu","barc2-"+key,"workflow","Workflow",""))).isNotEmpty();
+    }
     AdminWorkQueueController.Queue queueFor(String role) {
         var principal=new StaffPrincipal(staff,"test",Set.of(role));
         var context=org.springframework.security.core.context.SecurityContextHolder.getContext();

@@ -1039,12 +1039,121 @@ paths:
             schema: { $ref: "#/components/schemas/StaffLoginRequest" }
       responses:
         "200":
+          description: >-
+            Parola doğruysa ve ikinci adım gerekmiyorsa personel oturumu açıldı (çerez set edilir). İkinci adım
+            gerekiyorsa çerez set EDİLMEZ; yanıt kısa ömürlü bir doğrulama biletidir.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/StaffView" }
+                  - { $ref: "#/components/schemas/StaffTwoFactorChallenge" }
+        "401": { description: Personel bilgileri geçersiz. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "429": { description: Çok fazla giriş denemesi. }
+  /api/v1/admin/auth/login/2fa:
+    post:
+      operationId: staffLoginSecondStep
+      summary: İkinci adım. Giriş biletini ve doğrulama uygulaması ya da kurtarma kodunu alır; oturumu açar.
+      description: >-
+        Kod, geçerli 30 sn adımı ±1 içinde olmalı ve aynı adım ikinci kez kabul edilmez. Kurtarma kodu tek kullanımlıktır.
+        Bilet yanlış denemelerde ve süre dolunca 410 döner; parolayla yeniden başlanır. Hesap başına yanlış deneme sınırı aşılınca 429.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffTwoFactorLoginRequest" }
+      responses:
+        "200":
           description: Personel oturumu açıldı.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/StaffView" }
-        "401": { description: Personel bilgileri geçersiz. }
+        "400": { description: Kod hatalı veya süresi geçmiş. }
         "403": { description: CSRF doğrulaması başarısız. }
+        "410": { description: Bilet geçersiz, kullanılmış, süresi dolmuş veya çok fazla yanlış deneme. }
+        "429": { description: Çok fazla deneme; hesap kilitli. }
+        "503": { description: İkinci adım bu ortamda yapılandırılmamış. }
+  /api/v1/admin/auth/2fa:
+    get:
+      operationId: getStaffTwoFactorStatus
+      summary: Oturumdaki personelin iki adımlı doğrulama durumunu döndürür.
+      responses:
+        "200":
+          description: Durum.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTwoFactorStatus" }
+        "401": { description: Personel oturumu yok. }
+  /api/v1/admin/auth/2fa/enroll/start:
+    post:
+      operationId: startStaffTwoFactorEnrolment
+      summary: Parolayı yeniden doğrular, bekleyen bir sır üretir.
+      description: Sır ve otpauth URI yalnızca bu yanıtta döner (no-store). Kurulum ilk geçerli kodla onaylanana kadar giriş değişmez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffPasswordRequest" }
+      responses:
+        "200":
+          description: Kurulum bilgisi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTwoFactorEnrolment" }
+        "400": { description: Parola hatalı. }
+        "409": { description: İki adımlı doğrulama zaten açık. }
+        "429": { description: Çok fazla deneme. }
+        "503": { description: Şifreleme anahtarı yapılandırılmamış. }
+  /api/v1/admin/auth/2fa/enroll/confirm:
+    post:
+      operationId: confirmStaffTwoFactorEnrolment
+      summary: İlk kodla kurulumu onaylar ve 10 tek kullanımlık kurtarma kodu döndürür.
+      description: Kurtarma kodları yalnızca bu yanıtta gösterilir; diğer oturumlar kapatılır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffCodeRequest" }
+      responses:
+        "200":
+          description: Etkinleştirildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffRecoveryCodes" }
+        "400": { description: Kod hatalı veya bekleyen kurulum yok. }
+        "429": { description: Çok fazla deneme. }
+  /api/v1/admin/auth/2fa/recovery-codes:
+    post:
+      operationId: regenerateStaffRecoveryCodes
+      summary: Parola ve güncel doğrulama koduyla kurtarma kodlarını yeniler (eskiler geçersiz olur).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffPasswordCodeRequest" }
+      responses:
+        "200":
+          description: Yeni kodlar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffRecoveryCodes" }
+        "400": { description: Parola veya kod hatalı. }
+        "429": { description: Çok fazla deneme. }
+  /api/v1/admin/auth/2fa/disable:
+    post:
+      operationId: disableStaffTwoFactor
+      summary: Parola ve kodla ikinci adımı kapatır; diğer oturumlar kapanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffPasswordCodeRequest" }
+      responses:
+        "204": { description: Kapatıldı. }
+        "400": { description: Parola veya kod hatalı. }
+        "409": { description: Rol için zorunlu veya zaten kapalı. }
+        "429": { description: Çok fazla deneme. }
   /api/v1/admin/auth/me:
     get:
       operationId: getStaffSession
@@ -1191,6 +1300,22 @@ paths:
         "403": { description: ADMIN rolü veya CSRF gerekir. }
         "404": { description: Personel bulunamadı. }
         "409": { description: Kendi parolanız bu uçla sıfırlanamaz. }
+  /api/v1/admin/staff/{id}/reset-2fa:
+    post:
+      operationId: resetStaffTwoFactor
+      summary: Personelin ikinci adımını sıfırlar ve tüm oturumlarını kapatır (yalnız ADMIN, denetimli).
+      description: APPROVAL_STAFF_ACTIONS_ENABLED açıksa işlem ikinci kişi onayına düşer (pendingApprovalKey dolu döner).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Güncel hesap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccount" }
+        "403": { description: ADMIN rolü veya CSRF gerekir. }
+        "404": { description: Personel bulunamadı. }
+        "409": { description: Kendi hesabınız veya ikinci adımı açık olmayan hesap. }
   /api/v1/admin/audit-events:
     get:
       operationId: listAuditEvents
@@ -1714,6 +1839,24 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SalesReportCoupons" }
         "400": { description: Geçersiz tarih aralığı, gruplama veya boyut. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/analytics/sales-report/promotions:
+    get:
+      operationId: getSalesReportPromotions
+      summary: Otomatik kampanya başına sipariş sayısı ve indirim toplamı.
+      description: >-
+        Yalnız PAID siparişler, paid_at'e göre Europe/Istanbul gün sınırlarıyla (en fazla 366 gün). Kampanya adı sipariş anındaki anlık kayıttan gelir.
+        Yalnız toplamlar; müşteri verisi yoktur. ADMIN ve MANAGEMENT.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: Dahil son gün. }
+      responses:
+        "200":
+          description: Rapor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesReportPromotions" }
+        "400": { description: Geçersiz tarih aralığı. }
         "403": { description: Rol yetersiz. }
   /api/v1/admin/analytics/sales-report/returns:
     get:
@@ -4173,7 +4316,87 @@ paths:
         '400': { description: Geçersiz filtre veya biçim. }
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
+        '409':
+          description: >-
+            Sonuç `catalog.export.sync-max-skus` (varsayılan 20000) üzerinde; doğrudan indirme yok, arka plan işini
+            kullanın. Hiçbir bayt yazılmaz.
         '422': { description: Sınır aşıldı; filtreyi daraltın, dosya üretilmedi. }
+  /api/v1/admin/catalog/skus/export-jobs:
+    get:
+      operationId: listAdminCatalogSkuExportJobs
+      summary: Son dışa aktarma işleri (kişi kendisininkini görür; ADMIN hepsini).
+      responses:
+        '200':
+          description: En çok 10 iş.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CatalogSkuExportJob' } }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+    post:
+      operationId: createAdminCatalogSkuExportJob
+      summary: Büyük SKU dışa aktarmasını arka planda hazırlanmak üzere kuyruğa alır.
+      description: >-
+        ADMIN, MANAGEMENT veya CONTENT, CSRF zorunlu. Filtre ve toplam sınır (`catalog.export.max-skus`) hemen
+        doğrulanır. Aynı kişinin aynı biçim ve filtredeki aktif işi varsa yenisi açılmaz; kişi başı en çok 2 aktif iş.
+        İstek denetlenir (`CATALOG_SKU_EXPORT_JOB_REQUEST`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format: { type: string, enum: [xlsx, csv], default: xlsx }
+                q: { type: string, maxLength: 200 }
+                source: { type: string, enum: [ALL, ERP, ADMIN] }
+                publication: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED] }
+                category: { type: string, maxLength: 180 }
+                quality: { type: string }
+      responses:
+        '202':
+          description: İş kuyrukta (ya da var olan aynı iş).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogSkuExportJob' }
+        '400': { description: Geçersiz filtre veya biçim. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz veya CSRF. }
+        '422': { description: Toplam SKU sınırı aşıldı. }
+        '429': { description: Kişi başı aktif iş sınırı. }
+  /api/v1/admin/catalog/skus/export-jobs/{id}:
+    get:
+      operationId: getAdminCatalogSkuExportJob
+      summary: İşin durumu ve ilerlemesi.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: İş.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogSkuExportJob' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: İş yok veya başka personele ait (ADMIN hariç). }
+  /api/v1/admin/catalog/skus/export-jobs/{id}/download:
+    get:
+      operationId: downloadAdminCatalogSkuExportJob
+      summary: Hazır dosyayı indirir (formül korumalı CSV/XLSX; saklama süresi içinde).
+      description: Her indirme `CATALOG_SKU_EXPORT` (mode ASYNC) olarak denetlenir.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Dosya.
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: İş yok veya başka personele ait (ADMIN hariç). }
+        '409': { description: Dosya henüz hazır değil veya iş başarısız. }
+        '410': { description: Saklama süresi doldu. }
   /api/v1/admin/catalog/products/{productId}/skus:
     get:
       operationId: listAdminCatalogProductSkus
@@ -4957,6 +5180,92 @@ paths:
         "403": { description: Yetki veya CSRF reddedildi. }
         "404": { description: Kampanya bulunamadı. }
         "409": { description: Kampanya slug'ı veya kupon kodu başka kayıtta kullanılıyor. }
+  /api/v1/admin/promotions:
+    get:
+      operationId: listAdminPromotions
+      summary: Otomatik sepet kampanyaları (öncelik ve kimlik sırasıyla).
+      description: ADMIN, MANAGEMENT veya CONTENT (yalnız görüntüleme) personel oturumu zorunludur.
+      responses:
+        "200":
+          description: Kampanya kuralları.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminPromotion" }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Personel rolü yetersiz. }
+    post:
+      operationId: createAdminPromotion
+      summary: Otomatik sepet kampanyası oluştur.
+      description: Yalnız ADMIN veya MANAGEMENT; X-CSRF-Token zorunludur. İlk sürüm (1) ve denetim kaydı yazılır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminPromotionInput" }
+      responses:
+        "200":
+          description: Oluşturulan kampanya ve sürüm geçmişi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminPromotionDetail" }
+        "400": { description: Geçersiz tip, hedef, tutar, yüzde, adet veya tarih aralığı. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+  /api/v1/admin/promotions/{promotionId}:
+    get:
+      operationId: getAdminPromotion
+      summary: Kampanya ve sürüm geçmişi.
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur.
+      parameters:
+        - { in: path, name: promotionId, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Kampanya ve sürümler (yeniden eskiye).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminPromotionDetail" }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Personel rolü yetersiz. }
+        "404": { description: Kampanya bulunamadı. }
+    put:
+      operationId: updateAdminPromotion
+      summary: Kampanyayı güncelle (iyimser sürüm kontrolüyle).
+      description: Yalnız ADMIN veya MANAGEMENT; X-CSRF-Token zorunludur. Gövdedeki version, düzenlenen sürümle aynı olmalıdır; aksi halde 409.
+      parameters:
+        - { in: path, name: promotionId, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminPromotionInput" }
+      responses:
+        "200":
+          description: Güncel kampanya ve sürümler.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminPromotionDetail" }
+        "400": { description: Geçersiz alan. }
+        "401": { description: Personel oturumu gerekli. }
+        "403": { description: Yetki veya CSRF reddedildi. }
+        "404": { description: Kampanya bulunamadı. }
+        "409": { description: Kampanya başka biri tarafından değiştirildi. }
+  /api/v1/marketing/promotions/product/{slug}:
+    get:
+      operationId: listProductPromotionBadges
+      summary: Ürün için şu an geçerli "X al Y öde" kuralları.
+      description: Kimlik doğrulaması gerekmez. Yalnız şu an etkin BUY_X_PAY_Y kuralları döner; geri sayım veya stok bilgisi içermez. Yayında olmayan ürün için boş liste.
+      parameters:
+        - { in: path, name: slug, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Rozet verileri.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProductPromotionBadge" }
   /api/v1/marketing/campaigns/active:
     get:
       operationId: listActiveCampaigns
@@ -5240,6 +5549,30 @@ components:
           type: string
         description:
           type: string
+        saleUnit:
+          type: [string, "null"]
+          description: İsteğe bağlı. ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE. Boş = mevcut SKU'da değişmez, yeni SKU'da ADET.
+        packageQuantity:
+          type: [string, "null"]
+          description: İsteğe bağlı, en çok 3 ondalık. Boş = mevcut SKU'da değişmez, yeni SKU'da 1. 1'den büyük değer yalnız KUTU/PAKET/KOLI için; pakete geçerken zorunlu.
+    CatalogSkuExportJob:
+      type: object
+      required: [id, status, format, processedRows, progressPercent, createdAt, downloadable, mine]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, IN_PROGRESS, DONE, FAILED, EXPIRED] }
+        format: { type: string, enum: [csv, xlsx] }
+        totalRows: { type: [integer, "null"], format: int64 }
+        processedRows: { type: integer, format: int64 }
+        progressPercent: { type: integer, minimum: 0, maximum: 100 }
+        fileName: { type: [string, "null"] }
+        fileSize: { type: [integer, "null"], format: int64 }
+        error: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: [string, "null"], format: date-time }
+        expiresAt: { type: [string, "null"], format: date-time }
+        downloadable: { type: boolean }
+        mine: { type: boolean }
     CatalogImportLine:
       type: object
       required:
@@ -6746,6 +7079,18 @@ components:
         net: { type: number, minimum: 0 }
         vat: { type: number, minimum: 0 }
         gross: { type: number, minimum: 0 }
+        promotionDiscount: { type: number, minimum: 0, description: discount içindeki otomatik kampanya payı; kalanı kupon payıdır. }
+        promotionId: { type: [integer, "null"], format: int64 }
+        promotionName: { type: [string, "null"], description: Müşteriye gösterilen kampanya adı. }
+    AppliedPromotion:
+      type: object
+      required: [id, name, type, discount, stackableWithCoupon]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        type: { type: string, enum: [PERCENT_OFF, THRESHOLD_FIXED, BUY_X_PAY_Y] }
+        discount: { type: number, minimum: 0 }
+        stackableWithCoupon: { type: boolean }
     PricingQuote:
       type: object
       required: [currency, lines, merchandiseGross, discount, shippingGross, netTotal, vatTotal, grandTotal]
@@ -6762,6 +7107,101 @@ components:
         vatTotal: { type: number, minimum: 0 }
         grandTotal: { type: number, minimum: 0 }
         couponCode: { type: [string, "null"] }
+        promotionDiscount: { type: number, minimum: 0, description: discount = promotionDiscount + couponDiscount. }
+        couponDiscount: { type: number, minimum: 0 }
+        promotions:
+          type: array
+          items: { $ref: "#/components/schemas/AppliedPromotion" }
+    AdminPromotionInput:
+      type: object
+      required: [name, type, targetScope, startsAt, endsAt]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, description: Müşteriye gösterilen Türkçe ad. }
+        type: { type: string, enum: [PERCENT_OFF, THRESHOLD_FIXED, BUY_X_PAY_Y] }
+        targetScope: { type: string, enum: [ALL, CATEGORY, BRAND, PRODUCT], description: ALL yalnız THRESHOLD_FIXED için. }
+        targetKeys: { type: array, maxItems: 50, items: { type: string }, description: Kategori, marka veya ürün slug'ları. }
+        percentOff: { type: [number, "null"], exclusiveMinimum: 0, maximum: 100 }
+        fixedOff: { type: [number, "null"], exclusiveMinimum: 0 }
+        thresholdGross: { type: [number, "null"], exclusiveMinimum: 0, description: KDV dahil sepet ara toplamı eşiği. }
+        buyQuantity: { type: [integer, "null"], minimum: 2, maximum: 20 }
+        payQuantity: { type: [integer, "null"], minimum: 1 }
+        maxDiscount: { type: [number, "null"], exclusiveMinimum: 0, description: Sipariş başına en fazla indirim. }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        active: { type: boolean }
+        priority: { type: integer, minimum: 0, maximum: 10000, description: Küçük değer önce değerlendirilir. }
+        stackableWithCoupon: { type: boolean }
+        version: { type: [integer, "null"], description: Güncellemede düzenlenen sürüm (zorunlu). }
+    AdminPromotion:
+      type: object
+      required: [id, name, type, targetScope, targetKeys, startsAt, endsAt, active, priority, stackableWithCoupon, version, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        type: { type: string, enum: [PERCENT_OFF, THRESHOLD_FIXED, BUY_X_PAY_Y] }
+        targetScope: { type: string, enum: [ALL, CATEGORY, BRAND, PRODUCT] }
+        targetKeys: { type: array, items: { type: string } }
+        percentOff: { type: [number, "null"] }
+        fixedOff: { type: [number, "null"] }
+        thresholdGross: { type: [number, "null"] }
+        buyQuantity: { type: [integer, "null"] }
+        payQuantity: { type: [integer, "null"] }
+        maxDiscount: { type: [number, "null"] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        active: { type: boolean }
+        priority: { type: integer }
+        stackableWithCoupon: { type: boolean }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminPromotionVersion:
+      type: object
+      required: [version, changedAt, snapshot]
+      properties:
+        version: { type: integer }
+        changedAt: { type: string, format: date-time }
+        changedByStaffId: { type: [integer, "null"], format: int64 }
+        changedByEmail: { type: [string, "null"] }
+        snapshot: { type: object, additionalProperties: true }
+    AdminPromotionDetail:
+      type: object
+      required: [promotion, versions]
+      properties:
+        promotion: { $ref: "#/components/schemas/AdminPromotion" }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/AdminPromotionVersion" }
+    ProductPromotionBadge:
+      type: object
+      required: [id, name, buyQuantity, payQuantity, label]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        buyQuantity: { type: integer }
+        payQuantity: { type: integer }
+        label: { type: string, example: 3 al 2 öde }
+    SalesReportPromotions:
+      type: object
+      required: [meta, paidOrders, promotionOrders, promotionOrderSharePercent, totalDiscount, rows]
+      properties:
+        meta: { $ref: "#/components/schemas/SalesReportMeta" }
+        paidOrders: { type: integer, format: int64 }
+        promotionOrders: { type: integer, format: int64 }
+        promotionOrderSharePercent: { type: number }
+        totalDiscount: { type: number }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [promotionId, name, type, orders, discount, averageDiscount]
+            properties:
+              promotionId: { type: integer, format: int64 }
+              name: { type: string }
+              type: { type: string }
+              orders: { type: integer, format: int64 }
+              discount: { type: number }
+              averageDiscount: { type: number }
     StaffLoginRequest:
       type: object
       required: [email, password]
@@ -6776,11 +7216,68 @@ components:
         email: { type: string, format: email }
         displayName: { type: [string, "null"] }
         mustChangePassword: { type: boolean }
+        twoFactorEnabled: { type: boolean }
+        twoFactorEnrolmentRequired: { type: boolean, description: Rol için zorunlu ve henüz kurulmamış; kurulana kadar yalnız kurulum uçları açıktır. }
         roles:
           type: array
           items:
             type: string
             enum: [ADMIN, MANAGEMENT, SUPPORT, WAREHOUSE, CONTENT]
+    StaffTwoFactorChallenge:
+      type: object
+      required: [twoFactorRequired, challenge]
+      properties:
+        twoFactorRequired: { type: boolean, enum: [true] }
+        challenge: { type: string, description: Tek kullanımlık, kısa ömürlü bilet; yalnız hash'i saklanır. }
+    StaffTwoFactorLoginRequest:
+      type: object
+      required: [challenge, code]
+      properties:
+        challenge: { type: string, maxLength: 128 }
+        code: { type: string, maxLength: 32, description: 6 haneli doğrulama kodu veya XXXXX-XXXXX kurtarma kodu. }
+    StaffTwoFactorStatus:
+      type: object
+      required: [available, enabled, pendingEnrolment, required, recoveryCodesRemaining]
+      properties:
+        available: { type: boolean, description: Şifreleme anahtarı yapılandırılmış mı. }
+        enabled: { type: boolean }
+        pendingEnrolment: { type: boolean }
+        required: { type: boolean }
+        recoveryCodesRemaining: { type: integer, minimum: 0 }
+        enabledAt: { type: [string, "null"], format: date-time }
+    StaffTwoFactorEnrolment:
+      type: object
+      required: [secret, otpauthUri, issuer, account]
+      properties:
+        secret: { type: string, description: Elle giriş için Base32 sır; yalnız bu yanıtta. }
+        otpauthUri: { type: string }
+        issuer: { type: string }
+        account: { type: string }
+    StaffRecoveryCodes:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items: { type: string }
+    StaffPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+    StaffCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, maxLength: 32 }
+    StaffPasswordCodeRequest:
+      type: object
+      required: [password, code]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+        code: { type: string, maxLength: 32 }
     StaffRole:
       type: string
       enum: [ADMIN, MANAGEMENT, SUPPORT, WAREHOUSE, CONTENT]
@@ -6823,6 +7320,8 @@ components:
           type: array
           items: { $ref: "#/components/schemas/StaffRole" }
         mustChangePassword: { type: boolean }
+        twoFactorEnabled: { type: boolean }
+        twoFactorRequired: { type: boolean }
         version: { type: integer, format: int64 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -6958,6 +7457,7 @@ components:
         averageOrderValue: { type: number }
         newCustomers: { type: integer, format: int64 }
         returningCustomers: { type: integer, format: int64 }
+        promotionDiscount: { type: number, description: discount içindeki otomatik kampanya payı. }
     SalesReportOverview:
       type: object
       required: [meta, totals, series, customers, excludedOrders]
@@ -6976,6 +7476,7 @@ components:
             gross: { type: number }
             averageOrderValue: { type: number }
             averageNetOrderValue: { type: number }
+            promotionDiscount: { type: number, description: discount içindeki otomatik kampanya payı; kalanı kupondur. }
         series:
           type: array
           items: { $ref: "#/components/schemas/SalesReportPeriod" }
@@ -8035,6 +8536,13 @@ components:
               discount: { type: number }
               vat: { type: number }
               gross: { type: number }
+              saleUnit:
+                type: [string, "null"]
+                enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE, null]
+                description: Satış birimi, sipariş anındaki SKU'dan alınan değişmez snapshot. V42 öncesi siparişlerde null (birim bilinmiyor).
+              packageQuantity:
+                type: [number, "null"]
+                description: Bir satış biriminin içerdiği adet (12'li kutu = 12); yalnız KUTU/PAKET/KOLI için 1'den büyük olabilir. V42 öncesi siparişlerde null.
         events:
           type: array
           items:

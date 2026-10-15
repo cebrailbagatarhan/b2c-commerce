@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   excludedLabels, isoDay, periodLabel, reportQuery, salesReportRows,
-  type DimensionRow, type ReportCoupons, type ReportDimension, type ReportGroup, type ReportOverview, type ReportPeriod, type ReportReturns,
+  type DimensionRow, type ReportCoupons, type ReportDimension, type ReportGroup, type ReportOverview, type ReportPeriod, type ReportPromotions, type ReportReturns,
 } from "../../lib/sales-report";
 import { AdminLoadState, useAdminData } from "./admin-data";
 import { money } from "./admin-format";
@@ -85,24 +85,25 @@ function Report({ from, to, group, top, returnsBy }: { from: string; to: string;
   const brands = useAdminData<ReportDimension>(`analytics/sales-report/brands?${reportQuery(from, to, { top: String(top) })}`);
   const products = useAdminData<ReportDimension>(`analytics/sales-report/products?${reportQuery(from, to, { top: String(top) })}`);
   const coupons = useAdminData<ReportCoupons>(`analytics/sales-report/coupons?${base}`);
+  const promotions = useAdminData<ReportPromotions>(`analytics/sales-report/promotions?${base}`);
   const returns = useAdminData<ReportReturns>(`analytics/sales-report/returns?${reportQuery(from, to, { dimension: returnsBy, top: String(top) })}`);
-  const all = [overview, categories, brands, products, coupons, returns];
+  const all = [overview, categories, brands, products, coupons, promotions, returns];
   const loading = all.some((entry) => entry.loading);
   const failed = all.find((entry) => entry.error);
   if (failed && !loading) return <AdminLoadState loading={false} error={failed.error} reload={() => all.forEach((entry) => entry.reload())} />;
-  if (!overview.data || !categories.data || !brands.data || !products.data || !coupons.data || !returns.data) return <AdminLoadState loading error="" reload={() => undefined} />;
+  if (!overview.data || !categories.data || !brands.data || !products.data || !coupons.data || !promotions.data || !returns.data) return <AdminLoadState loading error="" reload={() => undefined} />;
   const o = overview.data;
   const t = o.totals;
   return (
     <>
       <div className="admin-section-heading">
         <div><span>{from} – {to}</span><h2>Özet</h2></div>
-        <ReportExportButtons name="satis-raporu" rows={() => salesReportRows(o, categories.data!, brands.data!, products.data!, coupons.data!, returns.data!)} />
+        <ReportExportButtons name="satis-raporu" rows={() => salesReportRows(o, categories.data!, brands.data!, products.data!, coupons.data!, returns.data!, promotions.data!)} />
       </div>
       <div className="metric-grid">
         <article><span>Brüt ciro</span><strong>{money(t.gross)}</strong><small>{t.orders} ödenmiş sipariş</small></article>
         <article><span>Net ciro (KDV hariç)</span><strong>{money(t.net)}</strong><small>KDV {money(t.tax)}</small></article>
-        <article><span>İndirim · Kargo</span><strong>{money(t.discount)}</strong><small>Kargo {money(t.shipping)}</small></article>
+        <article><span>İndirim · Kargo</span><strong>{money(t.discount)}</strong><small>Kampanya {money(t.promotionDiscount ?? 0)} · Kupon {money(t.discount - (t.promotionDiscount ?? 0))} · Kargo {money(t.shipping)}</small></article>
         <article><span>Ortalama sepet</span><strong>{money(t.averageOrderValue)}</strong><small>Net {money(t.averageNetOrderValue)}</small></article>
         <article><span>Yeni müşteri</span><strong>{o.customers.newCustomers}</strong><small>Mevcut müşteri: {o.customers.returningCustomers}</small></article>
         <article><span>İade oranı</span><strong>{percent(returns.data.returnRatePercent)}</strong><small>{number.format(returns.data.returnedQuantity)} / {number.format(returns.data.soldQuantity)} adet</small></article>
@@ -138,6 +139,19 @@ function Report({ from, to, group, top, returnsBy }: { from: string; to: string;
             <tbody>
               {coupons.data.rows.map((c) => <tr key={c.code}><td>{c.code}</td><td>{c.orders}</td><td>{money(c.discount)}</td><td>{money(c.averageDiscount)}</td><td>{money(c.merchandise)}</td><td>{money(c.gross)}</td></tr>)}
               {coupons.data.rows.length === 0 && <tr><td colSpan={6}>Bu aralıkta kupon kullanılmadı.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section aria-label="Otomatik kampanyalar">
+        <h3>Otomatik kampanyalar</h3>
+        <p className="admin-note">{promotions.data.promotionOrders} / {promotions.data.paidOrders} sipariş otomatik kampanyadan yararlandı ({percent(promotions.data.promotionOrderSharePercent)}). Toplam kampanya indirimi: {money(promotions.data.totalDiscount)}. Yalnız toplamlar gösterilir; kampanya adı sipariş anındaki adıdır. Kupon raporu yalnız kupon payını içerir.</p>
+        <div className="table-wrap" tabIndex={0}>
+          <table>
+            <thead><tr><th>Kampanya</th><th>Sipariş</th><th>İndirim</th><th>Ort. indirim</th></tr></thead>
+            <tbody>
+              {promotions.data.rows.map((p) => <tr key={`${p.promotionId}-${p.name}`}><td>{p.name}</td><td>{p.orders}</td><td>{money(p.discount)}</td><td>{money(p.averageDiscount)}</td></tr>)}
+              {promotions.data.rows.length === 0 && <tr><td colSpan={4}>Bu aralıkta otomatik kampanya kullanılmadı.</td></tr>}
             </tbody>
           </table>
         </div>

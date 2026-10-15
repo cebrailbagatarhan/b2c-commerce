@@ -1,6 +1,7 @@
 package com.harf29.commerce.orderexport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -23,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -474,6 +476,66 @@ class OrderExportIntegrationTests {
             assertThat(body).doesNotContain("FAKE-DOC").doesNotContain("b2c:").doesNotContain("ERP bağlantısı")
                 .doesNotContain("externalKey").doesNotContain("erpDocumentRef").doesNotContain("lastError");
         }
+    }
+
+    // ---- 6. tur: sale unit / package quantity snapshot on the order line (V42) ----------------
+
+    @Test
+    void orderLineSnapshotsSaleUnitAndPackageQuantityImmutablyAndExposesItEverywhere() throws Exception {
+        jdbc.update("update catalog_skus set sale_unit = 'KUTU', package_quantity = 12 where sku_code = 'PAY-SKU-1'");
+        Fixture f = payOrder("exp-unit@example.test");
+
+        Map<String, Object> line = jdbc.queryForMap("select sale_unit, package_quantity from commerce_order_lines");
+        assertThat(line.get("sale_unit")).isEqualTo("KUTU");
+        assertThat((BigDecimal) line.get("package_quantity")).isEqualByComparingTo("12");
+
+        // The SKU is edited afterwards: the order keeps what the customer bought.
+        jdbc.update("update catalog_skus set sale_unit = 'ADET', package_quantity = 1 where sku_code = 'PAY-SKU-1'");
+        assertThat(jdbc.queryForObject("select sale_unit from commerce_order_lines", String.class)).isEqualTo("KUTU");
+        // ... and nothing, not even a direct write, can change the snapshot.
+        assertThatThrownBy(() -> jdbc.update("update commerce_order_lines set sale_unit = 'ADET', package_quantity = 1"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update commerce_order_lines set sale_unit = null, package_quantity = null"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        // Unrelated line updates are unaffected by the immutability trigger.
+        jdbc.update("update commerce_order_lines set created_at = created_at");
+        // The closed set and the "only packages may hold more than one" rule hold for the snapshot too.
+        assertThatThrownBy(() -> jdbc.update("""
+            insert into commerce_order_lines(order_id, line_no, sku_id, sku_code, product_slug, product_name, quantity,
+                unit_gross, vat_rate, original_gross, discount, net, vat, gross, sale_unit, package_quantity)
+            select order_id, 2, sku_id, sku_code, product_slug, product_name, quantity,
+                unit_gross, vat_rate, original_gross, discount, net, vat, gross, 'ADET', 6 from commerce_order_lines
+            """)).isInstanceOf(DataIntegrityViolationException.class);
+
+        // Customer order detail (also the admin order detail, which serves the same view).
+        JsonNode detail = customerOrder(f).path("lines").get(0);
+        assertThat(detail.path("saleUnit").asString()).isEqualTo("KUTU");
+        assertThat(detail.path("packageQuantity").decimalValue()).isEqualByComparingTo("12");
+
+        // ERP export payload carries the snapshot, not the (now ADET) live SKU.
+        assertThat(worker.runOnce()).isEqualTo(1);
+        var payloadLine = fakeErp().lastPayload().lines().getFirst();
+        assertThat(payloadLine.saleUnit()).isEqualTo("KUTU");
+        assertThat(payloadLine.packageQuantity()).isEqualByComparingTo("12");
+        // Existing semantics untouched.
+        assertThat(payloadLine.quantity()).isEqualByComparingTo(jdbc.queryForObject("select quantity from commerce_order_lines", BigDecimal.class));
+    }
+
+    @Test
+    void orderLineWithoutRecordedUnitStaysNullAndIsReportedAsUnknown() throws Exception {
+        Fixture f = payOrder("exp-unit-legacy@example.test");
+        // Simulate an order created before V42: the column was never filled. Triggers are paused for this fixture only.
+        jdbc.execute("alter table commerce_order_lines disable trigger commerce_order_line_unit_immutable");
+        try {
+            jdbc.update("update commerce_order_lines set sale_unit = null, package_quantity = null");
+        } finally {
+            jdbc.execute("alter table commerce_order_lines enable trigger commerce_order_line_unit_immutable");
+        }
+        JsonNode line = customerOrder(f).path("lines").get(0);
+        assertThat(line.path("saleUnit").isNull() || line.path("saleUnit").isMissingNode()).isTrue();
+        assertThat(line.path("packageQuantity").isNull() || line.path("packageQuantity").isMissingNode()).isTrue();
+        assertThat(worker.runOnce()).isEqualTo(1);
+        assertThat(fakeErp().lastPayload().lines().getFirst().saleUnit()).isNull();
     }
 
     private JsonNode customerOrder(Fixture f) throws Exception {

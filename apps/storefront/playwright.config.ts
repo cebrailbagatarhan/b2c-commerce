@@ -17,6 +17,8 @@ export default defineConfig({
       STOREFRONT_CATALOG_SOURCE: process.env.STOREFRONT_CATALOG_SOURCE ?? "fixture",
       // Every page view reports in tests (production default is a low sample); see e2e/web-vitals.spec.ts.
       STOREFRONT_VITALS_SAMPLE_RATE: process.env.STOREFRONT_VITALS_SAMPLE_RATE ?? "1",
+      // Server-rendered card ratings are cached for 30 s in production; tests publish a review and expect it at once.
+      STOREFRONT_RATINGS_CACHE_SECONDS: process.env.STOREFRONT_RATINGS_CACHE_SECONDS ?? "0",
     },
   },
 });

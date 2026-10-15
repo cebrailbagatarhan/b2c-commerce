@@ -1,6 +1,7 @@
 import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CatalogFilterFields } from "@/app/components/catalog-filter-fields";
+import { loadProductRatings } from "@/lib/product-rating-server";
 import { loadSearchCatalog, loadSearchFacets } from "@/lib/catalog-data";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     sort: params.sort,
     page,
   }),loadSearchFacets(params.category)]);
+  const ratings = await loadProductRatings(result.items);
 
   return (
     <>
@@ -90,7 +92,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {result.items.length > 0 ? (
               <>
                 <div className="catalog-grid">
-                  {result.items.map((product) => <StoreProductCard product={product} key={product.id} />)}
+                  {result.items.map((product) => <StoreProductCard product={product} ratings={ratings} key={product.id} />)}
                 </div>
                 {result.totalPages > 1 && (
                   <nav className="catalog-pagination" aria-label="Arama sonuç sayfaları">

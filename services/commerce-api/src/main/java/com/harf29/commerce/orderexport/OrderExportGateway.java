@@ -68,7 +68,10 @@ public interface OrderExportGateway {
         BigDecimal discount,
         BigDecimal net,
         BigDecimal vat,
-        BigDecimal gross
+        BigDecimal gross,
+        /** Order-time snapshot; null for orders created before V42. */
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 
     class TransientExportException extends RuntimeException {

@@ -181,6 +181,10 @@ class AccountSecurityPrivacyIntegrationTests {
         long currentCount = list.findValues("current").stream().filter(JsonNode::asBoolean).count();
         assertThat(currentCount).isEqualTo(1);
         assertThat(list.toString()).doesNotContain("tokenHash").doesNotContain("token_hash");
+        // Only a fixed, coarse field set is exposed: no token, no IP, no raw User-Agent.
+        java.util.Set<String> fields = new java.util.TreeSet<>();
+        fields.addAll(list.get(0).propertyNames());
+        assertThat(fields).containsExactly("createdAt", "current", "device", "expiresAt", "id", "lastSeenAt");
 
         long bobSessionId = jdbc.queryForObject(
             "select s.id from customer_sessions s join customer_accounts a on a.id = s.account_id "

@@ -25,6 +25,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 
 | Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
 |---|---|---|---|---|
+| `COMMERCE_MAX_BODY_BYTES` | `2097152` | Hayır | Çok parçalı olmayan istek gövdesinin üst sınırı (bayt); aşılırsa 413. Kimliksiz webhook ve giriş uçlarını korur; panel dosya yüklemeleri muaftır | hayır |
 | `METRICS_TOKEN` | boş | Metrik toplanacaksa (en az 16 karakter) | `GET /actuator/prometheus` için `Authorization: Bearer <token>`. Boşsa uç nokta 404 verir | evet |
 | `SYSTEM_HEALTH_DEAD_WARNING` | `1` | hayır | DEAD kayıt sayısı bu değerde "uyarı" | hayır |
 | `SYSTEM_HEALTH_DEAD_CRITICAL` | `10` | hayır | DEAD kayıt sayısı bu değerde "kritik" | hayır |
@@ -120,6 +121,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 |---|---|---|---|---|
 | `ORDER_EXPORT_PROVIDER` | `disabled` | gerçek adapter ve EXT kanıtı olmadan `disabled` | `disabled` hiçbir aktarım yapmaz; işler "ERP bağlantısı yapılandırılmadı" notuyla sırada bekler, deneme hakkı yakılmaz. `fake` bellek içi demo ERP'dir ve `ACCOUNT_PREVIEW_MODE=true` olmadan veya `prod`/`production`/`live` profilinde açılmaz | hayır |
 | `ORDER_EXPORT_WORKER_ENABLED` | `false` | gerçek adapter bağlanınca **evet** | Aktarım işçisi (SKIP LOCKED + kilit süresi; birden çok kopyada güvenli) | hayır |
+| `CATALOG_EXPORT_WORKER_ENABLED` | `false` | **evet** | 20.000 SKU üstü katalog dışa aktarma işlerini işleyen işçi; kapalıyken işler kuyrukta bekler | hayır |
 | `ORDER_EXPORT_WORKER_DELAY_MS` | `5000` | hayır | Yoklama aralığı | hayır |
 | `ORDER_EXPORT_BATCH_SIZE` | `10` | hayır | Tur başına iş | hayır |
 | `ORDER_EXPORT_MAX_ATTEMPTS` | `10` | hayır | En çok deneme; sonra iş `DEAD` olur ve `/erp-aktarim` ekranından elle yönetilir | hayır |
@@ -239,6 +241,12 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `STAFF_BOOTSTRAP_EMAIL` | boş | ilk kurulumda | İlk yönetici e-postası; ilk girişten sonra kaldırılması önerilir | hayır |
 | `STAFF_BOOTSTRAP_PASSWORD` | boş | ilk kurulumda | İlk yönetici parolası; ilk girişten sonra kaldır, parolayı değiştir | evet |
 | `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD` | `false` | **kapalı kalmalı** | Var olan yöneticinin parolasını ezer (acil durum) | hayır |
+| `STAFF_BOOTSTRAP_RESET_2FA` | `false` | **kapalı kalmalı** | `STAFF_BOOTSTRAP_EMAIL` hesabının iki adımlı doğrulamasını ve kurtarma kodlarını siler, oturumlarını kapatır (denetim kaydı `STAFF_BOOTSTRAP_2FA_RESET`). Son ADMIN cihazını ve kurtarma kodlarını kaybettiyse acil durum yoludur; işlem sonrası kapatın | hayır |
+| `STAFF_TOTP_ENCRYPTION_KEY` | boş | **evet, 2FA kullanılacaksa** | TOTP sırlarını (AES-256-GCM) ve kurtarma kodu özetlerini (HMAC-SHA-256) koruyan anahtar: 32 rastgele baytın Base64'ü (`openssl rand -base64 32`). **Varsayılanı yoktur.** `prod`/`production`/`live` profilinde anahtar yoksa kurulum kapalıdır ve `STAFF_2FA_REQUIRED_ROLES` doluysa API açılmaz. Geliştirme/test profillerinde anahtar yoksa her açılışta geçici anahtar üretilir ve uyarı loglanır (sırlar yeniden başlatmada okunamaz olur; yalnız yerel kullanım). Anahtarı değiştirmek mevcut 2FA kayıtlarını okunamaz yapar: kayıtlı personelin 2FA'sı yöneticiler tarafından sıfırlanıp yeniden kurulmalıdır. Repoya, loga ve ekran görüntüsüne yazmayın | **evet** |
+| `STAFF_2FA_REQUIRED_ROLES` | boş | **öneri: `ADMIN,MANAGEMENT`** | Virgülle ayrılmış roller; bu rollerden birine sahip personel iki adımlı doğrulamayı kurmadan panelin hiçbir bölümünü kullanamaz (yalnız `/guvenlik` kurulumu, parola değişimi ve çıkış açık; sunucu `TWO_FACTOR_ENROLMENT_REQUIRED` ile 403 verir) ve kapatamaz. Boş = herkes için isteğe bağlı. Açmadan önce `STAFF_TOTP_ENCRYPTION_KEY`'i verin ve en az iki ADMIN'in kurulumunu tamamlayın | hayır |
+| `STAFF_2FA_ISSUER` | `29 Harf AVM` | hayır | Doğrulama uygulamasında görünen yayıncı adı | hayır |
+| `STAFF_2FA_MAX_ATTEMPTS` | `5` | hayır | İkinci adımda hesap başına (ve bilet başına) yanlış kod sınırı (3-20). Aşılınca bilet yanar, hesap `ACCOUNT_RATE_BLOCK_MINUTES` boyunca doğru kodla bile kilitli kalır | hayır |
+| `STAFF_2FA_CHALLENGE_MINUTES` | `5` | hayır | Parola doğrulandıktan sonra ikinci adım biletinin ömrü (1-15 dk) | hayır |
 
 ## Mağaza ve panel (Next.js)
 
@@ -262,13 +270,23 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 - [ ] `CATALOG_SYNC_WORKER_ENABLED=true` — **yalnız** doğrulanmış Netsis sözleşmesi ve `NETSIS_DRIVER` hazır olduğunda. Gerçek Netsis bilgisi yokken `false` kalır; bu durum "tamamlandı" sayılmaz.
 - [ ] `SEARCH_INDEX_WORKER_ENABLED=true` — `SEARCH_ELASTICSEARCH_ENABLED=true` ile birlikte. Kapalıyken arama outbox'ı birikir.
 - [ ] `NOTIFICATION_WORKER_ENABLED=true` — `ACCOUNT_MAIL_ENABLED=true` ve SMTP ayarlarıyla birlikte; yoksa doğrulama/sipariş e-postaları gönderilmez.
+- [ ] `CATALOG_EXPORT_WORKER_ENABLED=true` — büyük katalog dışa aktarımları için; kapalıyken 20.000 SKU üstü istekler kuyrukta bekler
 - [ ] `STOCK_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "gelince haber ver" olayları birikir.
 - [ ] `PRICE_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "fiyatı düşünce haber ver" olayları birikir (`/sistem-durumu` "Fiyat alarmı olayları" kartı bekleyen/DEAD sayısını gösterir). Yalnız katalog genel fiyatındaki (`public_price`) düşüşler tetikler; kupon/kampanya indirimleri sepet düzeyindedir ve alarmı tetiklemez.
 - [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
 - [ ] `ORDER_EXPORT_WORKER_ENABLED=true` + `ORDER_EXPORT_PROVIDER` — **yalnız** gerçek Netsis adapter'ı, test belgesi ve timeout/tekrar kurtarma EXT kanıtı hazır olduğunda. O zamana kadar `disabled` kalır: ödenen siparişler `order_export_jobs` içinde sırada bekler, `/sistem-durumu` "ERP sipariş aktarımı" kartı uyarı gösterir ve `/erp-aktarim` ekranından izlenir. `fake` canlıda açılamaz.
 - [ ] `INVOICE_PROVIDER` / `INVOICE_WORKER_ENABLED` / `INVOICE_AUTO_ISSUE` — sandbox kanıtı (başarılı belge, reddedilen belge, ağ zaman aşımı, duplicate istek, müşteri sahipliği, iptal/iade) olmadan **kapalı kalır** (`disabled`). Netsis mi entegratör mü fatura keseceği kararı ve yetkili API sözleşmesi gelmeden gerçek adapter yazılmaz. `fake` canlıda açılamaz. `/sistem-durumu` "Fatura belgeleri" kartı bekleyen/DEAD belgeleri gösterir.
 - [ ] `CARRIER_PROVIDER` + `CARRIER_WORKER_ENABLED=true` + `CARRIER_SENDER_*` — **yalnız** seçilen kargo firmasının gerçek adapter'ı, firma sandbox'ında oluşturma/etiket/iptal/takip-webhook ve zaman aşımı kurtarma EXT kanıtı hazır olduğunda. Etiket biçimi, servis kodları, imza şeması ve takip sözlüğü firmanın kendi belgesinden gelir; uydurulmaz. O zamana kadar `disabled` kalır ve kargo bilgisi elle girilir. Webhook adresi `POST /api/v1/carriers/webhooks/<provider>`; `fake` canlıda açılamaz.
-- [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `SEARCH_INDEX_REBUILD_ON_START`.
+- [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `STAFF_BOOTSTRAP_RESET_2FA`, `SEARCH_INDEX_REBUILD_ON_START`.
+- [ ] Personel iki adımlı doğrulaması: `STAFF_TOTP_ENCRYPTION_KEY` verildi ve güvenli saklanıyor; ADMIN/MANAGEMENT hesapları `/guvenlik` ekranından kurulumu tamamladı ve kurtarma kodlarını kaydetti; ardından `STAFF_2FA_REQUIRED_ROLES=ADMIN,MANAGEMENT`. `APPROVAL_STAFF_ACTIONS_ENABLED=true` ise başka bir personelin 2FA sıfırlaması da ikinci kişi onayına düşer.
 - [ ] Doğrulama: yayın sonrası `/sistem-durumu` sayfasında tüm kartlar "Normal"; `METRICS_TOKEN` ile `/actuator/prometheus` yanıt veriyor ve `commerce_system_backlog` gauge'ları görünüyor.
 
 İlgili belgeler: [Yerel kullanım](YEREL_KULLANIM.md), [N21 canlı veritabanı kabulü](../gpt-5.6/N21_CANLI_VERITABANI.md).
+
+## Hesap ve personel güvenliği notları (6. tur)
+
+**Müşteri oturum listesi (Hesabım > Hesap güvenliği).** Liste yalnız çağıranın kendi oturumlarını verir (sahiplik SQL koşulundadır; başka hesabın oturum numarası 404 döner). Yanıt yalnız şu alanları taşır: oturum numarası, açılış ve son kullanım zamanı, bitiş zamanı, "Bu cihaz" işareti ve cihaz özeti. Cihaz özeti User-Agent'tan yalnız "Tarayıcı · İşletim sistemi" ailesine indirgenir (örn. "Chrome · Windows"); ham User-Agent, sürüm numarası ve **IP adresi hiç saklanmaz ve gösterilmez** (kaba konum ipucu da verilmez: yanlış güven verir, IP saklamayı gerektirir). Oturum belirteci sunucudan çıkmaz; veritabanında yalnız SHA-256 özeti vardır. Tek oturum kapatma ve "diğer tüm cihazlardaki oturumları kapat" yetkisi yalnız sahibindedir.
+
+**E-posta değişikliğini geri alma.** Eski adresteki bağlantı kullanılınca adres geri yüklenir, tüm oturumlar kapatılır ve **mevcut parola geçersiz kılınır** (rastgele, hiç açıklanmayan bir özetle değiştirilir): hesaba yalnız aynı e-postayla giden parola sıfırlama bağlantısı tamamlanınca girilebilir. Gerekçe: geri alma, hesabın ele geçirilmiş olabileceği anlamına gelir.
+
+**Personel iki adımlı doğrulama (TOTP, RFC 6238).** SHA-1, 6 hane, 30 sn adım (tüm doğrulama uygulamalarıyla uyumlu), ±1 adım saat sapması. Aynı adım ikinci kez kabul edilmez (yeniden oynatma koruması; kurulumu onaylayan kod da tüketilmiş sayılır). Kurulum parola yeniden girilerek başlar, ilk geçerli kodla onaylanır; o ana dek giriş değişmez. 10 kurtarma kodu yalnız bir kez gösterilir, yalnız anahtarlı özetleri saklanır ve her biri bir kez geçer. Giriş iki adımdır: doğru parola yalnız kısa ömürlü, tek kullanımlık bir bilet verir (oturum çerezi verilmez); oturum ikinci adım geçilince açılır. Yanlış kod sınırı bilet ve hesap başınadır (`STAFF_2FA_MAX_ATTEMPTS`); parolayı bilen biri kodu kaba kuvvetle deneyemez, ancak hesabı geçici kilitleyebilir (kabul edilmiş ödünleşim). Tüm ADMIN'ler kilitlenirse `STAFF_BOOTSTRAP_RESET_2FA` acil yoludur. Uygulama kütüphanesi kullanılmaz: RFC 6238/4226 test vektörleriyle doğrulanan küçük bir uygulama vardır.

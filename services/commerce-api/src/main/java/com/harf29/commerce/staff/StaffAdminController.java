@@ -86,6 +86,14 @@ public class StaffAdminController {
         return service.resetPassword(principal.staffId(), id);
     }
 
+    @PostMapping("/staff/{id}/reset-2fa")
+    @PreAuthorize("hasRole('ADMIN')")
+    public StaffAdminService.StaffView resetTwoFactor(
+        @AuthenticationPrincipal StaffPrincipal principal, @PathVariable long id
+    ) {
+        return service.resetTwoFactor(principal.staffId(), id);
+    }
+
     @GetMapping("/audit-events")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT')")
     public StaffAuditQueryService.AuditPage auditEvents(

@@ -19,6 +19,7 @@ import {
 } from "@/lib/payment-client";
 
 import { BillingProfileFields } from "./billing-profile-fields";
+import { DiscountRows } from "@/app/components/discount-rows";
 
 function money(value: number | null | undefined) {
   return new Intl.NumberFormat("tr-TR", {
@@ -429,7 +430,7 @@ export function CheckoutFlow() {
         {quote ? (
           <>
             <div><small>Ürünler</small><strong>{money(quote.merchandiseGross)}</strong></div>
-            {quote.discount > 0 && <div><small>İndirim</small><strong>−{money(quote.discount)}</strong></div>}
+            <DiscountRows quote={quote} />
             <div><small>Kargo</small><strong>{quote.shippingGross === 0 ? "Ücretsiz" : money(quote.shippingGross)}</strong></div>
             <div><small>KDV</small><strong>{money(quote.vatTotal)}</strong></div>
             <div className="checkout-summary__total"><small>Genel toplam</small><strong>{money(quote.grandTotal)}</strong></div>

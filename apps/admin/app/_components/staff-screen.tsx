@@ -89,7 +89,7 @@ export function StaffScreen() {
         <>
           <div className="table-wrap" tabIndex={0}>
             <table>
-              <thead><tr><th>E-posta</th><th>Ad</th><th>Roller</th><th>Durum</th><th>Oluşturulma</th><th></th></tr></thead>
+              <thead><tr><th>E-posta</th><th>Ad</th><th>Roller</th><th>Durum</th><th>2FA</th><th>Oluşturulma</th><th></th></tr></thead>
               <tbody>
                 {data.items.map((member) => (
                   <tr key={member.id}>
@@ -97,11 +97,12 @@ export function StaffScreen() {
                     <td>{member.displayName ?? "—"}</td>
                     <td>{member.roles.map(roleLabel).join(", ")}</td>
                     <td>{statusLabel(member.status)}</td>
+                    <td>{member.twoFactorEnabled ? "Açık" : member.twoFactorRequired ? "Kurulmadı (zorunlu)" : "Kapalı"}</td>
                     <td>{date(member.createdAt)}</td>
                     <td><Link className="table-action" href={`/personel/${member.id}`}>Yönet</Link></td>
                   </tr>
                 ))}
-                {data.items.length === 0 && <tr><td colSpan={6}>Bu filtrelerle personel bulunamadı.</td></tr>}
+                {data.items.length === 0 && <tr><td colSpan={7}>Bu filtrelerle personel bulunamadı.</td></tr>}
               </tbody>
             </table>
           </div>

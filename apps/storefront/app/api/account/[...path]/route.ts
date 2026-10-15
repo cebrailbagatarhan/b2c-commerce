@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { appendSetCookies, setClientForwardedFor, setRequestId } from "@/lib/upstream-headers";
+import { upstreamPathSuffix } from "@/lib/upstream-path";
 
 function apiBase() {
   return (
@@ -14,7 +15,9 @@ async function proxy(
   context: { params: Promise<{ path: string[] }> },
 ) {
   const { path } = await context.params;
-  const target = new URL(`${apiBase()}/api/v1/account/${path.map(encodeURIComponent).join("/")}`);
+  const suffix = upstreamPathSuffix(path);
+  if (suffix === null || suffix === "") return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const target = new URL(`${apiBase()}/api/v1/account${suffix}`);
   request.nextUrl.searchParams.forEach((value, key) => target.searchParams.append(key, value));
 
   const headers = new Headers();
