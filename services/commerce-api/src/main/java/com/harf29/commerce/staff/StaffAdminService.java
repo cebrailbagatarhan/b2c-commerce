@@ -215,6 +215,13 @@ public class StaffAdminService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Kendi parolanızı sıfırlayamazsınız; parola değiştirme ekranını kullanın.");
         }
+        // The temporary password is handed to the approver. A MANAGEMENT approver must never learn the
+        // credentials of an ADMIN account (that would be a privilege escalation), so only an ADMIN may
+        // approve the reset of an ADMIN. Rolls back and the request stays pending for an ADMIN or a rejection.
+        if (staff.roles(id).contains("ADMIN") && !staff.roles(approverId).contains("ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Bir ADMIN hesabının parola sıfırlamasını yalnız ADMIN rolündeki bir yönetici onaylayabilir.");
+        }
         return executeReset(approverId, id, approvalKey);
     }
 

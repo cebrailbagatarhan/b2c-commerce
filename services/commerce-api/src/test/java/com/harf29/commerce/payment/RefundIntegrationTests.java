@@ -570,6 +570,27 @@ class RefundIntegrationTests {
     }
 
     @Test
+    void managementCannotApproveTheResetOfAnAdminAccountBecauseItWouldHandThemItsPassword() {
+        String hashBefore = jdbc.queryForObject("select password_hash from staff_accounts where id=?", String.class, adminB.staffId());
+        var pending = staffAdmin.resetPassword(adminA.staffId(), adminB.staffId());
+        var approval = approvals.get(pending.staff().pendingApprovalKey());
+
+        assertForbidden(() -> approvals.approve(approval.approvalKey(), approval.version(), manager, ""));
+        // Rolled back: still pending, password untouched, nothing for the manager to sign in with.
+        assertThat(approvals.get(approval.approvalKey()).status()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("select password_hash from staff_accounts where id=?", String.class, adminB.staffId()))
+            .isEqualTo(hashBefore);
+
+        // Another ADMIN can still approve it, and a manager may approve resets of non-admin accounts.
+        var decision = approvals.approve(approval.approvalKey(), approval.version(), staff("admin-d@example.test", "ADMIN"), "");
+        assertThat((String) decision.result().get("temporaryPassword")).hasSize(20);
+        var supportReset = staffAdmin.resetPassword(adminA.staffId(), support.staffId());
+        var supportApproval = approvals.get(supportReset.staff().pendingApprovalKey());
+        assertThat((String) approvals.approve(supportApproval.approvalKey(), supportApproval.version(), manager, "")
+            .result().get("temporaryPassword")).hasSize(20);
+    }
+
+    @Test
     void staleEscalationRequestRollsBackAndStaysPending() {
         long contentId = content.staffId();
         long version = jdbc.queryForObject("select version from staff_accounts where id=?", Long.class, contentId);
