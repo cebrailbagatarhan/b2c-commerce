@@ -12,6 +12,18 @@ export type CartQuoteLine = {
   net: number;
   vat: number;
   gross: number;
+  /** Part of `discount` given by an automatic promotion; the rest is the coupon share. */
+  promotionDiscount?: number;
+  promotionId?: number | null;
+  promotionName?: string | null;
+};
+
+export type AppliedPromotion = {
+  id: number;
+  name: string;
+  type: "PERCENT_OFF" | "THRESHOLD_FIXED" | "BUY_X_PAY_Y";
+  discount: number;
+  stackableWithCoupon: boolean;
 };
 
 export type CartQuote = {
@@ -24,6 +36,10 @@ export type CartQuote = {
   vatTotal: number;
   grandTotal: number;
   couponCode: string | null;
+  /** discount = promotionDiscount + couponDiscount. */
+  promotionDiscount?: number;
+  couponDiscount?: number;
+  promotions?: AppliedPromotion[];
 };
 
 export type ServerCartLine = {

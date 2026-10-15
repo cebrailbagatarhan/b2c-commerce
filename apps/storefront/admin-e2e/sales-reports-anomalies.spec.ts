@@ -36,7 +36,7 @@ async function mockReports(page: Page, roles = ["MANAGEMENT"]) {
     if (path === "analytics/catalog-anomalies/summary") return route.fulfill({ json: { unreviewedCritical: 1, unreviewedWarning: 1, unreviewedTotal: 2, oldestUnreviewedCritical: "2026-10-14T08:00:00Z" } });
     if (path === "analytics/sales-report/overview") {
       return route.fulfill({ json: {
-        meta, totals: { orders: 4, merchandise: 820, discount: 40, shipping: 239.7, net: 849.74, tax: 169.96, gross: 1019.7, averageOrderValue: 254.93, averageNetOrderValue: 212.44 },
+        meta, totals: { orders: 4, merchandise: 820, discount: 40, shipping: 239.7, net: 849.74, tax: 169.96, gross: 1019.7, averageOrderValue: 254.93, averageNetOrderValue: 212.44, promotionDiscount: 15 },
         series: [
           { periodStart: "2026-09-10", orders: 1, merchandise: 200, discount: 0, shipping: 79.9, net: 233.25, tax: 46.65, gross: 279.9, averageOrderValue: 279.9, newCustomers: 1, returningCustomers: 0 },
           { periodStart: "2026-09-11", orders: 1, merchandise: 400, discount: 40, shipping: 0, net: 300, tax: 60, gross: 360, averageOrderValue: 360, newCustomers: 0, returningCustomers: 1 },
@@ -49,6 +49,7 @@ async function mockReports(page: Page, roles = ["MANAGEMENT"]) {
     if (path === "analytics/sales-report/brands") return route.fulfill({ json: dimension("brand") });
     if (path === "analytics/sales-report/products") return route.fulfill({ json: dimension("product") });
     if (path === "analytics/sales-report/coupons") return route.fulfill({ json: { meta, paidOrders: 4, couponOrders: 1, couponOrderSharePercent: 25, totalDiscount: 40, rows: [{ code: "YAZ10", discountType: "PERCENT", discountValue: 10, orders: 1, discount: 40, merchandise: 400, net: 300, gross: 360, averageDiscount: 40 }] } });
+    if (path === "analytics/sales-report/promotions") return route.fulfill({ json: { meta, paidOrders: 4, promotionOrders: 1, promotionOrderSharePercent: 25, totalDiscount: 15, rows: [{ promotionId: 7, name: "Kırtasiyede 3 al 2 öde", type: "BUY_X_PAY_Y", orders: 1, discount: 15, averageDiscount: 15 }] } });
     if (path === "analytics/sales-report/returns") return route.fulfill({ json: { meta, dimension: "product", soldQuantity: 8, returnedQuantity: 2, returnRatePercent: 25, rows: [{ id: 1, code: "S-1", label: "Ürün bir", soldQuantity: 3, returnedQuantity: 1, returnRatePercent: 33.33 }] } });
     if (path === "work-queue") return route.fulfill({ json: { computedAt: "2026-10-14T08:00:00Z", groups: [] } });
     return route.fulfill({ status: 404, json: { error: "Unexpected test endpoint" } });
@@ -70,11 +71,14 @@ for (const width of [320, 1440]) {
     await expect(page.getByRole("img", { name: /Dönem bazında brüt ciro/ })).toBeVisible();
     await expect(page.getByRole("cell", { name: "Diğer (2)" }).first()).toBeVisible();
     await expect(page.getByRole("cell", { name: "YAZ10" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Kırtasiyede 3 al 2 öde" })).toBeVisible();
+    await expect(page.getByText("Kampanya ₺15,00 · Kupon ₺25,00")).toBeVisible();
     await expect(page.getByRole("button", { name: "Excel indir" })).toBeVisible();
     expect(state.requests.filter((r) => r !== "GET auth/me").sort()).toEqual([
       expect.stringContaining("analytics/sales-report/brands?"), expect.stringContaining("analytics/sales-report/categories?"),
       expect.stringContaining("analytics/sales-report/coupons?"), expect.stringContaining("analytics/sales-report/overview?"),
-      expect.stringContaining("analytics/sales-report/products?"), expect.stringContaining("analytics/sales-report/returns?"),
+      expect.stringContaining("analytics/sales-report/products?"), expect.stringContaining("analytics/sales-report/promotions?"),
+      expect.stringContaining("analytics/sales-report/returns?"),
     ].sort());
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect(errors).toEqual([]);
