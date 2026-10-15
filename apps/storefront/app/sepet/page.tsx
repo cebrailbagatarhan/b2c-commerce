@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@29harf/ui";
+import { DiscountRows } from "@/app/components/discount-rows";
 import { StoreHeader } from "@/app/components/store-header";
 import { useCart } from "@/app/cart/cart-provider";
 import type { ServerCartLine } from "@/lib/cart-client";
@@ -124,7 +125,7 @@ export default function CartPage() {
               {quote ? (
                 <>
                   <div><small>Ürünler</small><strong>{money(quote.merchandiseGross)}</strong></div>
-                  {quote.discount > 0 && <div><small>İndirim</small><strong>−{money(quote.discount)}</strong></div>}
+                  <DiscountRows quote={quote} />
                   <div><small>Kargo</small><strong>{quote.shippingGross === 0 ? "Ücretsiz" : money(quote.shippingGross)}</strong></div>
                   <div><small>KDV</small><strong>{money(quote.vatTotal)}</strong></div>
                   <div className="cart-summary__total"><small>Genel toplam</small><strong>{money(quote.grandTotal)}</strong></div>

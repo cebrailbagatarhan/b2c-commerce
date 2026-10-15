@@ -94,7 +94,9 @@ public final class SalesReportModels {
         BigDecimal tax,
         BigDecimal gross,
         BigDecimal averageOrderValue,
-        BigDecimal averageNetOrderValue
+        BigDecimal averageNetOrderValue,
+        /** Part of {@code discount} given by automatic promotions (the rest is coupon discount). */
+        BigDecimal promotionDiscount
     ) {}
 
     public record Period(
@@ -108,7 +110,8 @@ public final class SalesReportModels {
         BigDecimal gross,
         BigDecimal averageOrderValue,
         long newCustomers,
-        long returningCustomers
+        long returningCustomers,
+        BigDecimal promotionDiscount
     ) {}
 
     public record Customers(long newCustomers, long returningCustomers, long total) {}
@@ -163,6 +166,25 @@ public final class SalesReportModels {
         BigDecimal couponOrderSharePercent,
         BigDecimal totalDiscount,
         List<CouponRow> rows
+    ) {}
+
+    /** Aggregate per promotion rule, from the order snapshots (name as it was shown to customers). */
+    public record PromotionRow(
+        Long promotionId,
+        String name,
+        String type,
+        long orders,
+        BigDecimal discount,
+        BigDecimal averageDiscount
+    ) {}
+
+    public record Promotions(
+        Meta meta,
+        long paidOrders,
+        long promotionOrders,
+        BigDecimal promotionOrderSharePercent,
+        BigDecimal totalDiscount,
+        List<PromotionRow> rows
     ) {}
 
     public record ReturnRow(

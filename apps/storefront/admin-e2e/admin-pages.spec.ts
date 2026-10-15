@@ -37,6 +37,7 @@ async function mockAdmin(page: Page, roles = ["ADMIN"], authenticated = true) {
       "analytics/sales-report/brands": emptyDimension("brand"),
       "analytics/sales-report/products": emptyDimension("product"),
       "analytics/sales-report/coupons": { meta: reportMeta, paidOrders: 0, couponOrders: 0, couponOrderSharePercent: 0, totalDiscount: 0, rows: [] },
+      "analytics/sales-report/promotions": { meta: reportMeta, paidOrders: 0, promotionOrders: 0, promotionOrderSharePercent: 0, totalDiscount: 0, rows: [] },
       "analytics/sales-report/returns": { meta: reportMeta, dimension: "product", soldQuantity: 0, returnedQuantity: 0, returnRatePercent: 0, rows: [] },
     };
     if (!(path in responses)) return route.fulfill({ status: 404, json: { error: "Unexpected test endpoint" } });
@@ -102,7 +103,7 @@ test("all sections have their own URL and load only their data", async ({ page }
     ["Bildirimler", "/bildirimler", "E-posta teslimat durumu", ["notifications"]],
     ["Satış tahmini", "/satis-tahmini", "Ödenmiş siparişlerden ağırlıklı hareketli ortalama", ["analytics/sales-forecast"]],
     ["Stok / talep", "/stok-talep", "SKU bazında talep ve stok kapsama süresi", ["analytics/demand-forecast"]],
-    ["Satış raporları", "/raporlar", "Satış raporları", ["analytics/sales-report/overview", "analytics/sales-report/categories", "analytics/sales-report/brands", "analytics/sales-report/products", "analytics/sales-report/coupons", "analytics/sales-report/returns"]],
+    ["Satış raporları", "/raporlar", "Satış raporları", ["analytics/sales-report/overview", "analytics/sales-report/categories", "analytics/sales-report/brands", "analytics/sales-report/products", "analytics/sales-report/coupons", "analytics/sales-report/promotions", "analytics/sales-report/returns"]],
     ["Veri uyarıları", "/veri-uyarilari", "Stok ve fiyat uyarıları", ["analytics/catalog-anomalies"]],
   ] as const;
   for (const [label, url, heading, endpoints] of routes) {

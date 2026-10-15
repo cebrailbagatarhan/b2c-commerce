@@ -5,6 +5,8 @@ export type ReportMeta = { from: string; to: string; group: string; timeZone: st
 export type ReportTotals = {
   orders: number; merchandise: number; discount: number; shipping: number; net: number; tax: number; gross: number;
   averageOrderValue: number; averageNetOrderValue: number;
+  /** Part of `discount` given by automatic promotions; the rest is coupon discount. */
+  promotionDiscount?: number;
 };
 export type ReportPeriod = {
   periodStart: string; orders: number; merchandise: number; discount: number; shipping: number; net: number; tax: number;
@@ -26,6 +28,13 @@ export type CouponRow = {
 };
 export type ReportCoupons = {
   meta: ReportMeta; paidOrders: number; couponOrders: number; couponOrderSharePercent: number; totalDiscount: number; rows: CouponRow[];
+};
+export type PromotionReportRow = {
+  promotionId: number; name: string; type: string; orders: number; discount: number; averageDiscount: number;
+};
+export type ReportPromotions = {
+  meta: ReportMeta; paidOrders: number; promotionOrders: number; promotionOrderSharePercent: number; totalDiscount: number;
+  rows: PromotionReportRow[];
 };
 export type ReturnRow = { id: number | null; code: string | null; label: string; soldQuantity: number; returnedQuantity: number; returnRatePercent: number };
 export type ReportReturns = {
@@ -56,7 +65,7 @@ export function periodLabel(start: string, group: string): string {
 
 export function salesReportRows(
   overview: ReportOverview, categories: ReportDimension, brands: ReportDimension, products: ReportDimension,
-  coupons: ReportCoupons, returns: ReportReturns,
+  coupons: ReportCoupons, returns: ReportReturns, promotions?: ReportPromotions,
 ): CsvRow[] {
   const dim = (title: string, d: ReportDimension): CsvRow[] => [
     [title], ["Ad", "Kod", "Adet", "Sipariş", "Ürün tutarı (TRY)", "İndirim (TRY)", "Net (TRY)", "KDV (TRY)", "Brüt (TRY)", "Pay (%)"],
@@ -80,6 +89,12 @@ export function salesReportRows(
     ["Kupon"], ["Kupon", "Sipariş", "İndirim (TRY)", "Ürün tutarı (TRY)", "Net (TRY)", "Brüt (TRY)", "Ort. indirim (TRY)"],
     ...coupons.rows.map((c) => [c.code, c.orders, c.discount, c.merchandise, c.net, c.gross, c.averageDiscount]),
     [],
+    ...(promotions ? [
+      ["Otomatik kampanyalar"], ["Kampanya", "Tip", "Sipariş", "İndirim (TRY)", "Ort. indirim (TRY)"],
+      ...promotions.rows.map((p) => [p.name, p.type, p.orders, p.discount, p.averageDiscount]),
+      ["Toplam kampanya indirimi", "", promotions.promotionOrders, promotions.totalDiscount],
+      [],
+    ] : []),
     [`İade oranı (${returns.dimension === "category" ? "kategori" : "ürün"})`, "Satılan adet", "İade talebi adedi", "Oran (%)"],
     ["Toplam", returns.soldQuantity, returns.returnedQuantity, returns.returnRatePercent],
     ...returns.rows.map((r) => [r.label, r.soldQuantity, r.returnedQuantity, r.returnRatePercent]),

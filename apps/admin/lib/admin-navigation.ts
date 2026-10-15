@@ -8,6 +8,7 @@ export const adminSections = [
   { id: "editorial", href: "/vitrin", label: "Vitrin", description: "Kategori ve ana sayfa tasarımı", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "photos", href: "/fotograflar", label: "Fotoğraflar", description: "Toplu fotoğraf ve kapak yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "campaigns", href: "/kampanyalar", label: "Kampanyalar", description: "Kampanya ve kupon yönetimi", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
+  { id: "promotions", href: "/otomatik-kampanyalar", label: "Otomatik kampanyalar", description: "Sepette otomatik uygulanan indirim kuralları (CONTENT yalnız görüntüler)", roles: ["ADMIN", "MANAGEMENT", "CONTENT"] },
   { id: "members", href: "/uyeler", label: "Üyeler", description: "Müşteri hesapları ve giriş geçmişi", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "orders", href: "/siparisler", label: "Siparişler", description: "Sipariş ve gönderim durumu", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },
   { id: "returns", href: "/iadeler", label: "İadeler", description: "İade talepleri ve ürün kabulü", roles: ["ADMIN", "MANAGEMENT", "SUPPORT"] },

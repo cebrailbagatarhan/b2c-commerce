@@ -64,6 +64,14 @@ public class AdminSalesReportController {
         return reports.coupons(Query.of(from, to, null, null));
     }
 
+    @GetMapping("/promotions")
+    public SalesReportModels.Promotions promotions(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        return reports.promotions(Query.of(from, to, null, null));
+    }
+
     @GetMapping("/returns")
     public SalesReportModels.Returns returns(
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

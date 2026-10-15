@@ -28,7 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
  *       CANCELLED, EXPIRED, AWAITING_PAYMENT and PAYMENT_REVIEW orders are excluded (their number
  *       is reported separately as {@code excludedOrders}, dated by {@code created_at}).</li>
  *   <li>gross = order grand total (KDV dahil, kupon indirimi düşülmüş, kargo dahil); net = KDV hariç
- *       (kargo dahil); tax = KDV; discount = kupon indirimi (KDV dahil); shipping = kargo (KDV dahil);
+ *       (kargo dahil); tax = KDV; discount = otomatik kampanya + kupon indirimi (KDV dahil; kampanya payı promotionDiscount); shipping = kargo (KDV dahil);
  *       merchandise = indirim öncesi ürün toplamı (KDV dahil).</li>
  *   <li>Category/brand/product tables use order-line snapshots (indirim sonrası satır tutarı; kargo
  *       dağıtılmaz). Category is the product's primary category and brand the product's brand at
@@ -66,6 +66,7 @@ public class SalesReportService {
             select %s as period, count(*) as orders,
                    coalesce(sum(o.merchandise_gross), 0) as merchandise,
                    coalesce(sum(o.discount), 0) as discount,
+                   coalesce(sum(o.promotion_discount), 0) as promotion_discount,
                    coalesce(sum(o.shipping_gross), 0) as shipping,
                    coalesce(sum(o.net_total), 0) as net,
                    coalesce(sum(o.vat_total), 0) as tax,
@@ -80,7 +81,8 @@ public class SalesReportService {
                 BigDecimal gross = rs.getBigDecimal("gross");
                 found.put(period, new Period(period, orders, rs.getBigDecimal("merchandise"),
                     rs.getBigDecimal("discount"), rs.getBigDecimal("shipping"), rs.getBigDecimal("net"),
-                    rs.getBigDecimal("tax"), gross, average(gross, orders), 0, 0));
+                    rs.getBigDecimal("tax"), gross, average(gross, orders), 0, 0,
+                    rs.getBigDecimal("promotion_discount")));
             },
             utc(q.start()), utc(q.endExclusive()));
 
@@ -112,25 +114,27 @@ public class SalesReportService {
         List<Period> series = new ArrayList<>();
         long orders = 0;
         BigDecimal merchandise = ZERO_MONEY, discount = ZERO_MONEY, shipping = ZERO_MONEY;
+        BigDecimal promotionDiscount = ZERO_MONEY;
         BigDecimal net = ZERO_MONEY, tax = ZERO_MONEY, gross = ZERO_MONEY;
         for (LocalDate p = g.periodStart(q.from()); !p.isAfter(q.to()); p = g.next(p)) {
             Period base = found.get(p);
             long[] c = customersByPeriod.getOrDefault(p, new long[] {0, 0});
             Period row = base == null
-                ? new Period(p, 0, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, c[0], c[1])
+                ? new Period(p, 0, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, ZERO_MONEY, c[0], c[1], ZERO_MONEY)
                 : new Period(p, base.orders(), base.merchandise(), base.discount(), base.shipping(), base.net(),
-                    base.tax(), base.gross(), base.averageOrderValue(), c[0], c[1]);
+                    base.tax(), base.gross(), base.averageOrderValue(), c[0], c[1], base.promotionDiscount());
             series.add(row);
             orders += row.orders();
             merchandise = merchandise.add(row.merchandise());
             discount = discount.add(row.discount());
+            promotionDiscount = promotionDiscount.add(row.promotionDiscount());
             shipping = shipping.add(row.shipping());
             net = net.add(row.net());
             tax = tax.add(row.tax());
             gross = gross.add(row.gross());
         }
         Totals totals = new Totals(orders, merchandise, discount, shipping, net, tax, gross,
-            average(gross, orders), average(net, orders));
+            average(gross, orders), average(net, orders), promotionDiscount);
 
         long[] customers = jdbc.query("""
             with in_range as (
@@ -238,10 +242,48 @@ public class SalesReportService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Promotions promotions(Query q) {
+        List<PromotionRow> rows = jdbc.query("""
+            select op.promotion_id, op.promotion_name, op.promo_type,
+                   count(distinct op.order_id) as orders, sum(op.discount) as discount
+            from commerce_order_promotions op
+            join commerce_orders o on o.id = op.order_id
+            where o.status = 'PAID' and o.paid_at >= ? and o.paid_at < ?
+            group by op.promotion_id, op.promotion_name, op.promo_type
+            order by discount desc, op.promotion_id, op.promotion_name
+            limit 200
+            """,
+            (rs, n) -> {
+                long orders = rs.getLong("orders");
+                BigDecimal discount = rs.getBigDecimal("discount");
+                return new PromotionRow(rs.getLong("promotion_id"), rs.getString("promotion_name"),
+                    rs.getString("promo_type"), orders, discount, average(discount, orders));
+            },
+            utc(q.start()), utc(q.endExclusive()));
+        Long paid = jdbc.queryForObject("""
+            select count(*) from commerce_orders where status = 'PAID' and paid_at >= ? and paid_at < ?
+            """, Long.class, utc(q.start()), utc(q.endExclusive()));
+        Long withPromotion = jdbc.queryForObject("""
+            select count(*) from commerce_orders
+            where status = 'PAID' and paid_at >= ? and paid_at < ? and promotion_discount > 0
+            """, Long.class, utc(q.start()), utc(q.endExclusive()));
+        BigDecimal totalDiscount = jdbc.queryForObject("""
+            select coalesce(sum(promotion_discount), 0) from commerce_orders
+            where status = 'PAID' and paid_at >= ? and paid_at < ?
+            """, BigDecimal.class, utc(q.start()), utc(q.endExclusive()));
+        long paidOrders = paid == null ? 0 : paid;
+        long promotionOrders = withPromotion == null ? 0 : withPromotion;
+        BigDecimal share = paidOrders == 0 ? ZERO_MONEY
+            : BigDecimal.valueOf(promotionOrders).multiply(HUNDRED).divide(BigDecimal.valueOf(paidOrders), 2, RoundingMode.HALF_UP);
+        return new Promotions(q.meta(), paidOrders, promotionOrders, share,
+            totalDiscount == null ? ZERO_MONEY : totalDiscount, rows);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Coupons coupons(Query q) {
         List<CouponRow> rows = jdbc.query("""
             select o.coupon_code, max(c.discount_type) as discount_type, max(c.discount_value) as discount_value,
-                   count(*) as orders, sum(o.discount) as discount, sum(o.merchandise_gross) as merchandise,
+                   count(*) as orders, sum(o.discount - o.promotion_discount) as discount, sum(o.merchandise_gross) as merchandise,
                    sum(o.net_total) as net, sum(o.grand_total) as gross
             from commerce_orders o
             left join pricing_coupons c on c.code = o.coupon_code
