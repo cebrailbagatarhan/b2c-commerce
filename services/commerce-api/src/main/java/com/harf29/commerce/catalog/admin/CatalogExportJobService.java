@@ -3,6 +3,9 @@ package com.harf29.commerce.catalog.admin;
 import com.harf29.commerce.catalog.admin.AdminCatalogSkuService.ExportPlan;
 import com.harf29.commerce.catalog.admin.SpreadsheetWriters.TableWriter;
 import com.harf29.commerce.staff.StaffAuditRepository;
+import com.harf29.commerce.storage.PrivateDocumentKeys;
+import com.harf29.commerce.storage.PrivateDocumentStore;
+import com.harf29.commerce.storage.PrivateDocumentStores;
 import com.harf29.commerce.staff.StaffPrincipal;
 import java.io.BufferedOutputStream;
 import java.io.FilterOutputStream;
@@ -52,6 +55,7 @@ public class CatalogExportJobService {
     private final AdminCatalogSkuService skus;
     private final StaffAuditRepository audit;
     private final ObjectMapper json;
+    private final PrivateDocumentStores stores;
     private final long maxFileBytes;
     private final int retentionHours;
     private final int leaseSeconds;
@@ -66,8 +70,10 @@ public class CatalogExportJobService {
         @Value("${catalog.export.async.max-file-bytes:52428800}") long maxFileBytes,
         @Value("${catalog.export.async.retention-hours:24}") int retentionHours,
         @Value("${catalog.export.async.lease-seconds:120}") int leaseSeconds,
-        @Lazy CatalogExportJobService self
+        @Lazy CatalogExportJobService self,
+        PrivateDocumentStores stores
     ) {
+        this.stores = stores;
         this.jdbc = jdbc;
         this.skus = skus;
         this.audit = audit;
@@ -188,10 +194,14 @@ public class CatalogExportJobService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "FAILED".equals(view.status()) ? "Bu dışa aktarma tamamlanamadı; dosya yok." : "Dosya henüz hazır değil.");
         }
-        byte[] content = jdbc.queryForObject("""
-            select f.content from catalog_export_files f join catalog_export_jobs j on j.id = f.job_id
+        record Stored(byte[] content, String backend, String storageKey) {}
+        Stored stored = jdbc.queryForObject("""
+            select f.content, f.storage_backend, f.storage_key from catalog_export_files f join catalog_export_jobs j on j.id = f.job_id
             where j.job_key = ? and j.status = 'DONE' and j.expires_at > now()
-            """, byte[].class, key);
+            """, (rs, n) -> new Stored(rs.getBytes(1), rs.getString(2), rs.getString(3)), key);
+        byte[] content = stored.content() != null ? stored.content()
+            : stores.forBackend(stored.backend()).get(stored.storageKey())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE, "Dosya depoda bulunamadı; dışa aktarmayı yeniden başlatın."));
         jdbc.update("update catalog_export_jobs set download_count = download_count + 1, updated_at = now() where job_key = ?", key);
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("mode", "ASYNC");
@@ -310,11 +320,22 @@ public class CatalogExportJobService {
     @Transactional
     public void finish(Claimed job, Path file, long rows, String fileName, String contentType) throws IOException {
         long size = Files.size(file);
+        String objectKey = PrivateDocumentKeys.catalogExport(job.id());
+        PrivateDocumentStore store = stores.active();
+        boolean inline = stores.activeIsInline();
         try (InputStream in = Files.newInputStream(file)) {
-            jdbc.update("insert into catalog_export_files(job_id, content) values (?, ?) on conflict (job_id) do update set content = excluded.content",
-                ps -> {
+            if (!inline) store.put(objectKey, contentType, in, size); // object first, row second
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            jdbc.update("""
+                insert into catalog_export_files(job_id, content, storage_backend, storage_key) values (?, ?, ?, ?)
+                on conflict (job_id) do update set content = excluded.content,
+                    storage_backend = excluded.storage_backend, storage_key = excluded.storage_key
+                """, ps -> {
                     ps.setLong(1, job.id());
-                    ps.setBinaryStream(2, in, size);
+                    if (inline) ps.setBinaryStream(2, in, size); else ps.setNull(2, java.sql.Types.BINARY);
+                    ps.setString(3, store.backend());
+                    ps.setString(4, objectKey);
                 });
         }
         int updated = jdbc.update("""
@@ -324,7 +345,18 @@ public class CatalogExportJobService {
                 locked_at = null, locked_by = null, lease_expires_at = null, updated_at = now()
             where id = ? and status = 'IN_PROGRESS' and locked_by = ?
             """, fileName, contentType, size, rows, rows, retentionHours, job.id(), job.workerId());
-        if (updated != 1) throw new LeaseLostException(); // rolls the file insert back
+        if (updated != 1) {
+            if (!inline) deleteQuietly(store, objectKey);
+            throw new LeaseLostException(); // rolls the file insert back
+        }
+    }
+
+    private static void deleteQuietly(PrivateDocumentStore store, String key) {
+        try {
+            store.delete(key);
+        } catch (RuntimeException e) {
+            log.warn("Dışa aktarma dosyası depodan silinemedi ({}).", e.getClass().getSimpleName());
+        }
     }
 
     @Transactional
@@ -344,10 +376,25 @@ public class CatalogExportJobService {
     @Transactional
     public int cleanup() {
         int expired = jdbc.update("update catalog_export_jobs set status = 'EXPIRED', updated_at = now() where status = 'DONE' and expires_at <= now()");
-        jdbc.update("delete from catalog_export_files where job_id in (select id from catalog_export_jobs where status in ('EXPIRED', 'FAILED'))");
+        // The object goes first and the row only after a successful delete, so a failing bucket is retried on the
+        // next run instead of leaking the file.
+        record Doomed(long jobId, String backend, String storageKey) {}
+        List<Doomed> doomed = jdbc.query("""
+            select f.job_id, f.storage_backend, f.storage_key from catalog_export_files f
+            join catalog_export_jobs j on j.id = f.job_id where j.status in ('EXPIRED', 'FAILED')
+            """, (rs, n) -> new Doomed(rs.getLong(1), rs.getString(2), rs.getString(3)));
+        for (Doomed d : doomed) {
+            try {
+                if (!"database".equals(d.backend())) stores.forBackend(d.backend()).delete(d.storageKey());
+                jdbc.update("delete from catalog_export_files where job_id = ?", d.jobId());
+            } catch (RuntimeException e) {
+                log.warn("Dışa aktarma dosyası silinemedi, sonraki temizlikte yeniden denenecek ({}).", e.getClass().getSimpleName());
+            }
+        }
         jdbc.update("""
             delete from catalog_export_jobs
             where status in ('EXPIRED', 'FAILED') and coalesce(finished_at, created_at) < now() - interval '30 days'
+              and not exists (select 1 from catalog_export_files f where f.job_id = catalog_export_jobs.id)
             """);
         return expired;
     }

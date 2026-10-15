@@ -134,6 +134,26 @@ account:
     from: ${ACCOUNT_MAIL_FROM:}
     storefront-base-url: ${ACCOUNT_MAIL_STOREFRONT_BASE_URL:}
 
+private-documents:
+  # Where NEW invoices, carrier labels and export files are written: database (default) or s3. Old rows keep their backend.
+  backend: ${PRIVATE_DOCUMENTS_BACKEND:database}
+  s3:
+    enabled: ${PRIVATE_DOCUMENTS_S3_ENABLED:false}
+    endpoint: ${PRIVATE_DOCUMENTS_S3_ENDPOINT:}
+    region: ${PRIVATE_DOCUMENTS_S3_REGION:us-east-1}
+    bucket: ${PRIVATE_DOCUMENTS_S3_BUCKET:}
+    prefix: ${PRIVATE_DOCUMENTS_S3_PREFIX:private/}
+    access-key: ${PRIVATE_DOCUMENTS_S3_ACCESS_KEY:}
+    secret-key: ${PRIVATE_DOCUMENTS_S3_SECRET_KEY:}
+    path-style: ${PRIVATE_DOCUMENTS_S3_PATH_STYLE:true}
+    sse: ${PRIVATE_DOCUMENTS_S3_SSE:AES256}
+    kms-key-id: ${PRIVATE_DOCUMENTS_S3_KMS_KEY_ID:}
+  backfill:
+    enabled: ${PRIVATE_DOCUMENTS_BACKFILL_ENABLED:false}
+    dry-run: ${PRIVATE_DOCUMENTS_BACKFILL_DRY_RUN:true}
+    batch-size: ${PRIVATE_DOCUMENTS_BACKFILL_BATCH_SIZE:100}
+    max-rows: ${PRIVATE_DOCUMENTS_BACKFILL_MAX_ROWS:0}
+
 preview:
   catalog:
     seed: ${PREVIEW_CATALOG_SEED:false}
