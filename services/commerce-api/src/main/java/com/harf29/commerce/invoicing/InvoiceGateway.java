@@ -106,7 +106,9 @@ public interface InvoiceGateway {
         BigDecimal discount,
         BigDecimal net,
         BigDecimal vat,
-        BigDecimal gross
+        BigDecimal gross,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 
     /** Error codes are short provider-neutral identifiers ([A-Za-z0-9_.-]); never raw provider text. */

@@ -22,7 +22,14 @@ public class AdminCatalogImportService {
         this.jdbc=jdbc;this.catalog=catalog;this.variants=variants;this.json=json;this.audit=audit;
     }
     public record Row(String skuCode,String barcode,String publicPrice,String stockQuantity,String vatRate,
-        String name,String slug,String categorySlug,String brandName,String description) {}
+        String name,String slug,String categorySlug,String brandName,String description,
+        String saleUnit,String packageQuantity) {
+        /** Pre-unit shape (10 columns): unit and package quantity stay blank (= keep existing / ADET,1 for new). */
+        public Row(String skuCode,String barcode,String publicPrice,String stockQuantity,String vatRate,
+            String name,String slug,String categorySlug,String brandName,String description) {
+            this(skuCode,barcode,publicPrice,stockQuantity,vatRate,name,slug,categorySlug,brandName,description,null,null);
+        }
+    }
     public record Line(int row,String action,Row input,Long productId,Long skuId,Long version,
         Map<String,String> before,Map<String,String> after,List<String> errors) {}
     public record Preview(UUID id,List<Line> lines,boolean valid,String status) {}
@@ -68,10 +75,14 @@ public class AdminCatalogImportService {
         }
         for(Line line:lines) {
             Row row=line.input();
-            if("CREATE".equals(line.action()))catalog.create(staffId,productInput(row));
+            if("CREATE".equals(line.action())) {
+                Unit unit=resolveUnit(row,null,null);
+                catalog.create(staffId,productInput(row),unit.unit(),unit.quantity());
+            }
             else {
                 var existing=variants.detail(line.productId(),line.skuId());
-                variants.update(staffId,line.productId(),line.skuId(),new AdminVariantService.Edit(line.version(),row.skuCode(),row.barcode(),number(row.publicPrice(),2,"Fiyat"),number(row.stockQuantity(),3,"Stok"),number(row.vatRate(),2,"KDV"),existing.active()));
+                variants.update(staffId,line.productId(),line.skuId(),new AdminVariantService.Edit(line.version(),row.skuCode(),row.barcode(),number(row.publicPrice(),2,"Fiyat"),number(row.stockQuantity(),3,"Stok"),number(row.vatRate(),2,"KDV"),existing.active(),
+                    blank(row.saleUnit())?null:row.saleUnit().trim(),blank(row.packageQuantity())?null:number(row.packageQuantity(),3,"Paket adedi")));
             }
         }
         jdbc.update("update catalog_import_previews set status='APPLIED',applied_at=now() where id=?",id);
@@ -86,22 +97,27 @@ public class AdminCatalogImportService {
             BigDecimal price=AdminVariantService.decimal(number(row.publicPrice(),2,"Fiyat"),2,new BigDecimal("999999999999.99"),"Fiyat");
             BigDecimal stock=AdminVariantService.decimal(number(row.stockQuantity(),3,"Stok"),3,new BigDecimal("99999999999.999"),"Stok");
             BigDecimal vat=AdminVariantService.decimal(number(row.vatRate(),2,"KDV"),2,new BigDecimal("100"),"KDV");
-            after=values(barcode,price,stock,vat);
+            Unit unit=null;
+            after=values(barcode,price,stock,vat,null); // shown even when a later check rejects the row
             var matches=jdbc.queryForList("select s.id,s.product_id,p.source_kind,p.name,p.slug from catalog_skus s join catalog_products p on p.id=s.product_id where s.sku_code=?",code);
             if(!matches.isEmpty()) {
                 var match=matches.getFirst();pid=((Number)match.get("product_id")).longValue();sid=((Number)match.get("id")).longValue();action="UPDATE";
-                var variant=variants.detail(pid,sid);version=variant.version();before=values(variant.barcode(),variant.publicPrice(),variant.stockQuantity(),variant.vatRate());
+                var variant=variants.detail(pid,sid);version=variant.version();before=values(variant.barcode(),variant.publicPrice(),variant.stockQuantity(),variant.vatRate(),new Unit(SaleUnit.parse(variant.saleUnit()),variant.packageQuantity()));
+                unit=resolveUnit(row,variant.saleUnit(),variant.packageQuantity());
                 if(!"ADMIN".equals(match.get("source_kind"))||!"ADMIN".equals(variant.sourceKind()))throw bad("Netsis kaynaklı kayıt güncellenemez.");
                 if((!clean(row.name()).isEmpty()&&!clean(row.name()).equals(match.get("name")))||(!clean(row.slug()).isEmpty()&&!clean(row.slug()).equals(match.get("slug"))))
                     throw bad("Mevcut SKU aktarımı yalnız barkod/fiyat/stok/KDV değiştirir; ürün adı ve adresi eşleşmeli veya boş olmalı.");
                 if(!clean(row.categorySlug()).isEmpty()||!clean(row.brandName()).isEmpty()||!clean(row.description()).isEmpty())
                     throw bad("Mevcut SKU için kategori, marka ve açıklama hücrelerini boş bırakın; bunlar yalnız yeni ürün içindir.");
             } else {
+                unit=resolveUnit(row,null,null);
                 catalog.validate(productInput(row),true);
                 if(jdbc.queryForObject("select count(*) from catalog_categories where slug=? and is_active=true",Integer.class,row.categorySlug())!=1)throw bad("Aktif kategori bulunamadı.");
                 if(jdbc.queryForObject("select count(*) from catalog_products where slug=?",Integer.class,clean(row.slug()).toLowerCase(Locale.ROOT))>0)throw bad("Ürün adresi zaten var; yeni varyant için varyant ekranını kullanın.");
                 if(clean(row.description()).length()>10000)throw bad("Açıklama en fazla 10000 karakter olmalı.");
             }
+            after=values(barcode,price,stock,vat,unit);
+            BarcodePackageGuard.check(jdbc,barcode,unit.unit(),unit.quantity(),sid==null?0L:sid);
             if(barcode!=null&&jdbc.queryForObject("select count(*) from catalog_skus where barcode=? and id<>?",Integer.class,barcode,sid==null?-1L:sid)>0)throw bad("Barkod başka SKU kaydında kullanılıyor.");
         } catch(ResponseStatusException e) {errors.add(e.getReason()==null?"Geçersiz satır.":e.getReason());}
         return new Line(n,action,row,pid,sid,version,before,after,errors);
@@ -113,8 +129,27 @@ public class AdminCatalogImportService {
         if(s==null||!s.trim().matches("[0-9]+([.,][0-9]{1,"+scale+"})?"))throw bad(field+" geçerli bir pozitif/sıfır sayı olmalı; binlik ayırıcı kullanmayın.");
         return new BigDecimal(s.trim().replace(',','.'));
     }
-    private static Map<String,String> values(String barcode,BigDecimal price,BigDecimal stock,BigDecimal vat) {
-        return Map.of("barcode",barcode==null?"":barcode,"publicPrice",price==null?"":price.toPlainString(),"stockQuantity",stock.toPlainString(),"vatRate",vat.toPlainString());
+    private record Unit(SaleUnit unit,BigDecimal quantity) {}
+    /**
+     * Same rules as the variant editor: blank = keep the existing unit/quantity (ADET,1 for a new SKU);
+     * switching to a package unit needs an explicit quantity; only KUTU/PAKET/KOLI may exceed 1.
+     */
+    private static Unit resolveUnit(Row row,String currentUnit,BigDecimal currentQuantity) {
+        SaleUnit current=currentUnit==null?SaleUnit.ADET:SaleUnit.parse(currentUnit);
+        SaleUnit unit=blank(row.saleUnit())?current:SaleUnit.parse(row.saleUnit());
+        BigDecimal given=blank(row.packageQuantity())?null:number(row.packageQuantity(),3,"Paket adedi");
+        boolean changed=currentUnit==null?!blank(row.saleUnit())&&unit!=SaleUnit.ADET:unit!=current;
+        if(changed&&unit.packaged()&&given==null)throw bad("Paket birimine geçerken paket adedini de girin.");
+        BigDecimal quantity=given==null&&!changed&&currentQuantity!=null?currentQuantity.setScale(3):unit.packageQuantity(given);
+        return new Unit(unit,quantity);
+    }
+    private static boolean blank(String s){return s==null||s.isBlank();}
+    private static Map<String,String> values(String barcode,BigDecimal price,BigDecimal stock,BigDecimal vat,Unit unit) {
+        Map<String,String> map=new LinkedHashMap<>();
+        map.put("barcode",barcode==null?"":barcode);map.put("publicPrice",price==null?"":price.toPlainString());
+        map.put("stockQuantity",stock.toPlainString());map.put("vatRate",vat.toPlainString());
+        if(unit!=null){map.put("saleUnit",unit.unit().name());map.put("packageQuantity",unit.quantity().toPlainString());}
+        return Collections.unmodifiableMap(map);
     }
     private static String clean(String s){return s==null?"":s.trim();}
     private static ResponseStatusException bad(String s){return error(HttpStatus.BAD_REQUEST,s);}

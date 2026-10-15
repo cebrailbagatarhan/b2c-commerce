@@ -8,7 +8,7 @@ async function mock(page:Page){
   await page.route("**/api/admin/**",r=>{
     const key=new URL(r.request().url()).pathname.slice(11);
     if(key==="auth/me")return r.fulfill({json:{id:1,email:"workflow@example.test",roles:["CONTENT"]}});
-    if(key==="catalog/imports/preview") {state.rows=r.request().postDataJSON();return r.fulfill({json:{id:"preview-one",valid:!state.invalid,status:"PREVIEW",lines:state.rows.map((input,i)=>({row:i+2,action:"CREATE",input,before:{},after:{barcode:input.barcode,publicPrice:input.publicPrice,stockQuantity:input.stockQuantity,vatRate:input.vatRate},errors:state.invalid?["Kategori bulunamadı."]:[]}))}});}
+    if(key==="catalog/imports/preview") {state.rows=r.request().postDataJSON();return r.fulfill({json:{id:"preview-one",valid:!state.invalid,status:"PREVIEW",lines:state.rows.map((input,i)=>({row:i+2,action:"CREATE",input,before:{},after:{barcode:input.barcode,publicPrice:input.publicPrice,stockQuantity:input.stockQuantity,vatRate:input.vatRate,saleUnit:input.saleUnit||"ADET",packageQuantity:input.packageQuantity?Number(input.packageQuantity.replace(",",".")).toFixed(3):"1.000"},errors:state.invalid?["Kategori bulunamadı."]:[]}))}});}
     if(key==="catalog/imports/preview-one/apply") {state.writes++;return state.conflict?r.fulfill({status:409,json:{error:"Önizleme değişti; yeni önizleme hazırlayın."}}):r.fulfill({json:{id:"preview-one",valid:true,status:"APPLIED",lines:state.rows.map((input,i)=>({row:i+2,action:"CREATE",input,before:{},after:{},errors:[]}))}});}
     if(key==="work-queue")return state.queueFail?r.fulfill({status:503,json:{error:"İş listesi şu anda yüklenemiyor."}}):r.fulfill({json:{computedAt:"2026-10-02T16:00:00Z",groups:[{key:"photos",title:"Fotoğrafı eksik ürünler",description:"İlk 5 kayıt gösterilir.",count:1,href:"/urunler?quality=MISSING_IMAGE",items:[{label:"Çok uzun isimli renkli çizgili çalışma defteri",href:"/urunler?q=defter"}]},{key:"prices",title:"Satış fiyatı eksik ürünler",description:"Aktif varyantlar",count:0,href:"/urunler",items:[]}]}});
     return r.fulfill({status:404});
@@ -39,6 +39,33 @@ for(const width of [320,1440]) {
     await page.screenshot({path:`test-results/daily-work-${width}.png`,fullPage:true});
   });
 }
+const header12=`${header};saleUnit;packageQuantity`;
+test("unit columns: template lists them, preview shows them, blank means keep and the old 10-column file still works",async({page})=>{
+  const state=await mock(page);await page.goto("/urunler/aktarim");
+  const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Excel şablonunu indir"}).click();
+  const download=await pending;expect(download.suggestedFilename()).toBe("urun-aktarim-sablonu.xlsx");
+  const {Workbook}=createRequire(resolve(__dirname,"../../admin/package.json"))("exceljs");
+  const saved=await download.path();const workbook=new Workbook();await workbook.xlsx.readFile(saved);
+  expect(workbook.worksheets[0].getRow(1).values).toEqual([undefined,...header12.split(";")]);
+  await page.getByText("Şablon sütunları").click();await expect(page.getByText("Aynı barkod iki farklı paket içeriğini temsil edemez")).toBeVisible();
+
+  await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.csv",mimeType:"text/csv",buffer:Buffer.from(`${header12}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;29 Harf;Açıklama;KUTU;12\n000SK2;0000130;1,00;1;20;Tek;tek-urun;kirtasiye;29 Harf;;;`)});
+  await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
+  await expect(page.locator(".import-preview-list article")).toHaveCount(2);
+  expect(state.rows[0]).toMatchObject({saleUnit:"KUTU",packageQuantity:"12"});expect(state.rows[1]).toMatchObject({saleUnit:"",packageQuantity:""});
+  const first=page.locator(".import-preview-list article").first();
+  await expect(first.getByText("Satış birimi")).toBeVisible();await expect(first.getByText("KUTU",{exact:true})).toBeVisible();await expect(first.getByText("12.000",{exact:true})).toBeVisible();
+  await expect(page.locator(".import-preview-list article").nth(1).getByText("ADET",{exact:true})).toBeVisible();
+
+  // The earlier 10-column shape is still accepted; the unit fields are then blank (keep existing / ADET,1).
+  await page.getByLabel("Ürün dosyası").setInputFiles({name:"eski.csv",mimeType:"text/csv",buffer:Buffer.from(`${header}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;29 Harf;Açıklama`)});
+  await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
+  await expect(page.locator(".import-preview-list article")).toHaveCount(1);expect(state.rows[0].saleUnit).toBe("");
+  // A wrong column order is refused before anything is sent.
+  await page.getByLabel("Ürün dosyası").setInputFiles({name:"yanlis.csv",mimeType:"text/csv",buffer:Buffer.from(`${header};packageQuantity;saleUnit\n000SKU;0000129;12,50;2;20;Yeni;yeni;kirtasiye;29 Harf;;;`)});
+  await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
+  await expect(page.locator(".catalog-import-screen").getByRole("alert")).toContainText("Sütun adları");
+});
 test("Excel template accepts text codes and rejects numeric barcode",async({page})=>{
   const state=await mock(page);await page.goto("/urunler/aktarim");
   const {Workbook}=createRequire(resolve(__dirname,"../../admin/package.json"))("exceljs");const workbook=new Workbook();const sheet=workbook.addWorksheet("Urunler");sheet.addRow(header.split(";"));sheet.addRow(["000SKU",129,"12.50","2","20","Yeni defter","yeni-defter","kirtasiye","29 Harf",""]);

@@ -14,7 +14,8 @@ function sku(n: number, overrides: Record<string, unknown> = {}) {
 
 async function mockOps(page: Page, role = "ADMIN", initialSaved: SavedFilter[] = []) {
   const state = {
-    skuQueries: [] as URL[], exportQueries: [] as URL[], failExport: false,
+    skuQueries: [] as URL[], exportQueries: [] as URL[], failExport: false, asyncOnly: false,
+    job: null as Record<string, unknown> | null, jobPolls: 0, jobDownloads: 0, jobRequests: [] as unknown[],
     saved: initialSaved, savedRequests: [] as { method: string; path: string; body: unknown }[],
     puts: [] as unknown[], rules: [{ categoryId: 1, categorySlug: "ev", categoryName: "Ev", attributes: [{ id: 5, code: "garanti", name: "Garanti süresi", dataType: "TEXT" }] }],
   };
@@ -30,8 +31,27 @@ async function mockOps(page: Page, role = "ADMIN", initialSaved: SavedFilter[] =
       const count = pageNo === 2 ? 20 : 50;
       return route.fulfill({ json: { items: Array.from({ length: count }, (_, i) => sku(pageNo * 50 + i + 1)), total: 120, page: pageNo, size: 50, nextAfter: null } });
     }
+    if (key === "catalog/skus/export-jobs" && method === "GET") {
+      state.jobPolls++;
+      // Each poll moves a queued job forward: PENDING -> IN_PROGRESS 40% -> DONE.
+      if (state.job && state.jobPolls >= 2) state.job = state.jobPolls === 2
+        ? { ...state.job, status: "IN_PROGRESS", processedRows: 48000, progressPercent: 40 }
+        : { ...state.job, status: "DONE", processedRows: 120000, progressPercent: 100, fileName: "29harf-sku-katalog-20261015-1030.xlsx", fileSize: 4_300_000, downloadable: true, expiresAt: "2026-10-16T10:30:00Z", finishedAt: "2026-10-15T10:31:00Z" };
+      return route.fulfill({ json: state.job ? [state.job] : [] });
+    }
+    if (key === "catalog/skus/export-jobs" && method === "POST") {
+      state.jobRequests.push(request.postDataJSON());
+      state.jobPolls = 0;
+      state.job = { id: "0b6b1d6e-1f0a-4f6e-9c1e-2f5b8b0c7d11", status: "PENDING", format: (request.postDataJSON() as { format: string }).format, totalRows: 120000, processedRows: 0, progressPercent: 0, fileName: null, fileSize: null, error: null, createdAt: "2026-10-15T10:30:00Z", finishedAt: null, expiresAt: null, downloadable: false, mine: true };
+      return route.fulfill({ status: 202, json: state.job });
+    }
+    if (key.startsWith("catalog/skus/export-jobs/") && key.endsWith("/download")) {
+      state.jobDownloads++;
+      return route.fulfill({ status: 200, headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": 'attachment; filename="29harf-sku-katalog-20261015-1030.xlsx"' }, body: Buffer.from("PK-fake-xlsx") });
+    }
     if (key === "catalog/skus/export") {
       state.exportQueries.push(url);
+      if (state.asyncOnly) return route.fulfill({ status: 409, json: { error: "Bu dışa aktarma 120000 SKU içeriyor; doğrudan indirme en fazla 20000 SKU içindir. Arka planda hazırlanan dışa aktarmayı kullanın." } });
       if (state.failExport) return route.fulfill({ status: 422, json: { error: "Dışa aktarma en fazla 250000 SKU'dur (300001 eşleşme). Filtreleri daraltın; eksik dosya üretilmedi." } });
       const xlsx = url.searchParams.get("format") === "xlsx";
       return route.fulfill({
@@ -112,6 +132,43 @@ for (const width of [320, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `test-results/catalog-sku-review-${width}.png`, fullPage: true });
     expect(errors).toEqual([]);
+  });
+}
+
+for (const width of [320, 1440]) {
+  test(`a large export becomes a background job with progress and a download at ${width}px`, async ({ page }, testInfo) => {
+    const state = await mockOps(page);
+    state.asyncOnly = true;
+    await page.setViewportSize({ width, height: 950 });
+    await page.goto("/urunler/kodlar");
+    await page.getByLabel("Kod kontrolü").selectOption("MISSING_BARCODE");
+    await page.getByRole("button", { name: "Filtreleri uygula" }).click();
+    await expect.poll(() => state.skuQueries.at(-1)?.searchParams.get("quality")).toBe("MISSING_BARCODE");
+
+    let downloads = 0; page.on("download", () => downloads++);
+    await page.getByRole("button", { name: "Tüm SKU’ları Excel’e aktar" }).click();
+    // Refused for direct download (409) -> a job is queued with the applied filters, nothing is saved yet.
+    const jobs = page.getByLabel("Arka plan dışa aktarmaları");
+    await expect(jobs.getByText(/Excel · Sırada · 120\.000 SKU/)).toBeVisible();
+    expect(state.jobRequests).toEqual([{ format: "xlsx", q: "", source: "ALL", publication: "ALL", category: "", quality: "MISSING_BARCODE" }]);
+    expect(downloads).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    // Progress is shown while the worker runs, then the finished file can be downloaded.
+    await expect(jobs.getByRole("progressbar")).toBeVisible({ timeout: 10_000 });
+    await expect(jobs.getByText("%40")).toBeVisible();
+    await page.screenshot({ path: `test-results/catalog-export-job-progress-${width}.png`, fullPage: true });
+    const button = jobs.getByRole("button", { name: "Hazır dosyayı indir" });
+    await expect(button).toBeVisible({ timeout: 10_000 });
+    await expect(jobs.getByText(/Saklama süresi/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const pending = page.waitForEvent("download");
+    await button.click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe("29harf-sku-katalog-20261015-1030.xlsx");
+    await download.saveAs(testInfo.outputPath("job.xlsx"));
+    expect(state.jobDownloads).toBe(1);
+    await page.screenshot({ path: `test-results/catalog-export-job-done-${width}.png`, fullPage: true });
   });
 }
 

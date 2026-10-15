@@ -141,9 +141,11 @@ public class OrderRepository {
         jdbc.update("""
             insert into commerce_order_lines(
                 order_id, line_no, sku_id, sku_code, product_slug, product_name,
-                quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross
+                quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross,
+                sale_unit, package_quantity
             )
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, s.sale_unit, s.package_quantity
+            from catalog_skus s where s.id = ?
             """,
             orderId,
             lineNo,
@@ -158,14 +160,16 @@ public class OrderRepository {
             line.discount(),
             line.net(),
             line.vat(),
-            line.gross()
+            line.gross(),
+            skuId
         );
     }
 
     public List<OrderLineRow> lines(long orderId) {
         return jdbc.query("""
             select order_id, line_no, sku_id, sku_code, product_slug, product_name,
-                   quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross
+                   quantity, unit_gross, vat_rate, original_gross, discount, net, vat, gross,
+                   sale_unit, package_quantity
             from commerce_order_lines
             where order_id = ?
             order by line_no
@@ -184,7 +188,9 @@ public class OrderRepository {
                 rs.getBigDecimal("discount"),
                 rs.getBigDecimal("net"),
                 rs.getBigDecimal("vat"),
-                rs.getBigDecimal("gross")
+                rs.getBigDecimal("gross"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             ),
             orderId
         );
@@ -305,6 +311,9 @@ public class OrderRepository {
         BigDecimal discount,
         BigDecimal net,
         BigDecimal vat,
-        BigDecimal gross
+        BigDecimal gross,
+        /** Snapshot at order time; null for orders created before V42 (unit unknown). */
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 }

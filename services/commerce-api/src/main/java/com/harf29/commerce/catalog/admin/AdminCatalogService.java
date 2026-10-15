@@ -284,10 +284,17 @@ public class AdminCatalogService {
 
     @Transactional
     public ProductRow create(long staffId, ProductInput input) {
+        return create(staffId, input, SaleUnit.ADET, BigDecimal.ONE.setScale(3));
+    }
+
+    /** New draft product with one default SKU in the given (already validated) sale unit and package quantity. */
+    @Transactional
+    public ProductRow create(long staffId, ProductInput input, SaleUnit unit, BigDecimal packageQuantity) {
         ProductInput value = validate(input, true);
+        BigDecimal quantity = unit.packageQuantity(packageQuantity);
         long categoryId = categoryId(value.categorySlug());
         Long brandId = upsertBrand(value.brandName());
-        BarcodePackageGuard.check(jdbc, emptyToNull(value.barcode()), SaleUnit.ADET, BigDecimal.ONE.setScale(3), 0);
+        BarcodePackageGuard.check(jdbc, emptyToNull(value.barcode()), unit, quantity, 0);
 
         Long productId = jdbc.queryForObject("""
             insert into catalog_products(
@@ -318,9 +325,10 @@ public class AdminCatalogService {
             insert into catalog_skus(
                 product_id, erp_sku_id, sku_code, variant_key, barcode, unit,
                 currency, vat_rate, public_price, stock_quantity, is_active,
-                source_revision, external_version, synced_at, updated_at, source_kind
+                source_revision, external_version, synced_at, updated_at, source_kind,
+                sale_unit, package_quantity
             )
-            values (?, ?, ?, 'default', ?, 'AD', 'TRY', ?, ?, ?, true, 0, 'admin-v1', now(), now(), 'ADMIN')
+            values (?, ?, ?, 'default', ?, 'AD', 'TRY', ?, ?, ?, true, 0, 'admin-v1', now(), now(), 'ADMIN', ?, ?)
             """,
             productId,
             "ADMIN-SKU-" + UUID.randomUUID(),
@@ -328,7 +336,9 @@ public class AdminCatalogService {
             emptyToNull(value.barcode()),
             value.vatRate(),
             value.publicPrice(),
-            value.stockQuantity()
+            value.stockQuantity(),
+            unit.name(),
+            quantity
         );
 
         changed(productId);

@@ -46,18 +46,21 @@ public class AdminCatalogSkuService {
     private final StaffAuditRepository audit;
     private final TransactionTemplate snapshot;
     private final long maxExportRows;
+    private final long syncExportRows;
 
     public AdminCatalogSkuService(
         JdbcTemplate jdbc,
         AdminCatalogService catalog,
         StaffAuditRepository audit,
         PlatformTransactionManager transactionManager,
-        @Value("${catalog.export.max-skus:250000}") long maxExportRows
+        @Value("${catalog.export.max-skus:250000}") long maxExportRows,
+        @Value("${catalog.export.sync-max-skus:20000}") long syncExportRows
     ) {
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.audit = audit;
         this.maxExportRows = Math.max(1, maxExportRows);
+        this.syncExportRows = Math.max(1, Math.min(syncExportRows, this.maxExportRows));
         // One REPEATABLE READ snapshot for the whole stream: the file is internally consistent and the
         // pre-check count equals the number of rows written unless the export is cut off.
         this.snapshot = new TransactionTemplate(transactionManager);
@@ -67,6 +70,11 @@ public class AdminCatalogSkuService {
 
     public long maxExportRows() {
         return maxExportRows;
+    }
+
+    /** Largest result that may be streamed inside the request; bigger ones need the background export job. */
+    public long syncExportRows() {
+        return syncExportRows;
     }
 
     // ---- list ------------------------------------------------------------------------------
@@ -136,6 +144,26 @@ public class AdminCatalogSkuService {
     public ExportPlan planExport(
         long staffId, String format, String query, String source, String publication, String category, String quality
     ) {
+        ExportPlan plan = plan(query, source, publication, category, quality);
+        if (plan.rows() > syncExportRows) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Bu dışa aktarma " + plan.rows() + " SKU içeriyor; doğrudan indirme en fazla " + syncExportRows
+                    + " SKU içindir. Arka planda hazırlanan dışa aktarmayı kullanın.");
+        }
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("format", format);
+        metadata.put("rows", plan.rows());
+        metadata.put("mode", "SYNC");
+        metadata.put("filters", filtersMetadata(query, source, publication, category, quality));
+        audit.record(staffId, "CATALOG_SKU_EXPORT", "CATALOG", "skus", metadata);
+        return plan;
+    }
+
+    /**
+     * Counts the rows an export of these filters would contain from one snapshot and rejects it (422) when it
+     * exceeds {@code catalog.export.max-skus}. No audit record; the caller decides which mode runs.
+     */
+    public ExportPlan plan(String query, String source, String publication, String category, String quality) {
         Query q = query(query, source, publication, category, quality);
         Long total = snapshot.execute(status ->
             jdbc.queryForObject(q.countSql(), Long.class, q.args().toArray()));
@@ -144,18 +172,17 @@ public class AdminCatalogSkuService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "Dışa aktarma en fazla " + maxExportRows + " SKU'dur (" + rows + " eşleşme). Filtreleri daraltın; eksik dosya üretilmedi.");
         }
+        return new ExportPlan(q, rows);
+    }
+
+    static Map<String, Object> filtersMetadata(String query, String source, String publication, String category, String quality) {
         Map<String, Object> filters = new LinkedHashMap<>();
         filters.put("q", query == null ? "" : query.trim());
         filters.put("source", source);
         filters.put("publication", publication);
         filters.put("category", category == null ? "" : category);
         filters.put("quality", quality);
-        Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put("format", format);
-        metadata.put("rows", rows);
-        metadata.put("filters", filters);
-        audit.record(staffId, "CATALOG_SKU_EXPORT", "CATALOG", "skus", metadata);
-        return new ExportPlan(q, rows);
+        return filters;
     }
 
     /** Streams every matching SKU through {@code sink}, in SKU id order, from one snapshot. */
