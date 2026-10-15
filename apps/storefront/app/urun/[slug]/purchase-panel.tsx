@@ -64,8 +64,8 @@ export function ProductPurchasePanel({ product, children }: { product: DemoProdu
           {added && <><span>Ürün sepetine eklendi.</span><a href="/sepet">Sepete git →</a></>}
           {(localError || error) && <span>{localError || error}</span>}
         </div>
-        {apiMode && !inStock && chosenProduct.skuCode && <StockAlertButton key={chosenProduct.skuCode} slug={product.slug} skuCode={chosenProduct.skuCode} />}
-        {apiMode && chosenProduct.skuCode && chosenProduct.priceMinor > 0 && <PriceAlertButton key={chosenProduct.skuCode} slug={product.slug} skuCode={chosenProduct.skuCode} currentPriceMinor={chosenProduct.priceMinor} />}
+        {apiMode && !inStock && chosenProduct.skuCode && <StockAlertButton key={`stock-${chosenProduct.skuCode}`} slug={product.slug} skuCode={chosenProduct.skuCode} />}
+        {apiMode && chosenProduct.skuCode && chosenProduct.priceMinor > 0 && <PriceAlertButton key={`price-${chosenProduct.skuCode}`} slug={product.slug} skuCode={chosenProduct.skuCode} currentPriceMinor={chosenProduct.priceMinor} />}
         <FavoriteButton slug={product.slug} />
         <CompareButton product={product} />
         <div className="product-buy__info">
