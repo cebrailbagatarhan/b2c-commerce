@@ -4173,7 +4173,87 @@ paths:
         '400': { description: Geçersiz filtre veya biçim. }
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
+        '409':
+          description: >-
+            Sonuç `catalog.export.sync-max-skus` (varsayılan 20000) üzerinde; doğrudan indirme yok, arka plan işini
+            kullanın. Hiçbir bayt yazılmaz.
         '422': { description: Sınır aşıldı; filtreyi daraltın, dosya üretilmedi. }
+  /api/v1/admin/catalog/skus/export-jobs:
+    get:
+      operationId: listAdminCatalogSkuExportJobs
+      summary: Son dışa aktarma işleri (kişi kendisininkini görür; ADMIN hepsini).
+      responses:
+        '200':
+          description: En çok 10 iş.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CatalogSkuExportJob' } }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+    post:
+      operationId: createAdminCatalogSkuExportJob
+      summary: Büyük SKU dışa aktarmasını arka planda hazırlanmak üzere kuyruğa alır.
+      description: >-
+        ADMIN, MANAGEMENT veya CONTENT, CSRF zorunlu. Filtre ve toplam sınır (`catalog.export.max-skus`) hemen
+        doğrulanır. Aynı kişinin aynı biçim ve filtredeki aktif işi varsa yenisi açılmaz; kişi başı en çok 2 aktif iş.
+        İstek denetlenir (`CATALOG_SKU_EXPORT_JOB_REQUEST`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format: { type: string, enum: [xlsx, csv], default: xlsx }
+                q: { type: string, maxLength: 200 }
+                source: { type: string, enum: [ALL, ERP, ADMIN] }
+                publication: { type: string, enum: [ALL, DRAFT, PUBLISHED, ARCHIVED] }
+                category: { type: string, maxLength: 180 }
+                quality: { type: string }
+      responses:
+        '202':
+          description: İş kuyrukta (ya da var olan aynı iş).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogSkuExportJob' }
+        '400': { description: Geçersiz filtre veya biçim. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz veya CSRF. }
+        '422': { description: Toplam SKU sınırı aşıldı. }
+        '429': { description: Kişi başı aktif iş sınırı. }
+  /api/v1/admin/catalog/skus/export-jobs/{id}:
+    get:
+      operationId: getAdminCatalogSkuExportJob
+      summary: İşin durumu ve ilerlemesi.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: İş.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogSkuExportJob' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: İş yok veya başka personele ait (ADMIN hariç). }
+  /api/v1/admin/catalog/skus/export-jobs/{id}/download:
+    get:
+      operationId: downloadAdminCatalogSkuExportJob
+      summary: Hazır dosyayı indirir (formül korumalı CSV/XLSX; saklama süresi içinde).
+      description: Her indirme `CATALOG_SKU_EXPORT` (mode ASYNC) olarak denetlenir.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Dosya.
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: İş yok veya başka personele ait (ADMIN hariç). }
+        '409': { description: Dosya henüz hazır değil veya iş başarısız. }
+        '410': { description: Saklama süresi doldu. }
   /api/v1/admin/catalog/products/{productId}/skus:
     get:
       operationId: listAdminCatalogProductSkus
@@ -5240,6 +5320,30 @@ components:
           type: string
         description:
           type: string
+        saleUnit:
+          type: [string, "null"]
+          description: İsteğe bağlı. ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE. Boş = mevcut SKU'da değişmez, yeni SKU'da ADET.
+        packageQuantity:
+          type: [string, "null"]
+          description: İsteğe bağlı, en çok 3 ondalık. Boş = mevcut SKU'da değişmez, yeni SKU'da 1. 1'den büyük değer yalnız KUTU/PAKET/KOLI için; pakete geçerken zorunlu.
+    CatalogSkuExportJob:
+      type: object
+      required: [id, status, format, processedRows, progressPercent, createdAt, downloadable, mine]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, IN_PROGRESS, DONE, FAILED, EXPIRED] }
+        format: { type: string, enum: [csv, xlsx] }
+        totalRows: { type: [integer, "null"], format: int64 }
+        processedRows: { type: integer, format: int64 }
+        progressPercent: { type: integer, minimum: 0, maximum: 100 }
+        fileName: { type: [string, "null"] }
+        fileSize: { type: [integer, "null"], format: int64 }
+        error: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: [string, "null"], format: date-time }
+        expiresAt: { type: [string, "null"], format: date-time }
+        downloadable: { type: boolean }
+        mine: { type: boolean }
     CatalogImportLine:
       type: object
       required:
@@ -8035,6 +8139,13 @@ components:
               discount: { type: number }
               vat: { type: number }
               gross: { type: number }
+              saleUnit:
+                type: [string, "null"]
+                enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE, null]
+                description: Satış birimi, sipariş anındaki SKU'dan alınan değişmez snapshot. V42 öncesi siparişlerde null (birim bilinmiyor).
+              packageQuantity:
+                type: [number, "null"]
+                description: Bir satış biriminin içerdiği adet (12'li kutu = 12); yalnız KUTU/PAKET/KOLI için 1'den büyük olabilir. V42 öncesi siparişlerde null.
         events:
           type: array
           items:
