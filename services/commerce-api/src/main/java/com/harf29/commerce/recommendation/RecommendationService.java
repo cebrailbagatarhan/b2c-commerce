@@ -22,6 +22,12 @@ import org.springframework.web.server.ResponseStatusException;
  * least k distinct customer accounts, k = max(3, configured). The table holds product ids and counts only, so one
  * customer's basket can never be reconstructed from what the shelf shows.
  *
+ * <p>Ranking: within the k-anonymous pairs, A->B is ordered by {@code score = confidence * lift} where
+ * {@code confidence = orders(A and B) / orders(A)} and {@code lift = orders(A and B) * N / (orders(A) * orders(B))},
+ * N being the multi-product orders considered. Lift removes the best-seller advantage (a product in every basket has
+ * lift near 1); confidence keeps lift from rewarding tiny coincidences. Pairs below {@code min-confidence} are dropped.
+ * Ranking never lowers the k floor: it only reorders pairs that already passed it.
+ *
  * <p>Honesty: orders that are not PAID or are cancelled are ignored, a product whose every line of an order was fully
  * refunded does not count for that order, and nothing is invented to fill the shelf.
  */
@@ -93,20 +99,38 @@ public class RecommendationService {
                 Integer orders = jdbc.queryForObject("select count(distinct order_id) from tmp_copurchase_op", Integer.class);
                 jdbc.update("delete from catalog_copurchase_pairs");
                 int written = jdbc.update("""
-                    insert into catalog_copurchase_pairs(product_id, related_product_id, support_orders, support_accounts, computed_at)
-                    select product_id, related_product_id, support_orders, support_accounts, now()
+                    insert into catalog_copurchase_pairs(product_id, related_product_id, support_orders, support_accounts,
+                                                         confidence, lift, score, computed_at)
+                    select product_id, related_product_id, support_orders, support_accounts,
+                           confidence, lift, score, now()
                     from (
-                        select a.product_id, b.product_id as related_product_id,
-                               count(*) as support_orders, count(distinct a.account_id) as support_accounts,
-                               row_number() over (partition by a.product_id
-                                   order by count(*) desc, count(distinct a.account_id) desc, b.product_id) as rn
-                        from tmp_copurchase_op a
-                        join tmp_copurchase_op b on b.order_id = a.order_id and b.product_id <> a.product_id
-                        group by a.product_id, b.product_id
-                        having count(*) >= ? and count(distinct a.account_id) >= ?
+                        select scored.*,
+                               row_number() over (partition by product_id
+                                   order by score desc, support_orders desc, support_accounts desc, related_product_id) as rn
+                        from (
+                            select pr.product_id, pr.related_product_id, pr.support_orders, pr.support_accounts,
+                                   round(pr.support_orders::numeric / ca.n, 6) as confidence,
+                                   round(pr.support_orders::numeric * tot.n / (ca.n::numeric * cb.n), 6) as lift,
+                                   round((pr.support_orders::numeric / ca.n)
+                                         * (pr.support_orders::numeric * tot.n / (ca.n::numeric * cb.n)), 6) as score
+                            from (
+                                select a.product_id, b.product_id as related_product_id,
+                                       count(*) as support_orders, count(distinct a.account_id) as support_accounts
+                                from tmp_copurchase_op a
+                                join tmp_copurchase_op b on b.order_id = a.order_id and b.product_id <> a.product_id
+                                group by a.product_id, b.product_id
+                                having count(*) >= ? and count(distinct a.account_id) >= ?
+                            ) pr
+                            join (select product_id, count(distinct order_id) as n from tmp_copurchase_op group by product_id) ca
+                                on ca.product_id = pr.product_id
+                            join (select product_id, count(distinct order_id) as n from tmp_copurchase_op group by product_id) cb
+                                on cb.product_id = pr.related_product_id
+                            cross join (select count(distinct order_id) as n from tmp_copurchase_op) tot
+                        ) scored
+                        where confidence >= ?
                     ) ranked
                     where rn <= ?
-                    """, k, k, properties.getPerProductLimit());
+                    """, k, k, properties.getMinConfidence(), properties.getPerProductLimit());
                 return new int[] {orders == null ? 0 : orders, written};
             });
             return recordRun(trigger, staffId, "SUCCEEDED", started, k, window, counts[0], counts[1], null);
@@ -237,7 +261,7 @@ public class RecommendationService {
                               where h.low_product_id = least(p.id, r.id) and h.high_product_id = greatest(p.id, r.id))
               and not exists (select 1 from catalog_product_links k
                               where k.product_id = p.id and k.linked_product_id = r.id)
-            order by c.support_orders desc, c.support_accounts desc, r.id
+            order by c.score desc, c.support_orders desc, c.support_accounts desc, r.id
             limit ?
             """, String.class, slug, RecommendationProperties.MIN_SUPPORT_FLOOR,
             RecommendationProperties.MIN_SUPPORT_FLOOR, SHELF_SIZE);
