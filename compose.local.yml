@@ -53,6 +53,7 @@ services:
       ACCOUNT_MAIL_ENABLED: "false"
       NOTIFICATION_WORKER_ENABLED: "false"
       STOCK_ALERT_WORKER_ENABLED: "false"
+      CATALOG_EXPORT_WORKER_ENABLED: "true"
       # Bos birakilirsa /actuator/prometheus 404 verir (varsayilan). Yerel Prometheus icin
       # "observability" profilinde en az 16 karakterlik bir deger verin; bkz. infra/observability/README.md.
       METRICS_TOKEN: ${HARF_LOCAL_METRICS_TOKEN:-}

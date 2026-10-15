@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Builds queued SKU export files and deletes expired ones. On by default (it only reads the catalog and writes its
- * own tables); {@code CATALOG_EXPORT_WORKER_ENABLED=false} turns it off. Safe on several instances (SKIP LOCKED + lease).
+ * own tables); Off by default like the other workers; {@code CATALOG_EXPORT_WORKER_ENABLED=true} turns it on. Safe on several instances (SKIP LOCKED + lease).
  */
 @Component
 public class CatalogExportJobWorker {
@@ -23,7 +23,7 @@ public class CatalogExportJobWorker {
 
     public CatalogExportJobWorker(
         CatalogExportJobService service,
-        @Value("${catalog.export.async.worker-enabled:true}") boolean enabled
+        @Value("${catalog.export.async.worker-enabled:${CATALOG_EXPORT_WORKER_ENABLED:false}}") boolean enabled
     ) {
         this.service = service;
         this.enabled = enabled;
