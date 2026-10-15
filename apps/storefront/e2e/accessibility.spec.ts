@@ -1,5 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 // N20 accessibility scan of the storefront pages that render without a backend (fixture catalog).
 // Fails on serious/critical WCAG 2.x A/AA violations. Pages that need a live API (account, checkout

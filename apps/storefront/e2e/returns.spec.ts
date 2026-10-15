@@ -1,4 +1,10 @@
 import {expect,test} from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 for(const width of [320,1440])test(`customer return request and withdrawal at ${width}px`,async({page})=>{
  let created=false;let withdrawn=false;let attempts=0;let requestKey="";
  const context=()=>({eligible:true,message:"Talebiniz incelenecek. Talep açılması para iadesi yapmaz.",lines:[{lineNo:1,productName:"Test ürün",skuCode:"SKU-01",orderedQuantity:2,availableQuantity:created&&!withdrawn?1:2}],requests:created?[{returnKey:"ret_test",status:withdrawn?"WITHDRAWN":"SUBMITTED",version:withdrawn?1:0,reason:"DAMAGED",comment:"Test açıklaması",refundStatus:"NOT_STARTED",lines:[{lineNo:1,productName:"Test ürün",quantity:1}],events:[{status:withdrawn?"WITHDRAWN":"SUBMITTED",message:withdrawn?"Talep geri çekildi.":"İade talebi alındı.",createdAt:"2026-09-28T10:00:00Z"}]}]:[]});

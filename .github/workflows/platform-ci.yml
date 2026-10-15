@@ -204,6 +204,11 @@ jobs:
       COMMERCE_API_SERVER_URL: http://127.0.0.1:8081
       ACCOUNT_PREVIEW_MODE: "true"
       ACCOUNT_EXPOSE_TEST_TOKENS: "true"
+      # CI registers/logs in many accounts from one address; production defaults stay strict.
+      ACCOUNT_IP_LOGIN_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_REGISTER_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_RESET_MAX_ATTEMPTS: "100000"
+      STAFF_IP_LOGIN_MAX_ATTEMPTS: "100000"
       ACCOUNT_COOKIE_SECURE: "false"
       ACCOUNT_SESSION_COOKIE_NAME: 29harf_session
       CART_COOKIE_SECURE: "false"

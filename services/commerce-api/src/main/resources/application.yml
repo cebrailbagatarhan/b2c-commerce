@@ -127,6 +127,9 @@ account:
   login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
   register-max-attempts: ${ACCOUNT_REGISTER_MAX_ATTEMPTS:5}
+  ip-login-max-attempts: ${ACCOUNT_IP_LOGIN_MAX_ATTEMPTS:150}
+  ip-register-max-attempts: ${ACCOUNT_IP_REGISTER_MAX_ATTEMPTS:30}
+  ip-reset-max-attempts: ${ACCOUNT_IP_RESET_MAX_ATTEMPTS:30}
   rate-window-minutes: ${ACCOUNT_RATE_WINDOW_MINUTES:15}
   rate-block-minutes: ${ACCOUNT_RATE_BLOCK_MINUTES:15}
   mail:
@@ -344,6 +347,7 @@ staff:
   session-ttl-hours: ${STAFF_SESSION_TTL_HOURS:12}
   login-max-attempts: ${STAFF_LOGIN_MAX_ATTEMPTS:8}
   login-email-max-attempts: ${STAFF_LOGIN_EMAIL_MAX_ATTEMPTS:30}
+  ip-login-max-attempts: ${STAFF_IP_LOGIN_MAX_ATTEMPTS:60}
   bootstrap-email: ${STAFF_BOOTSTRAP_EMAIL:}
   bootstrap-password: ${STAFF_BOOTSTRAP_PASSWORD:}
   bootstrap-reset-existing-password: ${STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD:false}

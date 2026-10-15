@@ -1,4 +1,10 @@
 import {expect,test,type Page} from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 const image={assetId:null,alt:"",x:50,y:50};
 const initialDocument={hero:{title:"Günlük hayatına küçük bir yenilik.",text:"Mağazamız",label:"Keşfet",href:"/arama",image},categories:[],sections:["hero","categories","featured","stories","daily"],stories:[]};
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAIAAAB+RarbAAAAY0lEQVR4nO3PAQ3AIADAMEAmchCGtrv4k71VsM197viT9XXA2wzXGa4zXGe4znCd4TrDdYbrDNcZrjNcZ7jOcJ3hOsN1husM1xmuM1xnuM5wneE6w3WG6wzXGa4zXGe4znDdA+6VAhLOxmiUAAAAAElFTkSuQmCC","base64");

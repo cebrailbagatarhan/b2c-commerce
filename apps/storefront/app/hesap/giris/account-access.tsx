@@ -5,7 +5,7 @@ import { Button } from "@29harf/ui";
 import { accountMutation, type PublicAccount } from "@/lib/account-client";
 
 type RegisterResult = {
-  account: PublicAccount;
+  accepted: boolean;
   testVerificationToken?: string | null;
 };
 
@@ -48,7 +48,7 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
           window.location.href = nextHref ?? "/hesabim?new=1";
           return;
         }
-        setMessage("Hesap oluşturuldu. Doğrulama bağlantısını e-posta adresine gönderdik.");
+        setMessage("Doğrulama bağlantısı e-postana gönderildi. E-postandaki bağlantıyı açtıktan sonra giriş yapabilirsin. Bu adresle daha önce hesap açtıysan e-postanda nasıl devam edeceğin yazıyor.");
         return;
       }
 

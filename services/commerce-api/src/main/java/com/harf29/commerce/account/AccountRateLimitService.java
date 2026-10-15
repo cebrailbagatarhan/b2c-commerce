@@ -33,6 +33,16 @@ public class AccountRateLimitService {
         if (blocked) throw new AccountRateLimitException(retryAfterSeconds(scope, subject));
     }
 
+    /**
+     * Counts an attempt and reports whether it is still allowed; never throws. For silent limits
+     * (e.g. a notice e-mail that must not change the HTTP response).
+     */
+    public boolean tryConsume(String scope, String subject, int maxAttempts) {
+        return !Boolean.TRUE.equals(attemptsTransaction.execute(status ->
+            recordAttempt(scope, subject, maxAttempts)
+        ));
+    }
+
     /** Throws when the subject is currently blocked, without counting a new attempt. */
     public void assertNotBlocked(String scope, String subject) {
         long retryAfter = retryAfterSeconds(scope, subject);

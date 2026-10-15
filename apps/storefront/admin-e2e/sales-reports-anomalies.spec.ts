@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const meta = { from: "2026-09-01", to: "2026-09-30", group: "day", timeZone: "Europe/Istanbul", top: 10 };
 const dimension = (name: string) => ({

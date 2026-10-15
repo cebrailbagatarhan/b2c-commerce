@@ -45,6 +45,17 @@ public class NotificationService {
         );
     }
 
+    /** Sent when someone registers an address that already has a verified account. */
+    public void enqueueAccountExists(long accountId, String email, String resetToken) {
+        outbox.enqueue(
+            "ACCOUNT_EXISTS:" + accountId + ":" + tokens.sha256(resetToken),
+            accountId,
+            email,
+            "ACCOUNT_EXISTS",
+            json.writeValueAsString(Map.of("token", resetToken))
+        );
+    }
+
     public void enqueuePasswordChanged(long accountId, String email) {
         outbox.enqueue(
             "PASSWORD_CHANGED:" + accountId + ":" + java.util.UUID.randomUUID(),

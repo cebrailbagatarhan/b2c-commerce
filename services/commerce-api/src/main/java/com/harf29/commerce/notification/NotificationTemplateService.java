@@ -38,6 +38,14 @@ public class NotificationTemplateService {
                     + link("/hesap/parola-yenile", string(payload, "token"))
                     + "\n\nBu isteği sen yapmadıysan e-postayı yok sayabilirsin."
             );
+            case "ACCOUNT_EXISTS" -> new RenderedNotification(
+                "29 Harf AVM hesabın zaten var",
+                "Bu e-posta adresiyle yeni bir kayıt denendi, ancak bu adresle zaten bir 29 Harf AVM hesabın var.\n\n"
+                    + "Giriş yapabilirsin. Parolanı hatırlamıyorsan yenilemek için bağlantıyı aç:\n\n"
+                    + link("/hesap/parola-yenile", string(payload, "token"))
+                    + "\n\nBu bağlantı süreli ve tek kullanımlıktır. Kaydı sen denemediysen bu e-postayı yok sayabilirsin; "
+                    + "hesabında hiçbir şey değişmedi."
+            );
             case "PASSWORD_CHANGED" -> new RenderedNotification(
                 "29 Harf AVM parolan değiştirildi",
                 "Hesabının parolası az önce değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"

@@ -1,5 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation (QR / barcode drawing included).
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const SKUS = {
   ean: { skuId: 11, productId: 1, productName: "Boyama Kalemi 12'li Ahşap Kutulu Set", skuCode: "KLM-001", barcode: "4006381333931", symbology: "EAN13", publicPrice: 129.9, currency: "TRY", active: true, published: true },

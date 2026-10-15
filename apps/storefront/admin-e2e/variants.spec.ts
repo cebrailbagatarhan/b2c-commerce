@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const first = { id: 1, version: 0, sourceKind: "ADMIN", variantKey: "red", options: "Renk: Kırmızı", skuCode: "FIRST-000", barcode: "0000129", unit: "AD", publicPrice: 10, stockQuantity: 5, vatRate: 20, active: true, saleUnit: "ADET", packageQuantity: 1 };
 async function mock(page: Page, role = "ADMIN") {
