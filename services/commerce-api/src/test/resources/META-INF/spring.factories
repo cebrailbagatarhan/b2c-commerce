@@ -1,0 +1,2 @@
+org.springframework.test.context.ContextCustomizerFactory=\
+  com.harf29.commerce.testsupport.SharedPostgresContextCustomizerFactory
