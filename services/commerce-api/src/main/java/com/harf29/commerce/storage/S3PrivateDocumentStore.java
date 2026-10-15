@@ -7,6 +7,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -88,6 +90,27 @@ public final class S3PrivateDocumentStore implements PrivateDocumentStore, AutoC
             if (e.statusCode() == 404) return false;
             throw e;
         }
+    }
+
+    @Override
+    public ListPage list(String token, int pageSize) {
+        ListObjectsV2Response response = s3.listObjectsV2(ListObjectsV2Request.builder()
+            .bucket(bucket)
+            .prefix(prefix)
+            .maxKeys(Math.max(1, Math.min(pageSize, 1000)))
+            .continuationToken(token)
+            .build());
+        java.util.List<StoredObject> out = new java.util.ArrayList<>();
+        for (var object : response.contents()) {
+            String raw = object.key();
+            if (raw == null || !raw.startsWith(prefix)) continue;
+            try {
+                out.add(new StoredObject(PrivateDocumentKeys.validate(raw.substring(prefix.length())), object.lastModified()));
+            } catch (IllegalArgumentException foreign) {
+                // not one of ours (or malformed): never listed, so never swept
+            }
+        }
+        return new ListPage(out, Boolean.TRUE.equals(response.isTruncated()) ? response.nextContinuationToken() : null);
     }
 
     @Override

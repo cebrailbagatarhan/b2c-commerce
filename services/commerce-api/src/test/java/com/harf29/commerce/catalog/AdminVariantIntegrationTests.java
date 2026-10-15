@@ -1,5 +1,6 @@
 package com.harf29.commerce.catalog;
 
+import com.harf29.commerce.testsupport.SharedPostgres;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,7 +16,6 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,13 +23,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
-import org.testcontainers.junit.jupiter.*;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest @AutoConfigureMockMvc @Testcontainers
+@SpringBootTest @AutoConfigureMockMvc
 class AdminVariantIntegrationTests {
-    @Container @ServiceConnection static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
     @DynamicPropertySource static void properties(DynamicPropertyRegistry r) {
         r.add("staff.bootstrap-email", () -> "variants@example.test");
         r.add("staff.bootstrap-password", () -> "Variant-Test-1234");
@@ -206,9 +203,9 @@ class AdminVariantIntegrationTests {
 
     @Test void migrationPreservesExistingSkuValuesAndOnlyBackfillsKnownManualSources() throws Exception {
         String schema="upgrade_"+UUID.randomUUID().toString().replace("-","");
-        org.flywaydb.core.Flyway.configure().dataSource(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword())
+        org.flywaydb.core.Flyway.configure().dataSource(SharedPostgres.jdbcUrl(),SharedPostgres.username(),SharedPostgres.password())
             .schemas(schema).defaultSchema(schema).target("15").load().migrate();
-        try (var connection=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());
+        try (var connection=java.sql.DriverManager.getConnection(SharedPostgres.jdbcUrl(),SharedPostgres.username(),SharedPostgres.password());
              var sql=connection.createStatement()) {
             sql.execute("set search_path to "+schema);
             sql.execute("insert into catalog_products(id,erp_product_id,slug,name,source_kind) values (1,'MANUAL','manual','Manual','ADMIN'),(2,'ERP','erp','ERP','ERP')");
@@ -219,9 +216,9 @@ class AdminVariantIntegrationTests {
                     (3,2,'ERP-OLD','00131','default','00000131',23.50,7,true)
                 """);
         }
-        org.flywaydb.core.Flyway.configure().dataSource(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword())
+        org.flywaydb.core.Flyway.configure().dataSource(SharedPostgres.jdbcUrl(),SharedPostgres.username(),SharedPostgres.password())
             .schemas(schema).defaultSchema(schema).load().migrate();
-        try (var connection=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());
+        try (var connection=java.sql.DriverManager.getConnection(SharedPostgres.jdbcUrl(),SharedPostgres.username(),SharedPostgres.password());
              var sql=connection.createStatement()) {
             sql.execute("set search_path to "+schema);
             try (var rows=sql.executeQuery("select * from catalog_skus order by id")) {

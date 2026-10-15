@@ -13,13 +13,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(properties = {
     "account.preview-mode=true", "account.expose-test-tokens=true",
@@ -27,10 +23,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "staff.session-cookie-name=29harf_staff", "staff.cookie-secure=false"
 })
 @AutoConfigureMockMvc
-@Testcontainers
 class ConcurrentAccountSessionIntegrationTests {
-    @Container @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
     @Autowired MockMvc mvc;
     @Autowired AccountService accounts;
     @Autowired StaffService staffService;

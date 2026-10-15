@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@29harf/ui";
 import { DiscountRows } from "@/app/components/discount-rows";
 import { StoreHeader } from "@/app/components/store-header";
 import { useCart } from "@/app/cart/cart-provider";
 import type { ServerCartLine } from "@/lib/cart-client";
 import { saleUnitLabel } from "@/lib/sale-unit";
+import { cartAnnouncement } from "@/lib/cart-announcement";
 import { DeliveryInfo } from "@/app/components/delivery-info";
 import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
@@ -28,6 +30,16 @@ export default function CartPage() {
   const items = cart?.items ?? [];
   const quote = cart?.quote ?? null;
 
+  // Polite announcement when quantities, totals or applied promotions change after the first render.
+  const announcement = hydrated ? cartAnnouncement(itemCount, quote) : "";
+  const [announced, setAnnounced] = useState("");
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    if (previous.current !== null && previous.current !== announcement) setAnnounced(announcement);
+    previous.current = announcement;
+  }, [hydrated, announcement]);
+
   return (
     <>
       <StoreHeader />
@@ -49,6 +61,7 @@ export default function CartPage() {
           </p>
         )}
         {error && <p className="account-message" role="alert">{error}</p>}
+        <p className="h29-visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-testid="cart-live">{announced}</p>
 
         {!hydrated ? <div className="cart-loading" aria-busy="true">Sepet yükleniyor…</div> : items.length === 0 ? (
           <>

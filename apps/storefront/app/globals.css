@@ -527,3 +527,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--h29-color-bran
 .category-server-filters form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:end;}
 .category-server-filters label {display:grid;gap:7px;min-width:0;}
 .category-server-filters input,.category-server-filters select {min-width:0;width:100%;padding:10px;border:1px solid #c8d3de;border-radius:8px;background:white;font:inherit;}
+
+/* N20 a11y: the kicker inside the dark account hero used the light-background accent color (contrast < 4.5:1). */
+.account-dashboard__hero>div>span{color:#d6e5df}

@@ -87,6 +87,13 @@ Bu belgeler kişisel veri taşır; **herkese açık medya kovasına/CDN'e konmaz
 | `PRIVATE_DOCUMENTS_BACKFILL_DRY_RUN` | `true` | hayır | `true` iken yalnız aday sayısını raporlar, hiçbir şey yazmaz | hayır |
 | `PRIVATE_DOCUMENTS_BACKFILL_BATCH_SIZE` | `100` | hayır | Tur başına satır (en çok 1000) | hayır |
 | `PRIVATE_DOCUMENTS_BACKFILL_MAX_ROWS` | `0` | hayır | Koşu başına üst sınır (0 = sınırsız) | hayır |
+| `PRIVATE_DOCUMENTS_SWEEPER_ENABLED` | `false` | hayır | Satırı kalmamış (sahipsiz) kova nesnelerini tarayan periyodik iş; `S3_ENABLED=true` gerektirir | hayır |
+| `PRIVATE_DOCUMENTS_SWEEPER_DRY_RUN` | `true` | hayır | `true` iken yalnız sayar, silmez | hayır |
+| `PRIVATE_DOCUMENTS_SWEEPER_GRACE_HOURS` | `24` | hayır | Bu süreden genç nesneler asla silinmez | hayır |
+| `PRIVATE_DOCUMENTS_SWEEPER_PAGE_SIZE` / `_MAX_DELETES` | `500` / `1000` | hayır | Liste sayfası ve koşu başına silme üst sınırı | hayır |
+| `PRIVATE_DOCUMENTS_SWEEPER_INTERVAL_MS` / `_INITIAL_DELAY_MS` | `21600000` / `600000` | hayır | Tur aralığı ve ilk gecikme | hayır |
+
+Sahipsiz nesne taraması: kovadaki `invoice/`, `carrier-label/`, `catalog-export/` anahtarlarını sayfa sayfa listeler; üç tablodan hiçbiri anahtara başvurmuyorsa **ve** nesne grace süresinden eskiyse siler. Tanınmayan anahtarlar listelenmez, dolayısıyla silinmez. `database` arka uçlu bir satırın anahtarı da başvuru sayılır (backfill yarıda kaldıysa nesne korunur). Denetim kaydı (`PRIVATE_DOCUMENT_ORPHAN_SWEEP`) yalnız sayıları taşır. Önce dry-run ile sayıyı kontrol et, sonra `SWEEPER_DRY_RUN=false`.
 
 Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `storage_backend='database'` satırlar taranır; nesne yazıldıktan sonra geri okunur, boyut + SHA-256 uyuşursa aynı komutla satır `s3` olur ve `bytea` sütunu NULL'lanır, uyuşmazsa satır dokunulmadan kalır ve hatalı sayılır. Her koşu `PRIVATE_DOCUMENT_BACKFILL` olarak denetim kaydına yazılır. Önerilen sıra: `S3_ENABLED=true` → `BACKFILL_ENABLED=true` (dry-run) → sayıyı kontrol et → `BACKFILL_DRY_RUN=false` → bitince `BACKFILL_ENABLED=false`.
 

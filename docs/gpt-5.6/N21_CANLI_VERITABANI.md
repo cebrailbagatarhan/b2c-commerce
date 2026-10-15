@@ -81,6 +81,42 @@ DB dump global roller/sağlayıcı konfigürasyonu veya S3 görsellerini yedekle
 - Geri dönüş: `PRIVATE_DOCUMENTS_BACKEND=database` yapmak yalnız yeni yazımları değiştirir; `s3` satırları okunabilmek için `PRIVATE_DOCUMENTS_S3_ENABLED=true` kalmalıdır. Aktarım işi (backfill) DB baytlarını yalnız doğrulamadan sonra NULL'lar, bu yüzden aktarımdan **önce** alınan DB yedeği hâlâ baytları taşır; aktarım bitince bu yedeklerin saklama süresi belgelenmelidir.
 - Bu teslimde gerçek bir S3/MinIO sunucusuna karşı koşu yapılmadı (ortamda Docker ve ağ yok); testler süreç içi S3 ikizi kullanır. İlk gerçek kovada dry-run + küçük `MAX_ROWS` ile denenmelidir.
 
+## Staging ve sürüm operasyonu (8. tur: betikler ve kontrol listesi)
+
+Bu bölüm yalnız betik ve prosedür tanımlar; bulutta staging ortamı **kurulmuş değildir** (kurmak ayrı yetki ister). Betikler `scripts/release/` altındadır, CI'da `release-scripts` işi `shellcheck` 0.10.0 ile temizliğini doğrular.
+
+### Staging kontrol listesi
+
+- **Ayrı veritabanı:** production DB'ye hiçbir koşulda bağlanmaz; staging Postgres örneği ayrı sunucu/hizmettir. Veri production yedeğinden gelecekse önce kişisel veri kararı verilir (maskeleme ya da yalnız yetkili ekipte kısa ömürlü kullanım); staging yedeği production yedeğiyle aynı saklama süresine tabi tutulur.
+- **Ayrı kovalar:** `PRIVATE_DOCUMENTS_S3_BUCKET` ve medya kovası staging'e özel, ayrı erişim anahtarlı olur. Production kovasının anahtarı staging'de bulunmaz; `PRIVATE_DOCUMENTS_SWEEPER_ENABLED` staging'de **kapalı** kalır (yanlış kovaya yönelirse silme riski).
+- **Aynı imaj:** staging'de çalışan imaj, production'a gidecek imajla aynı derleme çıktısıdır (aynı SHA / aynı imaj özeti); production için yeniden derleme yapılmaz.
+- **Ortam farkı:** her yayından önce iki ortamın değişken **adları** karşılaştırılır (değerler yazdırılmaz): eksik/fazla ad, bayrak (`*_ENABLED`, `*_PROVIDER`, `PAYMENT_PROVIDER`, `CSP_MODE`) farkı listelenir ve her fark gerekçelendirilir. Staging'de gerçek ödeme, kargo, e-fatura ve e-posta sağlayıcısı **kapalı ya da sandbox** olur; gerçek müşteriye e-posta gitmez.
+- **Erişim:** staging adresleri herkese açık dizinlenmez (`robots` engeli ya da erişim koruması); test hesabı parolaları depoya yazılmaz.
+
+### Yayın adımları
+
+1. Yayın SHA'sını ve imajı kaydet; `docs/gpt-5.6/ILERLEME.md` ve açık PR durumunu kontrol et.
+2. Migration provası, production'dan **yeni alınmış** yedekle, yerel/özel bir Postgres'te:
+   `PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres scripts/release/migration-dry-run.sh /yol/yedek.dump services/commerce-api/target/commerce-api-0.0.1-SNAPSHOT.jar`.
+   Betik yalnız `migration_dryrun_*` adlı geçici bir veritabanı açar ve siler, uygulamanın kendi Flyway göçlerini çalıştırır (uygulamayı başlatmaz), anahtar tabloların önceki/sonraki **satır sayısını** yazar (içerik yok). Çıkış kodu 0 değilse veya bir tabloda satır azaldıysa yayın durur. Süreyi not et: production göçü de buna yakın sürer. Uzak `PGHOST` ancak `ALLOW_REMOTE_HOST=1` ile ve yalnız özel prova sunucusunda kullanılır.
+3. Staging'e aynı imajı dağıt, ardından duman testi:
+   `STOREFRONT_URL=... ADMIN_URL=... API_URL=... scripts/release/smoke.sh`. Sağlık uçları, ana sayfa/kategori/ürün sayfaları (CSP ve güvenlik başlıkları), genel katalog API'si ve yönetim giriş sayfası denenir; kimlik bilgisi gerekmez, çıktıya gövde ya da başlık değeri yazılmaz. Bir kontrol başarısızsa çıkış kodu 1'dir.
+4. Production için 'Geçiş ve geri dönüş' bölümündeki adımlar (yazımı durdur, yedek, dağıt) uygulanır; dağıtımdan sonra aynı `smoke.sh` production adreslerine karşı koşulur. `smoke.sh` salt okunurdur ve test siparişi oluşturmaz; sepet/ödeme akışı için ayrıca elle kabul yapılır.
+5. İlk 30 dakika: `/sistem-durumu`, 5xx oranı ve DEAD kuyruk alarmları izlenir.
+
+### Geri alma ölçütleri
+
+Aşağıdakilerden biri olursa önce yazım durdurulur, sonra karar verilir:
+
+- Duman testi dağıtımdan sonraki 10 dakika içinde geçmiyorsa (sağlık ucu, katalog API'si veya CSP başlığı yok).
+- 5 dakikalık pencerede 5xx oranı alarm eşiğini aşıyor ya da ödeme/sipariş akışında yeni DEAD kayıtlar oluşuyorsa.
+- Göç hata verdiyse ya da prova sayımlarında satır azalması görüldüyse (dağıtım hiç başlatılmaz).
+- Geri alma yalnız şema önceki uygulamayla uyumluysa önceki imaja dönmektir. Yeni sipariş/ödeme oluştuysa yedeği üzerine yükleme; 'Geçiş ve geri dönüş' 5. adımındaki ileri düzeltme planı uygulanır. Flyway göçü geri alınmaz, geçmiş tablosu elle değiştirilmez.
+
+### Sahipsiz özel belge taraması
+
+`PRIVATE_DOCUMENTS_SWEEPER_ENABLED=true` (varsayılan kapalı) ve `S3_ENABLED=true` ile periyodik iş kovayı sayfa sayfa listeler; hiçbir satırın başvurmadığı ve `GRACE_HOURS` (varsayılan 24) süresinden eski nesneleri siler. Varsayılan **dry-run**: önce `PRIVATE_DOCUMENT_ORPHAN_SWEEP` denetim kaydındaki `orphans` sayısı beklenenle karşılaştırılır, sonra `SWEEPER_DRY_RUN=false`. Koşu başına silme üst sınırı `MAX_DELETES` (1000). Kargo etiketi iptalinde nesne artık satır değişikliği commit olduktan sonra silinir; silme başarısızsa nesneyi tarama toplar. Uygulama bugün sipariş/fatura satırı silmez (KVKK silme siparişleri ve faturaları yasal saklama için korur); satırı DB'den elle ya da saklama süresi aracıyla silen biri, kovadaki nesnenin tarama ile toplanacağını bilmelidir.
+
 ## Bu teslimin kanıt sınırı
 
 `postgres-persistence` CI işi disposable bir Compose projesinde örnek kayıt/tutarla container replacement + pg_dump/pg_restore denemesi yapar. Mevcut API testleri boş test DB'sinde Flyway ve uygulama bütünlüğünü doğrular. **Bunlar gerçek production veri restore'u, gerçek sağlayıcı disk dayanıklılığı veya Netsis/ödeme kabulünün yerine geçmez.** Bu üç kanıt alınmadan “canlı veritabanı hazır, sorun olmaz” denmez.

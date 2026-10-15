@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/app/components/json-ld";
-import { absoluteUrl, breadcrumbJsonLd, encodeSlug, slugCanonicalUrl, productJsonLd, truncate } from "@/lib/seo";
+import { absoluteUrl, breadcrumbJsonLd, encodeSlug, metaDescription, metaTitle, slugCanonicalUrl, productJsonLd } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
@@ -32,18 +32,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { product } = catalog;
   const canonical = slugCanonicalUrl("urun", product.slug);
   const image = absoluteUrl(product.imageUrl);
-  const description = truncate(product.shortDescription);
+  const title = metaTitle(product.name);
+  const description = metaDescription(product.shortDescription, `${product.name} 29 Harf AVM'de. Güncel fiyat, stok durumu ve teslimat bilgisini inceleyin.`);
   return {
-    title: product.name,
+    title,
     description,
     ...(canonical ? { alternates: { canonical } } : {}),
     openGraph: {
       type: "website",
-      title: product.name,
+      title,
       description,
       ...(canonical ? { url: canonical } : {}),
       ...(image ? { images: [{ url: image, alt: product.imageAlt ?? product.name }] } : {}),
     },
+    twitter: { card: image ? "summary_large_image" : "summary", title, description, ...(image ? { images: [image] } : {}) },
   };
 }
 

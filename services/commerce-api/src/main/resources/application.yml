@@ -156,6 +156,15 @@ private-documents:
     dry-run: ${PRIVATE_DOCUMENTS_BACKFILL_DRY_RUN:true}
     batch-size: ${PRIVATE_DOCUMENTS_BACKFILL_BATCH_SIZE:100}
     max-rows: ${PRIVATE_DOCUMENTS_BACKFILL_MAX_ROWS:0}
+  # Orphan sweeper: deletes bucket objects no row references and older than grace-hours. Off; dry-run until disabled.
+  sweeper:
+    enabled: ${PRIVATE_DOCUMENTS_SWEEPER_ENABLED:false}
+    dry-run: ${PRIVATE_DOCUMENTS_SWEEPER_DRY_RUN:true}
+    grace-hours: ${PRIVATE_DOCUMENTS_SWEEPER_GRACE_HOURS:24}
+    page-size: ${PRIVATE_DOCUMENTS_SWEEPER_PAGE_SIZE:500}
+    max-deletes: ${PRIVATE_DOCUMENTS_SWEEPER_MAX_DELETES:1000}
+    interval-ms: ${PRIVATE_DOCUMENTS_SWEEPER_INTERVAL_MS:21600000}
+    initial-delay-ms: ${PRIVATE_DOCUMENTS_SWEEPER_INITIAL_DELAY_MS:600000}
 
 preview:
   catalog:
@@ -317,6 +326,8 @@ recommendations:
   window-days: ${RECOMMENDATIONS_WINDOW_DAYS:365}
   max-order-products: ${RECOMMENDATIONS_MAX_ORDER_PRODUCTS:30}
   per-product-limit: ${RECOMMENDATIONS_PER_PRODUCT_LIMIT:20}
+  # Minimum confidence (0..1) of A->B to keep a pair; 0 keeps everything that passes the k floor.
+  min-confidence: ${RECOMMENDATIONS_MIN_CONFIDENCE:0}
   max-pending-per-account: ${PRODUCT_REVIEW_MAX_PENDING_PER_ACCOUNT:10}
 
 # Field web vitals (RUM, N20): anonymous hourly histograms, see V40__web_vitals.sql.

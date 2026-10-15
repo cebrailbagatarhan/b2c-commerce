@@ -95,4 +95,31 @@ class PrivateDocumentStoreTests {
         assertThat(PrivateDocumentConfiguration.sse("none")).isNull();
         assertThatThrownBy(() -> PrivateDocumentConfiguration.sse("plaintext")).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void s3ListingPagesThroughOwnKeysOnlyAndStripsThePrefix() {
+        InMemoryS3 s3 = new InMemoryS3();
+        S3PrivateDocumentStore store = store(s3, ServerSideEncryption.AES256);
+        for (int i = 1; i <= 5; i++) store.put(PrivateDocumentKeys.invoice(i, "PDF"), "application/pdf", PDF);
+        store.put(PrivateDocumentKeys.carrierLabel(1), "application/pdf", PDF);
+        s3.objects.put("private-bucket/private/readme.txt", new byte[] {1}); // foreign object under our prefix
+        s3.objects.put("private-bucket/other/invoice/9/PDF", new byte[] {1}); // outside our prefix
+
+        java.util.List<String> seen = new java.util.ArrayList<>();
+        String token = null;
+        int pages = 0;
+        do {
+            var page = store.list(token, 3);
+            page.objects().forEach(o -> {
+                seen.add(o.key());
+                assertThat(o.lastModified()).isNotNull();
+            });
+            token = page.nextToken();
+            pages++;
+        } while (token != null);
+
+        assertThat(pages).isEqualTo(3); // 7 objects under the prefix, 3 per page
+        assertThat(seen).containsExactlyInAnyOrder("invoice/1/PDF", "invoice/2/PDF", "invoice/3/PDF", "invoice/4/PDF",
+            "invoice/5/PDF", "carrier-label/1");
+    }
 }

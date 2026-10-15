@@ -70,6 +70,9 @@ public class InvoiceDocumentService {
      */
     @Transactional
     public boolean enqueue(long orderId, String source, Long staffId) {
+        // Lock the order row first, like every other invoice path: inserting straight away takes only a
+        // FK key-share lock, which deadlocks against a concurrent manual trigger waiting for FOR UPDATE.
+        jdbc.queryForList("select id from commerce_orders where id = ? for update", Long.class, orderId);
         return jdbc.update("""
             insert into invoice_documents(order_id, preparation_id, kind, idempotency_key, trigger_source, requested_by_staff_id)
             select o.id, p.id, 'SALE', ? || o.order_key, ?, ?
