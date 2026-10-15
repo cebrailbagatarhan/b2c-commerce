@@ -11,19 +11,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.server.ResponseStatusException;
-import org.testcontainers.junit.jupiter.*;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** N24 K1: sale unit / package quantity policy, barcode guard and the versioned legacy PATCH. */
-@SpringBootTest @Testcontainers
+@SpringBootTest
 class VariantUnitPolicyIntegrationTests {
-    @Container @ServiceConnection static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
     @DynamicPropertySource static void properties(DynamicPropertyRegistry r) {
         r.add("staff.bootstrap-email", () -> "units@example.test");
         r.add("staff.bootstrap-password", () -> "Unit-Test-1234");

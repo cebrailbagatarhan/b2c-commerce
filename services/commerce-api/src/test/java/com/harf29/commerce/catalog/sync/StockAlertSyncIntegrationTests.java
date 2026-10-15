@@ -9,18 +9,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
-@Testcontainers
 class StockAlertSyncIntegrationTests {
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
     @Autowired JdbcTemplate jdbc;
     @Autowired CatalogProjectionWriter writer;
@@ -30,6 +22,23 @@ class StockAlertSyncIntegrationTests {
     void clean() {
         jdbc.update("delete from stock_alert_events");
         jdbc.update("delete from stock_alert_subscriptions");
+        // the context is shared with other plain-config classes: clear orders/carts that reference accounts and SKUs
+        jdbc.update("delete from payment_reconciliation_jobs");
+        jdbc.update("delete from payment_attempts");
+        jdbc.update("delete from inventory_reservations");
+        jdbc.update("delete from commerce_order_events");
+        jdbc.update("delete from commerce_shipments");
+        jdbc.update("delete from commerce_order_lines");
+        jdbc.update("delete from commerce_orders");
+        jdbc.update("delete from pricing_coupon_redemptions");
+        jdbc.update("delete from checkout_drafts");
+        jdbc.update("delete from commerce_cart_items");
+        jdbc.update("delete from commerce_carts");
+        jdbc.update("delete from customer_favorites");
+        jdbc.update("delete from customer_addresses");
+        jdbc.update("delete from customer_account_tokens");
+        jdbc.update("delete from customer_sessions");
+        jdbc.update("delete from customer_auth_rate_limits");
         jdbc.update("delete from customer_accounts");
         jdbc.update("delete from search_index_outbox");
         jdbc.update("delete from catalog_sync_records");
