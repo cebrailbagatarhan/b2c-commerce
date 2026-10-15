@@ -281,7 +281,7 @@ public class AdminCatalogSkuService {
                p.source_kind as product_source, s.source_kind as sku_source,
                p.publication_status, p.is_active as product_active,
                b.name as brand_name, cat.name as category_name,
-               s.sku_code, s.barcode, s.variant_key, s.unit, s.public_price, s.vat_rate, s.stock_quantity,
+               s.sku_code, s.barcode, s.variant_key, s.unit, s.sale_unit, s.package_quantity, s.public_price, s.vat_rate, s.stock_quantity,
                s.is_active as sku_active, s.updated_at,
                (select string_agg(a.name || ': ' || o.label, ', ' order by a.sort_order, a.id)
                   from catalog_sku_option_values sov
@@ -301,6 +301,7 @@ public class AdminCatalogSkuService {
             rs.getString("product_source"), rs.getString("sku_source"), rs.getString("publication_status"),
             rs.getBoolean("product_active"), rs.getString("brand_name"), rs.getString("category_name"),
             rs.getString("sku_code"), rs.getString("barcode"), rs.getString("variant_key"), rs.getString("unit"),
+            rs.getString("sale_unit"), rs.getBigDecimal("package_quantity"),
             rs.getBigDecimal("public_price"), rs.getBigDecimal("vat_rate"), rs.getBigDecimal("stock_quantity"),
             rs.getBoolean("sku_active"), rs.getObject("updated_at", OffsetDateTime.class), rs.getString("options"),
             rs.getBoolean("missing_barcode"), rs.getBoolean("duplicate_barcode"), rs.getBoolean("no_stock")
@@ -314,6 +315,7 @@ public class AdminCatalogSkuService {
         String productSource, String skuSource, String publicationStatus, boolean productActive,
         String brandName, String categoryName,
         String skuCode, String barcode, String variantKey, String unit,
+        String saleUnit, BigDecimal packageQuantity,
         BigDecimal publicPrice, BigDecimal vatRate, BigDecimal stockQuantity,
         boolean active, OffsetDateTime updatedAt, String options,
         boolean missingBarcode, boolean duplicateBarcode, boolean noStock

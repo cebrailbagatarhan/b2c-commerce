@@ -24,13 +24,13 @@ final class SkuExportFormat {
 
     static final List<String> HEADERS = List.of(
         "Ürün ID", "SKU ID", "Ürün adı", "Ürün adresi", "Marka", "Kategori", "Kaynak (ürün)", "Kaynak (SKU)",
-        "SKU", "Barkod", "Varyant", "Birim", "Fiyat (TRY)", "KDV (%)", "Stok", "SKU durumu", "Ürün durumu",
+        "SKU", "Barkod", "Varyant", "Birim (ERP)", "Satış birimi", "Paket adedi", "Fiyat (TRY)", "KDV (%)", "Stok", "SKU durumu", "Ürün durumu",
         "Yayın durumu", "Kontroller", "Son güncelleme (İstanbul)");
-    private static final double[] WIDTHS = {10, 10, 48, 36, 20, 24, 14, 14, 22, 20, 30, 8, 14, 9, 12, 12, 12, 14, 36, 20};
+    private static final double[] WIDTHS = {10, 10, 48, 36, 20, 24, 14, 14, 22, 20, 30, 10, 14, 12, 14, 9, 12, 12, 12, 14, 36, 20};
     /** Numeric columns by position (null = text); SKU (8) and barcode (9) are always text. */
     private static final List<NumberStyle> NUMBER_STYLES = Arrays.asList(
         NumberStyle.INTEGER, NumberStyle.INTEGER, null, null, null, null, null, null,
-        null, null, null, null, NumberStyle.PRICE, NumberStyle.PRICE, NumberStyle.QUANTITY, null, null,
+        null, null, null, null, null, NumberStyle.QUANTITY, NumberStyle.PRICE, NumberStyle.PRICE, NumberStyle.QUANTITY, null, null,
         null, null, null);
 
 
@@ -56,12 +56,26 @@ final class SkuExportFormat {
         return Arrays.asList(
             row.productId(), row.skuId(), row.productName(), row.productSlug(), row.brandName(), row.categoryName(),
             source(row.productSource()), source(row.skuSource()),
-            row.skuCode(), row.barcode(), variant, row.unit(),
+            row.skuCode(), row.barcode(), variant, row.unit(), saleUnit(row.saleUnit()), row.packageQuantity(),
             row.publicPrice(), row.vatRate(), row.stockQuantity(),
             row.active() ? "Aktif" : "Pasif", row.productActive() ? "Aktif" : "Pasif", publication(row.publicationStatus()),
             String.join("; ", checks),
             row.updatedAt() == null ? null : row.updatedAt().atZoneSameInstant(ISTANBUL).format(STAMP)
         );
+    }
+
+    private static String saleUnit(String code) {
+        return switch (code == null ? "" : code) {
+            case "ADET" -> "Adet";
+            case "KUTU" -> "Kutu";
+            case "PAKET" -> "Paket";
+            case "KOLI" -> "Koli";
+            case "GRAM" -> "Gram";
+            case "KG" -> "Kilogram";
+            case "LITRE" -> "Litre";
+            case "METRE" -> "Metre";
+            default -> code;
+        };
     }
 
     private static String source(String kind) {

@@ -1213,6 +1213,35 @@ paths:
         "401": { description: Personel oturumu yok. }
         "403": { description: CSRF doğrulaması başarısız. }
         "429": { description: Çok fazla deneme. }
+  /api/v1/admin/staff/two-factor-rekey:
+    post:
+      operationId: rekeyStaffTwoFactorSecrets
+      summary: Personel TOTP sırlarını güncel şifreleme anahtarıyla yeniden şifreler (yalnız ADMIN).
+      description: >-
+        `dryRun=true` (varsayılan) yalnız okur ve ne olacağını raporlar. Yazmak için `STAFF_TOTP_REKEY_ENABLED=true`
+        gerekir, aksi halde 409. Anahtarı yapılandırılmamış kayıtlar `unreadable` sayılır ve değişmez. Yanıt yalnız sayı içerir.
+      parameters:
+        - { in: query, name: dryRun, schema: { type: boolean, default: true } }
+      responses:
+        '200':
+          description: Rapor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dryRun, total, alreadyCurrent, rotated, unreadable, recoveryCodeAccountsToRegenerate, previousKeysConfigured]
+                properties:
+                  dryRun: { type: boolean }
+                  total: { type: integer }
+                  alreadyCurrent: { type: integer }
+                  rotated: { type: integer }
+                  unreadable: { type: integer }
+                  recoveryCodeAccountsToRegenerate: { type: integer }
+                  previousKeysConfigured: { type: integer }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: ADMIN rolü gerekir. }
+        '409': { description: Yeniden şifreleme kapalı. }
+        '503': { description: Şifreleme anahtarı yapılandırılmamış. }
   /api/v1/admin/staff:
     get:
       operationId: listStaffAccounts
@@ -4222,6 +4251,30 @@ paths:
       responses:
         "200": { description: Başarılı., content: { application/json: { schema: { $ref: "#/components/schemas/PickList" } } } }
         "404": { description: Liste yok. }
+  /api/v1/admin/catalog/brands:
+    get:
+      operationId: searchAdminCatalogBrands
+      summary: Aktif markalarda ad veya adrese göre arar (hedef seçici için).
+      description: ADMIN, MANAGEMENT veya CONTENT personel oturumu zorunludur. Boş arama ada göre ilk kayıtları döndürür; en çok 50 kayıt.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100, default: '' } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Eşleşen markalar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, slug, name]
+                  properties:
+                    id: { type: integer, format: int64 }
+                    slug: { type: string }
+                    name: { type: string }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
   /api/v1/admin/catalog/products/search:
     get:
       operationId: searchAdminCatalogProducts

@@ -10,7 +10,7 @@ Bu belge sunucu fiyat teklifinde (`/api/v1/pricing/quote`) uygulanan otomatik ka
 | `THRESHOLD_FIXED` | eşik (KDV dahil), sabit TL indirim, hedef: tüm sepet veya kategori / marka / ürün | Hedefteki (başka kampanyaya ayrılmamış) satırların brüt ara toplamı eşiğe eşit veya büyükse sabit tutar; indirim ara toplamı geçemez |
 | `BUY_X_PAY_Y` | X (2–20), Y (1 ≤ Y < X), hedef: kategori / marka / ürün | Hedef kümedeki birimler arasında her X birimde (X − Y) en ucuz birim bedava. Satırlar arası çalışır; ondalıklı adetli (kg, metre) satırlar bu kampanyaya katılmaz |
 
-Ortak alanlar: müşteriye görünen Türkçe ad (en çok 120 karakter), başlangıç / bitiş (Europe/Istanbul; bitiş dışarıda), etkin bayrağı, öncelik (0–10000), sipariş başına en fazla indirim (isteğe bağlı), kuponla birleşebilir bayrağı. Hedef anahtarları kategori / marka / ürün slug'larıdır ve var olmaları sunucuda doğrulanır. Kategori eşleşmesi doğrudan üyeliktir (üst kategori kalıtımı yok), kuponlarla aynı kural.
+Ortak alanlar: müşteriye görünen Türkçe ad (en çok 120 karakter), başlangıç / bitiş (Europe/Istanbul; bitiş dışarıda), etkin bayrağı, öncelik (0–10000), sipariş başına en fazla indirim (isteğe bağlı), kuponla birleşebilir bayrağı. Hedef anahtarları kategori / marka / ürün slug'larıdır ve var olmaları sunucuda doğrulanır. Kategori hedefi **alt kategorileri kapsar**: ürünün kendi etkin kategorileri ve etkin üst kategorileri eşleşir (zincir, ilk etkin olmayan üst kategoride kesilir). Bu **kuponlardan farklıdır**: kuponlar doğrudan kategori üyeliğine bakmaya devam eder (`CatalogPriceRepository.matchesTarget`); canlı kuponların kapsamı sessizce genişlemesin diye değiştirilmedi. Ürün sayfası rozeti kampanyayla aynı kalıtımı kullanır. Panelde hedefler aranabilir seçicilerle (kategori, marka, ürün; etiketli, klavye erişilebilir) seçilir; sunucu doğrulaması aynıdır.
 
 ## Değerlendirme sırası
 
@@ -58,7 +58,7 @@ Sıra: önce otomatik kampanyalar, sonra kupon.
 - Bir satır tek kampanya alır; kampanyalar birbirine yığılmaz.
 - Eşik kampanyası, daha önce ayrılmamış satırlar üzerinden değerlendirilir; yüksek öncelikli bir kampanya satırları aldıysa eşik kalan tutara bakar.
 - `BUY_X_PAY_Y` yalnız tam sayı adetlerde çalışır ve satırın tamamını ayırır (aynı satırdaki diğer birimlere başka kampanya uygulanmaz).
-- Kategori hedefi üst kategorileri kapsamaz; her kampanya için en çok 50 hedef.
+- Kategori kalıtımı yalnız kampanyalarda vardır (kuponda yok); aynı kampanyada hem üst hem alt kategori seçmek gereksizdir. Her kampanya için en çok 50 hedef.
 - Kullanım limiti, müşteri başına limit ve kupon üretme bu kapsamda yoktur.
 - Kampanya penceresi sunucu saatine (`now()`) göre değerlendirilir; yönetim ekranı saatleri Europe/Istanbul (+03:00) girer ve gösterir.
 - Kampanya düzenlemesi açık sepetlerin teklifine hemen yansır; checkout'ta toplam değişirse müşteri güncel teklifi yeniden onaylar. Sipariş oluşturulduktan sonra değişiklik etkilemez.

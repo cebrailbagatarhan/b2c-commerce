@@ -4,10 +4,11 @@ import { useState, type FormEvent } from "react";
 import "../promotions.css";
 import { adminGet, adminMutation, adminRequest } from "../../lib/admin-client";
 import {
-  draftFrom, emptyDraft, istanbulDisplay, promotionStatus, ruleSummary, scopeLabels, statusLabels, toInput, typeLabels,
+  draftFrom, emptyDraft, istanbulDisplay, promotionStatus, ruleSummary, scopeLabels, statusLabels, toInput, typeLabels, withScope,
   type Promotion, type PromotionDetail, type PromotionDraft, type PromotionScope, type PromotionType, type PromotionVersion,
 } from "../../lib/promotions";
 import { AdminLoadState, useAdminData } from "./admin-data";
+import { PromotionTargetPicker } from "./promotion-target-picker";
 import { money } from "./admin-format";
 import { useStaff } from "./admin-shell";
 
@@ -41,9 +42,10 @@ export function PromotionsScreen() {
 
   function changeType(type: PromotionType) {
     // ALL is only valid for the cart-threshold type.
-    setDraft((current) => ({
-      ...current, type, targetScope: type === "THRESHOLD_FIXED" ? "ALL" : current.targetScope === "ALL" ? "CATEGORY" : current.targetScope,
-    }));
+    setDraft((current) => withScope(
+      { ...current, type },
+      type === "THRESHOLD_FIXED" ? "ALL" : current.targetScope === "ALL" ? "CATEGORY" : current.targetScope,
+    ));
   }
 
   async function open(promotion: Promotion) {
@@ -61,6 +63,10 @@ export function PromotionsScreen() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy || !canEdit) return;
+    if (draft.targetScope !== "ALL" && draft.targets.length === 0) {
+      setMessage("En az bir hedef seçin (kategori, marka veya ürün).");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -88,6 +94,7 @@ export function PromotionsScreen() {
         <small>{data.length} kural</small>
       </div>
       <p className="admin-note">
+        Hedefleri listeden arayıp seçin. Üst kategori seçilirse alt kategorilerdeki ürünler de kapsanır (kuponlar yalnız doğrudan kategori üyeliğine bakar).
         Kurallar sepette ve ödemede otomatik uygulanır; tutarları her zaman sunucu hesaplar. Değerlendirme sırası: öncelik (küçük önce), sonra kimlik.
         Bir ürün satırı en fazla bir kampanyadan yararlanır. Birleşemez işaretli bir kampanyanın uyguladığı satırlarda kupon geçmez.
         Tarihler Europe/Istanbul saatidir. Her düzenleme yeni bir sürüm olarak saklanır ve denetim kaydına yazılır.
@@ -108,15 +115,13 @@ export function PromotionsScreen() {
               </select>
             </label>
             <label>Hedef türü
-              <select value={draft.targetScope} onChange={(e) => set("targetScope", e.target.value as PromotionScope)}>
+              <select value={draft.targetScope} onChange={(e) => setDraft((current) => withScope(current, e.target.value as PromotionScope))}>
                 {scopes.map((scope) => <option key={scope} value={scope}>{scopeLabels[scope]}</option>)}
               </select>
             </label>
           </div>
           {draft.targetScope !== "ALL" && (
-            <label>Hedefler (slug, virgülle ayırın)
-              <textarea rows={2} value={draft.targetKeys} required onChange={(e) => set("targetKeys", e.target.value)} />
-            </label>
+            <PromotionTargetPicker kind={draft.targetScope} targets={draft.targets} onChange={(targets) => set("targets", targets)} />
           )}
           <div className="promotion-fields">
             {draft.type === "PERCENT_OFF" && (

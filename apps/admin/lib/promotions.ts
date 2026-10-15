@@ -84,13 +84,18 @@ export function ruleSummary(promotion: Promotion, money: (value: number) => stri
   }
 }
 
+/** A picked target. `name` is only for display; the server receives the slug and validates that it exists. */
+export type PromotionTarget = { slug: string; name: string };
+/** Same limit as the server (AdminPromotionService.MAX_TARGETS). */
+export const MAX_TARGETS = 50;
+
 export type PromotionDraft = {
   id: number | null;
   version: number | null;
   name: string;
   type: PromotionType;
   targetScope: PromotionScope;
-  targetKeys: string;
+  targets: PromotionTarget[];
   percentOff: string;
   fixedOff: string;
   thresholdGross: string;
@@ -108,7 +113,7 @@ export function emptyDraft(now = new Date()): PromotionDraft {
   const start = isoToIstanbulLocal(now.toISOString());
   const end = isoToIstanbulLocal(new Date(now.getTime() + 7 * 86_400_000).toISOString());
   return {
-    id: null, version: null, name: "", type: "PERCENT_OFF", targetScope: "CATEGORY", targetKeys: "", percentOff: "",
+    id: null, version: null, name: "", type: "PERCENT_OFF", targetScope: "CATEGORY", targets: [], percentOff: "",
     fixedOff: "", thresholdGross: "", buyQuantity: "3", payQuantity: "2", maxDiscount: "", startsAt: start, endsAt: end,
     active: true, priority: "100", stackableWithCoupon: false,
   };
@@ -117,7 +122,7 @@ export function emptyDraft(now = new Date()): PromotionDraft {
 export function draftFrom(promotion: Promotion): PromotionDraft {
   return {
     id: promotion.id, version: promotion.version, name: promotion.name, type: promotion.type, targetScope: promotion.targetScope,
-    targetKeys: promotion.targetKeys.join(", "), percentOff: promotion.percentOff?.toString() ?? "",
+    targets: promotion.targetKeys.map((slug) => ({ slug, name: slug })), percentOff: promotion.percentOff?.toString() ?? "",
     fixedOff: promotion.fixedOff?.toString() ?? "", thresholdGross: promotion.thresholdGross?.toString() ?? "",
     buyQuantity: promotion.buyQuantity?.toString() ?? "3", payQuantity: promotion.payQuantity?.toString() ?? "2",
     maxDiscount: promotion.maxDiscount?.toString() ?? "", startsAt: isoToIstanbulLocal(promotion.startsAt),
@@ -130,7 +135,7 @@ const decimal = (value: string) => (value.trim() === "" ? null : Number(value.re
 
 /** Request body for the API; the server re-validates everything. */
 export function toInput(draft: PromotionDraft) {
-  const keys = draft.targetKeys.split(/[\s,;]+/).map((key) => key.trim()).filter(Boolean);
+  const keys = [...new Set(draft.targets.map((target) => target.slug.trim()).filter(Boolean))];
   return {
     name: draft.name.trim(),
     type: draft.type,
@@ -149,4 +154,25 @@ export function toInput(draft: PromotionDraft) {
     stackableWithCoupon: draft.stackableWithCoupon,
     version: draft.version,
   };
+}
+
+/** Adds a target once (by slug); returns the same list when it is a duplicate or the limit is reached. */
+export function addTarget(targets: PromotionTarget[], target: PromotionTarget): PromotionTarget[] {
+  if (targets.length >= MAX_TARGETS || targets.some((item) => item.slug === target.slug)) return targets;
+  return [...targets, target];
+}
+
+export function removeTarget(targets: PromotionTarget[], slug: string): PromotionTarget[] {
+  return targets.filter((item) => item.slug !== slug);
+}
+
+/** Turkish-aware, accent-tolerant contains-match used by the client-side category filter. */
+export function matchesQuery(text: string, query: string): boolean {
+  const fold = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  return fold(text).includes(fold(query.trim()));
+}
+
+/** Changing the target kind makes the old slugs meaningless (a category slug is not a brand), so they are dropped. */
+export function withScope(draft: PromotionDraft, targetScope: PromotionScope): PromotionDraft {
+  return draft.targetScope === targetScope ? draft : { ...draft, targetScope, targets: [] };
 }

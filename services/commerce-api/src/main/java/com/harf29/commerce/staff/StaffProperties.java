@@ -16,6 +16,8 @@ public class StaffProperties {
     private boolean bootstrapResetExistingPassword;
     private boolean bootstrapResetTwoFactor;
     private String totpEncryptionKey = "";
+    private String totpEncryptionKeyPrevious = "";
+    private boolean totpRekeyEnabled;
     private String twoFactorRequiredRoles = "";
     private String twoFactorIssuer = "29 Harf AVM";
     private int twoFactorMaxAttempts = 5;
@@ -43,6 +45,12 @@ public class StaffProperties {
     /** Base64 of exactly 32 random bytes. No default: dev/test generate an ephemeral key, production must set it. */
     public String getTotpEncryptionKey() { return totpEncryptionKey; }
     public void setTotpEncryptionKey(String value) { this.totpEncryptionKey = value == null ? "" : value.trim(); }
+    /** Comma-separated older keys (Base64 of 32 bytes each), used only to decrypt; never to encrypt new data. */
+    public String getTotpEncryptionKeyPrevious() { return totpEncryptionKeyPrevious; }
+    public void setTotpEncryptionKeyPrevious(String value) { this.totpEncryptionKeyPrevious = value == null ? "" : value.trim(); }
+    /** Allows the administrator-triggered bulk re-encryption to write. Default off; a dry run is always allowed. */
+    public boolean isTotpRekeyEnabled() { return totpRekeyEnabled; }
+    public void setTotpRekeyEnabled(boolean value) { this.totpRekeyEnabled = value; }
     public String getTwoFactorRequiredRoles() { return twoFactorRequiredRoles; }
     public void setTwoFactorRequiredRoles(String value) { this.twoFactorRequiredRoles = value == null ? "" : value.trim(); }
     public String getTwoFactorIssuer() { return twoFactorIssuer; }

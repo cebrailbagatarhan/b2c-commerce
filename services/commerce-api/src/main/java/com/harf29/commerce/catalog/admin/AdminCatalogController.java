@@ -62,6 +62,15 @@ public class AdminCatalogController {
         return catalog.codes(productId);
     }
 
+    @GetMapping("/brands")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
+    public List<AdminCatalogService.BrandRow> brands(
+        @RequestParam(defaultValue = "") String q,
+        @RequestParam(defaultValue = "20") int limit
+    ) {
+        return catalog.brands(q, limit);
+    }
+
     @GetMapping("/categories")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT','CONTENT')")
     public List<AdminCatalogService.CategoryRow> categories() {
