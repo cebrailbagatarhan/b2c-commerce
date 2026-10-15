@@ -1039,12 +1039,121 @@ paths:
             schema: { $ref: "#/components/schemas/StaffLoginRequest" }
       responses:
         "200":
+          description: >-
+            Parola doğruysa ve ikinci adım gerekmiyorsa personel oturumu açıldı (çerez set edilir). İkinci adım
+            gerekiyorsa çerez set EDİLMEZ; yanıt kısa ömürlü bir doğrulama biletidir.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/StaffView" }
+                  - { $ref: "#/components/schemas/StaffTwoFactorChallenge" }
+        "401": { description: Personel bilgileri geçersiz. }
+        "403": { description: CSRF doğrulaması başarısız. }
+        "429": { description: Çok fazla giriş denemesi. }
+  /api/v1/admin/auth/login/2fa:
+    post:
+      operationId: staffLoginSecondStep
+      summary: İkinci adım. Giriş biletini ve doğrulama uygulaması ya da kurtarma kodunu alır; oturumu açar.
+      description: >-
+        Kod, geçerli 30 sn adımı ±1 içinde olmalı ve aynı adım ikinci kez kabul edilmez. Kurtarma kodu tek kullanımlıktır.
+        Bilet yanlış denemelerde ve süre dolunca 410 döner; parolayla yeniden başlanır. Hesap başına yanlış deneme sınırı aşılınca 429.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffTwoFactorLoginRequest" }
+      responses:
+        "200":
           description: Personel oturumu açıldı.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/StaffView" }
-        "401": { description: Personel bilgileri geçersiz. }
+        "400": { description: Kod hatalı veya süresi geçmiş. }
         "403": { description: CSRF doğrulaması başarısız. }
+        "410": { description: Bilet geçersiz, kullanılmış, süresi dolmuş veya çok fazla yanlış deneme. }
+        "429": { description: Çok fazla deneme; hesap kilitli. }
+        "503": { description: İkinci adım bu ortamda yapılandırılmamış. }
+  /api/v1/admin/auth/2fa:
+    get:
+      operationId: getStaffTwoFactorStatus
+      summary: Oturumdaki personelin iki adımlı doğrulama durumunu döndürür.
+      responses:
+        "200":
+          description: Durum.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTwoFactorStatus" }
+        "401": { description: Personel oturumu yok. }
+  /api/v1/admin/auth/2fa/enroll/start:
+    post:
+      operationId: startStaffTwoFactorEnrolment
+      summary: Parolayı yeniden doğrular, bekleyen bir sır üretir.
+      description: Sır ve otpauth URI yalnızca bu yanıtta döner (no-store). Kurulum ilk geçerli kodla onaylanana kadar giriş değişmez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffPasswordRequest" }
+      responses:
+        "200":
+          description: Kurulum bilgisi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTwoFactorEnrolment" }
+        "400": { description: Parola hatalı. }
+        "409": { description: İki adımlı doğrulama zaten açık. }
+        "429": { description: Çok fazla deneme. }
+        "503": { description: Şifreleme anahtarı yapılandırılmamış. }
+  /api/v1/admin/auth/2fa/enroll/confirm:
+    post:
+      operationId: confirmStaffTwoFactorEnrolment
+      summary: İlk kodla kurulumu onaylar ve 10 tek kullanımlık kurtarma kodu döndürür.
+      description: Kurtarma kodları yalnızca bu yanıtta gösterilir; diğer oturumlar kapatılır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffCodeRequest" }
+      responses:
+        "200":
+          description: Etkinleştirildi.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffRecoveryCodes" }
+        "400": { description: Kod hatalı veya bekleyen kurulum yok. }
+        "429": { description: Çok fazla deneme. }
+  /api/v1/admin/auth/2fa/recovery-codes:
+    post:
+      operationId: regenerateStaffRecoveryCodes
+      summary: Parola ve güncel doğrulama koduyla kurtarma kodlarını yeniler (eskiler geçersiz olur).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffPasswordCodeRequest" }
+      responses:
+        "200":
+          description: Yeni kodlar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffRecoveryCodes" }
+        "400": { description: Parola veya kod hatalı. }
+        "429": { description: Çok fazla deneme. }
+  /api/v1/admin/auth/2fa/disable:
+    post:
+      operationId: disableStaffTwoFactor
+      summary: Parola ve kodla ikinci adımı kapatır; diğer oturumlar kapanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffPasswordCodeRequest" }
+      responses:
+        "204": { description: Kapatıldı. }
+        "400": { description: Parola veya kod hatalı. }
+        "409": { description: Rol için zorunlu veya zaten kapalı. }
+        "429": { description: Çok fazla deneme. }
   /api/v1/admin/auth/me:
     get:
       operationId: getStaffSession
@@ -1191,6 +1300,22 @@ paths:
         "403": { description: ADMIN rolü veya CSRF gerekir. }
         "404": { description: Personel bulunamadı. }
         "409": { description: Kendi parolanız bu uçla sıfırlanamaz. }
+  /api/v1/admin/staff/{id}/reset-2fa:
+    post:
+      operationId: resetStaffTwoFactor
+      summary: Personelin ikinci adımını sıfırlar ve tüm oturumlarını kapatır (yalnız ADMIN, denetimli).
+      description: APPROVAL_STAFF_ACTIONS_ENABLED açıksa işlem ikinci kişi onayına düşer (pendingApprovalKey dolu döner).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Güncel hesap.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffAccount" }
+        "403": { description: ADMIN rolü veya CSRF gerekir. }
+        "404": { description: Personel bulunamadı. }
+        "409": { description: Kendi hesabınız veya ikinci adımı açık olmayan hesap. }
   /api/v1/admin/audit-events:
     get:
       operationId: listAuditEvents
@@ -6776,11 +6901,68 @@ components:
         email: { type: string, format: email }
         displayName: { type: [string, "null"] }
         mustChangePassword: { type: boolean }
+        twoFactorEnabled: { type: boolean }
+        twoFactorEnrolmentRequired: { type: boolean, description: Rol için zorunlu ve henüz kurulmamış; kurulana kadar yalnız kurulum uçları açıktır. }
         roles:
           type: array
           items:
             type: string
             enum: [ADMIN, MANAGEMENT, SUPPORT, WAREHOUSE, CONTENT]
+    StaffTwoFactorChallenge:
+      type: object
+      required: [twoFactorRequired, challenge]
+      properties:
+        twoFactorRequired: { type: boolean, enum: [true] }
+        challenge: { type: string, description: Tek kullanımlık, kısa ömürlü bilet; yalnız hash'i saklanır. }
+    StaffTwoFactorLoginRequest:
+      type: object
+      required: [challenge, code]
+      properties:
+        challenge: { type: string, maxLength: 128 }
+        code: { type: string, maxLength: 32, description: 6 haneli doğrulama kodu veya XXXXX-XXXXX kurtarma kodu. }
+    StaffTwoFactorStatus:
+      type: object
+      required: [available, enabled, pendingEnrolment, required, recoveryCodesRemaining]
+      properties:
+        available: { type: boolean, description: Şifreleme anahtarı yapılandırılmış mı. }
+        enabled: { type: boolean }
+        pendingEnrolment: { type: boolean }
+        required: { type: boolean }
+        recoveryCodesRemaining: { type: integer, minimum: 0 }
+        enabledAt: { type: [string, "null"], format: date-time }
+    StaffTwoFactorEnrolment:
+      type: object
+      required: [secret, otpauthUri, issuer, account]
+      properties:
+        secret: { type: string, description: Elle giriş için Base32 sır; yalnız bu yanıtta. }
+        otpauthUri: { type: string }
+        issuer: { type: string }
+        account: { type: string }
+    StaffRecoveryCodes:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items: { type: string }
+    StaffPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+    StaffCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, maxLength: 32 }
+    StaffPasswordCodeRequest:
+      type: object
+      required: [password, code]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+        code: { type: string, maxLength: 32 }
     StaffRole:
       type: string
       enum: [ADMIN, MANAGEMENT, SUPPORT, WAREHOUSE, CONTENT]
@@ -6823,6 +7005,8 @@ components:
           type: array
           items: { $ref: "#/components/schemas/StaffRole" }
         mustChangePassword: { type: boolean }
+        twoFactorEnabled: { type: boolean }
+        twoFactorRequired: { type: boolean }
         version: { type: integer, format: int64 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

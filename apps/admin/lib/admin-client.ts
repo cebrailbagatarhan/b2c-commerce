@@ -6,7 +6,23 @@ export type Staff = {
   roles: string[];
   displayName?: string | null;
   mustChangePassword?: boolean;
+  twoFactorEnabled?: boolean;
+  /** The role requires a second factor and none is set up yet: only the enrolment screen works. */
+  twoFactorEnrolmentRequired?: boolean;
 };
+
+/** First sign-in step answer when a second factor is due (no session cookie is set yet). */
+export type StaffTwoFactorChallenge = { twoFactorRequired: true; challenge: string };
+export type StaffTwoFactorStatus = {
+  available: boolean;
+  enabled: boolean;
+  pendingEnrolment: boolean;
+  required: boolean;
+  recoveryCodesRemaining: number;
+  enabledAt: string | null;
+};
+export type StaffTwoFactorEnrolment = { secret: string; otpauthUri: string; issuer: string; account: string };
+export type StaffRecoveryCodes = { recoveryCodes: string[] };
 
 export type StaffRole = "ADMIN" | "MANAGEMENT" | "SUPPORT" | "WAREHOUSE" | "CONTENT";
 export type StaffMember = {
@@ -16,6 +32,8 @@ export type StaffMember = {
   status: "ACTIVE" | "DISABLED";
   roles: StaffRole[];
   mustChangePassword: boolean;
+  twoFactorEnabled?: boolean;
+  twoFactorRequired?: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;
