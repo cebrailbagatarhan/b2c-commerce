@@ -21,6 +21,7 @@ public class StaffService {
     // Hash of a random value at the encoder's own cost; used only to equalize login timing.
     private final String dummyPasswordHash;
     private final AccountRateLimitService rateLimits;
+    private final StaffTwoFactorService twoFactor;
 
     public StaffService(
         StaffRepository staff,
@@ -29,7 +30,8 @@ public class StaffService {
         StaffProperties properties,
         PasswordEncoder passwords,
         TokenCodec tokens,
-        AccountRateLimitService rateLimits
+        AccountRateLimitService rateLimits,
+        StaffTwoFactorService twoFactor
     ) {
         this.staff = staff;
         this.sessions = sessions;
@@ -39,6 +41,7 @@ public class StaffService {
         this.dummyPasswordHash = passwords.encode(java.util.UUID.randomUUID().toString());
         this.tokens = tokens;
         this.rateLimits = rateLimits;
+        this.twoFactor = twoFactor;
     }
 
     public LoginResult login(String email, String password, String clientKey) {
@@ -64,22 +67,47 @@ public class StaffService {
             throw new StaffAuthenticationException("Geçersiz personel bilgileri.");
         }
 
-        String rawToken = tokens.randomToken();
-        OffsetDateTime expiresAt = OffsetDateTime.now(ZoneOffset.UTC)
-            .plusHours(Math.max(1, properties.getSessionTtlHours()));
-        sessions.create(account.id(), tokens.sha256(rawToken), expiresAt);
         rateLimits.clear(
             "staff-login",
             normalized + ":" + (clientKey == null ? "unknown" : clientKey)
         );
         rateLimits.clear("staff-login-email", normalized);
-        Set<String> roles = staff.roles(account.id());
-        audit.record(account.id(), "STAFF_LOGIN", "STAFF_ACCOUNT", Long.toString(account.id()), java.util.Map.of());
+        if (twoFactor.isEnabled(account.id())) {
+            // Correct password, but no session yet: the second step decides.
+            return LoginResult.challenge(twoFactor.createChallenge(account.id()));
+        }
+        return startSession(account);
+    }
 
-        return new LoginResult(
-            new PublicStaff(account.id(), account.email(), roles, account.displayName(), account.mustChangePassword()),
+    /** Second sign-in step: a valid TOTP or recovery code turns the ticket into a session. */
+    public LoginResult completeTwoFactor(String challenge, String code, String clientKey) {
+        StaffTwoFactorService.Redeemed redeemed = twoFactor.redeem(challenge, code, clientKey);
+        StaffRepository.StaffAccount account = staff.findById(redeemed.staffId())
+            .filter(a -> "ACTIVE".equals(a.status()))
+            .orElseThrow(() -> new StaffAuthenticationException("Geçersiz personel bilgileri."));
+        return startSession(account);
+    }
+
+    private LoginResult startSession(StaffRepository.StaffAccount account) {
+        String rawToken = tokens.randomToken();
+        OffsetDateTime expiresAt = OffsetDateTime.now(ZoneOffset.UTC)
+            .plusHours(Math.max(1, properties.getSessionTtlHours()));
+        sessions.create(account.id(), tokens.sha256(rawToken), expiresAt);
+        Set<String> roles = staff.roles(account.id());
+        audit.record(account.id(), "STAFF_LOGIN", "STAFF_ACCOUNT", Long.toString(account.id()),
+            twoFactor.isEnabled(account.id()) ? java.util.Map.of("twoFactor", true) : java.util.Map.of());
+
+        return LoginResult.session(
+            publicStaff(account, roles),
             rawToken,
             expiresAt
+        );
+    }
+
+    private PublicStaff publicStaff(StaffRepository.StaffAccount account, Set<String> roles) {
+        return new PublicStaff(
+            account.id(), account.email(), roles, account.displayName(), account.mustChangePassword(),
+            twoFactor.isEnabled(account.id()), twoFactor.enrolmentRequired(account.id(), roles)
         );
     }
 
@@ -89,7 +117,9 @@ public class StaffService {
             .orElse(null);
         return new PublicStaff(
             principal.staffId(), principal.email(), principal.roles(),
-            displayName, principal.mustChangePassword()
+            displayName, principal.mustChangePassword(),
+            twoFactor.isEnabled(principal.staffId()),
+            twoFactor.enrolmentRequired(principal.staffId(), principal.roles())
         );
     }
 
@@ -141,6 +171,16 @@ public class StaffService {
     }
 
     public record PublicStaff(long id, String email, Set<String> roles,
-                              String displayName, boolean mustChangePassword) {}
-    public record LoginResult(PublicStaff staff, String sessionToken, OffsetDateTime expiresAt) {}
+                              String displayName, boolean mustChangePassword,
+                              boolean twoFactorEnabled, boolean twoFactorEnrolmentRequired) {}
+    /** Either a session (staff, token, expiry) or, when a second factor is due, only a challenge ticket. */
+    public record LoginResult(PublicStaff staff, String sessionToken, OffsetDateTime expiresAt, String challenge) {
+        static LoginResult session(PublicStaff staff, String token, OffsetDateTime expiresAt) {
+            return new LoginResult(staff, token, expiresAt, null);
+        }
+
+        static LoginResult challenge(String challenge) {
+            return new LoginResult(null, null, null, challenge);
+        }
+    }
 }

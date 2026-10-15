@@ -23,14 +23,17 @@ public class StaffBootstrapSeeder implements CommandLineRunner {
     private final PasswordEncoder passwords;
     private final StaffSessionRepository sessions;
     private final StaffAuditRepository audit;
+    private final StaffTwoFactorService twoFactor;
 
     public StaffBootstrapSeeder(
         StaffProperties properties,
         StaffRepository staff,
         PasswordEncoder passwords,
         StaffSessionRepository sessions,
-        StaffAuditRepository audit
+        StaffAuditRepository audit,
+        StaffTwoFactorService twoFactor
     ) {
+        this.twoFactor = twoFactor;
         this.properties = properties;
         this.staff = staff;
         this.passwords = passwords;
@@ -48,6 +51,15 @@ public class StaffBootstrapSeeder implements CommandLineRunner {
         if (existing.isPresent()) {
             if (properties.isBootstrapResetExistingPassword()) {
                 reset(existing.orElseThrow());
+            }
+            if (properties.isBootstrapResetTwoFactor()) {
+                // Emergency path for the last ADMIN who lost the authenticator and the recovery codes.
+                var account = existing.orElseThrow();
+                if (twoFactor.removeForBootstrap(account.id())) {
+                    int revoked = sessions.revokeAll(account.id());
+                    audit.record(account.id(), "STAFF_BOOTSTRAP_2FA_RESET", "STAFF_ACCOUNT",
+                        Long.toString(account.id()), Map.of("changed", List.of("twoFactor"), "sessionsRevoked", revoked));
+                }
             }
             return;
         }

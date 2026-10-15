@@ -55,7 +55,7 @@ public class AdminWorkQueueController {
         }
         return new Queue(OffsetDateTime.now(),List.copyOf(groups));
     }
-    private static String approvalLabel(String type){return switch(type){case "REFUND"->"Para iadesi";case "STAFF_PASSWORD_RESET"->"Personel parola sıfırlama";case "STAFF_ROLE_ESCALATION"->"Personel rol yükseltme";default->type;};}
+    private static String approvalLabel(String type){return switch(type){case "REFUND"->"Para iadesi";case "STAFF_PASSWORD_RESET"->"Personel parola sıfırlama";case "STAFF_ROLE_ESCALATION"->"Personel rol yükseltme";case "STAFF_TWO_FACTOR_RESET"->"Personel 2FA sıfırlama";default->type;};}
     private boolean allowed(StaffPrincipal staff,String role){return staff.roles().stream().anyMatch(r->r.equals("ADMIN")||r.equals("MANAGEMENT")||r.equals(role));}
     private long count(String sql){return jdbc.queryForObject(sql,Long.class);}
 }

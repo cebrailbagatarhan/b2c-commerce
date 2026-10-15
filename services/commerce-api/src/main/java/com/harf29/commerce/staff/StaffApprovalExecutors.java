@@ -74,4 +74,31 @@ public final class StaffApprovalExecutors {
         @Override
         public void onExpired(ApprovalView approval) {}
     }
+
+    @Component
+    public static class TwoFactorReset implements ApprovalExecutor {
+        private final StaffAdminService service;
+
+        public TwoFactorReset(StaffAdminService service) {
+            this.service = service;
+        }
+
+        @Override
+        public String type() {
+            return ApprovalService.TYPE_STAFF_TWO_FACTOR_RESET;
+        }
+
+        @Override
+        public Map<String, Object> onApproved(ApprovalView approval, long approverId) {
+            long staffId = ((Number) approval.payload().get("staffId")).longValue();
+            service.applyApprovedTwoFactorReset(approverId, staffId, approval.approvalKey());
+            return Map.of("staffId", staffId);
+        }
+
+        @Override
+        public void onRejected(ApprovalView approval, long deciderId, String note) {}
+
+        @Override
+        public void onExpired(ApprovalView approval) {}
+    }
 }

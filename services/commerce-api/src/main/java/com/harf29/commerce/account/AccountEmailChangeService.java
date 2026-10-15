@@ -26,8 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Confirm swaps the login e-mail on the same account id, revokes the other sessions and
  *       outstanding reset/verification links, redirects queued notifications and tells the old address,
  *       together with a one-time undo link valid for {@code account.email-change-undo-hours}.</li>
- *   <li>Undo (old address, single use) restores the previous e-mail, revokes every session and mails a
- *       password-reset link.</li>
+ *   <li>Undo (old address, single use) restores the previous e-mail, revokes every session, invalidates the password
+ *       (sign-in impossible until the mailed reset link is used) and mails a password-reset link.</li>
  * </ul>
  * Raw addresses are never logged; access events carry SHA-256 hashes only.
  */
@@ -173,7 +173,8 @@ public class AccountEmailChangeService {
 
     /**
      * Undo link from the OLD address (anonymous, single use, limited window). Restores the previous
-     * login e-mail on the same account id, signs every session out, kills outstanding reset/verification
+     * login e-mail on the same account id, signs every session out, invalidates the current password (the
+     * account cannot sign in until the mailed reset completes), kills outstanding reset/verification
      * links and mails a fresh password-reset link to the restored address: whoever changed the address
      * may also know the password. A request that is still pending is superseded.
      */
@@ -213,6 +214,9 @@ public class AccountEmailChangeService {
         changes.supersedePending(account.id());
 
         sessions.revokeAll(account.id());
+        // An undo implies possible takeover: the current password may be known to someone else, so it
+        // is replaced by a random, never-disclosed hash. Only the mailed reset link can set a new one.
+        accounts.updatePassword(account.id(), passwords.encode(tokens.randomToken()));
         accountTokens.consumeAllPending(account.id(), "PASSWORD_RESET");
         accountTokens.consumeAllPending(account.id(), "VERIFY_EMAIL");
         changes.redirectQueuedNotifications(account.id(), restoredEmail);

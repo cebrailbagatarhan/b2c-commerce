@@ -21,18 +21,30 @@ public class StaffAuthenticationFilter extends OncePerRequestFilter {
         "/api/v1/admin/auth/logout",
         "/api/v1/admin/auth/password"
     );
+    // A role that requires a second factor may only enrol (and read its profile / leave) until done.
+    private static final java.util.Set<String> ENROLMENT_ALLOWED = java.util.Set.of(
+        "/api/v1/admin/auth/me",
+        "/api/v1/admin/auth/logout",
+        "/api/v1/admin/auth/password",
+        "/api/v1/admin/auth/2fa",
+        "/api/v1/admin/auth/2fa/enroll/start",
+        "/api/v1/admin/auth/2fa/enroll/confirm"
+    );
     private final StaffSessionRepository sessions;
     private final StaffProperties properties;
     private final TokenCodec tokens;
+    private final StaffTwoFactorService twoFactor;
 
     public StaffAuthenticationFilter(
         StaffSessionRepository sessions,
         StaffProperties properties,
-        TokenCodec tokens
+        TokenCodec tokens,
+        StaffTwoFactorService twoFactor
     ) {
         this.sessions = sessions;
         this.properties = properties;
         this.tokens = tokens;
+        this.twoFactor = twoFactor;
     }
 
     @Override
@@ -62,6 +74,14 @@ public class StaffAuthenticationFilter extends OncePerRequestFilter {
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write(
                         "{\"error\":\"Devam etmeden önce parolanızı değiştirin.\",\"code\":\"PASSWORD_CHANGE_REQUIRED\"}");
+                    return;
+                }
+                if (found.isPresent() && !ENROLMENT_ALLOWED.contains(request.getRequestURI())
+                    && twoFactor.enrolmentRequired(found.get().staffId(), found.get().roles())) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write(
+                        "{\"error\":\"Devam etmeden önce iki adımlı doğrulamayı kurun.\",\"code\":\"TWO_FACTOR_ENROLMENT_REQUIRED\"}");
                     return;
                 }
                 found.ifPresent(principal -> {

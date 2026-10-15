@@ -22,10 +22,10 @@ const copy: Record<Mode, { title: string; intro: string; action: string; done: s
   },
   undo: {
     title: "E-posta değişikliğini geri al",
-    intro: "Hesabının giriş adresi eski adresine döndürülecek, tüm cihazlardaki oturumlar kapatılacak ve bekleyen parola bağlantıları iptal edilecek. Eski adresine parolanı yenilemen için yeni bir bağlantı göndereceğiz. Değişikliği sen yaptıysan bu işlemi yapma.",
+    intro: "Hesabının giriş adresi eski adresine döndürülecek, tüm cihazlardaki oturumlar kapatılacak, bekleyen parola bağlantıları iptal edilecek ve mevcut parolan geçersiz kılınacak. Eski adresine yeni parola belirlemen için bir bağlantı göndereceğiz; bunu kullanana kadar hesabına giriş yapamazsın. Değişikliği sen yaptıysan bu işlemi yapma.",
     action: "Değişikliği geri al",
     doneTitle: "E-posta değişikliği geri alındı",
-    done: "Giriş adresin eski adresine döndü ve tüm oturumların kapatıldı. Parolanı yenilemen için eski adresine bir bağlantı gönderdik; hesabına başkası erişmiş olabileceği için parolanı yenilemeni öneririz.",
+    done: "Giriş adresin eski adresine döndü, tüm oturumların kapatıldı ve eski parolan geçersiz kılındı. Yeni parola belirlemen için eski adresine bir bağlantı gönderdik; yeni parolanı belirleyene kadar giriş yapılamaz.",
   },
 };
 

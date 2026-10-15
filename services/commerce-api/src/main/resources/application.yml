@@ -316,6 +316,15 @@ staff:
   bootstrap-email: ${STAFF_BOOTSTRAP_EMAIL:}
   bootstrap-password: ${STAFF_BOOTSTRAP_PASSWORD:}
   bootstrap-reset-existing-password: ${STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD:false}
+  bootstrap-reset-two-factor: ${STAFF_BOOTSTRAP_RESET_2FA:false}
+  # Base64 of 32 random bytes. No default: dev/test generate an ephemeral key (with a warning),
+  # a production profile refuses to enrol anyone without it and fails to start when roles require 2FA.
+  totp-encryption-key: ${STAFF_TOTP_ENCRYPTION_KEY:}
+  # Comma separated roles that must use a second factor; empty = optional. Recommended: ADMIN,MANAGEMENT.
+  two-factor-required-roles: ${STAFF_2FA_REQUIRED_ROLES:}
+  two-factor-issuer: ${STAFF_2FA_ISSUER:29 Harf AVM}
+  two-factor-max-attempts: ${STAFF_2FA_MAX_ATTEMPTS:5}
+  two-factor-challenge-minutes: ${STAFF_2FA_CHALLENGE_MINUTES:5}
 
 system-health:
   dead-warning: ${SYSTEM_HEALTH_DEAD_WARNING:1}

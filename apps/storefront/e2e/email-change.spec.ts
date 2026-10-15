@@ -90,7 +90,7 @@ test("undo link needs an explicit click, posts the token and tells the customer 
 
   await page.getByRole("button", { name: "Değişikliği geri al" }).click();
   await expect(page.getByRole("heading", { name: "E-posta değişikliği geri alındı" })).toBeVisible();
-  await expect(page.locator("main")).toContainText("parolanı yenilemen");
+  await expect(page.locator("main")).toContainText("eski parolan geçersiz kılındı");
   expect(requests).toEqual([{ method: "POST", path: "email-change/undo", body: { token: "c".repeat(43) } }]);
 });
 
