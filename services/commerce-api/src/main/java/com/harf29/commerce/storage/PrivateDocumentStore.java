@@ -2,6 +2,8 @@ package com.harf29.commerce.storage;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -26,4 +28,18 @@ public interface PrivateDocumentStore {
     void delete(String key);
 
     boolean exists(String key);
+
+    /** One stored object as seen by a listing; {@code key} is the logical key (store prefix already removed). */
+    record StoredObject(String key, Instant lastModified) {}
+
+    /** One page of a listing; {@code nextToken} is null on the last page. */
+    record ListPage(List<StoredObject> objects, String nextToken) {}
+
+    /**
+     * Lists stored objects, one page at a time ({@code token} null for the first page). Only the S3 store is
+     * listable; objects whose key is not a valid private document key are never returned.
+     */
+    default ListPage list(String token, int pageSize) {
+        throw new UnsupportedOperationException("This private document store cannot be listed.");
+    }
 }
