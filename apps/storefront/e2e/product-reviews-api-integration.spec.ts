@@ -110,9 +110,17 @@ test("customer account product review: purchase gate, moderation, real rating an
   expect(ld).toContain('"ratingValue":"4.0"');
   expect(ld).toContain('"reviewCount":1');
   await page.goto("/kategori/kirtasiye");
-  await expect(page.getByLabel("Puan 4,0 (1)")).toBeVisible();
+  // Scoped to the visible <main>: while the streaming boundary is revealed, React keeps a hidden copy of the
+  // server-rendered cards (now including their rating) beside the loading skeleton for a moment.
+  const listing = page.getByRole("main");
+  await expect(listing.getByLabel("Puan 4,0 (1)")).toBeVisible();
   // A product without reviews shows no rating on its card.
-  expect(await page.getByLabel(/^Puan /).count()).toBe(1);
+  expect(await listing.getByLabel(/^Puan /).count()).toBe(1);
+  // The rating is part of the server-rendered HTML (no script runs for a plain request): stars on first paint.
+  for (const route of ["/kategori/kirtasiye", "/arama?q=defter", "/"]) {
+    const html = await (await page.request.get(route)).text();
+    expect(html, route).toContain("Puan 4,0 (1)");
+  }
 
   // 320px: no horizontal scroll on the product page with the review section.
   await page.setViewportSize({ width: 320, height: 800 });

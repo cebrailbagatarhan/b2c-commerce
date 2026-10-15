@@ -7,6 +7,7 @@ import { CategoryPhoto } from "@/app/components/category-photo";
 import { StoreProductCard } from "@/app/components/store-product-card";
 import { CampaignStrip } from "@/app/components/campaign-strip";
 import { loadActiveCampaigns, loadHomeCatalog } from "@/lib/catalog-data";
+import { loadProductRatings } from "@/lib/product-rating-server";
 import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function HomePage() {
   const featured = catalog.products.slice(0, 6);
   const daily = catalog.products.slice(6, 12);
   const apiMode = catalog.source === "api";
+  const ratings = await loadProductRatings([...featured, ...daily]);
 
   const sections: Record<string,ReactNode> = {
 hero: (<section className="home-story" aria-labelledby="market-hero-title">
@@ -47,7 +49,7 @@ featured: (<section className="market-section market-section--white" aria-labell
             <a href="/arama">Tümünü gör <span aria-hidden="true">→</span></a>
           </div>
           <div className="product-rail">
-            {featured.map((product) => <StoreProductCard product={product} key={product.id} />)}
+            {featured.map((product) => <StoreProductCard product={product} ratings={ratings} key={product.id} />)}
           </div>
         </section>),
 stories: (<section className="home-stories" aria-label="İhtiyacına göre keşfet">
@@ -63,7 +65,7 @@ stories: (<section className="home-stories" aria-label="İhtiyacına göre keşf
         </section>),
 daily: (daily.length > 0 && <section className="market-section" aria-labelledby="daily-title">
             <div className="market-section__title"><div><span>Günlük seçimler</span><h2 id="daily-title">İhtiyacına göre keşfet</h2></div></div>
-            <div className="product-rail">{daily.map((product) => <StoreProductCard product={product} key={product.id} />)}</div>
+            <div className="product-rail">{daily.map((product) => <StoreProductCard product={product} ratings={ratings} key={product.id} />)}</div>
           </section>)
   };
 
