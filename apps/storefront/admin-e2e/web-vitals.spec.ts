@@ -1,5 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 // /performans (field web vitals, N20) against isolated mock responses: no backend, no credentials.
 

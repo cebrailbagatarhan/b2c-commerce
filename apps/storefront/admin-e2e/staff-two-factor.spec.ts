@@ -1,5 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation (QR / barcode drawing included).
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 // Staff two-factor screens against isolated mock responses (no backend, no real secrets or sessions).
 // The codes and secrets below are fixtures; they do not belong to any real account.

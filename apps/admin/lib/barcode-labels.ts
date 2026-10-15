@@ -483,8 +483,10 @@ export function labelCss(geo: Geometry): string {
 `;
 }
 
-export function printDocument(innerHtml: string, geo: Geometry, title: string): string {
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>html,body{margin:0;padding:0;background:#fff}${labelCss(geo)}</style></head><body>${innerHtml}</body></html>`;
+/** `nonce` is the page's CSP nonce: a srcdoc frame inherits the policy, so its <style> needs it too. */
+export function printDocument(innerHtml: string, geo: Geometry, title: string, nonce = ""): string {
+  const nonceAttr = /^[A-Za-z0-9+/=_-]+$/.test(nonce) ? ` nonce="${nonce}"` : "";
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)}</title><style${nonceAttr}>html,body{margin:0;padding:0;background:#fff}${labelCss(geo)}</style></head><body>${innerHtml}</body></html>`;
 }
 
 // ---------------------------------------------------------------------------------------------------------

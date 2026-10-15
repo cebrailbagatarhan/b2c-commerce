@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const longName = "Kırtasiye ve okul gereçlerinde sepette geçerli çok uzun adlı 3 al 2 öde kampanyası";
 

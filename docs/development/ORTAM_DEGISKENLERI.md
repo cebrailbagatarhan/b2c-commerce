@@ -261,8 +261,17 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `STOREFRONT_CATALOG_SOURCE` | storefront | `api` | **`api` (veya boş)**; `fixture` yalnız demo/test | `fixture` demo katalog kullanır, gerçek veri değildir | hayır |
 | `STOREFRONT_MAINTENANCE_MODE` | storefront | kapalı | hayır | `true` iken mağaza bakım sayfası gösterir | hayır |
 | `STOREFRONT_VITALS_SAMPLE_RATE` | storefront | `0.05` | hayır | Saha web vitals (N20) örnekleme oranı: sayfa yüklemelerinin bu kesri ölçer ve gönderir. `0` kapatır, `1` hepsini ölçer; geçersiz değer varsayılana düşer. Çalışma zamanı değeridir, yeniden derleme gerekmez | hayır |
+| `STOREFRONT_CSP_MODE` | storefront | `enforce` | hayır | Content-Security-Policy (istek başına nonce, `proxy.ts`): `enforce` uygular, `report-only` yalnız raporlar (ihlaller tarayıcı konsolunda), `off` kapatır. Çalışma zamanı değeri | hayır |
+| `STOREFRONT_CSP_MEDIA_ORIGINS` | storefront | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | **medya CDN'i kullanılıyorsa evet** | `img-src`/`media-src` için virgülle ayrılmış ek kökenler (S3/CDN görsel sunucusu). Yalnız http(s) kökeni kabul edilir; yol atılır. Ürün görselleri farklı bir alan adından geliyorsa burada olmalıdır, yoksa görseller engellenir | hayır |
+| `STOREFRONT_CSP_CONNECT_ORIGINS` | storefront | boş | hayır | `connect-src` için ek kökenler (aynı kökene giden BFF ve web vitals işareti zaten serbest) | hayır |
+| `STOREFRONT_CSP_FORM_ACTION_ORIGINS` | storefront | boş | gerçek ödeme sağlayıcısı formla yönlendirirse | `form-action` için ek kökenler (barındırılan ödeme sayfası) | hayır |
+| `ADMIN_CSP_MODE` | admin | `enforce` | hayır | Panel için aynı (`enforce` / `report-only` / `off`) | hayır |
+| `ADMIN_CSP_MEDIA_ORIGINS` | admin | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | medya CDN'i kullanılıyorsa evet | Panel görselleri için `img-src`/`media-src` ek kökenleri | hayır |
+| `ADMIN_CSP_CONNECT_ORIGINS` | admin | boş | hayır | `connect-src` için ek kökenler | hayır |
 | `PORT` | storefront (3000), admin (3001) | platform verir | Platform verir | Dinleme portu | hayır |
 | `LOCAL_CHECK_PHASE` | yalnız yerel e2e | boş | hayır | Yerel kabul testi aşaması; canlıda yok | hayır |
+
+**CSP.** Politika `script-src 'self' 'nonce-…' 'strict-dynamic'` (betikte `unsafe-inline` yok), `style-src 'self' 'nonce-…'` (satır içi `style=""` öznitelikleri yalnız `style-src-attr` ile serbest), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'`. Nonce bütün sayfaların istek başına işlenmesini gerektirir (kök layout `force-dynamic`); önbelleğe alınan/statik sayfa nonce alamaz. Geliştirme modunda (`next dev`) React için `unsafe-eval` eklenir. Yeni bir harici alan adı (CDN, ödeme, analitik) eklenirken ilgili `*_CSP_*` değişkeni güncellenmelidir; önce `report-only` ile denenebilir.
 
 İstek korelasyonu: BFF'ler (`apps/*/lib/upstream-headers.ts`) API'ye `X-Request-Id` iletir (geçerliyse gelen, değilse yeni UUID). API aynı değeri MDC `requestId` anahtarıyla loglara yazar ve yanıt başlığında döndürür; JSON loglarda ECS biçiminde `requestId` alanı olarak görünür.
 
@@ -288,6 +297,10 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 İlgili belgeler: [Yerel kullanım](YEREL_KULLANIM.md), [N21 canlı veritabanı kabulü](../gpt-5.6/N21_CANLI_VERITABANI.md).
 
 ## Hesap ve personel güvenliği notları (6. tur)
+
+**Kayıtta hesap numaralandırma (7. tur).** Zaten kayıtlı bir e-postayla kayıt, yeni kayıtla aynı yanıtı verir (201, `{accepted: true}`; yanıtta hesap yoktur). Adres sahibine e-posta gider: doğrulanmış hesaba "bu adresle zaten hesabın var" ve parola yenileme bağlantısı, doğrulanmamış hesaba yeni doğrulama bağlantısı; adres başına hız sınırı penceresinde (`ACCOUNT_RATE_WINDOW_MINUTES`) en çok bir kez, böylece form bir posta kutusunu doldurmak için kullanılamaz. Giriş, parola sıfırlama ve doğrulama yeniden gönderme yanıtları zaten tekdüzedir; kayıtta ve girişte bilinmeyen/bilinen adres için bcrypt maliyeti eşitlenir. Yalnız `ACCOUNT_EXPOSE_TEST_TOKENS=true` (önizleme/test) iken, yeni kayıtta dönen test doğrulama token'ı mevcut adreste dönmez ve e-posta kuyruğa yazılmaz; üretimde bu mod engellidir.
+
+**IP başına toplam hız sınırları (7. tur).** E-posta+IP ve e-posta başına sınırlara ek olarak istemci adresi başına (tüm e-postalar birlikte) müşteri girişi (`ACCOUNT_IP_LOGIN_MAX_ATTEMPTS`, 150), kayıt (`ACCOUNT_IP_REGISTER_MAX_ATTEMPTS`, 30), parola sıfırlama ve doğrulama yeniden gönderme (`ACCOUNT_IP_RESET_MAX_ATTEMPTS`, 30) ve personel girişi (`STAFF_IP_LOGIN_MAX_ATTEMPTS`, 60) sayılır; pencere ve engelleme süresi `ACCOUNT_RATE_WINDOW_MINUTES` / `ACCOUNT_RATE_BLOCK_MINUTES`. İstemci adresi `COMMERCE_TRUSTED_PROXIES` ile çözülür; vekil listesi geniş bırakılırsa `X-Forwarded-For` ile atlatılabilir. Başarılı giriş bu sayaçları sıfırlamaz. CI ve yerel compose tek IP'den çok kayıt yaptığı için bu sınırları 100000'e çıkarır; üretim varsayılanları gevşetilmez.
 
 **Müşteri oturum listesi (Hesabım > Hesap güvenliği).** Liste yalnız çağıranın kendi oturumlarını verir (sahiplik SQL koşulundadır; başka hesabın oturum numarası 404 döner). Yanıt yalnız şu alanları taşır: oturum numarası, açılış ve son kullanım zamanı, bitiş zamanı, "Bu cihaz" işareti ve cihaz özeti. Cihaz özeti User-Agent'tan yalnız "Tarayıcı · İşletim sistemi" ailesine indirgenir (örn. "Chrome · Windows"); ham User-Agent, sürüm numarası ve **IP adresi hiç saklanmaz ve gösterilmez** (kaba konum ipucu da verilmez: yanlış güven verir, IP saklamayı gerektirir). Oturum belirteci sunucudan çıkmaz; veritabanında yalnız SHA-256 özeti vardır. Tek oturum kapatma ve "diğer tüm cihazlardaki oturumları kapat" yetkisi yalnız sahibindedir.
 

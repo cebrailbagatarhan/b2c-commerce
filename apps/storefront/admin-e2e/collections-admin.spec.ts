@@ -1,4 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 for (const width of [320, 1440]) {
   test(`campaign collection scheduling and full catalog lookup at ${width}px`, async ({ page }) => {

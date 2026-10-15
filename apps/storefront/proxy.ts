@@ -1,4 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  buildContentSecurityPolicy,
+  createNonce,
+  cspHeaderName,
+  parseCspMode,
+  parseOrigins,
+} from "@29harf/ui/csp";
 
 const MAINTENANCE_HTML = `<!doctype html>
 <html lang="tr">
@@ -27,9 +34,34 @@ const MAINTENANCE_HTML = `<!doctype html>
 </body>
 </html>`;
 
+/**
+ * Per-request CSP (Next.js nonce pattern): the nonce goes into the request's own CSP header so the
+ * renderer stamps it on framework scripts, and into the response header for the browser. The root
+ * layout is force-dynamic, so every page is rendered per request and can carry a nonce.
+ * STOREFRONT_CSP_MODE: enforce (default) | report-only | off.
+ */
+function withContentSecurityPolicy(request: NextRequest): NextResponse {
+  const mode = parseCspMode(process.env.STOREFRONT_CSP_MODE);
+  if (mode === "off" || request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
+
+  const policy = buildContentSecurityPolicy({
+    nonce: createNonce(),
+    dev: process.env.NODE_ENV === "development",
+    mediaOrigins: parseOrigins(process.env.STOREFRONT_CSP_MEDIA_ORIGINS, process.env.CATALOG_MEDIA_CDN_BASE_URL),
+    connectOrigins: parseOrigins(process.env.STOREFRONT_CSP_CONNECT_ORIGINS),
+    formActionOrigins: parseOrigins(process.env.STOREFRONT_CSP_FORM_ACTION_ORIGINS),
+  });
+  const headerName = cspHeaderName(mode);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(headerName, policy);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set(headerName, policy);
+  return response;
+}
+
 export function proxy(request: NextRequest) {
   if (process.env.STOREFRONT_MAINTENANCE_MODE !== "true") {
-    return NextResponse.next();
+    return withContentSecurityPolicy(request);
   }
 
   const path = request.nextUrl.pathname;
@@ -48,6 +80,7 @@ export function proxy(request: NextRequest) {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
       "Retry-After": "300",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'",
     },
   });
 }

@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation (JSON-LD, hydration).
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 // Browser coverage for account features that only work against a real API (preview mode, CI job
 // "catalog-integration"): account security, stock alerts, product questions. The demo payment flow

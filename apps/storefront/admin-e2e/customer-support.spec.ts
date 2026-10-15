@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 // Isolated UI responses; no production staff credentials or mutations.
 type Reply = { id: number; title: string; category: string; body: string; active: boolean; version: number; createdAt: string; updatedAt: string };
@@ -136,7 +142,8 @@ test("order detail composer can insert a rendered reply for the order", async ({
   const state = await mockSupport(page, ["SUPPORT"]);
   await page.goto("/siparisler/TEST-29");
   await expect(page.getByRole("heading", { name: "TEST-29", exact: true })).toBeVisible();
-  expect(state.requests.filter((r) => r !== "GET auth/me").sort()).toEqual(["GET carrier-shipments/orders/TEST-29", "GET order-exports/TEST-29", "GET orders/TEST-29"]);
+  // The shipment and export panels load after the heading renders: poll instead of racing them.
+  await expect.poll(() => state.requests.filter((r) => r !== "GET auth/me").sort()).toEqual(["GET carrier-shipments/orders/TEST-29", "GET order-exports/TEST-29", "GET orders/TEST-29"]);
   await page.getByRole("button", { name: "Not için hazır yanıt seç", exact: true }).click();
   await page.getByLabel("Not için hazır yanıt şablonu").selectOption({ label: "Kargo · Kargo bilgisi" });
   await page.getByRole("button", { name: "Not için hazır yanıt metne ekle", exact: true }).click();

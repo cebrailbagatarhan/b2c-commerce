@@ -2,6 +2,12 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const adminRequire = createRequire(path.resolve(__dirname, "../../admin/package.json"));
 const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Kontrol ürünü", slug: "kontrol-urunu", description: "", active: true, publicationStatus: "DRAFT", publishedAt: null, brandName: "29 Harf", categorySlug: "ev", categoryName: "Ev", skuCode: "00129", barcode: "0000012345678", publicPrice: 29.90, stockQuantity: 0, vatRate: 20, imageCount: 0, videoCount: 0, updatedAt: "2026-09-28T10:00:00Z", skuCount: 2, qualityIssues: ["MISSING_IMAGE", "NO_STOCK"] };

@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const messages = [
   { id: 2, receivedAt: "2026-10-14T10:05:00Z", recipientMasked: "b***@example.test", subject: "29 Harf AVM parola yenileme", body: "Parolanı yenilemek için bağlantıyı aç:\n\nhttps://shop.example.test/hesap/parola-yenile?token=abc" },
