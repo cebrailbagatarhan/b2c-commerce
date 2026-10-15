@@ -1,6 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { upstreamPathSuffix } from "../lib/upstream-path.ts";
+import { isStaffOnlyApiPath, upstreamPathSuffix } from "../lib/upstream-path.ts";
+
+test("staff-only API areas are not proxied by the public storefront", () => {
+  assert.equal(isStaffOnlyApiPath(["v1", "admin", "auth", "login"]), true);
+  assert.equal(isStaffOnlyApiPath(["v1", "ADMIN", "staff"]), true);
+  assert.equal(isStaffOnlyApiPath(["V1", "operations", "orders", "x", "shipments"]), true);
+  assert.equal(isStaffOnlyApiPath(["v1", "catalog", "products"]), false);
+  assert.equal(isStaffOnlyApiPath(["v1", "payments", "webhooks", "provider"]), false);
+  assert.equal(isStaffOnlyApiPath(["v1", "carriers", "webhooks", "provider"]), false);
+  assert.equal(isStaffOnlyApiPath(["v1"]), false);
+  assert.equal(isStaffOnlyApiPath(undefined), false);
+});
 
 test("normal catalog and cart paths are forwarded and encoded", () => {
   assert.equal(upstreamPathSuffix(["v1", "catalog", "products"]), "/v1/catalog/products");

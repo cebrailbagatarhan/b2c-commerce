@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { setClientForwardedFor, setRequestId } from "@/lib/upstream-headers";
-import { upstreamPathSuffix } from "@/lib/upstream-path";
+import { isStaffOnlyApiPath, upstreamPathSuffix } from "@/lib/upstream-path";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
 
   const { path } = await context.params;
   const suffix = upstreamPathSuffix(path);
+  if (isStaffOnlyApiPath(path)) return Response.json({ error: "not_found" }, { status: 404 });
   if (suffix === null || suffix === "") return Response.json({ error: "not_found" }, { status: 404 });
   const upstreamUrl = new URL(`/api${suffix}`, baseUrl);
   request.nextUrl.searchParams.forEach((value, key) => upstreamUrl.searchParams.append(key, value));

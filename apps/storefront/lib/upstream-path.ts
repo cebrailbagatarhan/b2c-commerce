@@ -19,3 +19,16 @@ export function upstreamPathSuffix(segments: readonly string[] | undefined): str
   }
   return `/${encoded.join("/")}`;
 }
+
+/**
+ * Staff and machine-to-machine API areas that must only be reachable through the admin panel's own
+ * origin (or, for the operations token API, an internal caller), never through the public storefront
+ * proxy. Without this the storefront domain would expose the staff login and the whole staff API to
+ * anyone, bypassing whatever network controls protect the admin panel.
+ */
+const STAFF_ONLY_AREAS = new Set(["admin", "operations"]);
+
+export function isStaffOnlyApiPath(segments: readonly string[] | undefined): boolean {
+  if (!segments || segments.length < 2) return false;
+  return segments[0].toLowerCase() === "v1" && STAFF_ONLY_AREAS.has(segments[1].toLowerCase());
+}
