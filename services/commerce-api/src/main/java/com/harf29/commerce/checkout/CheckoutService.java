@@ -313,7 +313,9 @@ public class CheckoutService {
                 .append(line.vatRate()).append(':')
                 .append(line.net()).append(':')
                 .append(line.vat()).append(':')
-                .append(line.gross()).append('|')
+                .append(line.gross()).append(':')
+                .append(line.promotionId() == null ? "-" : line.promotionId()).append(':')
+                .append(line.promotionDiscount()).append('|')
         );
         return tokens.sha256(payload.toString());
     }

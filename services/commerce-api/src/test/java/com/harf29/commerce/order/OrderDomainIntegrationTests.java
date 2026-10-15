@@ -81,8 +81,10 @@ class OrderDomainIntegrationTests {
         jdbc.update("delete from inventory_reservations");
         jdbc.update("delete from commerce_order_events");
         jdbc.update("delete from commerce_shipments");
+        jdbc.update("delete from commerce_order_promotions");
         jdbc.update("delete from commerce_order_lines");
         jdbc.update("delete from commerce_orders");
+        jdbc.update("delete from pricing_promotions");
         jdbc.update("delete from checkout_drafts");
         jdbc.update("delete from commerce_cart_items");
         jdbc.update("delete from commerce_carts");
@@ -172,6 +174,56 @@ class OrderDomainIntegrationTests {
             orders.prepare(customer.accountId(), "different-key-for-same-checkout")
         ).isInstanceOf(OrderException.class)
             .hasMessageContaining("zaten aktif");
+    }
+
+    @Test
+    void automaticPromotionIsSnapshottedOnOrderAndLinesAndSurvivesRuleEdits() throws Exception {
+        jdbc.update("""
+            insert into pricing_promotions(name, promo_type, target_scope, percent_off, starts_at, ends_at,
+                                           is_active, priority, stackable_with_coupon)
+            values ('Kategori %20 indirim', 'PERCENT_OFF', 'CATEGORY', 20.00,
+                    now() - interval '1 hour', now() + interval '1 day', true, 1, false)
+            """);
+        jdbc.update("""
+            insert into pricing_promotion_targets(promotion_id, target_key)
+            select id, 'order-category' from pricing_promotions
+            """);
+        ReadyCustomer customer = readyCustomer("promo-order@example.test", "PromoPass-123", "Promo Mahallesi 13");
+
+        var first = orders.prepare(customer.accountId(), "order-promo-key-0001");
+        var replay = orders.prepare(customer.accountId(), "order-promo-key-0001");
+        assertThat(replay.orderKey()).isEqualTo(first.orderKey());
+
+        var order = jdbc.queryForMap("""
+            select discount, promotion_discount, grand_total, merchandise_gross
+            from commerce_orders where order_key = ?
+            """, first.orderKey());
+        assertThat((BigDecimal) order.get("merchandise_gross")).isEqualByComparingTo("100.00");
+        assertThat((BigDecimal) order.get("discount")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) order.get("promotion_discount")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) order.get("grand_total")).isEqualByComparingTo("159.90");
+
+        var line = jdbc.queryForMap("""
+            select l.promotion_id, l.promotion_name, l.promotion_discount, l.discount, l.gross, l.original_gross
+            from commerce_order_lines l join commerce_orders o on o.id = l.order_id where o.order_key = ?
+            """, first.orderKey());
+        long promotionId = jdbc.queryForObject("select id from pricing_promotions", Long.class);
+        assertThat(((Number) line.get("promotion_id")).longValue()).isEqualTo(promotionId);
+        assertThat(line.get("promotion_name")).isEqualTo("Kategori %20 indirim");
+        assertThat((BigDecimal) line.get("promotion_discount")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) line.get("gross")).isEqualByComparingTo("80.00");
+        assertThat(jdbc.queryForObject(
+            "select count(*) from commerce_order_promotions op join commerce_orders o on o.id = op.order_id where o.order_key = ?",
+            Long.class, first.orderKey())).isEqualTo(1L);
+
+        // Later rule edits never rewrite history.
+        jdbc.update("update pricing_promotions set name = 'Yeni ad', percent_off = 50.00, is_active = false");
+        assertThat(jdbc.queryForObject(
+            "select promotion_name from commerce_order_promotions op join commerce_orders o on o.id = op.order_id where o.order_key = ?",
+            String.class, first.orderKey())).isEqualTo("Kategori %20 indirim");
+        assertThat(jdbc.queryForObject(
+            "select op.discount from commerce_order_promotions op join commerce_orders o on o.id = op.order_id where o.order_key = ?",
+            BigDecimal.class, first.orderKey())).isEqualByComparingTo("20.00");
     }
 
     @Test
