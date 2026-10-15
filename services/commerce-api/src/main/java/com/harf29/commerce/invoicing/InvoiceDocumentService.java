@@ -6,6 +6,9 @@ import com.harf29.commerce.invoicing.InvoiceGateway.InvoicePayload;
 import com.harf29.commerce.invoicing.InvoiceGateway.IssueResult;
 import com.harf29.commerce.invoicing.InvoiceGateway.Line;
 import com.harf29.commerce.staff.StaffAuditRepository;
+import com.harf29.commerce.storage.PrivateDocumentKeys;
+import com.harf29.commerce.storage.PrivateDocumentStore;
+import com.harf29.commerce.storage.PrivateDocumentStores;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.OffsetDateTime;
@@ -43,11 +46,13 @@ public class InvoiceDocumentService {
     private final InvoiceGateway gateway;
     private final StaffAuditRepository audit;
     private final ObjectMapper json;
+    private final PrivateDocumentStores stores;
 
     public InvoiceDocumentService(
         JdbcTemplate jdbc, InvoiceProperties properties, InvoiceGateway gateway,
-        StaffAuditRepository audit, ObjectMapper json
+        StaffAuditRepository audit, ObjectMapper json, PrivateDocumentStores stores
     ) {
+        this.stores = stores;
         this.jdbc = jdbc;
         this.properties = properties;
         this.gateway = gateway;
@@ -387,10 +392,20 @@ public class InvoiceDocumentService {
             log.warn("Fatura belgesi dosyası reddedildi: biçim beklenenle uyuşmuyor (belge {}).", documentId);
             return false;
         }
+        String key = PrivateDocumentKeys.invoice(documentId, file.format().name());
+        PrivateDocumentStore store = stores.active();
+        boolean inline = stores.activeIsInline();
+        if (!inline) {
+            // Object first, row second: a row never points at bytes that were not stored. The key is deterministic,
+            // so a repeated call overwrites the same object with the same content.
+            store.put(key, file.format().contentType(), bytes);
+        }
         jdbc.update("""
-            insert into invoice_document_files(document_id, format, content_type, size_bytes, sha256, content)
-            values (?, ?, ?, ?, ?, ?) on conflict (document_id, format) do nothing
-            """, documentId, file.format().name(), file.format().contentType(), bytes.length, sha256(bytes), bytes);
+            insert into invoice_document_files(document_id, format, content_type, size_bytes, sha256, content,
+                                               storage_backend, storage_key)
+            values (?, ?, ?, ?, ?, ?, ?, ?) on conflict (document_id, format) do nothing
+            """, documentId, file.format().name(), file.format().contentType(), bytes.length, sha256(bytes),
+            inline ? bytes : null, store.backend(), key);
         return true;
     }
 
@@ -465,8 +480,12 @@ public class InvoiceDocumentService {
     }
 
     private Optional<byte[]> loadFile(long documentId, DocumentFormat format) {
-        return jdbc.query("select content from invoice_document_files where document_id = ? and format = ?",
-            (rs, n) -> rs.getBytes(1), documentId, format.name()).stream().findFirst();
+        record Row(byte[] content, String backend, String key) {}
+        return jdbc.query("select content, storage_backend, storage_key from invoice_document_files where document_id = ? and format = ?",
+            (rs, n) -> new Row(rs.getBytes(1), rs.getString(2), rs.getString(3)), documentId, format.name()).stream().findFirst()
+            .map(row -> row.content() != null ? row.content()
+                : stores.forBackend(row.backend()).get(row.key())
+                    .orElseThrow(() -> new InvoiceException(HttpStatus.NOT_FOUND, "Belge dosyası bulunamadı.")));
     }
 
     // ---- customer / privacy views ----------------------------------------

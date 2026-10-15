@@ -311,12 +311,12 @@ class CatalogExportJobIntegrationTests {
 
     // ---- fixtures and http helpers ---------------------------------------------------------
 
-    private long count(String sql) {
+    long count(String sql) {
         Long value = jdbc.queryForObject(sql, Long.class);
         return value == null ? 0 : value;
     }
 
-    private long product(String slug, String name) {
+    long product(String slug, String name) {
         int n = ++seq;
         Long id = jdbc.queryForObject("""
             insert into catalog_products(erp_product_id, slug, name, description, is_active, publication_status, published_at, source_revision)
@@ -334,7 +334,7 @@ class CatalogExportJobIntegrationTests {
             """, Long.class, productId, "ERP-JS-" + n, code, "v-" + n, barcode, stock);
     }
 
-    private void skus(long productId, int count, String prefix) {
+    void skus(long productId, int count, String prefix) {
         int base = seq;
         seq += count;
         jdbc.update("""
@@ -354,12 +354,12 @@ class CatalogExportJobIntegrationTests {
         return email;
     }
 
-    private JsonNode getJson(String url, Cookie who) throws Exception {
+    JsonNode getJson(String url, Cookie who) throws Exception {
         return json.readTree(mvc.perform(get(url).cookie(who)).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
-    private JsonNode send(MockHttpServletRequestBuilder builder, Cookie who, Object body, int expected) throws Exception {
+    JsonNode send(MockHttpServletRequestBuilder builder, Cookie who, Object body, int expected) throws Exception {
         String content = mvc.perform(builder.cookie(who).cookie(new Cookie(AccountCsrfFilter.COOKIE_NAME, CSRF))
                 .header(AccountCsrfFilter.HEADER_NAME, CSRF).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body)))
@@ -367,11 +367,11 @@ class CatalogExportJobIntegrationTests {
         return content.isBlank() ? json.createObjectNode() : json.readTree(content);
     }
 
-    private Cookie login(String email) throws Exception {
+    Cookie login(String email) throws Exception {
         return login(email, STAFF_PASSWORD);
     }
 
-    private Cookie login(String email, String password) throws Exception {
+    Cookie login(String email, String password) throws Exception {
         String setCookie = mvc.perform(post("/api/v1/admin/auth/login")
             .cookie(new Cookie(AccountCsrfFilter.COOKIE_NAME, CSRF)).header(AccountCsrfFilter.HEADER_NAME, CSRF)
             .contentType(MediaType.APPLICATION_JSON)

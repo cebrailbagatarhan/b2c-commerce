@@ -66,6 +66,32 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 
 **Bilinen sınırlar.** LCP, FCP ve TTFB açılış sayfasının rotasına, INP ve CLS sayfa ömrü sonundaki rotaya yazılır (çok sayfalı oturumlarda yaklaşıktır). Hız sınırı API örneği başınadır; birden çok örnekte etkin sınır örnek sayısıyla çarpılır. Ölçüm alanı verisidir: gerçek trafik olmadan değer birikmez, laboratuvar ölçümü (`npm run measure:vitals`) yerine geçmez.
 
+### Özel belge depolama (fatura, kargo etiketi, katalog dışa aktarma dosyası)
+
+Bu belgeler kişisel veri taşır; **herkese açık medya kovasına/CDN'e konmaz**. İndirme her zaman API'den akıtılarak, mevcut yetki ve denetimle yapılır; imzalı veya uzun ömürlü URL verilmez. Her satır kendi `storage_backend` + `storage_key` değerini taşır (V46): eski satırlar `database`'te okunmaya devam eder, yeni satırlar yapılandırılan arka uca yazılır.
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `PRIVATE_DOCUMENTS_BACKEND` | `database` | hayır | Yeni belgelerin yazılacağı yer: `database` veya `s3` | hayır |
+| `PRIVATE_DOCUMENTS_S3_ENABLED` | `false` | `s3` kullanılırsa `true` | S3 deposunu kurar (arka uç `database` iken de eski/aktarılan satırları okumak için açık kalmalı) | hayır |
+| `PRIVATE_DOCUMENTS_S3_ENDPOINT` | boş | S3 uyumlu (MinIO vb.) için | Uç nokta; AWS S3'te boş | hayır |
+| `PRIVATE_DOCUMENTS_S3_REGION` | `us-east-1` | hayır | Bölge | hayır |
+| `PRIVATE_DOCUMENTS_S3_BUCKET` | boş | S3 açıksa | **Özel** kova; medya kovasından ayrı olmalı, herkese açık erişim kapalı | hayır |
+| `PRIVATE_DOCUMENTS_S3_PREFIX` | `private/` | hayır | Nesne anahtarı öneki | hayır |
+| `PRIVATE_DOCUMENTS_S3_ACCESS_KEY` | boş | S3 açıksa | Yalnız bu kovaya yazma/okuma/silme yetkili anahtar (medya anahtarından ayrı) | evet |
+| `PRIVATE_DOCUMENTS_S3_SECRET_KEY` | boş | S3 açıksa | Gizli anahtar | evet |
+| `PRIVATE_DOCUMENTS_S3_PATH_STYLE` | `true` | hayır | Path-style adresleme (MinIO için gerekli) | hayır |
+| `PRIVATE_DOCUMENTS_S3_SSE` | `AES256` | hayır | Sunucu tarafı şifreleme başlığı: `AES256`, `aws:kms` veya `none` (`none` yalnız şifreleme yapılandırılmamış yerel MinIO için) | hayır |
+| `PRIVATE_DOCUMENTS_S3_KMS_KEY_ID` | boş | `aws:kms` ise isteğe bağlı | KMS anahtar kimliği | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_ENABLED` | `false` | hayır | Açılışta bir kez, `database`'teki belgeleri S3'e kopyalar | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_DRY_RUN` | `true` | hayır | `true` iken yalnız aday sayısını raporlar, hiçbir şey yazmaz | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_BATCH_SIZE` | `100` | hayır | Tur başına satır (en çok 1000) | hayır |
+| `PRIVATE_DOCUMENTS_BACKFILL_MAX_ROWS` | `0` | hayır | Koşu başına üst sınır (0 = sınırsız) | hayır |
+
+Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `storage_backend='database'` satırlar taranır; nesne yazıldıktan sonra geri okunur, boyut + SHA-256 uyuşursa aynı komutla satır `s3` olur ve `bytea` sütunu NULL'lanır, uyuşmazsa satır dokunulmadan kalır ve hatalı sayılır. Her koşu `PRIVATE_DOCUMENT_BACKFILL` olarak denetim kaydına yazılır. Önerilen sıra: `S3_ENABLED=true` → `BACKFILL_ENABLED=true` (dry-run) → sayıyı kontrol et → `BACKFILL_DRY_RUN=false` → bitince `BACKFILL_ENABLED=false`.
+
+**Yerel deneme (MinIO).** `HARF_LOCAL_MINIO_PASSWORD` (en az 16 karakter) verip `docker compose -f compose.local.yml --profile storage up` ile MinIO ve `harf-private` kovası (herkese açık erişimsiz, sürümlemeli) açılır; API için `PRIVATE_DOCUMENTS_S3_ENABLED=true PRIVATE_DOCUMENTS_BACKEND=s3` verilir. Yerel MinIO'da KMS kurulu olmadığından compose `PRIVATE_DOCUMENTS_S3_SSE=none` kullanır. MinIO imaj etiketleri sabittir ancak bu depoda Docker olmadığı için compose dosyası çalıştırılarak doğrulanmadı.
+
 ### Katalog, medya, arama
 
 | Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |

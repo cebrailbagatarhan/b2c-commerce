@@ -8,6 +8,11 @@ import com.harf29.commerce.carrier.CarrierGateway.ShipmentRequest;
 import com.harf29.commerce.carrier.CarrierGateway.PermanentCarrierException;
 import com.harf29.commerce.notification.NotificationQueueService;
 import com.harf29.commerce.staff.StaffAuditRepository;
+import com.harf29.commerce.storage.PrivateDocumentKeys;
+import com.harf29.commerce.storage.PrivateDocumentStore;
+import com.harf29.commerce.storage.PrivateDocumentStores;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -47,6 +52,8 @@ public class CarrierShipmentService {
     private final CarrierTrackingService tracking;
     private final ObjectMapper json;
     private final TransactionTemplate tx;
+    private final PrivateDocumentStores stores;
+    private static final Logger storageLog = LoggerFactory.getLogger(CarrierShipmentService.class);
 
     public CarrierShipmentService(
         JdbcTemplate jdbc,
@@ -55,8 +62,10 @@ public class CarrierShipmentService {
         StaffAuditRepository audit,
         CarrierTrackingService tracking,
         ObjectMapper json,
-        PlatformTransactionManager transactionManager
+        PlatformTransactionManager transactionManager,
+        PrivateDocumentStores stores
     ) {
+        this.stores = stores;
         this.tx = new TransactionTemplate(transactionManager);
         this.jdbc = jdbc;
         this.properties = properties;
@@ -131,7 +140,7 @@ public class CarrierShipmentService {
                 set generation = ?, idempotency_key = ?, provider = ?, status = 'PENDING', tracking_status = null,
                     tracking_status_at = null, parcel_count = ?, desi = ?, weight_kg = ?, carrier_shipment_id = null,
                     tracking_number = null, public_tracking_url = null, label_format = null, label_content = null,
-                    label_sha256 = null, label_created_at = null, attempts = 0, next_attempt_at = now(),
+                    label_storage_backend = null, label_storage_key = null, label_sha256 = null, label_created_at = null, attempts = 0, next_attempt_at = now(),
                     locked_at = null, locked_by = null, lease_expires_at = null, outcome_unknown = false,
                     last_error = null, requested_by_staff_id = ?, updated_at = now()
                 where id = ?
@@ -260,17 +269,30 @@ public class CarrierShipmentService {
         LabelFormat format = label == null ? null : receipt.labelFormat();
         if (format == null) label = null;
         String publicUrl = CarrierTrackingService.publicUrlOrNull(receipt.publicTrackingUrl());
+        String labelKey = label == null ? null : PrivateDocumentKeys.carrierLabel(claimed.id());
+        PrivateDocumentStore labelStore = label == null ? null : stores.active();
+        boolean inline = labelStore == null || stores.activeIsInline();
+        if (labelStore != null && !inline) {
+            // Object first, row second; the key is deterministic per shipment row, so a retry overwrites it.
+            labelStore.put(labelKey, "PDF".equals(format.name()) ? "application/pdf" : "application/octet-stream", label);
+        }
         int updated = jdbc.update("""
             update carrier_shipments
             set status = 'CREATED', carrier_shipment_id = ?, tracking_number = ?, public_tracking_url = ?,
-                label_format = ?, label_content = ?::bytea, label_sha256 = ?, label_created_at = case when ? then now() else null end,
+                label_format = ?, label_content = ?::bytea, label_storage_backend = ?, label_storage_key = ?,
+                label_sha256 = ?, label_created_at = case when ? then now() else null end,
                 outcome_unknown = false, last_error = ?, next_attempt_at = now(),
                 locked_at = null, locked_by = null, lease_expires_at = null, updated_at = now()
             where id = ? and status = 'IN_PROGRESS' and locked_by = ?
             """, receipt.carrierShipmentId(), receipt.trackingNumber(), publicUrl,
-            format == null ? null : format.name(), label, label == null ? null : CarrierTrackingService.sha256(label),
+            format == null ? null : format.name(), inline ? label : null,
+            labelStore == null ? null : labelStore.backend(), labelKey,
+            label == null ? null : CarrierTrackingService.sha256(label),
             label != null, note, claimed.id(), claimed.workerId());
-        if (updated != 1) return false;
+        if (updated != 1) {
+            if (labelStore != null && !inline) deleteQuietly(labelStore, labelKey);
+            return false;
+        }
         var advance = tracking.advanceShipment(claimed.orderId(), claimed.packageKey(), gateway.displayName(),
             receipt.trackingNumber(), publicUrl, "PREPARING", true);
         jdbc.update("update carrier_shipments set shipment_id = ? where id = ?", advance.shipmentId(), claimed.id());
@@ -386,9 +408,12 @@ public class CarrierShipmentService {
 
     private OrderView finishCancel(long staffId, String orderKey, String packageKey, long rowId, long orderId) {
         jdbc.queryForObject("select id from commerce_orders where id = ? for update", Long.class, orderId);
+        List<String[]> oldLabel = jdbc.query("select label_storage_backend, label_storage_key from carrier_shipments "
+            + "where id = ? and label_storage_backend = 's3'", (rs, n) -> new String[] {rs.getString(1), rs.getString(2)}, rowId);
         int changed = jdbc.update("""
             update carrier_shipments
-            set status = 'CANCELLED', label_format = null, label_content = null, label_sha256 = null,
+            set status = 'CANCELLED', label_format = null, label_content = null, label_storage_backend = null,
+                label_storage_key = null, label_sha256 = null,
                 label_created_at = null, outcome_unknown = false, last_error = null, updated_at = now()
             where id = ? and status <> 'CANCELLED'
             """, rowId);
@@ -402,6 +427,8 @@ public class CarrierShipmentService {
                   and not exists (select 1 from commerce_shipments s where s.order_id = o.id and s.status <> 'CANCELLED')
                 """, orderId);
             audit.record(staffId, "carrier_shipment.cancel", TARGET, orderKey, Map.of("packageKey", packageKey));
+            // A cancelled package must not keep its label (recipient address) in the bucket either.
+            for (String[] old : oldLabel) deleteQuietly(stores.forBackend(old[0]), old[1]);
         }
         return view(orderKey);
     }
@@ -419,19 +446,33 @@ public class CarrierShipmentService {
         jdbc.update("update carrier_shipments set last_error = ?, updated_at = now() where id = ?", message, rowId);
     }
 
+    private static void deleteQuietly(PrivateDocumentStore store, String key) {
+        try {
+            store.delete(key);
+        } catch (RuntimeException e) {
+            storageLog.warn("Kargo etiketi depodan silinemedi ({}); kayıt zaten temizlendi.", e.getClass().getSimpleName());
+        }
+    }
+
     public record Label(String format, byte[] content, String fileName) {}
 
     /** Label bytes for download; staff roles are enforced by the controller. Audited. */
     @Transactional
     public Label label(long staffId, String orderKey, String packageKey) {
         Label label = jdbc.query("""
-            select c.label_format, c.label_content, c.tracking_number
+            select c.label_format, c.label_content, c.tracking_number, c.label_storage_backend, c.label_storage_key
             from carrier_shipments c join commerce_orders o on o.id = c.order_id
             where o.order_key = ? and c.package_key = ? and c.status in ('CREATED', 'CANCEL_REQUESTED')
-              and c.label_content is not null
-            """, (rs, n) -> new Label(rs.getString(1), rs.getBytes(2),
-                "etiket-" + rs.getString(3).replaceAll("[^A-Za-z0-9_-]", "") + ("PDF".equals(rs.getString(1)) ? ".pdf" : ".zpl")),
-            orderKey, packageKey).stream().findFirst()
+              and (c.label_content is not null or c.label_storage_backend = 's3')
+            """, (rs, n) -> {
+                byte[] bytes = rs.getBytes(2);
+                if (bytes == null) {
+                    bytes = stores.forBackend(rs.getString(4)).get(rs.getString(5))
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bu paket için etiket yok."));
+                }
+                return new Label(rs.getString(1), bytes,
+                    "etiket-" + rs.getString(3).replaceAll("[^A-Za-z0-9_-]", "") + ("PDF".equals(rs.getString(1)) ? ".pdf" : ".zpl"));
+            }, orderKey, packageKey).stream().findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bu paket için etiket yok."));
         audit.record(staffId, "carrier_shipment.label_download", TARGET, orderKey, Map.of("packageKey", packageKey));
         return label;
@@ -474,7 +515,7 @@ public class CarrierShipmentService {
             (rs, n) -> rs.getString(1), order.id).stream().findFirst().orElse(""));
         List<Item> items = jdbc.query("""
             select c.id, c.package_key, c.status, c.tracking_status, c.tracking_status_at, c.parcel_count, c.desi, c.weight_kg,
-                   c.tracking_number, c.public_tracking_url, c.label_content is not null as label_available, c.label_format,
+                   c.tracking_number, c.public_tracking_url, (c.label_content is not null or c.label_storage_backend = 's3') as label_available, c.label_format,
                    c.attempts, c.outcome_unknown, c.last_error, c.created_at, c.updated_at, s.status as shipment_status
             from carrier_shipments c left join commerce_shipments s on s.id = c.shipment_id
             where c.order_id = ? order by c.id
