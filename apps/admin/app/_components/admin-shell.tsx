@@ -3,9 +3,11 @@
 import { BrandLogo } from "@29harf/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { adminGet, adminMutation, ADMIN_SESSION_EXPIRED, type Staff } from "../../lib/admin-client";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { adminGet, adminMutation, ADMIN_SESSION_EXPIRED, type Staff, type StaffTwoFactorChallenge } from "../../lib/admin-client";
 import { adminSections, canAccess, isActiveSection, type AdminSectionId } from "../../lib/admin-navigation";
+import { StaffTwoFactorPanel } from "./staff-two-factor";
+import "../security.css";
 
 const StaffContext = createContext<Staff | null>(null);
 export function useStaff() {
@@ -66,6 +68,70 @@ function ForcedPasswordChange({ staff, onChanged, onLogout }: { staff: Staff; on
   );
 }
 
+function ForcedTwoFactorEnrolment({ staff, onDone, onLogout }: { staff: Staff; onDone: () => void; onLogout: () => void }) {
+  return (
+    <main className="admin-shell admin-login-shell">
+      <section className="admin-login-card">
+        <BrandLogo />
+        <p className="eyebrow">29 HARF AVM · PERSONEL</p>
+        <h1>İki adımlı doğrulamayı kurun</h1>
+        <p>{staff.email} hesabının rolü için iki adımlı doğrulama zorunludur. Kurulumu tamamlayana kadar panelin diğer bölümleri kapalıdır.</p>
+        <StaffTwoFactorPanel forced onChanged={onDone} />
+        <button type="button" className="table-action" onClick={onLogout}>Çıkış</button>
+      </section>
+    </main>
+  );
+}
+
+function TwoFactorStep({ challenge, onSuccess, onRestart }: {
+  challenge: string;
+  onSuccess: (staff: Staff) => void;
+  onRestart: (message: string) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { input.current?.focus(); }, []);
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      onSuccess(await adminMutation<Staff>("auth/login/2fa", { challenge, code }));
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      const text = error instanceof Error ? error.message : "Doğrulama başarısız.";
+      // 410: the ticket is gone (expired, used or too many wrong codes); the password step starts over.
+      if (status === 410) { onRestart(text); return; }
+      setMessage(text);
+      setCode("");
+      input.current?.focus();
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <main className="admin-shell admin-login-shell">
+      <section className="admin-login-card" aria-labelledby="tfa-login-title">
+        <BrandLogo />
+        <p className="eyebrow">29 HARF AVM · PERSONEL</p>
+        <h1 id="tfa-login-title">İki adımlı doğrulama</h1>
+        <p>Doğrulama uygulamanızdaki 6 haneli kodu girin. Cihazınıza erişemiyorsanız kurtarma kodlarınızdan birini yazın (her biri bir kez geçerlidir).</p>
+        {message && <div className="admin-alert" role="alert">{message}</div>}
+        <form onSubmit={verify}>
+          <label>
+            <span>Doğrulama kodu veya kurtarma kodu</span>
+            <input ref={input} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={16} required />
+          </label>
+          <button type="submit" disabled={busy || code.trim().length < 6}>{busy ? "Doğrulanıyor…" : "Doğrula"}</button>
+        </form>
+        <button type="button" className="table-action" onClick={() => onRestart("")} disabled={busy}>Geri dön</button>
+      </section>
+    </main>
+  );
+}
+
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [staff, setStaff] = useState<Staff | null>(null);
@@ -74,6 +140,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [challenge, setChallenge] = useState<string | null>(null);
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
   const menuOpen = openMenuPath === pathname;
 
@@ -102,9 +169,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
     setBusy(true);
     setMessage("");
     try {
-      const current = await adminMutation<Staff>("auth/login", { email, password });
+      const current = await adminMutation<Staff | StaffTwoFactorChallenge>("auth/login", { email, password });
       setPassword("");
-      setStaff(current);
+      if ("twoFactorRequired" in current) setChallenge(current.challenge);
+      else setStaff(current);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Personel girişi başarısız.");
     } finally { setBusy(false); }
@@ -123,6 +191,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   if (loading) return <main className="admin-shell admin-loading" role="status">Oturum kontrol ediliyor…</main>;
+  if (!staff && challenge) return (
+    <TwoFactorStep
+      challenge={challenge}
+      onSuccess={(current) => { setChallenge(null); setStaff(current); }}
+      onRestart={(text) => { setChallenge(null); setMessage(text); }}
+    />
+  );
   if (!staff) return (
     <main className="admin-shell admin-login-shell">
       <section className="admin-login-card">
@@ -145,6 +220,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <ForcedPasswordChange
       staff={staff}
       onChanged={() => { void adminGet<Staff>("auth/me").then(setStaff).catch(() => setStaff(null)); }}
+      onLogout={() => void logout()}
+    />
+  );
+
+  if (staff.twoFactorEnrolmentRequired) return (
+    <ForcedTwoFactorEnrolment
+      staff={staff}
+      onDone={() => { void adminGet<Staff>("auth/me").then(setStaff).catch(() => setStaff(null)); }}
       onLogout={() => void logout()}
     />
   );

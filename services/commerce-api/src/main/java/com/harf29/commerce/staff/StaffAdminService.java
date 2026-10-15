@@ -34,6 +34,7 @@ public class StaffAdminService {
     private final PasswordEncoder passwords;
     private final ApprovalService approvals;
     private final ApprovalProperties approvalProperties;
+    private final StaffTwoFactorService twoFactor;
 
     public StaffAdminService(
         StaffRepository staff,
@@ -41,8 +42,10 @@ public class StaffAdminService {
         StaffAuditRepository audit,
         PasswordEncoder passwords,
         ApprovalService approvals,
-        ApprovalProperties approvalProperties
+        ApprovalProperties approvalProperties,
+        StaffTwoFactorService twoFactor
     ) {
+        this.twoFactor = twoFactor;
         this.approvals = approvals;
         this.approvalProperties = approvalProperties;
         this.staff = staff;
@@ -64,7 +67,8 @@ public class StaffAdminService {
         int safeSize = Math.min(Math.max(size, 1), 100);
         int safePage = Math.max(page, 0);
         StaffRepository.Page result = staff.search(normalizedStatus, normalizedRole, query, safePage, safeSize);
-        List<StaffView> items = result.rows().stream().map(this::view).toList();
+        Set<Long> enabled = twoFactor.enabledAmong(result.rows().stream().map(StaffRepository.StaffAccount::id).toList());
+        List<StaffView> items = result.rows().stream().map(row -> view(row, enabled.contains(row.id()))).toList();
         return new PageResult<>(items, safePage, safeSize, result.total());
     }
 
@@ -239,7 +243,8 @@ public class StaffAdminService {
 
     private static StaffView withPending(StaffView view, String approvalKey) {
         return new StaffView(view.id(), view.email(), view.displayName(), view.status(), view.roles(),
-            view.mustChangePassword(), view.version(), view.createdAt(), view.updatedAt(), approvalKey);
+            view.mustChangePassword(), view.version(), view.createdAt(), view.updatedAt(), approvalKey,
+            view.twoFactorEnabled(), view.twoFactorRequired());
     }
 
     /** Caller holds the admin row locks; verifies that some other active ADMIN would remain. */
@@ -252,11 +257,55 @@ public class StaffAdminService {
     }
 
     private StaffView view(StaffRepository.StaffAccount account) {
+        return view(account, twoFactor.isEnabled(account.id()));
+    }
+
+    private StaffView view(StaffRepository.StaffAccount account, boolean twoFactorEnabled) {
+        Set<String> roles = new TreeSet<>(staff.roles(account.id()));
         return new StaffView(
             account.id(), account.email(), account.displayName(), account.status(),
-            new TreeSet<>(staff.roles(account.id())), account.mustChangePassword(), account.version(),
-            account.createdAt(), account.updatedAt(), null
+            roles, account.mustChangePassword(), account.version(),
+            account.createdAt(), account.updatedAt(), null,
+            twoFactorEnabled, twoFactor.requiredFor(roles)
         );
+    }
+
+    /**
+     * Resets another member's second factor (lost device and recovery codes): removes the secret and
+     * recovery codes and signs the member out everywhere. With {@code APPROVAL_STAFF_ACTIONS_ENABLED}
+     * the reset waits for a second ADMIN/MANAGEMENT. A role that requires 2FA forces re-enrolment at the
+     * next sign-in. Admins cannot reset their own second factor here.
+     */
+    @Transactional
+    public StaffView resetTwoFactor(long actorId, long id) {
+        staff.lockForAdminGuard(id);
+        staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        if (id == actorId) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Kendi iki adımlı doğrulamanızı buradan sıfırlayamazsınız; Güvenlik ekranını kullanın.");
+        }
+        if (!twoFactor.isEnabled(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu personelde iki adımlı doğrulama açık değil.");
+        }
+        if (approvalProperties.isStaffActionsEnabled()) {
+            var request = approvals.request(ApprovalService.TYPE_STAFF_TWO_FACTOR_RESET, "staff:" + id,
+                Map.of("staffId", id), null, null, actorId);
+            return withPending(get(id), request.approval().approvalKey());
+        }
+        twoFactor.resetByAdmin(actorId, id, null);
+        return get(id);
+    }
+
+    /** Runs inside the approval decision transaction. */
+    @Transactional
+    public void applyApprovedTwoFactorReset(long approverId, long id, String approvalKey) {
+        staff.lockForAdminGuard(id);
+        staff.findById(id).orElseThrow(StaffAdminService::notFound);
+        if (id == approverId) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Kendi iki adımlı doğrulamanızı buradan sıfırlayamazsınız.");
+        }
+        twoFactor.resetByAdmin(approverId, id, approvalKey);
     }
 
     private static String normalizeEmail(String email) {
@@ -317,7 +366,7 @@ public class StaffAdminService {
     public record StaffView(
         long id, String email, String displayName, String status, Set<String> roles,
         boolean mustChangePassword, long version, OffsetDateTime createdAt, OffsetDateTime updatedAt,
-        String pendingApprovalKey
+        String pendingApprovalKey, boolean twoFactorEnabled, boolean twoFactorRequired
     ) {}
     public record ResetResult(StaffView staff, String temporaryPassword) {}
     public record PageResult<T>(List<T> items, int page, int size, long total) {}

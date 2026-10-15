@@ -62,6 +62,17 @@ function StaffEditor({ member, onUpdated }: { member: StaffMember; onUpdated: (m
     }, "Parola sıfırlanamadı.");
   };
 
+  const resetTwoFactor = () => {
+    if (!window.confirm("İki adımlı doğrulama kaldırılsın mı? Kişinin tüm oturumları sonlandırılır. Cihazını kaybettiğini doğruladığınızdan emin olun.")) return;
+    void run(async () => {
+      const changed = await adminMutation<StaffMember>(`staff/${member.id}/reset-2fa`);
+      onUpdated(changed);
+      setMessage(changed.pendingApprovalKey
+        ? "2FA sıfırlama talebi ikinci bir yetkilinin onayına gönderildi (Onay bekleyenler). Doğrulama onaya kadar açık kalır."
+        : "İki adımlı doğrulama sıfırlandı; kişinin oturumları sonlandırıldı.");
+    }, "2FA sıfırlanamadı.");
+  };
+
   return (
     <section className="admin-section">
       <div className="admin-section-heading">
@@ -83,6 +94,7 @@ function StaffEditor({ member, onUpdated }: { member: StaffMember; onUpdated: (m
             <tr><th>E-posta</th><td>{member.email}</td></tr>
             <tr><th>Durum</th><td>{statusLabel(member.status)}</td></tr>
             <tr><th>Parola değişimi</th><td>{member.mustChangePassword ? "Bekliyor" : "Gerekmiyor"}</td></tr>
+            <tr><th>İki adımlı doğrulama</th><td>{member.twoFactorEnabled ? "Açık" : member.twoFactorRequired ? "Kurulmadı (rol için zorunlu)" : "Kapalı"}</td></tr>
             <tr><th>Oluşturulma</th><td>{date(member.createdAt)}</td></tr>
             <tr><th>Güncellenme</th><td>{date(member.updatedAt)}</td></tr>
           </tbody>
@@ -115,7 +127,10 @@ function StaffEditor({ member, onUpdated }: { member: StaffMember; onUpdated: (m
             <button type="button" className="table-action" disabled={busy} onClick={toggleStatus}>
               {member.status === "ACTIVE" ? "Hesabı devre dışı bırak" : "Hesabı etkinleştir"}
             </button>{" "}
-            <button type="button" className="table-action" disabled={busy} onClick={reset}>Parolayı sıfırla</button>
+            <button type="button" className="table-action" disabled={busy} onClick={reset}>Parolayı sıfırla</button>{" "}
+            {member.twoFactorEnabled && (
+              <button type="button" className="table-action table-action--wrap" disabled={busy} onClick={resetTwoFactor}>İki adımlı doğrulamayı sıfırla</button>
+            )}
           </div>
         )}
       </div>

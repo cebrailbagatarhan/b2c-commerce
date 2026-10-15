@@ -66,10 +66,11 @@ public class NotificationTemplateService {
             case "EMAIL_CHANGE_UNDONE" -> new RenderedNotification(
                 "29 Harf AVM e-posta değişikliği geri alındı",
                 "Hesabının e-posta adresi bu adrese geri döndürüldü ve tüm cihazlardaki oturumların kapatıldı.\n\n"
-                    + "Değişikliği sen yapmadıysan hesabına başkası erişmiş olabilir. Hemen yeni bir parola belirle:\n\n"
+                    + "Değişikliği sen yapmadıysan hesabına başkası erişmiş olabilir. Eski parolan güvenlik için geçersiz kılındı; "
+                    + "yeni bir parola belirleyene kadar hesabına giriş yapılamaz:\n\n"
                     + link("/hesap/parola-yenile", string(payload, "token"))
-                    + "\n\nBu bağlantı süreli ve tek kullanımlıktır. Parolanı yenileyene kadar eski parolayla giriş mümkün olabilir; "
-                    + "yenilemen önerilir."
+                    + "\n\nBu bağlantı süreli ve tek kullanımlıktır. Süresi dolarsa giriş ekranındaki "
+                    + "\"Parolamı unuttum\" bağlantısıyla yeni bağlantı isteyebilirsin."
             );
             case "ORDER_CREATED" -> order(
                 payload,

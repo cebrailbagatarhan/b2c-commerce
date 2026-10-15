@@ -31,6 +31,9 @@ function Details({ approval }: { approval: Approval }) {
   if (approval.type === "STAFF_ROLE_ESCALATION") {
     return <div>Personel #{String(p.staffId)}: {(p.rolesBefore as string[] | undefined)?.join(", ")} → {(p.rolesAfter as string[] | undefined)?.join(", ")}</div>;
   }
+  if (approval.type === "STAFF_TWO_FACTOR_RESET") {
+    return <div>Personel #{String(p.staffId)} için iki adımlı doğrulama kaldırılacak ve oturumları kapatılacak.</div>;
+  }
   return <div>Personel #{String(p.staffId)} için geçici parola oluşturulacak ve oturumları kapatılacak.</div>;
 }
 

@@ -17,6 +17,7 @@ export const approvalTypeLabel: Record<string, string> = {
   REFUND: "Para iadesi",
   STAFF_PASSWORD_RESET: "Personel parola sıfırlama",
   STAFF_ROLE_ESCALATION: "Personel ADMIN rolü verme",
+  STAFF_TWO_FACTOR_RESET: "Personel 2FA sıfırlama",
 };
 
 export const approvalStatusLabel: Record<string, string> = {

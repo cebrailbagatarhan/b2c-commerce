@@ -1,0 +1,34 @@
+/* Two-factor enrolment and sign-in step. Everything shrinks to 320px without horizontal scroll. */
+.tfa { display: grid; gap: 16px; min-width: 0; max-width: 560px; }
+.tfa .admin-alert { margin: 0; }
+.tfa-block { display: grid; gap: 14px; min-width: 0; padding: 16px; border: 1px solid var(--admin-line, #e2e7e5); border-radius: 12px; background: #faf9fd; }
+.tfa-block h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.tfa-block h2:focus { outline: none; }
+.tfa-block p, .tfa-block small, .tfa-block li { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.tfa-block form { display: grid; gap: 14px; min-width: 0; }
+.tfa label { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 700; }
+.tfa label span { font-size: 12px; font-weight: 800; color: #475467; }
+.tfa input:not([type=checkbox]) { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid #c9d0cd; border-radius: 9px; background: #fff; font: inherit; }
+.tfa-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.tfa-qr { display: block; width: 208px; max-width: 100%; height: auto; border: 1px solid #d4dbd8; border-radius: 10px; background: #fff; }
+.tfa-secret { display: grid; gap: 4px; }
+.tfa-secret span { font-size: 12px; font-weight: 800; color: #475467; }
+.tfa-secret code, .tfa-codes code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; overflow-wrap: anywhere; word-break: break-all; }
+.tfa-codes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.tfa-codes li { padding: 9px 10px; border: 1px dashed #b9b2d6; border-radius: 8px; background: #fff; text-align: center; }
+.tfa-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tfa-actions .primary-action, .tfa-actions .table-action { max-width: 100%; }
+.tfa-check { display: flex !important; align-items: flex-start; gap: 10px; font-weight: 600 !important; }
+.tfa-check input { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+.admin-content .table-action.table-action--wrap, .tfa .table-action.table-action--wrap { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.tfa .primary-action { white-space: normal; padding-top: 8px; padding-bottom: 8px; }
+.admin-login-card .tfa-block { background: transparent; border: 0; padding: 0; }
+.admin-login-card .tfa { max-width: none; }
+.admin-login-card .tfa .table-action { background: #fff; color: var(--h29-color-brand-700); border: 1px solid #c9bfe3; }
+.admin-login-card .tfa .primary-action { color: #fff; }
+.admin-login-card .tfa-codes li { background: #faf9fd; }
+.admin-login-card .tfa-actions { align-items: stretch; }
+@media (max-width: 420px) {
+  .tfa-block { padding: 12px; }
+  .tfa-actions > * { flex: 1 1 100%; }
+}
