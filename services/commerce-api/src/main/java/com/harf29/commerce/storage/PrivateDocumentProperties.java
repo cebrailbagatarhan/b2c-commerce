@@ -8,11 +8,13 @@ public class PrivateDocumentProperties {
     private String backend = "database";
     private final S3 s3 = new S3();
     private final Backfill backfill = new Backfill();
+    private final Sweeper sweeper = new Sweeper();
 
     public String getBackend() { return backend; }
     public void setBackend(String backend) { this.backend = backend == null ? "database" : backend.trim().toLowerCase(java.util.Locale.ROOT); }
     public S3 getS3() { return s3; }
     public Backfill getBackfill() { return backfill; }
+    public Sweeper getSweeper() { return sweeper; }
 
     public static class S3 {
         private boolean enabled;
@@ -47,6 +49,29 @@ public class PrivateDocumentProperties {
         public void setSse(String sse) { this.sse = sse; }
         public String getKmsKeyId() { return kmsKeyId; }
         public void setKmsKeyId(String kmsKeyId) { this.kmsKeyId = kmsKeyId; }
+    }
+
+    public static class Sweeper {
+        /** Off by default. */
+        private boolean enabled;
+        /** Default true: only reports what would be deleted. */
+        private boolean dryRun = true;
+        /** Objects younger than this are never deleted (a put may precede its row's commit). */
+        private int graceHours = 24;
+        private int pageSize = 500;
+        /** Safety cap on deletions per run. */
+        private int maxDeletes = 1000;
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public boolean isDryRun() { return dryRun; }
+        public void setDryRun(boolean dryRun) { this.dryRun = dryRun; }
+        public int getGraceHours() { return graceHours; }
+        public void setGraceHours(int graceHours) { this.graceHours = graceHours; }
+        public int getPageSize() { return pageSize; }
+        public void setPageSize(int pageSize) { this.pageSize = pageSize; }
+        public int getMaxDeletes() { return maxDeletes; }
+        public void setMaxDeletes(int maxDeletes) { this.maxDeletes = maxDeletes; }
     }
 
     public static class Backfill {

@@ -428,7 +428,8 @@ public class CarrierShipmentService {
                 """, orderId);
             audit.record(staffId, "carrier_shipment.cancel", TARGET, orderKey, Map.of("packageKey", packageKey));
             // A cancelled package must not keep its label (recipient address) in the bucket either.
-            for (String[] old : oldLabel) deleteQuietly(stores.forBackend(old[0]), old[1]);
+            // After commit, so a rolled-back cancel never loses a label that is still referenced.
+            for (String[] old : oldLabel) com.harf29.commerce.storage.PrivateDocumentCleanup.deleteAfterCommit(stores, old[0], old[1]);
         }
         return view(orderKey);
     }
