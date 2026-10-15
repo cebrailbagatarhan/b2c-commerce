@@ -7,7 +7,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/app/components/json-ld";
-import { breadcrumbJsonLd, slugCanonicalUrl, truncate } from "@/lib/seo";
+import { absoluteUrl, breadcrumbJsonLd, listingCanonicalUrl, listingPage, listingRobots, metaDescription, metaTitle } from "@/lib/seo";
 import { StoreHeader } from "@/app/components/store-header";
 import { CategoryExperience } from "./category-client";
 import { CampaignStrip } from "@/app/components/campaign-strip";
@@ -17,19 +17,33 @@ export const dynamic = "force-dynamic";
 
 const getCategory = cache(loadCategoryCatalog);
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
   const { slug } = await params;
-  const catalog = await getCategory(slug, 0, 24);
+  const query = await searchParams;
+  const page = listingPage(query.page);
+  const catalog = await getCategory(slug, page, 24);
   // Missing categories redirect to search: no canonical, no indexing.
   if (!catalog) return { title: "Kategori bulunamadı", robots: { index: false, follow: false } };
-  // Filtered/paginated URLs (query params) canonicalize to the clean category URL.
-  const canonical = slugCanonicalUrl("kategori", slug);
-  const description = truncate(catalog.category.description);
+  // Filter/sort/tracking parameters canonicalize to the clean category URL; only the page number is kept.
+  // Two or more filters, or a sort order, is noindex (see listingRobots).
+  const canonical = listingCanonicalUrl("kategori", slug, page);
+  const title = metaTitle(catalog.category.name) + (page > 0 ? ` - Sayfa ${page + 1}` : "");
+  const description = metaDescription(catalog.category.description, `${catalog.category.name} kategorisindeki ürünleri fiyat, marka ve özelliklerine göre karşılaştırın; 29 Harf AVM güvencesiyle sipariş verin.`);
+  const photo = categoryPhoto(slug);
+  const image = photo ? absoluteUrl(photo) : undefined;
   return {
-    title: catalog.category.name,
+    title,
     description,
+    robots: listingRobots(query),
     ...(canonical ? { alternates: { canonical } } : {}),
-    openGraph: { type: "website", title: catalog.category.name, description, ...(canonical ? { url: canonical } : {}) },
+    openGraph: { type: "website", title, description, ...(canonical ? { url: canonical } : {}), ...(image ? { images: [{ url: image, alt: catalog.category.name }] } : {}) },
+    twitter: { card: image ? "summary_large_image" : "summary", title, description, ...(image ? { images: [image] } : {}) },
   };
 }
 
@@ -43,7 +57,7 @@ export default async function CategoryPage({
   const { slug } = await params;
   const values = await searchParams;
   const { state, page: pageValue } = values;
-  const requestedPage = Math.max(0, Number.parseInt(pageValue ?? "0", 10) || 0);
+  const requestedPage = listingPage(pageValue);
   const [catalog, campaigns, editorial] = await Promise.all([
     loadCategoryCatalog(slug, requestedPage, 24),
     loadActiveCampaigns({ category: slug }),

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { slugCanonicalUrl, truncate } from "@/lib/seo";
+import { breadcrumbJsonLd, encodeSlug, metaDescription, metaTitle, slugCanonicalUrl } from "@/lib/seo";
+import { JsonLd } from "@/app/components/json-ld";
 import { notFound } from "next/navigation";
 import { StoreHeader } from "../../components/store-header";
 import { StoreProductCard } from "../../components/store-product-card";
@@ -12,12 +13,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const result = await loadCollection(slug, 0);
   if (!result) return { title: "Koleksiyon bulunamadı", robots: { index: false, follow: false } };
   const canonical = slugCanonicalUrl("firsatlar", slug);
-  const description = truncate(result.collection.bannerText) || undefined;
+  const title = metaTitle(result.collection.name);
+  const description = metaDescription(result.collection.bannerText, `${result.collection.name} koleksiyonundaki güncel ürünleri ve fiyatları 29 Harf AVM'de inceleyin.`);
   return {
-    title: result.collection.name,
+    title,
     description,
     ...(canonical ? { alternates: { canonical } } : {}),
-    openGraph: { type: "website", title: result.collection.name, description, ...(canonical ? { url: canonical } : {}) },
+    openGraph: { type: "website", title, description, ...(canonical ? { url: canonical } : {}) },
+    twitter: { card: "summary", title, description },
     // Fixture/demo collections are never indexable.
     ...(result.demo ? { robots: { index: false, follow: false } } : {}),
   };
@@ -27,7 +30,7 @@ export default async function CollectionDetail({ params, searchParams }: { param
   const result = await loadCollection(slug, page); if (!result) notFound();
   const c = result.collection;
   const ratings = await loadProductRatings(result.items);
-  return <><StoreHeader /><main id="main-content" className="discovery-page">
+  return <><StoreHeader />{!result.demo && <JsonLd data={breadcrumbJsonLd([{ name: "Ana sayfa", path: "/" }, { name: "Haftanın fırsatları", path: "/firsatlar" }, { name: c.name, path: `/firsatlar/${encodeSlug(slug)}` }])} />}<main id="main-content" className="discovery-page">
     <Link href="/firsatlar">← Tüm koleksiyonlar</Link>
     <header className="collection-hero"><span>{c.phase === "UPCOMING" ? "Yakında başlıyor" : "Güncel koleksiyon"}</span><h1>{c.name}</h1><p>{c.bannerText}</p><p>{campaignDate(c.startsAt)} — {campaignDate(c.endsAt)} · Türkiye saati</p></header>
     {result.demo && <p className="discovery-note">Demo koleksiyon; gerçek kampanya değildir.</p>}

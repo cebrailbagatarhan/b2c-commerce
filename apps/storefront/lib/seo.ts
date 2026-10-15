@@ -83,6 +83,80 @@ export function truncate(text: string | null | undefined, max = 160): string {
   return flat.slice(0, max - 1).trimEnd() + "…";
 }
 
+/** Like truncate, but cuts at a word boundary when one exists in the last third of the limit. */
+export function truncateWords(text: string | null | undefined, max: number): string {
+  const flat = (text ?? "").replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  const base = space >= (max * 2) / 3 ? cut.slice(0, space) : cut;
+  return base.replace(/[\s,;:.\-–—]+$/, "") + "…";
+}
+
+/** The root layout appends " | 29 Harf AVM" (14 chars); the whole <title> stays within 60 characters. */
+export const TITLE_SUFFIX = " | 29 Harf AVM";
+export const TITLE_MAX = 60;
+export const DESCRIPTION_MIN = 50;
+export const DESCRIPTION_MAX = 160;
+
+/** Page title without the site suffix, short enough that "title | 29 Harf AVM" is at most 60 characters. */
+export function metaTitle(name: string): string {
+  return truncateWords(name, TITLE_MAX - TITLE_SUFFIX.length);
+}
+
+/**
+ * Meta description of 50-160 characters. Short or missing source text is extended with the given
+ * natural-language fallback sentence instead of padding, so snippets never read as truncated filler.
+ */
+export function metaDescription(text: string | null | undefined, fallback: string): string {
+  const flat = (text ?? "").replace(/\s+/g, " ").trim();
+  if (flat.length >= DESCRIPTION_MIN) return truncateWords(flat, DESCRIPTION_MAX);
+  const joined = flat ? `${flat.replace(/[.\s]+$/, "")}. ${fallback}` : fallback;
+  return truncateWords(joined, DESCRIPTION_MAX);
+}
+
+/** CSP nonce from a Content-Security-Policy header value (script-src 'nonce-...'), or undefined. */
+export function nonceFromCsp(header: string | null | undefined): string | undefined {
+  const match = /'nonce-([A-Za-z0-9+/=_-]+)'/.exec(header ?? "");
+  return match?.[1];
+}
+
+/**
+ * Indexing rule for category listings (documented in docs/gpt-5.6/N20_SEO_ERISILEBILIRLIK.md).
+ * - The canonical is always the clean category URL, plus `page=N` for page 2 and later. Tracking and
+ *   every filter/sort parameter are dropped, so filtered views consolidate into the category.
+ * - A view with one filter (brand, price bound or attribute) and no sort stays indexable.
+ * - Two or more filters, or any sort order, is noindex,follow: the combinations are endless and thin.
+ */
+const LISTING_FILTER_KEYS = ["brand", "minPrice", "maxPrice", "attribute"] as const;
+
+export function listingFilterCount(params: Record<string, string | string[] | undefined>): number {
+  let count = 0;
+  for (const key of LISTING_FILTER_KEYS) {
+    const value = params[key];
+    const values = Array.isArray(value) ? value : [value];
+    count += values.filter((item) => (item ?? "").trim() !== "").length;
+  }
+  return count;
+}
+
+export function listingRobots(params: Record<string, string | string[] | undefined>, env: EnvLike = process.env) {
+  const sorted = [params.sort].flat().some((item) => (item ?? "").trim() !== "");
+  if (!indexingEnabled(env) || sorted || listingFilterCount(params) > 1) return { index: false, follow: true };
+  return robotsMeta(env);
+}
+
+export function listingPage(value: string | string[] | undefined): number {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
+}
+
+/** Canonical for a listing: the clean slug URL, with only the page number kept (page 0 is the clean URL). */
+export function listingCanonicalUrl(section: string, slug: string, page: number, env: EnvLike = process.env): string | null {
+  const base = slugCanonicalUrl(section, slug, env);
+  return base && page > 0 ? `${base}?page=${page}` : base;
+}
+
 /** Serialize JSON-LD so it can never terminate the surrounding <script> element. */
 export function jsonLdString(data: unknown): string {
   return JSON.stringify(data)
@@ -156,9 +230,17 @@ export function breadcrumbJsonLd(items: { name: string; path: string }[], env: E
   };
 }
 
+/** Public path of the brand mark (served by app/marka/logo/route.ts from the supplied logo bytes). */
+export const LOGO_PATH = "/marka/logo";
+
 export function organizationJsonLd(env: EnvLike = process.env) {
   const url = siteUrl(env);
-  return { "@context": "https://schema.org", "@type": "Organization", name: "29 Harf AVM", ...(url ? { url } : {}) };
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "29 Harf AVM",
+    ...(url ? { url, logo: url + LOGO_PATH } : {}),
+  };
 }
 
 export function websiteJsonLd(env: EnvLike = process.env) {

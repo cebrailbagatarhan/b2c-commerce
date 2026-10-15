@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 // Fixture storefront + mock catalog API (see mock-api.mjs). No backend, no credentials.
@@ -103,6 +104,8 @@ test("viewing a product page records its slug (max 20) and shows earlier ones on
     localStorage.setItem(key, JSON.stringify(["daily-grid-defter", ...old]));
   }, KEY);
   await page.goto("/urun/soft-light-masa-lambasi");
+  // Recording happens in an effect after hydration, which can land just after the load event.
+  await expect.poll(() => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? "[]") as string[])[0], KEY)).toBe("soft-light-masa-lambasi");
   const stored = JSON.parse(await page.evaluate((key) => localStorage.getItem(key) ?? "[]", KEY)) as string[];
   expect(stored.length).toBeLessThanOrEqual(20);
   expect(stored[0]).toBe("soft-light-masa-lambasi");
@@ -122,5 +125,22 @@ for (const width of [320, 1440]) {
     await expect(rail.getByText(/Çok uzun adlı/)).toBeVisible();
     await noOverflow(page, width);
     await page.screenshot({ path: `test-results/recommendations/recent-${width}.png`, fullPage: true });
+  });
+}
+
+// N20 (8. tur): axe scan of the product page with the also-bought shelf and the recently viewed rail.
+for (const width of [390, 1440]) {
+  test(`also-bought shelf and recently viewed rail have no serious accessibility violations at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate((key) => localStorage.setItem(key, JSON.stringify(["uzun-adli-urun", "daily-grid-defter", "kalem-seti"])), KEY);
+    await page.goto("/urun/studio-kablosuz-kulaklik");
+    await expect(page.getByTestId("also-bought")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Son baktıkların" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const blocking = results.violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(" | ")}`);
+    expect(blocking).toEqual([]);
   });
 }
