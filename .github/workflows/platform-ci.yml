@@ -267,6 +267,15 @@ jobs:
       - name: Verify DB to API to storefront and customer account
         working-directory: apps/storefront
         run: npm run test:ui -- --grep "DB to API to storefront|customer account|server cart|checkout flow"
+      # N24: a verified review needs a PAID, DELIVERED order line, which no customer flow can create without a
+      # real payment and carrier. The spec therefore prepares and moderates through psql against this job's
+      # PostgreSQL service (installed above); without STOREFRONT_REVIEW_E2E_PSQL it is skipped. One worker:
+      # the spec deletes and republishes reviews, so nothing else may render review data meanwhile.
+      - name: Verify product reviews and server-rendered card ratings against the live API
+        working-directory: apps/storefront
+        env:
+          STOREFRONT_REVIEW_E2E_PSQL: postgresql://commerce:commerce@127.0.0.1:5432/commerce
+        run: npm run test:ui -- --workers=1 e2e/product-reviews-api-integration.spec.ts
       # The default API above runs with PAYMENT_PROVIDER=disabled (production-like). The demo payment
       # flow needs the demo provider, so it gets its own API restart with a throwaway webhook secret
       # generated for this step only. The demo provider refuses to start outside preview mode.

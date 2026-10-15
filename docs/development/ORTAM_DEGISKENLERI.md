@@ -25,6 +25,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 
 | Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
 |---|---|---|---|---|
+| `COMMERCE_MAX_BODY_BYTES` | `2097152` | Hayır | Çok parçalı olmayan istek gövdesinin üst sınırı (bayt); aşılırsa 413. Kimliksiz webhook ve giriş uçlarını korur; panel dosya yüklemeleri muaftır | hayır |
 | `METRICS_TOKEN` | boş | Metrik toplanacaksa (en az 16 karakter) | `GET /actuator/prometheus` için `Authorization: Bearer <token>`. Boşsa uç nokta 404 verir | evet |
 | `SYSTEM_HEALTH_DEAD_WARNING` | `1` | hayır | DEAD kayıt sayısı bu değerde "uyarı" | hayır |
 | `SYSTEM_HEALTH_DEAD_CRITICAL` | `10` | hayır | DEAD kayıt sayısı bu değerde "kritik" | hayır |

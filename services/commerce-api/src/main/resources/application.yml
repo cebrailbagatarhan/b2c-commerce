@@ -356,6 +356,9 @@ commerce:
   security:
     # X-Forwarded-For is honored only from these peers (CIDR list). Default: loopback and private ranges.
     trusted-proxies: ${COMMERCE_TRUSTED_PROXIES:127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16,fc00::/7,fe80::/10}
+  http:
+    # Largest non-multipart request body (bytes). Protects the unauthenticated webhooks and auth endpoints.
+    max-body-bytes: ${COMMERCE_MAX_BODY_BYTES:2097152}
 
 ---
 spring:

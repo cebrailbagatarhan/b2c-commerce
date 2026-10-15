@@ -48,16 +48,20 @@ function request(slug: string): Promise<void> {
 }
 
 /**
- * Real rating for a product card, batched into one request per page. Returns null until loaded and
- * whenever the product has no counted review, so cards never show placeholder stars.
+ * Real rating for a product card. List pages pass the rating they already loaded on the server
+ * (`initial`); only where that is unavailable the client falls back to one batched request per page.
+ * Returns null until loaded and whenever the product has no counted review, so cards never show
+ * placeholder stars.
  */
-export function useProductRating(slug: string, enabled: boolean): ProductRating | null {
+export function useProductRating(slug: string, enabled: boolean, initial?: ProductRating | null): ProductRating | null {
   const [rating, setRating] = useState<ProductRating | null>(() => {
     const hit = cache.get(slug);
     return hit && Date.now() - hit.at < TTL_MS ? hit.value : null;
   });
+  // `initial` comes from the server render: undefined = unknown (fetch here), null = known to have none.
+  const known = initial !== undefined;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || known) return;
     let active = true;
     const hit = cache.get(slug);
     if (hit && Date.now() - hit.at < TTL_MS) {
@@ -68,6 +72,6 @@ export function useProductRating(slug: string, enabled: boolean): ProductRating 
       if (active) setRating(cache.get(slug)?.value ?? null);
     });
     return () => { active = false; };
-  }, [slug, enabled]);
-  return rating;
+  }, [slug, enabled, known]);
+  return known ? initial : rating;
 }
