@@ -244,13 +244,14 @@ public class InvoiceDocumentService {
     private List<Line> lines(long orderId) {
         return jdbc.query("""
             select line_no, sku_code, product_name, quantity, unit_gross, vat_rate, original_gross,
-                   discount, net, vat, gross
+                   discount, net, vat, gross, sale_unit, package_quantity
             from commerce_order_lines where order_id = ? order by line_no
             """, (rs, n) -> new Line(
             rs.getInt("line_no"), rs.getString("sku_code"), rs.getString("product_name"),
             rs.getBigDecimal("quantity"), rs.getBigDecimal("unit_gross"), rs.getBigDecimal("vat_rate"),
             rs.getBigDecimal("original_gross"), rs.getBigDecimal("discount"), rs.getBigDecimal("net"),
-            rs.getBigDecimal("vat"), rs.getBigDecimal("gross")
+            rs.getBigDecimal("vat"), rs.getBigDecimal("gross"),
+            rs.getString("sale_unit"), rs.getBigDecimal("package_quantity")
         ), orderId);
     }
 

@@ -125,7 +125,7 @@ public class OrderHistoryRepository {
     public List<OrderLineRow> lines(long orderId) {
         return jdbc.query("""
             select line_no, sku_code, product_slug, product_name, quantity,
-                   unit_gross, vat_rate, discount, vat, gross
+                   unit_gross, vat_rate, discount, vat, gross, sale_unit, package_quantity
             from commerce_order_lines
             where order_id = ?
             order by line_no
@@ -139,7 +139,9 @@ public class OrderHistoryRepository {
                 rs.getBigDecimal("vat_rate"),
                 rs.getBigDecimal("discount"),
                 rs.getBigDecimal("vat"),
-                rs.getBigDecimal("gross")
+                rs.getBigDecimal("gross"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity")
             ), orderId);
     }
 
@@ -353,7 +355,9 @@ public class OrderHistoryRepository {
         BigDecimal vatRate,
         BigDecimal discount,
         BigDecimal vat,
-        BigDecimal gross
+        BigDecimal gross,
+        String saleUnit,
+        BigDecimal packageQuantity
     ) {}
 
     public record OrderEventRow(

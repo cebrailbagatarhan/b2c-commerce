@@ -7,6 +7,7 @@ import {
   accountMutation,
   type OrderDetail,
 } from "@/lib/account-client";
+import { saleUnitLabel } from "@/lib/sale-unit";
 import { carrierUrl, entriesForPackage } from "@/lib/tracking-timeline";
 import { ReorderPanel } from "./reorder-panel";
 
@@ -95,7 +96,7 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
             <article key={line.lineNo}>
               <div>
                 <a href={`/urun/${line.productSlug}`}>{line.productName}</a>
-                <small>SKU {line.skuCode} · {line.quantity} adet</small>
+                <small>SKU {line.skuCode} · {line.quantity} adet{saleUnitLabel(line.saleUnit, line.packageQuantity) ? ` · ${saleUnitLabel(line.saleUnit, line.packageQuantity)}` : ""}</small>
               </div>
               <strong>{money(line.gross)}</strong>
             </article>
