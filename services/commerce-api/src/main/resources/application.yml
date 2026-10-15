@@ -283,6 +283,17 @@ product-qa:
 
 product-review:
   max-reviews-per-window: ${PRODUCT_REVIEW_MAX_PER_WINDOW:5}
+
+# "Bunu alanlar bunları da aldı" (N23). The scheduled job is OFF by default; staff can always run it from the panel.
+recommendations:
+  job-enabled: ${RECOMMENDATIONS_JOB_ENABLED:false}
+  job-interval-ms: ${RECOMMENDATIONS_JOB_INTERVAL_MS:21600000}
+  job-initial-delay-ms: ${RECOMMENDATIONS_JOB_INITIAL_DELAY_MS:300000}
+  # k-anonymity floor: values below 3 are raised to 3.
+  min-support: ${RECOMMENDATIONS_MIN_SUPPORT:3}
+  window-days: ${RECOMMENDATIONS_WINDOW_DAYS:365}
+  max-order-products: ${RECOMMENDATIONS_MAX_ORDER_PRODUCTS:30}
+  per-product-limit: ${RECOMMENDATIONS_PER_PRODUCT_LIMIT:20}
   max-pending-per-account: ${PRODUCT_REVIEW_MAX_PENDING_PER_ACCOUNT:10}
 
 # Field web vitals (RUM, N20): anonymous hourly histograms, see V40__web_vitals.sql.
