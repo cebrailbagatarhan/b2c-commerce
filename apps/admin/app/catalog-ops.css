@@ -1,6 +1,7 @@
 .catalog-saved { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; margin-block: 16px; border: 1px solid #e4e0f0; border-radius: 12px; }
 .catalog-saved__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
-.catalog-saved__row button { max-width: 100%; white-space: normal; }
+/* Must outrank `.admin-content .table-action { white-space: nowrap }`, or long labels overflow 320px screens. */
+.admin-content .catalog-saved__row button, .admin-content .catalog-sku-export .inline-actions button { max-width: 100%; white-space: normal; text-align: left; }
 .catalog-saved__row label { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
 .catalog-saved__row select, .catalog-saved__row input[type="text"] { width: 100%; min-width: 0; }
 .catalog-saved__checkbox { display: flex !important; flex-direction: row; align-items: center; gap: 8px; flex: 0 1 auto !important; }
