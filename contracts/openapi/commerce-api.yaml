@@ -575,6 +575,31 @@ paths:
                 maxItems: 12
                 items: { $ref: "#/components/schemas/PublicCatalogProductSummary" }
         "400": { description: Geçersiz slug biçimi. }
+  /api/v1/catalog/products/{slug}/also-bought:
+    get:
+      operationId: listAlsoBoughtProducts
+      summary: '"Bunu alanlar bunları da aldı": aynı siparişte gerçekten birlikte satın alınmış ürünler.'
+      description: >-
+        Ödenmiş siparişlerden zamanlanmış bir işin hesapladığı küçük bir tablodan okunur; istekte sipariş taranmaz.
+        Bir çift yalnız en az 3 farklı siparişte VE en az 3 farklı müşteri hesabı tarafından birlikte alınmışsa yayımlanır (k-anonimlik);
+        tam iade edilen satırlar sayılmaz. Yalnız şu anda yayında, görünür, fiyatlı ve stokta olan ürünler döner; yönetimin gizlediği çiftler,
+        elle seçilmiş tamamlayıcı ürünler ve ürünün kendisi hariçtir. Destek sayıları döndürülmez. Yeterli veri, kapalı raf veya bilinmeyen slug için boş dizi döner.
+        Önbelleğe alınmaz.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: En fazla 8 ürün özeti, güçlü eşleşme önce (boş olabilir).
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 8
+                items: { $ref: "#/components/schemas/PublicCatalogProductSummary" }
+        "400": { description: Geçersiz slug biçimi. }
   /api/v1/search:
     get:
       operationId: searchPublicCatalog
@@ -4627,6 +4652,109 @@ paths:
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
         '404': { description: Ürün bulunamadı. }
+  /api/v1/admin/recommendations:
+    get:
+      operationId: getAdminRecommendations
+      summary: Birlikte alınanlar rafının durumu ve son hesaplama.
+      description: ADMIN veya MANAGEMENT gerekir. jobEnabled zamanlanmış işin açık olup olmadığını gösterir (varsayılan kapalı).
+      responses:
+        '200':
+          description: Raf ayarı, eşik ve son çalıştırma.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRecommendationOverview' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/recommendations/settings:
+    put:
+      operationId: updateAdminRecommendationSettings
+      summary: Rafı tümüyle aç veya kapat.
+      description: ADMIN veya MANAGEMENT gerekir. Değişiklik denetim kaydına yazılır (RECOMMENDATION_SHELF_ENABLE / RECOMMENDATION_SHELF_DISABLE); aynı değer tekrar gönderilirse kayıt yazılmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shelfEnabled]
+              properties:
+                shelfEnabled: { type: boolean }
+      responses:
+        '200':
+          description: Güncel durum.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRecommendationOverview' }
+        '400': { description: shelfEnabled eksik. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/recommendations/recompute:
+    post:
+      operationId: recomputeAdminRecommendations
+      summary: Birlikte alınan ürün çiftlerini şimdi hesapla.
+      description: >-
+        ADMIN veya MANAGEMENT gerekir. Ödenmiş siparişlerden tabloyu baştan kurar; aynı veriyle tekrar çalıştırmak aynı sonucu verir.
+        Aynı anda tek hesaplama çalışır (409). Sonuç denetim kaydına (RECOMMENDATION_RECOMPUTE) ve son çalıştırma durumuna yazılır.
+      responses:
+        '200':
+          description: Çalıştırma özeti.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRecommendationRun' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '409': { description: Hesaplama zaten çalışıyor. }
+  /api/v1/admin/recommendations/pairs:
+    get:
+      operationId: listAdminRecommendationPairs
+      summary: Hesaplanmış ürün çiftleri (destek sayılarıyla).
+      description: ADMIN veya MANAGEMENT gerekir. Her çift bir kez listelenir; q iki üründen birinin slug veya adında arar. Destek sayıları yalnız yönetim içindir.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        '200':
+          description: En çok birlikte alınandan başlayarak çiftler.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AdminRecommendationPair' }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+  /api/v1/admin/recommendations/pairs/{productId}/{relatedProductId}:
+    put:
+      operationId: setAdminRecommendationPairHidden
+      summary: Bir ürün çiftini rafta gizle veya yeniden göster.
+      description: >-
+        ADMIN veya MANAGEMENT gerekir. Çift sırasızdır; iki yönde de gizlenir ve yeniden hesaplamada korunur.
+        Değişiklik denetim kaydına yazılır (RECOMMENDATION_PAIR_HIDE / RECOMMENDATION_PAIR_UNHIDE); durum zaten aynıysa kayıt yazılmaz.
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: integer, format: int64 } }
+        - { in: path, name: relatedProductId, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidden]
+              properties:
+                hidden: { type: boolean }
+      responses:
+        '200':
+          description: Uygulanan durum.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hidden]
+                properties:
+                  hidden: { type: boolean }
+        '400': { description: Aynı ürün veya hidden eksik. }
+        '401': { description: Personel oturumu gerekli. }
+        '403': { description: Personel rolü yetkisiz. }
+        '404': { description: Ürün bulunamadı. }
   /api/v1/admin/catalog/products/{productId}/variants:
     get:
       operationId: listAdminProductVariants
@@ -8193,6 +8321,44 @@ components:
         active: { type: boolean }
         position: { type: integer, minimum: 1, maximum: 12 }
         visibleOnStore: { type: boolean }
+    AdminRecommendationRun:
+      type: object
+      required: [id, trigger, status, startedAt, finishedAt, minSupport, windowDays, ordersConsidered, pairsWritten]
+      properties:
+        id: { type: integer, format: int64 }
+        trigger: { type: string, enum: [SCHEDULED, MANUAL] }
+        status: { type: string, enum: [SUCCEEDED, FAILED] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        minSupport: { type: integer, minimum: 3 }
+        windowDays: { type: integer, minimum: 1 }
+        ordersConsidered: { type: integer, minimum: 0 }
+        pairsWritten: { type: integer, minimum: 0 }
+        errorClass: { type: string, nullable: true, description: Hata sınıfı adı; ayrıntı veya veri içermez. }
+    AdminRecommendationOverview:
+      type: object
+      required: [shelfEnabled, jobEnabled, minSupport, windowDays, pairCount, hiddenPairCount]
+      properties:
+        shelfEnabled: { type: boolean }
+        jobEnabled: { type: boolean }
+        minSupport: { type: integer, minimum: 3 }
+        windowDays: { type: integer, minimum: 1 }
+        pairCount: { type: integer, minimum: 0 }
+        hiddenPairCount: { type: integer, minimum: 0 }
+        lastRun: { allOf: [{ $ref: '#/components/schemas/AdminRecommendationRun' }], nullable: true }
+    AdminRecommendationPair:
+      type: object
+      required: [productId, slug, name, relatedProductId, relatedSlug, relatedName, supportOrders, supportAccounts, hidden]
+      properties:
+        productId: { type: integer, format: int64 }
+        slug: { type: string }
+        name: { type: string }
+        relatedProductId: { type: integer, format: int64 }
+        relatedSlug: { type: string }
+        relatedName: { type: string }
+        supportOrders: { type: integer, minimum: 3 }
+        supportAccounts: { type: integer, minimum: 3 }
+        hidden: { type: boolean }
     PublicCatalogProductSummary:
       type: object
       required: [slug, categorySlug, name, publicPrice, currency]
