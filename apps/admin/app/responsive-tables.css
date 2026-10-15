@@ -1,0 +1,19 @@
+/* Visually hidden header text for action columns without a visible title. */
+.table-stack-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Responsive list tables (8. tur): below 640px a `table[data-stack]` (marked by ResponsiveTables) becomes card rows.
+   Each cell shows its column header from data-label; the real header row stays in the accessibility tree. */
+@media (max-width: 640px) {
+  table[data-stack] { display: block; min-width: 0; width: 100%; }
+  table[data-stack] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table[data-stack] tbody, table[data-stack] tfoot { display: block; }
+  table[data-stack] tr { display: block; margin: 0 0 10px; padding: 4px 12px; border: 1px solid var(--admin-line); border-radius: 12px; background: #fff; }
+  table[data-stack] td, table[data-stack] th[scope="row"] { display: grid; grid-template-columns: minmax(84px, 36%) minmax(0, 1fr); gap: 10px; align-items: start; padding: 9px 0; border-bottom: 1px solid #edf0ef; overflow-wrap: anywhere; text-align: left; font-size: 13px; }
+  table[data-stack] td:last-child { border-bottom: 0; }
+  /* The label repeats the (still exposed) column header, so give it empty alt text: cell names stay the cell content. */
+  table[data-stack] td::before { content: attr(data-label); content: attr(data-label) / ""; color: var(--admin-muted); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  table[data-stack] td[data-label=""] { grid-template-columns: minmax(0, 1fr); }
+  table[data-stack] td[data-label=""]::before { content: none; }
+  .table-wrap:has(> table[data-stack]) { overflow: visible; border: 0; border-radius: 0; background: transparent; }
+  table[data-stack] .table-action { white-space: normal; }
+}

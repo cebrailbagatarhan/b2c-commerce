@@ -78,6 +78,7 @@ class RecommendationIntegrationTests {
         properties.setMinSupport(3);
         properties.setMaxOrderProducts(30);
         properties.setPerProductLimit(20);
+        properties.setMinConfidence(0);
     }
 
     @Test
@@ -102,7 +103,8 @@ class RecommendationIntegrationTests {
         // Stored rows never fall under the floor, and carry no order or account identifiers.
         assertThat(count("catalog_copurchase_pairs where support_orders < 3 or support_accounts < 3")).isZero();
         assertThat(jdbc.queryForList("select column_name from information_schema.columns where table_name = 'catalog_copurchase_pairs'", String.class))
-            .containsExactlyInAnyOrder("product_id", "related_product_id", "support_orders", "support_accounts", "computed_at");
+            .containsExactlyInAnyOrder("product_id", "related_product_id", "support_orders", "support_accounts", "computed_at",
+                "confidence", "lift", "score");
     }
 
     @Test
@@ -201,6 +203,73 @@ class RecommendationIntegrationTests {
         // Unknown slug and malformed slug.
         assertThat(publicShelf("nope")).isEmpty();
         mvc.perform(get("/api/v1/catalog/products/Bad_Slug/also-bought")).andExpect(status().isBadRequest());
+    }
+
+    /** Best-seller B shares 4 orders with A, niche C shares 3. Raw support would put B first. */
+    private void bestSellerScenario(long a, long b, long c, long f1, long f2) {
+        for (int i = 0; i < 4; i++) order(accounts.get(i), "PAID", "UNFULFILLED", a, b);
+        for (int i = 0; i < 3; i++) order(accounts.get(i), "PAID", "UNFULFILLED", a, c);
+        for (int i = 0; i < 20; i++) order(accounts.get(i % 4), "PAID", "UNFULFILLED", b, i % 2 == 0 ? f1 : f2);
+    }
+
+    @Test
+    void bestSellerDoesNotDominateWhenRankedByLiftTimesConfidence() {
+        long a = visible("a");
+        long b = visible("best");
+        long c = visible("niche");
+        bestSellerScenario(a, b, c, visible("f1"), visible("f2"));
+        service.recompute(null, "SCHEDULED");
+
+        // support(a,best)=4 > support(a,niche)=3, yet the niche pair has far higher lift.
+        assertThat(jdbc.queryForObject("select support_orders from catalog_copurchase_pairs where product_id = ? and related_product_id = ?",
+            Integer.class, a, b)).isEqualTo(4);
+        assertThat(shelf("p-a")).containsExactly("p-niche", "p-best");
+
+        // N=27 basket orders, orders(a)=7, orders(best)=24, orders(niche)=3.
+        var best = jdbc.queryForMap("select confidence, lift, score from catalog_copurchase_pairs where product_id = ? and related_product_id = ?", a, b);
+        assertThat((BigDecimal) best.get("confidence")).isEqualByComparingTo("0.571429");
+        assertThat((BigDecimal) best.get("lift")).isEqualByComparingTo("0.642857");
+        var niche = jdbc.queryForMap("select confidence, lift, score from catalog_copurchase_pairs where product_id = ? and related_product_id = ?", a, c);
+        assertThat((BigDecimal) niche.get("confidence")).isEqualByComparingTo("0.428571");
+        assertThat((BigDecimal) niche.get("lift")).isEqualByComparingTo("3.857143");
+        assertThat((BigDecimal) niche.get("score")).isGreaterThan((BigDecimal) best.get("score"));
+    }
+
+    @Test
+    void minimumConfidenceDropsWeakPairsButNeverTouchesTheKFloor() {
+        long a = visible("a");
+        long b = visible("best");
+        long c = visible("niche");
+        bestSellerScenario(a, b, c, visible("f1"), visible("f2"));
+        properties.setMinConfidence(0.5);
+        service.recompute(null, "SCHEDULED");
+        assertThat(shelf("p-a")).containsExactly("p-best");   // niche confidence 0.43 < 0.5
+        properties.setMinConfidence(0);
+        service.recompute(null, "SCHEDULED");
+        assertThat(shelf("p-a")).containsExactly("p-niche", "p-best");
+        properties.setMinConfidence(7);
+        assertThat(properties.getMinConfidence()).isEqualTo(1.0);
+        properties.setMinConfidence(-1);
+        assertThat(properties.getMinConfidence()).isZero();
+    }
+
+    @Test
+    void extremeLiftCannotBypassTheAnonymityFloor() {
+        long a = visible("a");
+        long rare = visible("rare");
+        long common = visible("common");
+        // a+rare in only 2 orders: lift is enormous (rare appears nowhere else) but the pair is below k=3.
+        order(accounts.get(0), "PAID", "UNFULFILLED", a, rare);
+        order(accounts.get(1), "PAID", "UNFULFILLED", a, rare);
+        // a+common in 3 orders from 3 accounts passes.
+        for (int i = 0; i < 3; i++) order(accounts.get(i), "PAID", "UNFULFILLED", a, common);
+        // 3 orders of a+oneBuyer from a single account: passes the order floor, fails the account floor.
+        long oneBuyer = visible("onebuyer");
+        for (int i = 0; i < 3; i++) order(accounts.get(3), "PAID", "UNFULFILLED", a, oneBuyer);
+        service.recompute(null, "SCHEDULED");
+        assertThat(shelf("p-a")).containsExactly("p-common");
+        assertThat(count("catalog_copurchase_pairs where support_orders < 3 or support_accounts < 3")).isZero();
+        assertThat(count("catalog_copurchase_pairs where product_id = " + a + " and related_product_id in (" + rare + "," + oneBuyer + ")")).isZero();
     }
 
     @Test

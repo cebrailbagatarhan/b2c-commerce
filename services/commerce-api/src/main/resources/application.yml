@@ -326,6 +326,8 @@ recommendations:
   window-days: ${RECOMMENDATIONS_WINDOW_DAYS:365}
   max-order-products: ${RECOMMENDATIONS_MAX_ORDER_PRODUCTS:30}
   per-product-limit: ${RECOMMENDATIONS_PER_PRODUCT_LIMIT:20}
+  # Minimum confidence (0..1) of A->B to keep a pair; 0 keeps everything that passes the k floor.
+  min-confidence: ${RECOMMENDATIONS_MIN_CONFIDENCE:0}
   max-pending-per-account: ${PRODUCT_REVIEW_MAX_PENDING_PER_ACCOUNT:10}
 
 # Field web vitals (RUM, N20): anonymous hourly histograms, see V40__web_vitals.sql.
