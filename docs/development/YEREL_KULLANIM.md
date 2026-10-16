@@ -1,6 +1,6 @@
-# Bilgisayarda Railway olmadan kullanım
+# Bilgisayarda kullanım
 
-Bu kurulum mağaza, yönetim paneli, Java API ve PostgreSQL'i birlikte çalıştırır. Railway hesabı, Railway CLI, bulut veritabanı veya canlı ortam parolası istemez. Bilgisayara ayrıca Node.js, Java ya da PostgreSQL kurulmaz.
+Bu kurulum mağaza, yönetim paneli, Java API ve PostgreSQL'i birlikte çalıştırır. Bulut hesabı, bulut veritabanı veya canlı ortam parolası istemez. Bilgisayara ayrıca Node.js, Java ya da PostgreSQL kurulmaz.
 
 ## İlk açılış
 
@@ -26,7 +26,7 @@ Komutları proje klasöründe çalıştır. Başlatma dosyasını başka dizinde
 | Durumu gör | `baslat.cmd durum` | `bash baslat.sh durum` |
 | Son hata kayıtlarını gör | `baslat.cmd gunluk` | `bash baslat.sh gunluk` |
 
-Normal açılış hazır imajları kullanır; derlemeyi tekrarlamaz. İlk kurulum tamamlandıktan sonra yerel işlevler Railway bağlantısı olmadan çalışır. Yeni kod veya silinmiş Docker imajları için tekrar internet gerekir. Bilgisayarı yeniden açınca önce Docker'ı, ardından başlatma dosyasını aç.
+Normal açılış hazır imajları kullanır; derlemeyi tekrarlamaz. İlk kurulum tamamlandıktan sonra yerel işlevler internet bağlantısı olmadan çalışır. Yeni kod veya silinmiş Docker imajları için tekrar internet gerekir. Bilgisayarı yeniden açınca önce Docker'ı, ardından başlatma dosyasını aç.
 
 ## Veriler nerede kalır?
 
@@ -56,7 +56,7 @@ Arama PostgreSQL yedeğini kullanır; Redis ve Elasticsearch kurulması gerekmez
 
 Aynı tarayıcıda panel ve müşteri hesabı birlikte açık kalabilir. API istek türüne göre doğru oturumu seçer; birinden çıkış yapmak diğer oturumu sonlandırmaz.
 
-Mevcut `Dockerfile.railway` dosyaları standart Docker dosyalarıdır; adlarında Railway geçmesi bir Railway bağlantısı veya hesabı gerektirmez. Aynı kod kullanılır, ikinci bir site kopyası oluşturulmaz. `infra/compose.dev.yml` ile daha önce oluşturulmuş veritabanı bu kurulumun ayrı volume'una otomatik taşınmaz.
+Servislerin `Dockerfile` dosyaları standart Docker dosyalarıdır. Aynı kod kullanılır, ikinci bir site kopyası oluşturulmaz. `infra/compose.dev.yml` ile daha önce oluşturulmuş veritabanı bu kurulumun ayrı volume'una otomatik taşınmaz.
 
 ## Doğrulama
 

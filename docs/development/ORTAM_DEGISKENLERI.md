@@ -1,6 +1,6 @@
 # Ortam değişkenleri ve canlı açılış kontrol listesi
 
-Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki her `${ENV:varsayılan}` değerini ve mağaza/panel (Next.js) değişkenlerini listeler. Gerçek değerler repoya, loglara veya metrik etiketlerine yazılmaz; `services/commerce-api/.env.example` yalnız güvenli yer tutucular içerir. "Secret" sütunu evet ise değer yalnız sağlayıcının secret deposunda (Railway variables vb.) tutulur.
+Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki her `${ENV:varsayılan}` değerini ve mağaza/panel (Next.js) değişkenlerini listeler. Gerçek değerler repoya, loglara veya metrik etiketlerine yazılmaz; `services/commerce-api/.env.example` yalnız güvenli yer tutucular içerir. "Secret" sütunu evet ise değer yalnız sağlayıcının secret deposunda tutulur.
 
 Üretimde bir değişken "zorunlu" ise varsayılan değer güvenli veya yeterli **değildir**. Varsayılanın çalışan ortamda ne olduğunu ayarları okuyarak doğrula; bu belge çalışan ortamın kanıtı değildir.
 
@@ -48,7 +48,7 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 | `CATALOG_ANOMALY_PRICE_CHANGE_PERCENT` | `30` | hayır | Fiyat değişimi (`PRICE_INCREASE`/`PRICE_DROP`) uyarı eşiği (yüzde, her iki yön) | hayır |
 | `CATALOG_ANOMALY_PRICE_CRITICAL_PERCENT` | `70` | hayır | Fiyat değişimi KRİTİK eşiği (yüzde). Fiyatın 0'a/boşa çekilmesi her zaman KRİTİK | hayır |
 
-**Metrik uç noktası tasarımı.** Railway yalnız servis portunu yönlendirir ve sağlık kontrolü ana porta gider; ayrı yönetim portu (`management.server.port`) sağlık uç noktalarını da taşıyacağından platform kontrolünü bozardı. Bu yüzden `/actuator/prometheus` ana portta kalır ama `MetricsAccessFilter` ile **Bearer token olmadan kapalıdır** (token yoksa 404, yanlışsa 401). Mağaza ve panel BFF'leri yalnız `/api/**` yolunu proxy'ler, tarayıcı bu uca erişemez. Toplayıcıyı (Prometheus/Grafana Agent) mümkünse Railway özel ağından çalıştır ve token'ı secret olarak ver. `/actuator/health` (liveness/readiness) açık kalır. Metrik etiketleri sabit kümedir (`check`, `metric`); kimlik, e-posta veya içerik etiket olmaz.
+**Metrik uç noktası tasarımı.** Barındırma platformları genelde yalnız servis portunu yönlendirir ve sağlık kontrolü ana porta gider; ayrı yönetim portu (`management.server.port`) sağlık uç noktalarını da taşıyacağından platform kontrolünü bozardı. Bu yüzden `/actuator/prometheus` ana portta kalır ama `MetricsAccessFilter` ile **Bearer token olmadan kapalıdır** (token yoksa 404, yanlışsa 401). Mağaza ve panel BFF'leri yalnız `/api/**` yolunu proxy'ler, tarayıcı bu uca erişemez. Toplayıcıyı (Prometheus/Grafana Agent) mümkünse özel ağdan çalıştır ve token'ı secret olarak ver. `/actuator/health` (liveness/readiness) açık kalır. Metrik etiketleri sabit kümedir (`check`, `metric`); kimlik, e-posta veya içerik etiket olmaz.
 
 ### Saha web vitals (N20)
 

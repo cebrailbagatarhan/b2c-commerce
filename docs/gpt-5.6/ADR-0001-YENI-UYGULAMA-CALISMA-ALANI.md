@@ -16,7 +16,7 @@ Repo tek satıcılı 29 Harf AVM B2C mağazasıdır. İlk geçişte korunan Lara
 | contracts/openapi | API sözleşmesi ve tip üretimi |
 | infra | Altyapı tanımları |
 
-Frontend uygulamaları ve sözleşme paketi kendi package-lock dosyalarını kullanır. Kök package.json yalnız ortak komutları yönlendirir; bağımlılık içermez. Platform CI bu uygulamaları doğrular. Her servis kendi Dockerfile.railway dosyasıyla repo kökü build bağlamından dağıtılır.
+Frontend uygulamaları ve sözleşme paketi kendi package-lock dosyalarını kullanır. Kök package.json yalnız ortak komutları yönlendirir; bağımlılık içermez. Platform CI bu uygulamaları doğrular. Her servis kendi Dockerfile dosyasıyla repo kökü build bağlamından derlenir.
 
 ## Sınırlar
 

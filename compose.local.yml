@@ -1,6 +1,6 @@
 name: 29harf-local
 
-# Railway ve host Node/Java kurulumu gerektirmeyen yerel uygulama.
+# Host Node/Java kurulumu gerektirmeyen yerel uygulama.
 # baslat.cmd veya bash baslat.sh ile calistirin; parolalar yerelde uretilir.
 services:
   postgres:
@@ -21,7 +21,7 @@ services:
     image: 29harf-local-commerce-api
     build:
       context: .
-      dockerfile: services/commerce-api/Dockerfile.railway
+      dockerfile: services/commerce-api/Dockerfile
     environment:
       API_PORT: "8081"
       DB_URL: jdbc:postgresql://postgres:5432/commerce
@@ -86,7 +86,7 @@ services:
     image: 29harf-local-storefront
     build:
       context: .
-      dockerfile: apps/storefront/Dockerfile.railway
+      dockerfile: apps/storefront/Dockerfile
     environment:
       PORT: "3000"
       COMMERCE_API_BASE_URL: http://commerce-api:8081
@@ -107,7 +107,7 @@ services:
     image: 29harf-local-admin
     build:
       context: .
-      dockerfile: apps/admin/Dockerfile.railway
+      dockerfile: apps/admin/Dockerfile
     environment:
       PORT: "3001"
       COMMERCE_API_BASE_URL: http://commerce-api:8081

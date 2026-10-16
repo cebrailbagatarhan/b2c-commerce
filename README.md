@@ -19,9 +19,9 @@
 
 Güncel bütünleşmiş kod `main` dalındadır. [Kayıpsız çekme ve dal çalışma akışı](docs/development/GIT_CALISMA_AKISI.md), yeni klonlama, mevcut kopya ve ayrışmış yerel commit durumlarını açıklar. `main`e birleştirme canlı yayın izni değildir; kullanıcı açıkça istemeden deployment yapılmaz.
 
-## Railway olmadan bilgisayarda açma
+## Bilgisayarda açma
 
-Bilgisayarda **Docker Desktop** kurulu ve açık olsun (Linux: Docker Engine + Compose). Node.js, Java, PostgreSQL veya Railway hesabını ayrıca kurman gerekmez. Repo ZIP olarak indirilmişse önce klasöre çıkart.
+Bilgisayarda **Docker Desktop** kurulu ve açık olsun (Linux: Docker Engine + Compose). Node.js, Java veya PostgreSQL ayrıca kurman gerekmez. Repo ZIP olarak indirilmişse önce klasöre çıkart.
 
 - **Windows:** `baslat.cmd` dosyasına çift tıkla.
 - **macOS / Linux:** proje klasöründe `bash baslat.sh` çalıştır.
@@ -83,9 +83,9 @@ API entegrasyon testleri Docker/Testcontainers kullanır. Browser testleri için
 Üç ayrı servis dağıtılır; her Docker build için bağlam repo köküdür:
 
 ```bash
-docker build -f apps/storefront/Dockerfile.railway -t 29harf-storefront .
-docker build -f apps/admin/Dockerfile.railway -t 29harf-admin .
-docker build -f services/commerce-api/Dockerfile.railway -t 29harf-commerce-api .
+docker build -f apps/storefront/Dockerfile -t 29harf-storefront .
+docker build -f apps/admin/Dockerfile -t 29harf-admin .
+docker build -f services/commerce-api/Dockerfile -t 29harf-commerce-api .
 ```
 
 Platformda her servis için ilgili Dockerfile yolu açıkça seçilmelidir. Storefront ve admin sunucularının `COMMERCE_API_BASE_URL` değeri Java API adresini göstermelidir. Kök Dockerfile ve PHP servisi bulunmaz. Bu repo temizliği çalışan sunucularda veya veritabanlarında silme işlemi yapmaz.
