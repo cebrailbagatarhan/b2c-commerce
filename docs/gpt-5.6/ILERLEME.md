@@ -9,7 +9,7 @@ Dört Sonnet ajanı; üçü Sonnet kullanım limitine takıldı ve sıfırlanın
 - **Belge yaşam döngüsü ve yayın (migration yok):** S3'teki sahipsiz özel belgeleri temizleyen işçi (varsayılan kapalı ve deneme kipinde, 24 saat bekleme, çalıştırma başına üst sınır, sayılarla denetim); iptal edilen kargo etiketleri commit sonrası depodan silinir. Uygulamada sipariş/fatura silen yol yoktur; KVKK silmesi hesabı anonimleştirir. `scripts/release/smoke.sh` (sağlık, sayfalar, CSP/güvenlik başlıkları, katalogda B2B fiyat alanı sızıntısı, panel girişi; sır gerektirmez) ve `scripts/release/migration-dry-run.sh` (yedeği geçici veritabanına açıp migration uygular, satır sayısı kaybında hata). CI'da shellcheck işi ve `catalog-integration`'da smoke adımı. N21'e staging kontrol listesi, yayın adımları ve geri dönüş ölçütleri.
 - **Panel tabloları ve öneri sıralaması (V50):** 640 px altında tüm panel tabloları etiketli kart satırlarına dönüşür (tek ortak bileşen, tablo semantiği ve axe korunur). "Birlikte alınanlar" `confidence × lift` ile sıralanır; `RECOMMENDATIONS_MIN_CONFIDENCE` (varsayılan 0); 3 sipariş ve 3 müşteri tabanı değişmedi. V50 öncesi çiftler bir sonraki hesaplamaya kadar destek sırasıyla gelir.
 - **SEO ve erişilebilirlik:** JSON-LD script'leri CSP nonce'u taşır; Organization gerçek logo; koleksiyonlarda BreadcrumbList; kategori kanonik URL'si temiz, iki ve üzeri filtre ya da sıralama `noindex,follow`; başlık ≤60, açıklama 50–160 karakter; OpenGraph/Twitter kartları. 3–7. tur sayfalarına axe taraması; bir kontrast hatası düzeltildi; sepette ekran okuyucu duyurusu. Ayrıntı [N20_SEO_ERISILEBILIRLIK.md](N20_SEO_ERISILEBILIRLIK.md).
-- **Canlı gösterim hazırlığı:** [CANLI_GOSTERIM.md](CANLI_GOSTERIM.md) bilgisayar (Docker) ve Railway adımlarını, değişken kontrolünü, smoke doğrulamasını ve geri dönüşü içerir. Railway salt okunur kontrol edildi: uygulama servisleri 29 Eylül yayınında ve uykuda; deployment kullanıcı talimatına kadar yapılmaz.
+- **Canlı gösterim hazırlığı:** [CANLI_GOSTERIM.md](CANLI_GOSTERIM.md) bilgisayar (Docker) adımlarını, değişken kontrolünü, smoke doğrulamasını ve geri dönüşü içerir. Railway salt okunur kontrol edildi: uygulama servisleri 29 Eylül yayınında ve uykuda; deployment kullanıcı talimatına kadar yapılmaz.
 
 Birleşik dalda: tam backend paketi yerel PostgreSQL 16'ya karşı 606/606 (8 dk 53 sn; Redis ve Elasticsearch konteyner testleri hariç), OpenAPI ve `tsc` temiz, mağaza birim 107/107, panel birim 47/47, Inter'siz panel Playwright 221/221, mağaza 92 başarılı/15 yalnız-API atlanan, öneri paketi 10/10. [PR #50](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/pull/50) CI'ında (`3a7a509`, [Platform CI 38776390127](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/38776390127)) ilk koşuda on işin tamamı başarılı: commerce-api 609 Java/PostgreSQL 18.6 testi (0 hata/atlama; ortak sunucuyla iş süresi ~17 dk'dan 11 dk 50 sn'ye indi), admin ve storefront Playwright, DB→API→mağaza 13 test, yayın smoke betiği 13/13 kontrol, demo ödeme ve yorum uçtan uca testleri, shellcheck (release-scripts), kontrat, alarm kuralları, PostgreSQL kalıcılık, yerel kurulum ve Windows başlatıcı. Gerçek ödeme, Netsis, kargo, e-posta, S3 ve canlı deployment yok.
 
@@ -503,6 +503,32 @@ Yapılmayan kontroller ve nedeni: Gerçek ödeme sağlayıcısı sandbox, 3D Sec
 Migration / geri dönüş etkisi: V9 yalnız yeni order/reservation/payment/reconciliation tablolarını ekler; mevcut katalog, sepet ve checkout verisini dönüştürmez. Sipariş snapshot'ları kaynak tablolardaki sonradan değişikliklerden etkilenmez. Legacy Laravel DB/runtime etkilenmez.
 Kalan dış bağımlılık: N13 için bloklayıcı yok. N14 için seçilecek ödeme sağlayıcısı hesabı/sandbox secret/webhook sözleşmesi gerekir.
 Sıradaki hazır görev: N14 gerçek ödeme sağlayıcısı ve 3D Secure HAZIR; N15 Netsis sipariş aktarımı ve N16 hesap sipariş geçmişi de N13 sonrası açıldı.
+```
+
+```text
+Görev / durum: Railway kapatma (16 Ekim 2026) / KISMEN — çalışan yayınların durdurulması kullanıcı işlemi bekliyor
+Base commit / değişiklik commit'i / PR: 1855bf5 / bu commit / PR yok
+Değişen dosyalar: AGENTS.md (Railway kapalı kuralı); docs/gpt-5.6/CANLI_GOSTERIM.md (B bölümü uyarısı); bu kayıt.
+Karşılanan kabul ölçütleri: Otomatik açılma yolları kontrol edildi: storefront/admin/commerce-api watchPatterns=/__manual_release_only__/** (push yayın tetiklemez), GitHub Actions'ta Railway yayını yok, redis/Postgres imaj servisi. Ajanlar için "kullanıcı açık talimatı olmadan Railway'i açma" kuralı eklendi.
+Çalıştırılan komutlar ve sonuç: Railway MCP get-status/describe-service: 5 servis SUCCESS (çalışıyor). Railway agent kullanım limiti dolu; Railway CLI/API token ortamda yok; MCP'de deployment "Remove/stop" aracı yok.
+UI / API / DB / EXT kanıtı: EXT — Railway MCP okuma çıktıları.
+Yapılmayan kontroller ve nedeni: Aktif yayınlar durdurulamadı (araç/yetki yok). Kullanıcı dashboard'da her servis → aktif yayın → ⋮ → Remove yapmalı.
+Migration / geri dönüş etkisi: Yok. Servis, volume, değişken ve domain silinmedi.
+Kalan dış bağımlılık: Kullanıcının Railway dashboard'dan 5 yayını Remove etmesi.
+Sıradaki hazır görev: Değişmedi.
+```
+
+```text
+Görev / durum: Railway'i repodan çıkarma (16 Ekim 2026) / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: ccr-b6378b7c-rlldmf dalı / bu commit / PR yok
+Değişen dosyalar: Dockerfile.railway → Dockerfile (storefront, admin, commerce-api); compose.local.yml ve README build yolları; Railway adreslerine giden live-e2e testi, playwright.live.config.ts ve live-browser-review.yml silindi; AGENTS.md, CANLI_GOSTERIM.md (Railway bölümü çıkarıldı), YEREL_KULLANIM.md, ORTAM_DEGISKENLERI.md, GIT_CALISMA_AKISI.md, YOL_HARITASI.md, MetricsAccessFilter yorumu, admin start.mjs yorumu.
+Karşılanan kabul ölçütleri: Güncel kod, yapılandırma ve CI Railway'e başvurmaz. Tarihsel görev kayıtları (N06/N17/N21/N26/N27/N30, ILERLEME) geçmiş kanıt olduğu için değiştirilmedi.
+Çalıştırılan komutlar ve sonuç: docker compose -f compose.local.yml config — üç build yolu yeni Dockerfile adlarına çözüldü, hata yok. Kalan Railway referansları grep ile tarandı; yalnız tarihsel kayıtlar ve AGENTS.md kuralı kaldı.
+UI / API / DB / EXT kanıtı: Runtime kodu değişmedi; yalnız Dockerfile adı ve yorumlar.
+Yapılmayan kontroller ve nedeni: Railway hesabındaki 29harf-b2c-test projesine dokunulmadı (kullanıcı yalnız repodan çıkarmayı seçti). O servislerin Dockerfile yolu artık repoda yok; elle yayın denenirse build düşer.
+Migration / geri dönüş etkisi: Yok.
+Kalan dış bağımlılık: Railway projesini kapatmak/silmek kullanıcının panel işlemidir.
+Sıradaki hazır görev: Değişmedi.
 ```
 
 ## Her görev sonrası kayıt şablonu

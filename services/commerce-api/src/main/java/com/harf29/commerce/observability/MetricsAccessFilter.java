@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Guards {@code /actuator/prometheus}. The endpoint shares the public API port (Railway only
- * health-checks and routes that port), so it is closed unless {@code METRICS_TOKEN} is set
+ * Guards {@code /actuator/prometheus}. The endpoint shares the public API port (hosting platforms
+ * typically health-check and route only that port), so it is closed unless {@code METRICS_TOKEN} is set
  * and the scraper presents it as {@code Authorization: Bearer <token>}.
  *
  * <ul>

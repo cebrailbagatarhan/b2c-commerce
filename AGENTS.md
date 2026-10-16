@@ -6,6 +6,10 @@ Kullanıcı yeni mağazanın Laravel/PHP yerine **React + TypeScript + Next.js**
 
 Ürün: 29 Harf AVM için tek satıcılı B2C mağaza. Tasarım Trendyol/Hepsiburada'ya yakın alışveriş düzeni, marka/logolar 29 Harf. React/Java ile aynı teknoloji ailesi kullanılır; şirketlerin tüm özel mimarisinin birebir bilindiği iddia edilmez.
 
+## Railway kaldırıldı — 16 Ekim 2026
+
+Kullanıcı talimatıyla Railway repodan çıkarıldı: Railway'e özel Dockerfile adları, Railway adreslerine giden canlı tarayıcı testi ve Railway yayın adımları kaldırıldı. Railway dosyası, ayarı, belgesi veya yayın adımı yeniden ekleme; kullanıcının açık ve yeni talimatı olmadan Railway'de deploy, redeploy, restart veya servis oluşturma yapma. Railway hesabındaki mevcut proje bu repo değişikliğiyle silinmez.
+
 ## İlk okuma sırası
 
 1. docs/gpt-5.6/README.md
@@ -19,7 +23,7 @@ Eski B2B uygulaması ve T görev arşivi 27 Eylül 2026 kullanıcı talimatıyla
 ## Uygulama yönü
 
 - Yeni hedefler: apps/storefront, apps/admin, packages/ui, services/commerce-api, contracts/openapi, infra.
-- 27 Eylül 2026 kararı: repo yalnız React/Java B2C uygulamasını içerir. Eski Laravel/Livewire, cari/bayi ekranları, PHP Dockerfile ve PHP CI kaldırılmıştır; bunları yeniden ekleme. Servislerin kendi Dockerfile.railway dosyalarını repo kökü bağlamıyla kullan.
+- 27 Eylül 2026 kararı: repo yalnız React/Java B2C uygulamasını içerir. Eski Laravel/Livewire, cari/bayi ekranları, PHP Dockerfile ve PHP CI kaldırılmıştır; bunları yeniden ekleme. Servislerin kendi Dockerfile dosyalarını repo kökü bağlamıyla kullan.
 - PostgreSQL/Flyway, Redis, Elasticsearch ve S3/CDN yeni mimarinin parçalarıdır.
 - İş kuralları Java backend'de; Next.js sayfa/BFF katmanıdır. Yetki denetimi backend'de yapılır.
 - Finansal hesap Java BigDecimal ve DB NUMERIC ile yapılır.

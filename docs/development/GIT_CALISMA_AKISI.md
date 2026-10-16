@@ -42,4 +42,4 @@ Kaydedilmemiş değişiklik varsa önce kendi çalışma dalınızda dosyaları 
 
 Yeni işler güncel `main`den açılır; PR doğrudan `main`i hedefler. Testleri geçen teslimler merge commit’iyle alınır; paylaşılan geçmiş yeniden yazılmaz. Aktif PR dalında yapılan işi almak isteyen geliştirici o dalı ayrıca seçer.
 
-`main`e merge, canlı yayın izni değildir. Kullanıcının açık yayın talimatı gelene kadar deployment ve üretim migration çalıştırılmaz. 2 Ekim 2026 kontrolünde Railway’in üç uygulama servisindeki watchPatterns `/__manual_release_only__/**` idi. Bu tarihsel kontrol, gelecekte ayarların değişmeyeceği garantisi değildir; her yayın öncesi tekrar doğrulanır.
+`main`e merge, canlı yayın izni değildir. Kullanıcının açık yayın talimatı gelene kadar deployment ve üretim migration çalıştırılmaz.

@@ -1,4 +1,4 @@
-// Starts `next start` on $PORT (Railway/Docker), defaulting to 3001 locally.
+// Starts `next start` on $PORT (Docker), defaulting to 3001 locally.
 // Cross-platform replacement for `next start -p 3001`, which ignored PORT.
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";

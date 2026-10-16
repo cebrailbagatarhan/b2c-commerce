@@ -47,7 +47,7 @@ Bu kaynaklar farklı ekiplerin farklı tarihlerdeki paylaşımlarıdır; içleri
 | infra | Docker Compose ve ortama özgü dağıtım tanımları |
 | docs/gpt-5.6 | Aktif görevler, kararlar, kanıt ve ilerleme |
 
-Bu çalışma alanları repoda mevcuttur. Eski PHP uygulaması ve dağıtımı kaldırılmıştır. Üç uygulama servisi kendi Dockerfile.railway dosyasıyla dağıtılır; doğrulama Platform CI üzerinden yapılır. Tamamlanma durumu ilerleme kaydı ve gerçek test kanıtıyla belirlenir.
+Bu çalışma alanları repoda mevcuttur. Eski PHP uygulaması ve dağıtımı kaldırılmıştır. Üç uygulama servisi kendi Dockerfile dosyasıyla derlenir; doğrulama Platform CI üzerinden yapılır. Tamamlanma durumu ilerleme kaydı ve gerçek test kanıtıyla belirlenir.
 
 İş kuralları Spring Boot'tadır. Next.js sunucu katmanı sayfa hazırlama ve gerektiğinde BFF/session aracılığı yapar; stok, sipariş veya fiyat hesabının ikinci kopyasını üretmez. Tarayıcı PostgreSQL/Redis/Netsis'e doğrudan erişmez. Admin ve müşteri yetkileri API'de denetlenir.
 
