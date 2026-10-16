@@ -505,6 +505,19 @@ Kalan dış bağımlılık: N13 için bloklayıcı yok. N14 için seçilecek öd
 Sıradaki hazır görev: N14 gerçek ödeme sağlayıcısı ve 3D Secure HAZIR; N15 Netsis sipariş aktarımı ve N16 hesap sipariş geçmişi de N13 sonrası açıldı.
 ```
 
+```text
+Görev / durum: Railway kapatma (16 Ekim 2026) / KISMEN — çalışan yayınların durdurulması kullanıcı işlemi bekliyor
+Base commit / değişiklik commit'i / PR: 1855bf5 / bu commit / PR yok
+Değişen dosyalar: AGENTS.md (Railway kapalı kuralı); docs/gpt-5.6/CANLI_GOSTERIM.md (B bölümü uyarısı); bu kayıt.
+Karşılanan kabul ölçütleri: Otomatik açılma yolları kontrol edildi: storefront/admin/commerce-api watchPatterns=/__manual_release_only__/** (push yayın tetiklemez), GitHub Actions'ta Railway yayını yok, redis/Postgres imaj servisi. Ajanlar için "kullanıcı açık talimatı olmadan Railway'i açma" kuralı eklendi.
+Çalıştırılan komutlar ve sonuç: Railway MCP get-status/describe-service: 5 servis SUCCESS (çalışıyor). Railway agent kullanım limiti dolu; Railway CLI/API token ortamda yok; MCP'de deployment "Remove/stop" aracı yok.
+UI / API / DB / EXT kanıtı: EXT — Railway MCP okuma çıktıları.
+Yapılmayan kontroller ve nedeni: Aktif yayınlar durdurulamadı (araç/yetki yok). Kullanıcı dashboard'da her servis → aktif yayın → ⋮ → Remove yapmalı.
+Migration / geri dönüş etkisi: Yok. Servis, volume, değişken ve domain silinmedi.
+Kalan dış bağımlılık: Kullanıcının Railway dashboard'dan 5 yayını Remove etmesi.
+Sıradaki hazır görev: Değişmedi.
+```
+
 ## Her görev sonrası kayıt şablonu
 
 ```text

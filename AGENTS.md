@@ -6,6 +6,10 @@ Kullanıcı yeni mağazanın Laravel/PHP yerine **React + TypeScript + Next.js**
 
 Ürün: 29 Harf AVM için tek satıcılı B2C mağaza. Tasarım Trendyol/Hepsiburada'ya yakın alışveriş düzeni, marka/logolar 29 Harf. React/Java ile aynı teknoloji ailesi kullanılır; şirketlerin tüm özel mimarisinin birebir bilindiği iddia edilmez.
 
+## Railway kapalı — 16 Ekim 2026
+
+Kullanıcı Railway tarafının tamamen kapatılmasını ve **kendisi açıkça söyleyene kadar** kapalı kalmasını istedi. Kullanıcının yeni ve açık talimatı olmadan Railway'de deploy, redeploy, restart, servis oluşturma, uyku/replika değişikliği veya `watchPatterns` gevşetmesi yapma; canlı gösterim için de açma. Servis, volume (`postgres-volume`), değişken ve domainler silinmez; yalnız çalışan yayınlar durdurulmuş halde tutulur. Ayrıntı: docs/gpt-5.6/CANLI_GOSTERIM.md bölüm B.
+
 ## İlk okuma sırası
 
 1. docs/gpt-5.6/README.md

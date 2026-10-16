@@ -19,6 +19,8 @@ Sorun olursa: [YEREL_KULLANIM.md](../development/YEREL_KULLANIM.md). CI'daki `lo
 
 ## B. Railway (`29harf-b2c-test` projesi, `production` ortamı)
 
+> **16 Ekim 2026 — Railway KAPALI.** Kullanıcı talimatıyla tüm servisler (`storefront`, `admin`, `commerce-api`, `redis`, `Postgres`) kapalı tutulur ve kullanıcı açıkça "aç" diyene kadar açılmaz. Otomatik yayın yoktur: üç uygulama servisinde `watchPatterns=/__manual_release_only__/**`, GitHub Actions'ta Railway yayın adımı yok, `redis`/`Postgres` imaj servisleridir. Çalışan yayınlar dashboard'da her servisin aktif yayını → ⋮ → **Remove** ile durdurulur (volume ve veri korunur). Aşağıdaki adımlar yalnız kullanıcı yeniden açma talimatı verdiğinde uygulanır.
+
 Mevcut durum (15 Ekim 2026, salt okunur kontrol): `storefront`, `admin`, `commerce-api` 29 Eylül yayınında ve uykuda (`sleepApplication`); `Postgres` (volume'lu) ve `redis` çalışıyor. Adresler:
 
 | Servis | Adres |
