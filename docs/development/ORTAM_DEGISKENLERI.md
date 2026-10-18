@@ -300,9 +300,11 @@ Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `sto
 | `STOREFRONT_CSP_MEDIA_ORIGINS` | storefront | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | **medya CDN'i kullanılıyorsa evet** | `img-src`/`media-src` için virgülle ayrılmış ek kökenler (S3/CDN görsel sunucusu). Yalnız http(s) kökeni kabul edilir; yol atılır. Ürün görselleri farklı bir alan adından geliyorsa burada olmalıdır, yoksa görseller engellenir | hayır |
 | `STOREFRONT_CSP_CONNECT_ORIGINS` | storefront | boş | hayır | `connect-src` için ek kökenler (aynı kökene giden BFF ve web vitals işareti zaten serbest) | hayır |
 | `STOREFRONT_CSP_FORM_ACTION_ORIGINS` | storefront | boş | gerçek ödeme sağlayıcısı formla yönlendirirse | `form-action` için ek kökenler (barındırılan ödeme sayfası) | hayır |
+| `STOREFRONT_CSP_REPORTING` | storefront | `false` | hayır | `true` ise politikaya `report-uri /api/csp-report` ve `report-to csp-endpoint` eklenir, yanıtta `Reporting-Endpoints` başlığı gönderilir. İhlaller mağaza sunucusunun loguna `csp_violation` JSON satırı olarak yazılır (yalnız direktif, engellenen kaynağın ve betiğin **kökeni**, sayfanın ilk yol parçası, kip, satır/sütun; tam URL, sorgu, betik örneği, referrer, IP ve tarayıcı bilgisi yazılmaz). Süreç başına dakikada 120 satır; fazlası bir sonraki dakikada tek `csp_violation_dropped` satırıyla sayılır. Commerce API'ye iletilmez. | hayır |
 | `ADMIN_CSP_MODE` | admin | `enforce` | hayır | Panel için aynı (`enforce` / `report-only` / `off`) | hayır |
 | `ADMIN_CSP_MEDIA_ORIGINS` | admin | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | medya CDN'i kullanılıyorsa evet | Panel görselleri için `img-src`/`media-src` ek kökenleri | hayır |
 | `ADMIN_CSP_CONNECT_ORIGINS` | admin | boş | hayır | `connect-src` için ek kökenler | hayır |
+| `ADMIN_CSP_REPORTING` | admin | `false` | hayır | Panel için aynı raporlama (`/api/csp-report`, `app: "admin"`) | hayır |
 | `PORT` | storefront (3000), admin (3001) | platform verir | Platform verir | Dinleme portu | hayır |
 | `LOCAL_CHECK_PHASE` | yalnız yerel e2e | boş | hayır | Yerel kabul testi aşaması; canlıda yok | hayır |
 

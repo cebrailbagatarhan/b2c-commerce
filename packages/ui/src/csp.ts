@@ -18,6 +18,8 @@ export interface CspOptions {
   connectOrigins?: string[];
   /** Extra origins for form-action (e.g. a hosted payment page); same-origin is always allowed. */
   formActionOrigins?: string[];
+  /** Same-origin path that receives violation reports (report-uri + report-to); omitted = no reporting. */
+  reportPath?: string;
 }
 
 /** 128 random bits, base64. crypto.getRandomValues exists in the Edge and Node runtimes alike. */
@@ -63,6 +65,9 @@ export function buildContentSecurityPolicy(options: CspOptions): string {
   const media = options.mediaOrigins ?? [];
   const connect = options.connectOrigins ?? [];
   const formAction = options.formActionOrigins ?? [];
+  if (options.reportPath !== undefined && !/^\/[A-Za-z0-9/_-]{1,100}$/.test(options.reportPath)) {
+    throw new Error("Invalid CSP report path.");
+  }
 
   const directives: Array<[string, string[]]> = [
     ["default-src", ["'self'"]],
@@ -77,6 +82,9 @@ export function buildContentSecurityPolicy(options: CspOptions): string {
     ["base-uri", ["'self'"]],
     ["form-action", ["'self'", ...formAction]],
     ["frame-ancestors", ["'self'"]],
+    // report-uri is the fallback for browsers without the Reporting API; report-to names the group
+    // declared in the Reporting-Endpoints response header.
+    ...(options.reportPath ? ([["report-uri", [options.reportPath]], ["report-to", ["csp-endpoint"]]] as Array<[string, string[]]>) : []),
   ];
   return directives.map(([name, sources]) => `${name} ${sources.join(" ")}`).join("; ");
 }

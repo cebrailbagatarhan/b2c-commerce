@@ -531,6 +531,19 @@ Kalan dış bağımlılık: Railway projesini kapatmak/silmek kullanıcının pa
 Sıradaki hazır görev: Değişmedi.
 ```
 
+```text
+Görev / durum: CSP ihlal raporlama ucu (N20/güvenlik, 18 Ekim 2026) / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 3fea284 / bu commit / PR sonradan
+Değişen dosyalar: packages/ui/src/csp-report.ts (yeni), packages/ui/src/csp.ts (reportPath), packages/ui/package.json; apps/storefront ve apps/admin proxy.ts + app/api/csp-report/route.ts; apps/storefront/tests/csp.test.mjs, csp-report.test.mjs; ORTAM_DEGISKENLERI.md.
+Karşılanan kabul ölçütleri: GUVENLIK_INCELEMESI_6 açık maddesi "CSP rapor ucu yok" kapandı. STOREFRONT_CSP_REPORTING/ADMIN_CSP_REPORTING=true iken report-uri + report-to + Reporting-Endpoints; legacy ve Reporting API gövdeleri; yalnız köken/ilk yol parçası loglanır; 16 KB sınır, 415/413, süreç başına dakikada 120 satır ve düşen sayısı özeti. Varsayılan kapalı; migration yok.
+Çalıştırılan komutlar ve sonuç: storefront tsc temiz, test:unit 117/117; admin tsc temiz, test:unit 47/47.
+UI / API / DB / EXT kanıtı: Birim testleri sahte istekle uç davranışını (204/413/415, sanitize, sınır) doğrular. Gerçek tarayıcı rapor gönderimi Playwright ile denenmedi; varsayılan kapalı olduğundan mevcut CSP e2e testleri değişmeden geçerli.
+Yapılmayan kontroller ve nedeni: Log toplama/alarm (canlı log altyapısı yok).
+Migration / geri dönüş etkisi: Yok. Bayrak kapatılınca politika eski haline döner.
+Kalan dış bağımlılık: Canlı log toplayıcı.
+Sıradaki hazır görev: Değişmedi.
+```
+
 ## Her görev sonrası kayıt şablonu
 
 ```text

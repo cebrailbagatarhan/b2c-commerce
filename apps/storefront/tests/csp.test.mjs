@@ -65,3 +65,14 @@ test("mode parsing defaults to enforce and maps to the right header", () => {
   assert.equal(cspHeaderName("enforce"), "Content-Security-Policy");
   assert.equal(cspHeaderName("report-only"), "Content-Security-Policy-Report-Only");
 });
+
+test("report path adds report-uri and report-to only when given, and a hostile path is refused", () => {
+  const plain = buildContentSecurityPolicy({ nonce: createNonce() });
+  assert.ok(!plain.includes("report-uri"));
+  assert.ok(!plain.includes("report-to"));
+  const reporting = buildContentSecurityPolicy({ nonce: createNonce(), reportPath: "/api/csp-report" });
+  assert.equal(directive(reporting, "report-uri"), "report-uri /api/csp-report");
+  assert.equal(directive(reporting, "report-to"), "report-to csp-endpoint");
+  assert.throws(() => buildContentSecurityPolicy({ nonce: createNonce(), reportPath: "/x; script-src *" }));
+  assert.throws(() => buildContentSecurityPolicy({ nonce: createNonce(), reportPath: "https://evil.test/r" }));
+});
