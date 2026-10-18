@@ -323,3 +323,17 @@ export type InvoiceOverview = {
     errorClass?: string | null; errorCode?: string | null; attempts?: number | null;
     nextAttemptAt?: string | null; issuedAt?: string | null; triggerSource?: string | null }[];
 };
+
+export type InvoiceCreditRow = {
+  kind: "RETURN" | "CANCEL"; orderKey: string; reference: string; amount: number; currency: string;
+  createdAt?: string | null; documentKey?: string | null; documentStatus?: string | null;
+  documentNumber?: string | null; ettn?: string | null; originalDocumentNumber?: string | null;
+  errorClass?: string | null; errorCode?: string | null; attempts?: number | null;
+  nextAttemptAt?: string | null; issuedAt?: string | null; triggerSource?: string | null;
+  canIssue: boolean; blockedReason?: string | null;
+};
+
+export type InvoiceCreditOverview = {
+  providerConfigured: boolean; issuanceEnabled: boolean; autoIssue: boolean; message: string;
+  items: InvoiceCreditRow[];
+};

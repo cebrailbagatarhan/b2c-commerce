@@ -49,7 +49,11 @@ const screens: Screen[] = [
   },
   {
     name: "faturalar", path: "/faturalar", ready: "ord_ready",
-    handler: (p) => p === "invoices" ? { providerConfigured: false, issuanceEnabled: false, message: "Sağlayıcı bağlı değil.", items: [{ orderKey: "ord_ready", grandTotal: 100.5, currency: "TRY", paidAt: "2026-09-28T08:00:00Z", billingType: "BUSINESS", companyName: "Test Şirketi", status: "NOT_PREPARED", preparedAt: null }] } : undefined,
+    handler: (p) => p === "invoices" ? { providerConfigured: false, issuanceEnabled: false, message: "Sağlayıcı bağlı değil.", items: [{ orderKey: "ord_ready", grandTotal: 100.5, currency: "TRY", paidAt: "2026-09-28T08:00:00Z", billingType: "BUSINESS", companyName: "Test Şirketi", status: "NOT_PREPARED", preparedAt: null }] }
+      : p === "credit-documents" ? { providerConfigured: false, issuanceEnabled: false, autoIssue: false, message: "Sağlayıcı bağlı değil.", items: [
+        { kind: "RETURN", orderKey: "ord_ready", reference: "rf_ready", amount: 179.9, currency: "TRY", createdAt: "2026-10-02T10:00:00Z", canIssue: true },
+        { kind: "CANCEL", orderKey: "ord_cancelled", reference: "ord_cancelled", amount: 300, currency: "TRY", createdAt: "2026-10-01T10:00:00Z", canIssue: false, blockedReason: "Bu sipariş için iade faturası var; iptal belgesi düzenlenemez." },
+      ] } : undefined,
   },
   {
     name: "denetim", path: "/denetim", ready: "STAFF_LOGIN",

@@ -110,8 +110,22 @@ export type OrderTrackingEntry = {
   location: string | null;
 };
 
+/** Customer's own iade faturası / iptal belgesi; never carries internal references, numbers or errors. */
+export type OrderCreditDocument = {
+  documentKey: string;
+  kind: "RETURN" | "CANCEL";
+  title: string;
+  status: "PREPARING" | "ISSUED";
+  amount: number;
+  currency: string;
+  issuedAt: string | null;
+  documentAvailable: boolean;
+  message: string;
+};
+
 export type OrderDetail = {
   invoice?: { status: string; documentAvailable: boolean; message: string };
+  creditDocuments?: OrderCreditDocument[];
   /** Neutral processing notice; never carries ERP references or errors. */
   processing?: { state: "RECEIVED" | "PROCESSING"; message: string } | null;
   order: OrderSummary;

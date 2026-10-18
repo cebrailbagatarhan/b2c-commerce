@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { adminMutation, type InvoiceOverview } from "../../lib/admin-client";
 import { AdminLoadState, useAdminData } from "./admin-data";
 import { date, money } from "./admin-format";
+import { InvoiceCreditDocuments } from "./invoice-credit-documents";
 import { useStaff } from "./admin-shell";
 
 const labels: Record<string, string> = { WAITING_PROVIDER: "Entegratör bekleniyor", NEEDS_INFORMATION: "Bilgi eksik", NOT_PREPARED: "Hazırlık bekliyor" };
@@ -32,7 +33,8 @@ export function InvoicesScreen() {
   if (!data) return <AdminLoadState {...state} />;
   const items = data.items.filter((row) => filter === "ALL" || row.status === filter);
   const correctingRow = data.items.find((row) => row.orderKey === correcting) ?? null;
-  return <section className="admin-section">
+  return <>
+  <section className="admin-section">
     <div className="admin-section-heading"><div><span>E-fatura / e-arşiv</span><h1>Fatura hazırlığı</h1></div></div>
     <p className="admin-note" id="invoice-provider-note">{data.message}</p>
     <p className="admin-note">Son {data.items.length} ödenmiş sipariş (en fazla 200). Eski siparişlerin eksik fatura bilgileri güncel müşteri verisiyle otomatik doldurulmaz; yalnız yönetici gerekçeyle düzeltebilir.</p>
@@ -61,7 +63,9 @@ export function InvoicesScreen() {
       {items.length === 0 && <tr><td colSpan={7}>Bu durumda sipariş bulunmuyor.</td></tr>}
     </tbody></table></div>
     {correctingRow && <CorrectionForm key={correctingRow.orderKey} row={correctingRow} onDone={(text) => { setCorrecting(null); setNotice(text); state.reload(); }} />}
-  </section>;
+  </section>
+  <InvoiceCreditDocuments />
+  </>;
 }
 
 function DocumentCell({ row }: { row: Row }) {
