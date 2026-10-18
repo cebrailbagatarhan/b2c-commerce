@@ -11,7 +11,9 @@ import com.harf29.commerce.storage.PrivateDocumentStore;
 import com.harf29.commerce.storage.PrivateDocumentStores;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -165,8 +167,10 @@ public class InvoiceDocumentService {
 
     public record Claimed(
         long id, long orderId, String orderKey, String idempotencyKey, int attempts, boolean outcomeUnknown,
-        String triggerSource, String workerId
-    ) {}
+        String triggerSource, String workerId, String kind, String documentKey, String originalProviderDocumentId
+    ) {
+        public boolean isSale() { return "SALE".equals(kind); }
+    }
 
     /**
      * Claims the next due document (PENDING/FAILED whose time came, or IN_PROGRESS with an expired
@@ -188,7 +192,7 @@ public class InvoiceDocumentService {
                 updated_at = now()
             from (
                 select id from invoice_documents
-                where kind = 'SALE' and (
+                where (
                     (status in ('PENDING', 'FAILED') and next_attempt_at <= now())
                     or (status = 'IN_PROGRESS' and lease_expires_at < now()))
                 order by next_attempt_at, id
@@ -197,11 +201,13 @@ public class InvoiceDocumentService {
             ) c
             where j.id = c.id
             returning j.id, j.order_id, (select order_key from commerce_orders where id = j.order_id) as order_key,
-                      j.idempotency_key, j.attempts, j.outcome_unknown, j.trigger_source
+                      j.idempotency_key, j.attempts, j.outcome_unknown, j.trigger_source, j.kind, j.document_key,
+                      (select s.provider_document_id from invoice_documents s where s.id = j.original_document_id) as original_provider_id
             """,
             (rs, n) -> new Claimed(
                 rs.getLong("id"), rs.getLong("order_id"), rs.getString("order_key"), rs.getString("idempotency_key"),
-                rs.getInt("attempts"), rs.getBoolean("outcome_unknown"), rs.getString("trigger_source"), workerId
+                rs.getInt("attempts"), rs.getBoolean("outcome_unknown"), rs.getString("trigger_source"), workerId,
+                rs.getString("kind"), rs.getString("document_key"), rs.getString("original_provider_id")
             ),
             workerId, (double) lease);
         if (rows.isEmpty()) return Optional.empty();
@@ -232,6 +238,7 @@ public class InvoiceDocumentService {
     /** Builds the provider payload from immutable order snapshots only (never live catalog rows or the customer profile). */
     @Transactional(readOnly = true)
     public InvoicePayload buildPayload(Claimed claimed) {
+        if (!claimed.isSale()) return buildCreditPayload(claimed);
         return jdbc.query("""
             select order_key, currency, paid_at, shipping_method, coupon_code, merchandise_gross, discount,
                    shipping_gross, net_total, vat_total, grand_total,
@@ -244,9 +251,53 @@ public class InvoiceDocumentService {
             rs.getString("coupon_code"), rs.getBigDecimal("merchandise_gross"), rs.getBigDecimal("discount"),
             rs.getBigDecimal("shipping_gross"), rs.getBigDecimal("net_total"), rs.getBigDecimal("vat_total"),
             rs.getBigDecimal("grand_total"), parse(rs.getString("shipping")), parse(rs.getString("billing")),
-            parse(rs.getString("profile")), lines(claimed.orderId())
+            parse(rs.getString("profile")), lines(claimed.orderId()), "SALE", null, null
         ), claimed.orderId()).stream().findFirst()
             .orElseThrow(() -> new IllegalStateException("Sipariş bulunamadı: " + claimed.orderId()));
+    }
+
+    /**
+     * Payload of a RETURN document, built only from the snapshot stored with the document (the refund's own
+     * lines and tax) plus the order's frozen address / billing snapshots. CANCEL documents send no payload (the
+     * provider cancels the original by reference); their snapshot is kept for the audit trail.
+     */
+    private InvoicePayload buildCreditPayload(Claimed claimed) {
+        return jdbc.query("""
+            select o.order_key, o.currency, o.paid_at, o.shipping_method, o.coupon_code,
+                   o.shipping_address_snapshot::text as shipping, o.billing_address_snapshot::text as billing,
+                   o.billing_profile_snapshot::text as profile, d.snapshot::text as snapshot, d.reason,
+                   (select s.document_number from invoice_documents s where s.id = d.original_document_id) as original_number
+            from invoice_documents d join commerce_orders o on o.id = d.order_id where d.id = ?
+            """, (rs, n) -> {
+                JsonNode snapshot = parse(rs.getString("snapshot"));
+                List<Line> lines = new ArrayList<>();
+                BigDecimal merchandise = BigDecimal.ZERO;
+                for (JsonNode node : snapshot.path("lines")) {
+                    BigDecimal gross = decimal(node, "gross");
+                    merchandise = merchandise.add(gross);
+                    JsonNode pack = node.path("packageQuantity");
+                    lines.add(new Line(node.path("lineNo").asInt(), node.path("skuCode").asString(),
+                        node.path("productName").asString(), decimal(node, "quantity"), decimal(node, "unitGross"),
+                        decimal(node, "vatRate"), gross, BigDecimal.ZERO.setScale(2), decimal(node, "net"),
+                        decimal(node, "vat"), gross, node.path("saleUnit").asString(null),
+                        pack.isNull() || pack.isMissingNode() ? null : new BigDecimal(pack.asString())));
+                }
+                JsonNode shipping = snapshot.path("shipping");
+                BigDecimal shippingGross = shipping.isObject() ? decimal(shipping, "gross") : BigDecimal.ZERO.setScale(2);
+                JsonNode totals = snapshot.path("totals");
+                return new InvoicePayload(
+                    claimed.idempotencyKey(), rs.getString("order_key"), rs.getString("currency"),
+                    rs.getObject("paid_at", OffsetDateTime.class), rs.getString("shipping_method"),
+                    rs.getString("coupon_code"), merchandise, BigDecimal.ZERO.setScale(2), shippingGross,
+                    decimal(totals, "net"), decimal(totals, "vat"), decimal(totals, "gross"),
+                    parse(rs.getString("shipping")), parse(rs.getString("billing")), parse(rs.getString("profile")),
+                    lines, claimed.kind(), rs.getString("original_number"), rs.getString("reason"));
+            }, claimed.id()).stream().findFirst()
+            .orElseThrow(() -> new IllegalStateException("Belge bulunamadı: " + claimed.id()));
+    }
+
+    private static BigDecimal decimal(JsonNode node, String field) {
+        return new BigDecimal(node.path(field).asString());
     }
 
     private List<Line> lines(long orderId) {
@@ -286,7 +337,20 @@ public class InvoiceDocumentService {
             Map<String, Object> metadata = new LinkedHashMap<>();
             metadata.put("documentNumber", clip(result.documentNumber(), 64));
             metadata.put("trigger", claimed.triggerSource());
-            audit.record(null, "INVOICE_ISSUED", TARGET, claimed.orderKey(), metadata);
+            if (claimed.isSale()) {
+                audit.record(null, "INVOICE_ISSUED", TARGET, claimed.orderKey(), metadata);
+            } else {
+                metadata.put("kind", claimed.kind());
+                metadata.put("order", claimed.orderKey());
+                if ("CANCEL".equals(claimed.kind())) {
+                    // The sales invoice is void once its cancellation document exists.
+                    jdbc.update("""
+                        update invoice_documents set status = 'CANCELLED', updated_at = now()
+                        where id = (select original_document_id from invoice_documents where id = ?) and status = 'ISSUED'
+                        """, claimed.id());
+                }
+                audit.record(null, "INVOICE_CREDIT_ISSUED", InvoiceCreditService.TARGET, claimed.documentKey(), metadata);
+            }
         }
         return done;
     }
@@ -422,7 +486,7 @@ public class InvoiceDocumentService {
 
     public record FileContent(byte[] content, String contentType, String filename) {}
 
-    private record DocRef(long id, String status, String providerDocumentId, String number) {}
+    record DocRef(long id, String status, String providerDocumentId, String number) {}
 
     private Optional<DocRef> docByOrderKey(String orderKey, Long accountId) {
         String sql = """
@@ -439,10 +503,10 @@ public class InvoiceDocumentService {
     public FileContent downloadForStaff(long staffId, String orderKey, DocumentFormat format) {
         DocRef ref = docByOrderKey(orderKey, null)
             .orElseThrow(() -> new InvoiceException(HttpStatus.NOT_FOUND, "Bu sipariş için fatura belgesi yok."));
-        if (!"ISSUED".equals(ref.status())) {
+        if (!List.of("ISSUED", "CANCELLED").contains(ref.status()) || ref.providerDocumentId() == null) {
             throw new InvoiceException(HttpStatus.CONFLICT, "Fatura henüz düzenlenmedi.");
         }
-        FileContent content = fileOrFetch(ref, format);
+        FileContent content = fileOrFetch(ref, format, "fatura-");
         audit.record(staffId, "INVOICE_DOCUMENT_DOWNLOADED", TARGET, orderKey,
             Map.of("format", format.name(), "documentNumber", ref.number()));
         return content;
@@ -457,10 +521,10 @@ public class InvoiceDocumentService {
         DocRef ref = docByOrderKey(orderKey, accountId)
             .filter(d -> "ISSUED".equals(d.status()))
             .orElseThrow(() -> new InvoiceException(HttpStatus.NOT_FOUND, "Fatura belgesi bulunamadı."));
-        return fileOrFetch(ref, DocumentFormat.PDF);
+        return fileOrFetch(ref, DocumentFormat.PDF, "fatura-");
     }
 
-    private FileContent fileOrFetch(DocRef ref, DocumentFormat format) {
+    FileContent fileOrFetch(DocRef ref, DocumentFormat format, String filenamePrefix) {
         Optional<byte[]> stored = loadFile(ref.id(), format);
         byte[] bytes;
         if (stored.isPresent()) {
@@ -479,7 +543,7 @@ public class InvoiceDocumentService {
             }
         }
         String safe = ref.number() == null ? "belge" : ref.number().replaceAll("[^A-Za-z0-9._-]", "_");
-        return new FileContent(bytes, format.contentType(), "fatura-" + safe + "." + format.extension());
+        return new FileContent(bytes, format.contentType(), filenamePrefix + safe + "." + format.extension());
     }
 
     private Optional<byte[]> loadFile(long documentId, DocumentFormat format) {

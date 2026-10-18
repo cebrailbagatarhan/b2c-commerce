@@ -1,5 +1,25 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 18 Ekim 2026 — 9. tur: varyant bilgili barkod etiketi ve 1000 satırlık toplu aktarım
+
+```text
+Görev / durum: N24 K2 (etiket–varyant uyumu) ve K3 (aktarım kapasitesi) — tamamlandı; K1 kodda zaten tam bulundu, yeniden yapılmadı.
+Base commit / değişiklik commit'i / PR: 3fea284 / bd2d989 / PR yok (push edilmedi)
+Değişen dosyalar: LabelDataController, AdminCatalogImportService (+ iki Java test sınıfı); apps/admin labels-screen, barcode-labels.ts, labels.css, variants-screen, catalog-import (.ts/.tsx), barcode-labels.test.mjs; apps/storefront/admin-e2e labels.spec.ts, variants.spec.ts; contracts/openapi/commerce-api.yaml (0.18.0); N24/N30 belgeleri.
+Karşılanan kabul ölçütleri: iki varyantlı ürünün etiketleri ayırt edilir; kutu/paket adedi etikette görünür; sıfırlı kodlar korunur; 1000+ satır aktarım tek transaction; ortada hata hiçbir satırı uygulamaz; tekrar onay ikinci kez yazmaz; ERP/ADMIN sahipliği (mevcut testler) korunur.
+Çalıştırılan komutlar ve sonuç: yerel PostgreSQL 16 (Docker yok) ile mvnw test LabelDataIntegrationTests 7/7, CatalogWorkflowIntegrationTests 14/14, katalog paketi 105 başarılı (Docker isteyen PublicCatalogApiCacheIntegrationTests hariç); admin npm run test:unit 51/51; admin ve storefront tsc temiz; contracts/openapi generate + typecheck temiz; admin Playwright 224/225 (staff-two-factor 320 px'te 8 px yatay taşma, bu işle ilgisiz, Inter yok).
+UI / API / DB / EXT kanıtı: 320 ve 1440 px etiket ekranı (CSP koruması + axe 0 ciddi ihlal), PostgreSQL üzerinde SKU seçenek/birim sorguları ve 1000 satır (yaklaşık 4 sn). EXT yok.
+Yapılmayan kontroller ve nedeni: Testcontainers/PostgreSQL 18.6 CI koşusu (Docker yok); gerçek yazıcı/okuyucu baskı testi; storefront Playwright (storefront kodu değişmedi); tam Java paketi.
+Migration / geri dönüş etkisi: Migration yok (V53 kullanılmadı). Geri dönüş: commit geri alınır; veri değişmez. Silinen yalnız süresi 1 günden fazla dolmuş, uygulanmamış önizleme planlarıdır.
+Kalan dış bağımlılık: gerçek yazıcı/okuyucu; Netsis, ödeme, kargo, e-posta sağlayıcısı (bu işte kullanılmadı).
+Sıradaki hazır görev: N24 K3 geri alma planı / 1000 üstü parçalı aktarım; N25 afiş yükleme ve serbest ürün seçkisi (V53 buna uygun); karşılaştırmada kategoriye özel zorunlu özellik şeması.
+```
+
+## 18 Ekim 2026 — e-fatura iade faturası ve iptal belgesi (iç kısım, V51)
+
+- **İade faturası (RETURN) ve iptal belgesi (CANCEL), sağlayıcısız:** `invoice_documents` tablosunun yeni türleridir, böylece satış faturasının durum makinesi, kilit süresi, geri çekilmesi, zaman aşımı → sorgula → gerekirse yeniden gönder davranışı ve "ret otomatik tekrarlanmaz" kuralı aynen geçerlidir. İade faturası `SUCCEEDED` durumdaki ürün iadesinden (`b2c-inv-ret:<refundKey>`, iade başına en fazla bir), iptal belgesi iptal edilmiş ve faturası düzenlenmiş siparişten (`b2c-inv-cnl:<orderKey>`, siparişe bir) oluşur; ikisi birbirini dışlar. Satırlar, KDV ve toplamlar iadenin kendi `payment_refund_lines` kayıtlarından ve sipariş snapshot'ından alınır, istekte tutar yoktur; snapshot sonradan değişmez (tetikleyici). İyi niyet iadesi satır dağılımı taşımadığından belge almaz. Demo sağlayıcı yalnız önizlemede çalışır ("DEMO" numara, "ÖRNEK — GEÇERSİZ BELGE"); `INVOICE_PROVIDER=disabled` her şeyi kapalı tutar. `INVOICE_CREDIT_AUTO_ISSUE` varsayılan **kapalıdır**, yalnız iade faturası içindir ve iade akışını asla bozmaz. Panelde `/faturalar` altında liste, düzenle, yeniden dene ve indir (satış faturasıyla aynı roller ve denetim); müşteri kendi belgesini sipariş sayfasından indirir. Ayrıntı: [N15](N15_FATURA_HAZIRLIGI.md).
+- **Sınır:** kodda ödenmiş siparişi iptal eden bir akış yoktur; iptal belgesi bu akış eklenince kullanılır (testlerde `fulfilment_status = CANCELLED` doğrudan ayarlanır). Gerçek sağlayıcı ve GİB senaryosu yapılmadı.
+
 ## 15 Ekim 2026 — 8. tur: hızlı backend testleri, belge yaşam döngüsü ve yayın betikleri, mobil panel tabloları, öneri sıralaması, SEO/erişilebilirlik
 
 Dört Sonnet ajanı; üçü Sonnet kullanım limitine takıldı ve sıfırlanınca kaldıkları yerden sürdürüldü.
@@ -528,6 +548,45 @@ UI / API / DB / EXT kanıtı: Runtime kodu değişmedi; yalnız Dockerfile adı 
 Yapılmayan kontroller ve nedeni: Railway hesabındaki 29harf-b2c-test projesine dokunulmadı (kullanıcı yalnız repodan çıkarmayı seçti). O servislerin Dockerfile yolu artık repoda yok; elle yayın denenirse build düşer.
 Migration / geri dönüş etkisi: Yok.
 Kalan dış bağımlılık: Railway projesini kapatmak/silmek kullanıcının panel işlemidir.
+Sıradaki hazır görev: Değişmedi.
+```
+
+```text
+Görev / durum: CSP ihlal raporlama ucu (N20/güvenlik, 18 Ekim 2026) / TAMAMLANDI
+Base commit / değişiklik commit'i / PR: 3fea284 / bu commit / PR sonradan
+Değişen dosyalar: packages/ui/src/csp-report.ts (yeni), packages/ui/src/csp.ts (reportPath), packages/ui/package.json; apps/storefront ve apps/admin proxy.ts + app/api/csp-report/route.ts; apps/storefront/tests/csp.test.mjs, csp-report.test.mjs; ORTAM_DEGISKENLERI.md.
+Karşılanan kabul ölçütleri: GUVENLIK_INCELEMESI_6 açık maddesi "CSP rapor ucu yok" kapandı. STOREFRONT_CSP_REPORTING/ADMIN_CSP_REPORTING=true iken report-uri + report-to + Reporting-Endpoints; legacy ve Reporting API gövdeleri; yalnız köken/ilk yol parçası loglanır; 16 KB sınır, 415/413, süreç başına dakikada 120 satır ve düşen sayısı özeti. Varsayılan kapalı; migration yok.
+Çalıştırılan komutlar ve sonuç: storefront tsc temiz, test:unit 117/117; admin tsc temiz, test:unit 47/47.
+UI / API / DB / EXT kanıtı: Birim testleri sahte istekle uç davranışını (204/413/415, sanitize, sınır) doğrular. Gerçek tarayıcı rapor gönderimi Playwright ile denenmedi; varsayılan kapalı olduğundan mevcut CSP e2e testleri değişmeden geçerli.
+Yapılmayan kontroller ve nedeni: Log toplama/alarm (canlı log altyapısı yok).
+Migration / geri dönüş etkisi: Yok. Bayrak kapatılınca politika eski haline döner.
+Kalan dış bağımlılık: Canlı log toplayıcı.
+Sıradaki hazır görev: Değişmedi.
+```
+
+```text
+Görev / durum: N23 satış kanalları — Google Merchant Center ürün akışı (18 Ekim 2026) / KISMEN — akış, panel, testler tamam; Merchant Center'a gerçek yükleme yapılmadı, diğer kanallar yok
+Base commit / değişiklik commit'i / PR: 3fea284 / worktree-agent-a29abe7b8ebc05d75 dalı (bu commit) / PR yok
+Değişen dosyalar: services/commerce-api salesfeed paketi (FeedProperties, Gtin, FeedRow, FeedResult, GoogleMerchantFeedBuilder, FeedRepository, GoogleMerchantFeedService, GoogleMerchantFeedController); application.yml (feed.*); apps/storefront/app/feeds/google-merchant.xml/route.ts; apps/admin satis-kanallari sayfası, sales-feeds-screen.tsx, lib/sales-feeds.ts, admin-navigation; testler; docs/gpt-5.6/N23_SATIS_KANALLARI.md, README.md, docs/development/ORTAM_DEGISKENLERI.md.
+Karşılanan kabul ölçütleri: RSS 2.0 + g: XML; yalnız herkese açık projeksiyon (yayında, etkin, fiyatlı); SKU başına öğe + item_group_id; fiyat sunucuda "123.45 TRY"; GTIN yalnız geçerli kontrol haneli; yoksa identifier_exists=no; stoktan availability; base URL ortam değişkeni, varsayılan yok, boşsa akış kapalı; bayrak varsayılan kapalı; bellek önbelleği (ERP'ye gidilmez) + ETag/304; isteğe bağlı belirteç; XML kaçışı ve iyi biçimlilik; panelde salt okunur durum (öğe, dışarıda kalan ve nedenleri, uyarılar). Migration yok.
+Çalıştırılan komutlar ve sonuç: JAVA_HOME=/opt/jdk25 TEST_EXTERNAL_POSTGRES_URL=jdbc:postgresql://127.0.0.1:5433/commerce (yerel PostgreSQL 16.15) mvn test '-Dtest=!PublicCatalogApiCacheIntegrationTests,!ElasticsearchSearchIntegrationTests' — 625 test, 0 hata/başarısızlık. Yeni: GoogleMerchantFeedBuilderTests 14, GoogleMerchantFeedIntegrationTests 3, GoogleMerchantFeedDisabledIntegrationTests 2 geçti. apps/admin ve apps/storefront: npm ci + tsc --noEmit temiz.
+UI / API / DB / EXT kanıtı: API + DB (MockMvc ve gerçek PostgreSQL şeması, Flyway V50'ye kadar). UI: yalnız tür denetimi; panel sayfası tarayıcıda/Playwright ile çalıştırılmadı. EXT: Google belge sayfası okundu (alan sınırları); gerçek Merchant Center yüklemesi yok.
+Yapılmayan kontroller ve nedeni: Merchant Center teşhis raporu (hesap ve herkese açık adres yok). g:shipping ve ad alansız title/link/description biçimi resmi sayfadan doğrulanmadı (sayfa kapsamıyordu). Docker yok; PublicCatalogApiCacheIntegrationTests ve ElasticsearchSearchIntegrationTests README gereği hariç. Next rotası ve panel ekranı için tarayıcı testi yazılmadı. Playwright yok.
+Migration / geri dönüş etkisi: Yok. Geri dönüş: FEED_GOOGLE_MERCHANT_ENABLED=false (varsayılan) akışı 404 yapar.
+Kalan dış bağımlılık: Merchant Center hesabı, doğrulanmış alan adı, üretimde FEED_PUBLIC_BASE_URL ve belirteç; google_product_category eşlemesi iş kararı; mağazada gerçek indirimli fiyat gösterimi olursa sale_price; varyanta özel ürün bağlantısı; diğer kanallar.
+Sıradaki hazır görev: Değişmedi.
+```
+
+```text
+Görev / durum: N15 iade faturası ve iptal belgesi, sağlayıcısız iç kısım (18 Ekim 2026) / KISMEN — iç kısım TAMAM, gerçek sağlayıcı/GİB senaryosu EXT bekliyor
+Base commit / değişiklik commit'i / PR: 3fea284 / dal ucu / PR yok
+Değişen dosyalar: services/commerce-api: V51__invoice_credit_documents.sql, InvoiceCreditService, InvoiceCreditAdminController, AccountCreditDocumentController, InvoiceGateway (cancel/issueReturn artık gerçek sözleşme), FakeInvoiceGateway, DisabledInvoiceGateway, InvoiceDocumentService/InvoiceWorker (tüm belge türleri), InvoicePreparationService, InvoiceProperties, RefundExecutionService (otomatik bayrak kancası), OrderHistoryService, application.yml; contracts/openapi/commerce-api.yaml; apps/admin: invoice-credit-documents.tsx, invoices-screen.tsx, admin-client.ts; apps/storefront: order-detail-view.tsx, account-client.ts; testler InvoiceCreditDocumentIntegrationTests, InvoiceDisabledProviderIntegrationTests, InvoiceGatewayConfigurationTests, InvoiceTestBase, admin-e2e/invoices.spec.ts, admin-e2e/responsive-tables.spec.ts, e2e/credit-documents.spec.ts; N15_FATURA_HAZIRLIGI.md, ORTAM_DEGISKENLERI.md, bu kayıt.
+Karşılanan kabul ölçütleri: İade başına tek RETURN, siparişe tek CANCEL (tekrar ve eşzamanlı tetikleme); tutarlar/KDV iade kaydından; zaman aşımı → sorgu → tek belge; ret otomatik tekrarlanmaz; roller (ADMIN/MANAGEMENT düzenler, +SUPPORT indirir) ve denetim; müşteri yalnız kendi belgesini indirir; INVOICE_PROVIDER=disabled iken hiçbir belge oluşmaz/görünmez; otomatik bayrak varsayılan kapalı; mevcut veri korunur.
+Çalıştırılan komutlar ve sonuç: PostgreSQL 16 (yerel, Docker yok) + TEST_EXTERNAL_POSTGRES_URL ile `mvn test '-Dtest=!PublicCatalogApiCacheIntegrationTests,!ElasticsearchSearchIntegrationTests'` (JDK 25.0.4, Maven 3.9.11): 628 test, 0 hata/0 atlanan (son küçük değişikliklerden sonra Invoice*, RefundIntegrationTests, OrderHistoryIntegrationTests 76/76 yeniden; eşzamanlı tetikleme testi 4 ardışık koşuda temiz). `npm run generate && npm run typecheck` (contracts/openapi), `npm run typecheck` (admin, storefront), admin `npm run build`; `playwright test -c playwright.admin.config.ts admin-e2e/invoices.spec.ts admin-e2e/responsive-tables.spec.ts` 27/27; `playwright test e2e/credit-documents.spec.ts` 4/4.
+UI / API / DB / EXT kanıtı: DB — Flyway V1..V51 sıfırdan ve V50 verisi üzerine V51 (mevcut SALE satırı korundu, elle doğrulandı); API — InvoiceCreditDocumentIntegrationTests (20) ve InvoiceDisabledProviderIntegrationTests; UI — panel 320/1440 px, müşteri sipariş sayfası 320/1440 px. EXT yok: demo sağlayıcı gerçek belge değildir.
+Yapılmayan kontroller ve nedeni: Redis/Elasticsearch konteyneri isteyen iki sınıf (PublicCatalogApiCacheIntegrationTests, ElasticsearchSearchIntegrationTests) Docker olmadığından çalıştırılmadı; Testcontainers yolu denenmedi (yalnız harici PostgreSQL 16; CI postgres:18.6 kullanır). Gerçek sandbox, GİB şeması, KDV beyanı etkisi ve staging yedeği/restore provası yapılmadı. Ödenmiş siparişi iptal eden akış yok.
+Migration / geri dönüş etkisi: V51 yalnız ekleme (yeni sütun/indeks/kısıt/tetikleyici; kind kısıtı SALE/RETURN/CANCEL'e genişledi). Geri dönüş: kod önceki sürüme alınırsa RETURN/CANCEL satırları eski işçi tarafından alınmaz (`kind = 'SALE'` süzgeci eski kodda vardı); gerekirse bu satırlar elle silinir. Production DB'ye uygulanmadı.
+Kalan dış bağımlılık: Gerçek e-fatura/e-arşiv sağlayıcısı (veya Netsis) sözleşmesi, iade/iptal belge senaryosu ve sandbox kanıtı; işletme kararı: iyi niyet iadelerinin belgesi, ödenmiş sipariş iptali akışı.
 Sıradaki hazır görev: Değişmedi.
 ```
 

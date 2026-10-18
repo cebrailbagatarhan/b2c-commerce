@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "../labels.css";
 import { adminGet } from "../../lib/admin-client";
 import { readCspNonce } from "../../lib/csp-nonce";
+import { unitLabel, type SaleUnit } from "../../lib/variants";
 import {
   SUPPORTED_DPI, SYMBOLOGY_LABELS, labelCss, TEMPLATES, defaultSettings, geometry, minModuleDots, pagesHtml, planPrint, printDocument,
   sanitizeSettings, templateById, testSheetHtml, MAX_LABELS,
@@ -13,6 +14,7 @@ import {
 type ApiLabelItem = {
   skuId: number; productId: number; productName: string; skuCode: string; barcode: string | null;
   symbology: string | null; publicPrice: number | null; currency: string; active: boolean; published: boolean;
+  variantLabel?: string | null; saleUnit?: string | null; packageQuantity?: number | null;
 };
 type ApiLabelData = { items: ApiLabelItem[]; unknown: string[] };
 type Row = { item: LabelItem; copies: number; symbology: SymbologyChoice; active: boolean };
@@ -21,9 +23,15 @@ const STORAGE_KEY = "29harf.label-settings.v1";
 const MM_PX = 96 / 25.4;
 const PREVIEW_PAGES = 3;
 
+/** "Renk: Mavi, Beden: M · 12'li kutu". A plain ADET item with no options stays silent, like the storefront. */
+function variantText(api: Pick<ApiLabelItem, "variantLabel" | "saleUnit" | "packageQuantity">): string {
+  const pack = api.saleUnit && api.saleUnit !== "ADET" ? unitLabel(api.saleUnit as SaleUnit, api.packageQuantity ?? undefined) : "";
+  return [api.variantLabel ?? "", pack].filter(Boolean).join(" · ");
+}
+
 function toRow(api: ApiLabelItem): Row {
   return {
-    item: { skuId: api.skuId, productName: api.productName, skuCode: api.skuCode, barcode: api.barcode, publicPrice: api.publicPrice },
+    item: { skuId: api.skuId, productName: api.productName, skuCode: api.skuCode, barcode: api.barcode, publicPrice: api.publicPrice, variantText: variantText(api) },
     copies: 1, symbology: "AUTO", active: api.active,
   };
 }
@@ -95,12 +103,13 @@ export function LabelsScreen() {
     setLoaded(true);
     // Entry points: /etiketler?ids=1,2 (product screen) or ?codes=SKU1,SKU2 (warehouse pick list).
     const params = new URLSearchParams(window.location.search);
-    const ids = params.getAll("ids"); const codes = params.getAll("codes");
-    if (ids.length === 0 && codes.length === 0) return;
+    const ids = params.getAll("ids"); const codes = params.getAll("codes"); const productIds = params.getAll("productIds");
+    if (ids.length === 0 && codes.length === 0 && productIds.length === 0) return;
     const controller = new AbortController();
     const search = new URLSearchParams();
     ids.forEach((value) => search.append("ids", value));
     codes.forEach((value) => search.append("codes", value));
+    productIds.forEach((value) => search.append("productIds", value));
     void adminGet<ApiLabelData>(`labels/data?${search.toString()}`, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
@@ -144,10 +153,24 @@ export function LabelsScreen() {
   const test = useMemo(() => testSheetHtml(settings), [settings]);
 
   const update = (patch: Partial<LabelSettings>) => setSettings((current) => sanitizeSettings({ ...current, ...patch }));
-  const changeTemplate = (id: TemplateId) => setSettings((current) => ({ ...defaultSettings(id), showName: current.showName, showSku: current.showSku, showCode: current.showCode, showPrice: current.showPrice, border: current.border }));
+  const changeTemplate = (id: TemplateId) => setSettings((current) => ({ ...defaultSettings(id), showName: current.showName, showVariant: current.showVariant, showSku: current.showSku, showCode: current.showCode, showPrice: current.showPrice, border: current.border }));
 
   function add(api: ApiLabelItem) {
     setRows((current) => (current.some((row) => row.item.skuId === api.skuId) ? current : [...current, toRow(api)]));
+  }
+  const [productBusy, setProductBusy] = useState<number | null>(null);
+  async function addProduct(productId: number) {
+    setProductBusy(productId); setEntryMessage("");
+    try {
+      const data = await adminGet<ApiLabelData>(`labels/data?productIds=${productId}`);
+      setRows((current) => {
+        const known = new Set(current.map((row) => row.item.skuId));
+        return [...current, ...data.items.filter((entry) => !known.has(entry.skuId)).map(toRow)];
+      });
+      setEntryMessage(`${data.items.length} varyant listeye eklendi.`);
+    } catch (reason) {
+      setEntryMessage(reason instanceof Error ? reason.message : "Varyantlar alınamadı.");
+    } finally { setProductBusy(null); }
   }
   function patchRow(skuId: number, patch: Partial<Row>) {
     setRows((current) => current.map((row) => (row.item.skuId === skuId ? { ...row, ...patch } : row)));
@@ -206,6 +229,7 @@ export function LabelsScreen() {
           <fieldset className="label-checks">
             <legend>Etikette görünsün</legend>
             <label><input type="checkbox" checked={settings.showName} onChange={(event) => update({ showName: event.target.checked })} /> Ürün adı</label>
+            <label><input type="checkbox" checked={settings.showVariant} onChange={(event) => update({ showVariant: event.target.checked })} /> Varyant ve paket (renk, beden, 12&apos;li kutu)</label>
             <label><input type="checkbox" checked={settings.showSku} onChange={(event) => update({ showSku: event.target.checked })} /> SKU kodu</label>
             <label><input type="checkbox" checked={settings.showCode} onChange={(event) => update({ showCode: event.target.checked })} /> Barkod yazısı</label>
             <label><input type="checkbox" checked={settings.showPrice} onChange={(event) => update({ showPrice: event.target.checked })} /> Fiyat (KDV dahil)</label>
@@ -229,8 +253,11 @@ export function LabelsScreen() {
           <ul className="label-results">
             {results.map((result) => (
               <li key={result.skuId}>
-                <span><strong>{result.skuCode}</strong> · {result.productName}<br /><small>{result.barcode ?? "Barkod yok"}</small></span>
-                <button type="button" className="table-action" onClick={() => add(result)} disabled={rows.some((row) => row.item.skuId === result.skuId)} aria-label={`Etikete ekle: ${result.skuCode}`}>Ekle</button>
+                <span><strong>{result.skuCode}</strong> · {result.productName}{variantText(result) && <><br /><small>{variantText(result)}</small></>}<br /><small>{result.barcode ?? "Barkod yok"}</small></span>
+                <span className="label-result-actions">
+                  <button type="button" className="table-action" onClick={() => add(result)} disabled={rows.some((row) => row.item.skuId === result.skuId)} aria-label={`Etikete ekle: ${result.skuCode}`}>Ekle</button>
+                  <button type="button" className="table-action" onClick={() => void addProduct(result.productId)} disabled={productBusy !== null} aria-label={`Ürünün tüm varyantlarını ekle: ${result.productName}`}>Tüm varyantlar</button>
+                </span>
               </li>
             ))}
           </ul>
@@ -250,7 +277,7 @@ export function LabelsScreen() {
                 return (
                   <tr key={row.item.skuId} data-invalid={error ? "true" : undefined}>
                     <td>{row.item.skuCode}{!row.active && <><br /><small>Pasif SKU</small></>}</td>
-                    <td>{row.item.productName}{error && <p role="alert" className="label-error">{error}</p>}</td>
+                    <td>{row.item.productName}{row.item.variantText && <><br /><small data-testid="label-variant">{row.item.variantText}</small></>}{error && <p role="alert" className="label-error">{error}</p>}</td>
                     <td className="label-code">{row.item.barcode ?? "—"}</td>
                     <td>
                       <select aria-label={`Kodlama: ${row.item.skuCode}`} value={row.symbology} onChange={(event) => patchRow(row.item.skuId, { symbology: event.target.value as SymbologyChoice })}>

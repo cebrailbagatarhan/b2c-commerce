@@ -40,10 +40,18 @@ public interface InvoiceGateway {
     /** Looks up a document by idempotency key; empty when the provider has none. */
     Optional<IssueResult> queryByIdempotencyKey(String idempotencyKey);
 
-    /** Placeholder: cancellation (iptal) of an issued document. Not used by any flow yet. */
-    CancelResult cancel(String providerDocumentId, String reason, String idempotencyKey);
+    /**
+     * Cancels (iptal) the whole issued sales document. The provider answers with the cancellation
+     * document it created, so the same issue/query/reject handling applies. MUST be idempotent on the
+     * idempotency key. Exceptions as for {@link #issue}.
+     */
+    IssueResult cancel(String originalProviderDocumentId, String reason, String idempotencyKey);
 
-    /** Placeholder: return / credit document (iade faturası) referring to an issued sale. Not used by any flow yet. */
+    /**
+     * Issues a return / credit document (iade faturası) referring to the issued sales document. The
+     * payload carries only the refunded lines and tax. MUST be idempotent on the idempotency key.
+     * Exceptions as for {@link #issue}.
+     */
     IssueResult issueReturn(InvoicePayload payload, String originalProviderDocumentId, String idempotencyKey);
 
     /** Fetches the issued document bytes for secure download. */
@@ -71,11 +79,13 @@ public interface InvoiceGateway {
         String providerDocumentId, String documentNumber, UUID ettn, ProviderStatus status, String rejectionCode
     ) {}
 
-    record CancelResult(String status) {}
-
     record DocumentFile(DocumentFormat format, byte[] content) {}
 
-    /** Immutable-snapshot view of a paid order; amounts are BigDecimal, never live catalog data. */
+    /**
+     * Immutable-snapshot view of a paid order (documentKind SALE) or of a credit document (RETURN, built
+     * from the refund snapshot); amounts are BigDecimal, never live catalog data. For credit documents
+     * the totals are the refunded amounts and {@code originalDocumentNumber}/{@code reason} are set.
+     */
     record InvoicePayload(
         String idempotencyKey,
         String orderKey,
@@ -92,7 +102,10 @@ public interface InvoiceGateway {
         JsonNode shippingAddress,
         JsonNode billingAddress,
         JsonNode billingProfile,
-        List<Line> lines
+        List<Line> lines,
+        String documentKind,
+        String originalDocumentNumber,
+        String reason
     ) {}
 
     record Line(

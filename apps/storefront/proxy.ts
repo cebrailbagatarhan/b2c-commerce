@@ -6,6 +6,7 @@ import {
   parseCspMode,
   parseOrigins,
 } from "@29harf/ui/csp";
+import { CSP_REPORT_PATH, parseReportingEnabled, reportingEndpointsHeader } from "@29harf/ui/csp-report";
 
 const MAINTENANCE_HTML = `<!doctype html>
 <html lang="tr">
@@ -39,13 +40,16 @@ const MAINTENANCE_HTML = `<!doctype html>
  * renderer stamps it on framework scripts, and into the response header for the browser. The root
  * layout is force-dynamic, so every page is rendered per request and can carry a nonce.
  * STOREFRONT_CSP_MODE: enforce (default) | report-only | off.
+ * STOREFRONT_CSP_REPORTING=true adds report-uri/report-to pointing at /api/csp-report.
  */
 function withContentSecurityPolicy(request: NextRequest): NextResponse {
   const mode = parseCspMode(process.env.STOREFRONT_CSP_MODE);
   if (mode === "off" || request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
 
+  const reporting = parseReportingEnabled(process.env.STOREFRONT_CSP_REPORTING);
   const policy = buildContentSecurityPolicy({
     nonce: createNonce(),
+    reportPath: reporting ? CSP_REPORT_PATH : undefined,
     dev: process.env.NODE_ENV === "development",
     mediaOrigins: parseOrigins(process.env.STOREFRONT_CSP_MEDIA_ORIGINS, process.env.CATALOG_MEDIA_CDN_BASE_URL),
     connectOrigins: parseOrigins(process.env.STOREFRONT_CSP_CONNECT_ORIGINS),
@@ -56,6 +60,7 @@ function withContentSecurityPolicy(request: NextRequest): NextResponse {
   requestHeaders.set(headerName, policy);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(headerName, policy);
+  if (reporting) response.headers.set("Reporting-Endpoints", reportingEndpointsHeader());
   return response;
 }
 

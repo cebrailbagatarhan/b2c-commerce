@@ -1,5 +1,6 @@
 package com.harf29.commerce.payment;
 
+import com.harf29.commerce.invoicing.InvoiceCreditService;
 import com.harf29.commerce.payment.PaymentGateway.NormalizedRefundEvent;
 import com.harf29.commerce.payment.PaymentGateway.ProviderRefundState;
 import com.harf29.commerce.payment.PaymentGateway.RefundOutcome;
@@ -43,6 +44,7 @@ public class RefundExecutionService {
     private final PaymentEventRepository events;
     private final PaymentProperties properties;
     private final StaffAuditRepository audit;
+    private final InvoiceCreditService creditDocuments;
     private final TransactionTemplate tx;
 
     public RefundExecutionService(
@@ -51,8 +53,10 @@ public class RefundExecutionService {
         PaymentEventRepository events,
         PaymentProperties properties,
         StaffAuditRepository audit,
+        InvoiceCreditService creditDocuments,
         PlatformTransactionManager transactionManager
     ) {
+        this.creditDocuments = creditDocuments;
         this.jdbc = jdbc;
         this.gateway = gateway;
         this.events = events;
@@ -283,6 +287,8 @@ public class RefundExecutionService {
         meta.put("via", via);
         audit.record(null, succeeded ? "REFUND_SUCCEEDED" : "REFUND_FAILED", "REFUND",
             (String) row.get("refund_key"), meta);
+        // Queues the credit document only when INVOICE_CREDIT_AUTO_ISSUE is on; never fails the refund.
+        if (succeeded) creditDocuments.enqueueReturnAutoIfEnabled(refundId);
         if (succeeded && row.get("return_request_id") != null) {
             // Neutral wording only: no provider internals, no amounts.
             jdbc.update("insert into return_request_events(request_id,status,actor_type,message) values(?,?,'STAFF',?)",

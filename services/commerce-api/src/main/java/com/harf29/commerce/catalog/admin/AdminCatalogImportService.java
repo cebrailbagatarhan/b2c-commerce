@@ -13,6 +13,10 @@ import com.harf29.commerce.staff.StaffAuditRepository;
 
 @Service
 public class AdminCatalogImportService {
+    /** Most data rows one reviewed import may carry; the whole file is still applied in a single transaction. */
+    public static final int MAX_ROWS = 1000;
+    /** Serialized size ceiling of the rows (the admin UI limits the file to 2 MB; descriptions expand in JSON). */
+    static final int MAX_JSON_CHARS = 4_000_000;
     private final JdbcTemplate jdbc;
     private final AdminCatalogService catalog;
     private final AdminVariantService variants;
@@ -36,8 +40,10 @@ public class AdminCatalogImportService {
 
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     public Preview preview(long staffId,List<Row> rows) {
-        if(rows==null||rows.isEmpty()||rows.size()>200)throw bad("Dosya 1–200 ürün satırı içermeli.");
-        if(json.writeValueAsString(rows).length()>1000000)throw bad("İçe aktarma verisi çok büyük.");
+        if(rows==null||rows.isEmpty()||rows.size()>MAX_ROWS)throw bad("Dosya 1–"+MAX_ROWS+" ürün satırı içermeli.");
+        if(json.writeValueAsString(rows).length()>MAX_JSON_CHARS)throw bad("İçe aktarma verisi çok büyük.");
+        // Unapplied previews are never reused after expiry; keep their (large) plans from piling up. Applied ones stay as the idempotency record.
+        jdbc.update("delete from catalog_import_previews where status='PREVIEW' and expires_at<now()-interval '1 day'");
         Set<String> codes=new HashSet<>(),barcodes=new HashSet<>(),slugs=new HashSet<>();
         List<Line> lines=new ArrayList<>();
         for(int n=0;n<rows.size();n++) {

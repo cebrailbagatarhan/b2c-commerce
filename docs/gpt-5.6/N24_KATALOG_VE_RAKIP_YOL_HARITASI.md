@@ -50,6 +50,8 @@ CSV özgün kod metnini korur; Excel'in CSV'yi doğrudan açarken sayıya çevir
 
 ### K2 — Barkod etiketi ve okuyucu (yüksek öncelik)
 
+18 Ekim devamı: etiketler varyant seçeneklerini ve satış birimi/paket adedini basar; ürünün tüm varyantları tek tıkla eklenir ([N30 9. tur](N30_KATALOG_VE_GUNLUK_ISLER.md)). Gerçek yazıcı/okuyucu ve kamera okuma hâlâ yapılmadı.
+
 - Doğrulanmış Code128/EAN kodlayıcısı kullan; rastgele çizgi çizme. Seçilen sembolojiye göre uzunluk/karakter/checksum doğrula.
 - Yazıcı ölçüsü, mm, kenar boşluğu, sessiz bölge, kopya adedi ve A4/termal şablonları; ürün adı/SKU/barkod/fiyat seçimi; PDF veya yazdırılabilir çıktı.
 - İç ürün kodunu resmî GTIN gibi üretme; kullanılacak GTIN tedarikçi/şirket kaynağından gelir.
@@ -57,6 +59,8 @@ CSV özgün kod metnini korur; Excel'in CSV'yi doğrudan açarken sayıya çevir
 - Kabul: bağımsız barkod çözücü üretilen etiketi özgün değere çözer; baştaki sıfır korunur; 203/300 DPI gerçek yazıcı/okuyucu örneği; hatalı EAN basılmaz.
 
 ### K3 — Önizlemeli CSV/XLSX içe aktarma (yüksek öncelik)
+
+18 Ekim devamı: satır sınırı 1000, eski süresi dolmuş önizleme planları temizlenir. Geri alma planı ve 1000 üstü parçalı aktarım açık.
 
 - Dışa aktarma raporunu körlemesine import şablonu yapma. Sürüm numaralı, ürün/SKU kimliğini ayrı tutan şablon oluştur.
 - Dosya boyutu/satır sınırı, metin kod sütunları, formül çalıştırmama, satır bazlı hata raporu. Ondalık/tarih/boş alan davranışı açık olsun.

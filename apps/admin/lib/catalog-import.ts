@@ -14,7 +14,7 @@ function csvRows(text: string): string[][] {
     else if(c===delimiter && !quoted) { row.push(cell); cell=""; }
     else if((c==='\n'||c==='\r') && !quoted) { if(c==='\r'&&text[i+1]==='\n')i++; row.push(cell); rows.push(row);row=[];cell=""; }
     else cell+=c;
-    if(rows.length>201)throw new Error("En fazla 200 veri satırı yükleyin.");
+    if(rows.length>1001)throw new Error("En fazla 1000 veri satırı yükleyin.");
   }
   if(quoted)throw new Error("CSV içinde kapatılmamış tırnak var.");
   if(cell.length||row.length){row.push(cell);rows.push(row);}
@@ -29,7 +29,7 @@ export async function readImportFile(file: File): Promise<ImportRow[]> {
     await workbook.xlsx.load(await file.arrayBuffer());
     if(workbook.worksheets.length!==1)throw new Error("Dosya yalnız bir çalışma sayfası içermeli.");
     const sheet=workbook.worksheets[0];
-    if(sheet.rowCount>201||sheet.columnCount>importColumns.length)throw new Error("Şablon sütunlarını ve en fazla 200 veri satırını kullanın.");
+    if(sheet.rowCount>1001||sheet.columnCount>importColumns.length)throw new Error("Şablon sütunlarını ve en fazla 1000 veri satırını kullanın.");
     matrix=[];
     sheet.eachRow({includeEmpty:true},(row,rowNumber)=>{
       const values=importColumns.map((_,index)=>{
@@ -47,7 +47,7 @@ export async function readImportFile(file: File): Promise<ImportRow[]> {
   if(!header||!(legacyHeader||(header.length===importColumns.length&&header.every((s,i)=>s===importColumns[i]))))throw new Error("Sütun adları ve sırası şablonla aynı olmalı.");
   const width=header.length;
   const rows=matrix.filter(row=>row.some(s=>s.trim()!==""));
-  if(rows.length===0||rows.length>200)throw new Error("Dosya 1–200 veri satırı içermeli.");
+  if(rows.length===0||rows.length>1000)throw new Error("Dosya 1–1000 veri satırı içermeli.");
   return rows.map((row,index)=>{
     if(row.length!==width)throw new Error(`Satır ${index+2}: sütun sayısı hatalı.`);
     return Object.fromEntries(importColumns.map((key,i)=>[key,row[i]??""])) as ImportRow;

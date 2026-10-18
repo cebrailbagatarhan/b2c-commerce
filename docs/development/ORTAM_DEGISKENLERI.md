@@ -163,6 +163,7 @@ Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `sto
 | `ORDER_EXPORT_BACKOFF_MAX_SECONDS` | `3600` | hayır | Geri çekilme üst sınırı | hayır |
 | `INVOICE_PROVIDER` | `disabled` | sandbox kanıtı olmadan `disabled` | E-fatura/e-arşiv belge sağlayıcısı portu. `disabled` hiçbir belge üretmez: kuyruktaki işler "Fatura sağlayıcısı yapılandırılmadı" notuyla bekler, deneme hakkı yakılmaz, "Fatura kes" 409 döner, müşteri indirme düğmesi görmez. `fake` bellek içi demo sağlayıcıdır (`DEMO…` numaralı, "ÖRNEK — GEÇERSİZ BELGE" damgalı yer tutucu PDF); `ACCOUNT_PREVIEW_MODE=true` olmadan veya `prod`/`production`/`live` profilinde açılmaz. Gerçek adapter yok | hayır |
 | `INVOICE_AUTO_ISSUE` | `false` | sandbox kanıtından sonra karar | `true` iken ödeme sonrası fatura hazırlığı oluşunca belge işi otomatik kuyruğa alınır; `false` iken personel `/faturalar` ekranından "Fatura kes" der. Her iki yolda siparişe en fazla bir SALE belgesi oluşur | hayır |
+| `INVOICE_CREDIT_AUTO_ISSUE` | `false` | sandbox kanıtından sonra karar | `true` iken başarıyla tamamlanan ürün iadesinin (RETURN) iade faturası, satış faturası zaten düzenlenmişse otomatik kuyruğa alınır; uygun değilse atlanır ve iade bozulmaz. İptal belgesi hiçbir zaman otomatik oluşmaz. `false` iken personel `/faturalar` ekranından "İade faturası düzenle" / "İptal belgesi düzenle" der. İade başına ve siparişe tek belge oluşur; `INVOICE_PROVIDER=disabled` iken kuyrukta bekler | hayır |
 | `INVOICE_WORKER_ENABLED` | `false` | gerçek adapter bağlanınca **evet** | Fatura işçisi (SKIP LOCKED + kilit süresi). Zaman aşımı/belirsiz sonuçta yeniden göndermeden önce sağlayıcıda idempotency anahtarıyla sorgular | hayır |
 | `INVOICE_WORKER_DELAY_MS` / `INVOICE_BATCH_SIZE` | `5000` / `10` | hayır | Yoklama aralığı, tur başına belge | hayır |
 | `INVOICE_MAX_ATTEMPTS` | `10` | hayır | En çok deneme; sonra belge `DEAD` olur ve `/faturalar` ekranından "Yeniden dene" ile yönetilir. Sağlayıcı reddi (`REJECTED`) otomatik tekrarlanmaz | hayır |
@@ -287,6 +288,19 @@ Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `sto
 | `STAFF_2FA_MAX_ATTEMPTS` | `5` | hayır | İkinci adımda hesap başına (ve bilet başına) yanlış kod sınırı (3-20). Aşılınca bilet yanar, hesap `ACCOUNT_RATE_BLOCK_MINUTES` boyunca doğru kodla bile kilitli kalır | hayır |
 | `STAFF_2FA_CHALLENGE_MINUTES` | `5` | hayır | Parola doğrulandıktan sonra ikinci adım biletinin ömrü (1-15 dk) | hayır |
 
+### Satış kanalı ürün akışları (N23)
+
+Ayrıntı: [N23_SATIS_KANALLARI.md](../gpt-5.6/N23_SATIS_KANALLARI.md). Akış `FEED_GOOGLE_MERCHANT_ENABLED=true` **ve** geçerli `FEED_PUBLIC_BASE_URL` olmadan yoktur (404).
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `FEED_GOOGLE_MERCHANT_ENABLED` | `false` | akış istenirse `true` | Google Merchant Center ürün akışını açar | hayır |
+| `FEED_PUBLIC_BASE_URL` | **boş (varsayılan yok)** | akış açıksa **evet** | Mağazanın herkese açık kökü (`https://...`); ürün ve görsel bağlantıları bununla mutlak yapılır. Boş/geçersizse akış kapalı kalır. Yol kısmı atılır | hayır |
+| `FEED_GOOGLE_MERCHANT_TOKEN` | boş | önerilir | Doluysa akış `?token=` ister (yanlış/eksik: 403). Boşsa akış herkese açıktır (zaten herkese açık katalog verisidir). URL'de taşındığı için erişim günlüklerinde görünebilir; Merchant Center'a yazılacak adresin parçasıdır | evet |
+| `FEED_CACHE_SECONDS` | `900` | hayır | Üretilen akışın bellekte tutulma süresi (60–86400). Fiyat/stok değişimi Google'a en çok bu kadar gecikmeyle yansır | hayır |
+| `FEED_MAX_ITEMS` | `50000` | hayır | Akıştaki en çok SKU; aşan SKU'lar dışarıda sayılır (`MAX_ITEMS_EXCEEDED`) ve panelde uyarı çıkar | hayır |
+| `FEED_STORE_NAME` | `29 Harf AVM` | hayır | Akış kanal başlığı | hayır |
+
 ## Mağaza ve panel (Next.js)
 
 | Değişken | Servis | Varsayılan | Üretimde zorunlu | Amaç | Secret |
@@ -300,9 +314,11 @@ Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `sto
 | `STOREFRONT_CSP_MEDIA_ORIGINS` | storefront | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | **medya CDN'i kullanılıyorsa evet** | `img-src`/`media-src` için virgülle ayrılmış ek kökenler (S3/CDN görsel sunucusu). Yalnız http(s) kökeni kabul edilir; yol atılır. Ürün görselleri farklı bir alan adından geliyorsa burada olmalıdır, yoksa görseller engellenir | hayır |
 | `STOREFRONT_CSP_CONNECT_ORIGINS` | storefront | boş | hayır | `connect-src` için ek kökenler (aynı kökene giden BFF ve web vitals işareti zaten serbest) | hayır |
 | `STOREFRONT_CSP_FORM_ACTION_ORIGINS` | storefront | boş | gerçek ödeme sağlayıcısı formla yönlendirirse | `form-action` için ek kökenler (barındırılan ödeme sayfası) | hayır |
+| `STOREFRONT_CSP_REPORTING` | storefront | `false` | hayır | `true` ise politikaya `report-uri /api/csp-report` ve `report-to csp-endpoint` eklenir, yanıtta `Reporting-Endpoints` başlığı gönderilir. İhlaller mağaza sunucusunun loguna `csp_violation` JSON satırı olarak yazılır (yalnız direktif, engellenen kaynağın ve betiğin **kökeni**, sayfanın ilk yol parçası, kip, satır/sütun; tam URL, sorgu, betik örneği, referrer, IP ve tarayıcı bilgisi yazılmaz). Süreç başına dakikada 120 satır; fazlası bir sonraki dakikada tek `csp_violation_dropped` satırıyla sayılır. Commerce API'ye iletilmez. | hayır |
 | `ADMIN_CSP_MODE` | admin | `enforce` | hayır | Panel için aynı (`enforce` / `report-only` / `off`) | hayır |
 | `ADMIN_CSP_MEDIA_ORIGINS` | admin | boş (`CATALOG_MEDIA_CDN_BASE_URL` varsa o) | medya CDN'i kullanılıyorsa evet | Panel görselleri için `img-src`/`media-src` ek kökenleri | hayır |
 | `ADMIN_CSP_CONNECT_ORIGINS` | admin | boş | hayır | `connect-src` için ek kökenler | hayır |
+| `ADMIN_CSP_REPORTING` | admin | `false` | hayır | Panel için aynı raporlama (`/api/csp-report`, `app: "admin"`) | hayır |
 | `PORT` | storefront (3000), admin (3001) | platform verir | Platform verir | Dinleme portu | hayır |
 | `LOCAL_CHECK_PHASE` | yalnız yerel e2e | boş | hayır | Yerel kabul testi aşaması; canlıda yok | hayır |
 
@@ -323,7 +339,7 @@ Worker'lar aynı API sürecinde çalışır. Aynı veritabanına bağlı birden 
 - [ ] `PRICE_ALERT_WORKER_ENABLED=true` — e-posta çalışıyorsa; aksi halde "fiyatı düşünce haber ver" olayları birikir (`/sistem-durumu` "Fiyat alarmı olayları" kartı bekleyen/DEAD sayısını gösterir). Yalnız katalog genel fiyatındaki (`public_price`) düşüşler tetikler; kupon/kampanya indirimleri sepet düzeyindedir ve alarmı tetiklemez.
 - [ ] `PAYMENT_PROVIDER` gerçek sağlayıcı adapter'ı ve sandbox kanıtı olmadan `disabled` kalır; `fake` canlıda açılamaz. Ödeme uzlaştırma işleri için worker yoktur; `/odeme-uzlastirma` ekranından "Yeniden dene" / "Çözüldü" ile yönetilir.
 - [ ] `ORDER_EXPORT_WORKER_ENABLED=true` + `ORDER_EXPORT_PROVIDER` — **yalnız** gerçek Netsis adapter'ı, test belgesi ve timeout/tekrar kurtarma EXT kanıtı hazır olduğunda. O zamana kadar `disabled` kalır: ödenen siparişler `order_export_jobs` içinde sırada bekler, `/sistem-durumu` "ERP sipariş aktarımı" kartı uyarı gösterir ve `/erp-aktarim` ekranından izlenir. `fake` canlıda açılamaz.
-- [ ] `INVOICE_PROVIDER` / `INVOICE_WORKER_ENABLED` / `INVOICE_AUTO_ISSUE` — sandbox kanıtı (başarılı belge, reddedilen belge, ağ zaman aşımı, duplicate istek, müşteri sahipliği, iptal/iade) olmadan **kapalı kalır** (`disabled`). Netsis mi entegratör mü fatura keseceği kararı ve yetkili API sözleşmesi gelmeden gerçek adapter yazılmaz. `fake` canlıda açılamaz. `/sistem-durumu` "Fatura belgeleri" kartı bekleyen/DEAD belgeleri gösterir.
+- [ ] `INVOICE_PROVIDER` / `INVOICE_WORKER_ENABLED` / `INVOICE_AUTO_ISSUE` / `INVOICE_CREDIT_AUTO_ISSUE` — sandbox kanıtı (başarılı belge, reddedilen belge, ağ zaman aşımı, duplicate istek, müşteri sahipliği, iptal/iade) olmadan **kapalı kalır** (`disabled`). Netsis mi entegratör mü fatura keseceği kararı ve yetkili API sözleşmesi gelmeden gerçek adapter yazılmaz. `fake` canlıda açılamaz. `/sistem-durumu` "Fatura belgeleri" kartı bekleyen/DEAD belgeleri gösterir.
 - [ ] `CARRIER_PROVIDER` + `CARRIER_WORKER_ENABLED=true` + `CARRIER_SENDER_*` — **yalnız** seçilen kargo firmasının gerçek adapter'ı, firma sandbox'ında oluşturma/etiket/iptal/takip-webhook ve zaman aşımı kurtarma EXT kanıtı hazır olduğunda. Etiket biçimi, servis kodları, imza şeması ve takip sözlüğü firmanın kendi belgesinden gelir; uydurulmaz. O zamana kadar `disabled` kalır ve kargo bilgisi elle girilir. Webhook adresi `POST /api/v1/carriers/webhooks/<provider>`; `fake` canlıda açılamaz.
 - [ ] Açılışta kapalı kalması gerekenler: `PREVIEW_CATALOG_SEED*`, `ACCOUNT_PREVIEW_MODE`, `ACCOUNT_EXPOSE_TEST_TOKENS`, `STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD`, `STAFF_BOOTSTRAP_RESET_2FA`, `SEARCH_INDEX_REBUILD_ON_START`.
 - [ ] Personel iki adımlı doğrulaması: `STAFF_TOTP_ENCRYPTION_KEY` verildi ve güvenli saklanıyor; ADMIN/MANAGEMENT hesapları `/guvenlik` ekranından kurulumu tamamladı ve kurtarma kodlarını kaydetti; ardından `STAFF_2FA_REQUIRED_ROLES=ADMIN,MANAGEMENT`. `APPROVAL_STAFF_ACTIONS_ENABLED=true` ise başka bir personelin 2FA sıfırlaması da ikinci kişi onayına düşer.

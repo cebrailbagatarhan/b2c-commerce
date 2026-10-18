@@ -75,6 +75,7 @@ export function VariantsScreen({ productId }: { productId: string }) {
 
   return <div className="variant-workspace">
     <Link href="/urunler">← Ürünlere dön</Link>
+    {data && data.items.length > 0 && <p><Link className="table-action" href={`/etiketler?productIds=${data.product.id}`}>Tüm varyantlar için barkod etiketi</Link></p>}
     <div className="admin-page-heading"><h1>Varyantlar</h1><p>{data?.product.name ?? "Ürünün SKU ve barkod kayıtları"}</p></div>
     <p className="admin-note">Her satır ayrı bir SKU’dur. Manuel kayıtları düzenleyebilir, silmeden pasife alabilirsiniz. Netsis kayıtları salt okunurdur. Seçenek kombinasyonu sonradan değiştirilmez; yanlış kombinasyon için yeni varyant oluşturup eskisini pasife alın.</p>
     {message && <p className="admin-alert" role="status">{message}</p>}
