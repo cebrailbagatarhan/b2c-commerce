@@ -57,6 +57,7 @@ class LabelDataIntegrationTests {
         jdbc.update("delete from search_index_outbox");
         jdbc.update("delete from catalog_skus");
         jdbc.update("delete from catalog_products");
+        jdbc.update("delete from catalog_attributes where code like 'label-test-%'");
         long p1 = product("label-1", "Boyama Kalemi 12'li");
         ean13Sku = sku(p1, "KLM-001", "8690000000008", "129.90");
         leadingZeroSku = sku(p1, "KLM-002", "0012345670", "10.00");
@@ -84,6 +85,72 @@ class LabelDataIntegrationTests {
         assertThat(items.get(3).path("barcode").isNull()).isTrue();
         assertThat(items.get(3).path("symbology").isNull()).isTrue();
         assertThat(items.get(3).path("publicPrice").isNull()).isTrue();
+    }
+
+    @Test
+    void variantOptionsAndSaleUnitMakeSiblingLabelsDistinguishableAndProductExpandsToAllVariants() throws Exception {
+        Cookie content = login(seed("label-variant@example.test", "CONTENT"));
+        long product = product("label-variant", "Tişört");
+        long red = sku(product, "TSH-RED-M", "8690000000015", "100.00");
+        long blue = sku(product, "TSH-BLU-L", "8690000000022", "100.00");
+        long box = sku(product, "TSH-BOX-12", "8690000000039", "1100.00");
+        long color = jdbc.queryForObject("insert into catalog_attributes(code, name, sort_order) values ('label-test-renk', 'Renk', 1) returning id", Long.class);
+        long size = jdbc.queryForObject("insert into catalog_attributes(code, name, sort_order) values ('label-test-beden', 'Beden', 2) returning id", Long.class);
+        long redOption = option(color, "kirmizi", "Kırmızı");
+        long blueOption = option(color, "mavi", "Mavi");
+        long mOption = option(size, "m", "M");
+        long lOption = option(size, "l", "L");
+        // Inserted in reverse attribute order: the label must still list Renk before Beden (attribute sort order).
+        jdbc.update("insert into catalog_sku_option_values(sku_id, attribute_id, option_id) values (?,?,?),(?,?,?)", red, size, mOption, red, color, redOption);
+        jdbc.update("insert into catalog_sku_option_values(sku_id, attribute_id, option_id) values (?,?,?),(?,?,?)", blue, color, blueOption, blue, size, lOption);
+        jdbc.update("update catalog_skus set sale_unit = 'KUTU', package_quantity = 12 where id = ?", box);
+
+        JsonNode data = read(mvc.perform(get("/api/v1/admin/labels/data").param("productIds", String.valueOf(product))
+            .cookie(content)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(data.path("unknown")).isEmpty();
+        JsonNode items = data.path("items");
+        assertThat(items).extracting(item -> item.path("skuCode").asText()).containsExactly("TSH-RED-M", "TSH-BLU-L", "TSH-BOX-12");
+        assertThat(items.get(0).path("variantLabel").asText()).isEqualTo("Renk: Kırmızı, Beden: M");
+        assertThat(items.get(1).path("variantLabel").asText()).isEqualTo("Renk: Mavi, Beden: L");
+        assertThat(items.get(0).path("saleUnit").asText()).isEqualTo("ADET");
+        assertThat(items.get(0).path("packageQuantity").decimalValue()).isEqualByComparingTo("1");
+        // A SKU without options has no variant label; a box keeps its unit and quantity so it never looks like a single item.
+        assertThat(items.get(2).path("variantLabel").isNull()).isTrue();
+        assertThat(items.get(2).path("saleUnit").asText()).isEqualTo("KUTU");
+        assertThat(items.get(2).path("packageQuantity").decimalValue()).isEqualByComparingTo("12");
+
+        // The same product requested twice, plus an explicit id of one of its SKUs, never duplicates a label.
+        JsonNode again = read(mvc.perform(get("/api/v1/admin/labels/data").param("productIds", product + "," + product)
+            .param("ids", String.valueOf(red)).cookie(content)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(again.path("items")).hasSize(3);
+
+        // Search results carry the same variant data.
+        JsonNode found = read(mvc.perform(get("/api/v1/admin/labels/skus").param("q", "TSH-BOX").cookie(content))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(found.get(0).path("saleUnit").asText()).isEqualTo("KUTU");
+
+        // Passive SKUs are returned (flagged), so the operator decides; unknown products are listed, bad ids rejected.
+        jdbc.update("update catalog_skus set is_active = false where id = ?", blue);
+        JsonNode withPassive = read(mvc.perform(get("/api/v1/admin/labels/data").param("productIds", product + ",987654321")
+            .cookie(content)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(withPassive.path("items")).hasSize(3);
+        assertThat(withPassive.path("items").get(1).path("active").asBoolean()).isFalse();
+        assertThat(withPassive.path("unknown")).extracting(JsonNode::asText).containsExactly("ürün 987654321");
+        mvc.perform(get("/api/v1/admin/labels/data").param("productIds", "abc").cookie(content)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void productExpansionRefusesMoreThan200SkusInsteadOfTruncating() throws Exception {
+        Cookie admin = login("label-root@example.test", "LabelRootStrongPass-123");
+        long big = product("label-big", "Büyük ürün");
+        jdbc.update("""
+            insert into catalog_skus(product_id, erp_sku_id, sku_code, variant_key, barcode, unit, currency, vat_rate, public_price, stock_quantity, is_active, source_revision)
+            select ?, 'ERP-BIG-' || g, 'BIG-' || g, 'big' || g, null, 'AD', 'TRY', 20, 1, 1, true, 1 from generate_series(1, 201) g
+            """, big);
+        mvc.perform(get("/api/v1/admin/labels/data").param("productIds", String.valueOf(big)).cookie(admin)).andExpect(status().isBadRequest());
+        jdbc.update("delete from catalog_skus where sku_code = 'BIG-201'");
+        assertThat(read(mvc.perform(get("/api/v1/admin/labels/data").param("productIds", String.valueOf(big)).cookie(admin))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("items")).hasSize(200);
     }
 
     @Test
@@ -153,6 +220,10 @@ class LabelDataIntegrationTests {
             insert into catalog_skus(product_id, erp_sku_id, sku_code, variant_key, barcode, unit, currency, vat_rate, public_price, stock_quantity, is_active, source_revision)
             values (?, ?, ?, ?, ?, 'AD', 'TRY', 20, ?::numeric, 5, true, 1) returning id
             """, Long.class, productId, "ERP-LS-" + n, code, "v" + n, barcode, price);
+    }
+
+    private long option(long attributeId, String code, String label) {
+        return jdbc.queryForObject("insert into catalog_attribute_options(attribute_id, code, label) values (?,?,?) returning id", Long.class, attributeId, code, label);
     }
 
     private JsonNode read(String body) throws Exception {

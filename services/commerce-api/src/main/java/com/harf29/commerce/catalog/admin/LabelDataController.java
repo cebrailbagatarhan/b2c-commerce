@@ -27,6 +27,11 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>{@code symbology} is only a hint derived from the barcode shape (13 digits = EAN13, 8 digits = EAN8,
  * anything else = CODE128). It does NOT claim the code is a valid GTIN; the check digit is verified by the
  * client before printing and a wrong EAN is refused rather than corrected.
+ *
+ * <p>{@code variantLabel} is the SKU's own option combination ("Renk: Mavi, Beden: M"; null for a single-variant
+ * product) and {@code saleUnit}/{@code packageQuantity} are the managed sale unit ("KUTU" + 12 = 12'li kutu), so two
+ * variants or a single item and its box never print the same label text. {@code productIds} expands to every SKU of
+ * the product for one-click variant label sheets.
  */
 @RestController
 @RequestMapping("/api/v1/admin/labels")
@@ -36,14 +41,21 @@ public class LabelDataController {
 
     public record LabelItem(
         long skuId, long productId, String productName, String skuCode, String barcode,
-        String symbology, BigDecimal publicPrice, String currency, boolean active, boolean published
+        String symbology, BigDecimal publicPrice, String currency, boolean active, boolean published,
+        String variantLabel, String saleUnit, BigDecimal packageQuantity
     ) {}
 
     public record LabelData(List<LabelItem> items, List<String> unknown) {}
 
     private static final String SELECT = """
         select s.id, s.product_id, p.name, s.sku_code, s.barcode, s.public_price, s.currency, s.is_active,
-               (p.publication_status = 'PUBLISHED' and p.is_active) as published
+               (p.publication_status = 'PUBLISHED' and p.is_active) as published,
+               s.sale_unit, s.package_quantity,
+               (select string_agg(a.name || ': ' || o.label, ', ' order by a.sort_order, a.id)
+                  from catalog_sku_option_values v
+                  join catalog_attributes a on a.id = v.attribute_id
+                  join catalog_attribute_options o on o.id = v.option_id
+                 where v.sku_id = s.id) as variant_label
         from catalog_skus s join catalog_products p on p.id = s.product_id
         """;
 
@@ -75,11 +87,13 @@ public class LabelDataController {
     @Transactional(readOnly = true)
     public LabelData data(
         @RequestParam(defaultValue = "") List<String> ids,
-        @RequestParam(defaultValue = "") List<String> codes
+        @RequestParam(defaultValue = "") List<String> codes,
+        @RequestParam(defaultValue = "") List<String> productIds
     ) {
         List<String> idRefs = split(ids);
         List<String> codeRefs = split(codes);
-        if (idRefs.size() + codeRefs.size() > MAX_IDS) {
+        List<String> productRefs = split(productIds);
+        if (idRefs.size() + codeRefs.size() + productRefs.size() > MAX_IDS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "En fazla " + MAX_IDS + " SKU istenebilir.");
         }
         Map<Long, LabelItem> found = new LinkedHashMap<>();
@@ -101,6 +115,22 @@ public class LabelDataController {
             if (rows.isEmpty()) unknown.add(code);
             else if (seen.add(rows.get(0).skuId())) found.put(rows.get(0).skuId(), rows.get(0));
         }
+        for (String ref : productRefs) {
+            long productId;
+            try {
+                productId = Long.parseLong(ref);
+            } catch (NumberFormatException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz ürün kimliği.");
+            }
+            // Every variant of the product (active or not; the client flags passive ones). One extra row proves overflow.
+            List<LabelItem> rows = jdbc.query(SELECT + " where s.product_id = ? order by s.id limit ?",
+                (rs, n) -> map(rs), productId, MAX_IDS + 1);
+            if (rows.isEmpty()) unknown.add("ürün " + ref);
+            for (LabelItem row : rows) if (seen.add(row.skuId())) found.put(row.skuId(), row);
+            if (found.size() > MAX_IDS) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "En fazla " + MAX_IDS + " SKU istenebilir.");
+            }
+        }
         return new LabelData(List.copyOf(found.values()), List.copyOf(unknown));
     }
 
@@ -113,7 +143,8 @@ public class LabelDataController {
         return new LabelItem(
             rs.getLong("id"), rs.getLong("product_id"), rs.getString("name"), rs.getString("sku_code"), barcode,
             symbologyHint(barcode), rs.getBigDecimal("public_price"), rs.getString("currency"),
-            rs.getBoolean("is_active"), rs.getBoolean("published")
+            rs.getBoolean("is_active"), rs.getBoolean("published"),
+            rs.getString("variant_label"), rs.getString("sale_unit"), rs.getBigDecimal("package_quantity")
         );
     }
 

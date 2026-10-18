@@ -163,3 +163,11 @@ for (const width of [320, 1440]) test(`package unit is edited, shown as 12'li ku
   await expect(page.locator(".variant-creator").getByRole("status")).toContainText("oluşturuldu");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
+
+test("the variants page links to barcode labels for every variant of the product", async ({ page }) => {
+  await mock(page);
+  await page.goto("/urunler/1/varyantlar");
+  const link = page.getByRole("link", { name: "Tüm varyantlar için barkod etiketi" });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", "/etiketler?productIds=1");
+});

@@ -53,6 +53,48 @@ class CatalogWorkflowIntegrationTests {
         assertThat(jdbc.queryForObject("select publication_status from catalog_products where slug=?",String.class,"import-"+key)).isEqualTo("DRAFT");
         assertThat(jdbc.queryForObject("select count(*) from staff_audit_events where action='CATALOG_IMPORT_APPLY' and target_key=?",Integer.class,preview.id().toString())).isEqualTo(1);
     }
+    @Test void thousandRowImportIsReviewedAndAppliedInOneTransactionAndMoreIsRefused(){
+        List<AdminCatalogImportService.Row> rows=new ArrayList<>();
+        rows.add(update());
+        for(int n=1;n<AdminCatalogImportService.MAX_ROWS;n++)rows.add(create(key+"-"+n));
+        assertThat(rows).hasSize(1000);
+        long started=System.nanoTime();
+        var preview=imports.preview(staff,rows);
+        assertThat(preview.valid()).as(preview.lines().stream().flatMap(l->l.errors().stream()).findFirst().orElse("")).isTrue();
+        assertThat(preview.lines()).hasSize(1000);
+        assertThat(jdbc.queryForObject("select count(*) from catalog_products where slug like ?",Integer.class,"import-"+key+"-%")).isZero();
+        assertThat(imports.apply(staff,preview.id()).status()).isEqualTo("APPLIED");
+        long seconds=(System.nanoTime()-started)/1_000_000_000L;
+        assertThat(jdbc.queryForObject("select count(*) from catalog_products where slug like ? and publication_status='DRAFT'",Integer.class,"import-"+key+"-%")).isEqualTo(999);
+        assertThat(variants.detail(product,sku).publicPrice()).isEqualByComparingTo("15.25");
+        assertThat(imports.apply(staff,preview.id()).status()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("select count(*) from catalog_products where slug like ?",Integer.class,"import-"+key+"-%")).isEqualTo(999);
+        System.out.println("1000-row import preview+apply took "+seconds+" s");
+        rows.add(create(key+"-over"));
+        assertThatThrownBy(()->imports.preview(staff,rows)).isInstanceOfSatisfying(ResponseStatusException.class,e->{assertThat(e.getStatusCode().value()).isEqualTo(400);assertThat(e.getReason()).contains("1–1000");});
+    }
+    @Test void thousandRowImportWithOneBadRowInTheMiddleAppliesNothing(){
+        List<AdminCatalogImportService.Row> rows=new ArrayList<>();
+        for(int n=0;n<1000;n++)rows.add(n==500?create(key+"-0"):create(key+"-"+n));
+        rows.set(500,new AdminCatalogImportService.Row("NEW-"+key+"-500","","9,999","4","20","Hatalı","import-"+key+"-500","workflow","Workflow",""));
+        var preview=imports.preview(staff,rows);
+        assertThat(preview.valid()).isFalse();
+        assertThat(preview.lines().stream().filter(l->!l.errors().isEmpty()).map(AdminCatalogImportService.Line::row)).containsExactly(502);
+        conflict(()->imports.apply(staff,preview.id()));
+        assertThat(jdbc.queryForObject("select count(*) from catalog_products where slug like ?",Integer.class,"import-"+key+"-%")).isZero();
+    }
+    @Test void staleUnappliedPreviewsAreDeletedButAppliedAndRecentOnesStay(){
+        var applied=imports.preview(staff,List.of(update()));imports.apply(staff,applied.id());
+        var oldUnapplied=imports.preview(staff,List.of(update()));var recentExpired=imports.preview(staff,List.of(update()));
+        jdbc.update("update catalog_import_previews set expires_at=now()-interval '2 days' where id=?",oldUnapplied.id());
+        jdbc.update("update catalog_import_previews set expires_at=now()-interval '2 hours' where id=?",recentExpired.id());
+        jdbc.update("update catalog_import_previews set expires_at=now()-interval '3 days' where id=?",applied.id());
+        imports.preview(staff,List.of(update()));
+        assertThat(jdbc.queryForObject("select count(*) from catalog_import_previews where id=?",Integer.class,oldUnapplied.id())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from catalog_import_previews where id=?",Integer.class,recentExpired.id())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from catalog_import_previews where id=?",Integer.class,applied.id())).isEqualTo(1);
+        assertThat(imports.apply(staff,applied.id()).status()).isEqualTo("APPLIED");
+    }
     @Test void stalePreviewExpiryAndWrongOwnerCannotApplyAnyRow(){
         var preview=imports.preview(staff,List.of(create(key),update()));
         assertThatThrownBy(()->imports.apply(staff+9999,preview.id())).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));

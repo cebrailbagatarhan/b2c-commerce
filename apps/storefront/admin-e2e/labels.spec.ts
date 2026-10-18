@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { watchCsp, type CspGuard } from "./csp-guard";
 
@@ -12,11 +13,14 @@ const SKUS = {
   zero: { skuId: 12, productId: 1, productName: "Sıfırlı barkod", skuCode: "000123", barcode: "0012345678905", symbology: "EAN13", publicPrice: 10, currency: "TRY", active: true, published: true },
   bad: { skuId: 13, productId: 2, productName: "Hatalı EAN", skuCode: "KLM-BAD", barcode: "4006381333932", symbology: "EAN13", publicPrice: 5, currency: "TRY", active: true, published: true },
   code: { skuId: 14, productId: 3, productName: "Kod 128 ürün", skuCode: "kod-1", barcode: "abc-0123", symbology: "CODE128", publicPrice: null, currency: "TRY", active: true, published: true },
+  red: { skuId: 21, productId: 7, productName: "Pamuklu Tişört Uzun Kollu Basic", skuCode: "TSH-RED-M", barcode: "8690000000029", symbology: "EAN13", publicPrice: 100, currency: "TRY", active: true, published: true, variantLabel: "Renk: Kırmızı, Beden: M", saleUnit: "ADET", packageQuantity: 1 },
+  blue: { skuId: 22, productId: 7, productName: "Pamuklu Tişört Uzun Kollu Basic", skuCode: "TSH-BLU-L", barcode: "8690000000036", symbology: "EAN13", publicPrice: 100, currency: "TRY", active: false, published: true, variantLabel: "Renk: Mavi, Beden: L", saleUnit: "ADET", packageQuantity: 1 },
+  box: { skuId: 23, productId: 7, productName: "Pamuklu Tişört Uzun Kollu Basic", skuCode: "TSH-BOX-12", barcode: "8690000000043", symbology: "EAN13", publicPrice: 1100, currency: "TRY", active: true, published: true, variantLabel: null, saleUnit: "KUTU", packageQuantity: 12 },
   none: { skuId: 15, productId: 4, productName: "Barkodsuz", skuCode: "NOBAR", barcode: null, symbology: null, publicPrice: 1, currency: "TRY", active: true, published: true },
 };
 
 async function mockLabels(page: Page, roles: string[] = ["ADMIN"]) {
-  const state = { requests: [] as string[], dataQueries: [] as URL[] };
+  const state = { requests: [] as string[], dataQueries: [] as URL[], productFailure: false };
   await page.route("**/api/csrf", (route) => route.fulfill({ json: { token: "test-only" } }));
   await page.route("**/api/admin/**", (route) => {
     const url = new URL(route.request().url());
@@ -31,9 +35,11 @@ async function mockLabels(page: Page, roles: string[] = ["ADMIN"]) {
       state.dataQueries.push(url);
       const ids = url.searchParams.getAll("ids").flatMap((value) => value.split(","));
       const codes = url.searchParams.getAll("codes");
-      const items = Object.values(SKUS).filter((item) => ids.includes(String(item.skuId)) || codes.includes(item.skuCode));
-      const known = new Set(items.flatMap((item) => [String(item.skuId), item.skuCode]));
-      return route.fulfill({ json: { items, unknown: [...ids, ...codes].filter((ref) => !known.has(ref)) } });
+      const productIds = url.searchParams.getAll("productIds").flatMap((value) => value.split(","));
+      if (productIds.length > 0 && state.productFailure) return route.fulfill({ status: 400, json: { error: "En fazla 200 SKU istenebilir." } });
+      const items = Object.values(SKUS).filter((item) => ids.includes(String(item.skuId)) || codes.includes(item.skuCode) || productIds.includes(String(item.productId)));
+      const known = new Set(items.flatMap((item) => [String(item.skuId), item.skuCode, String(item.productId)]));
+      return route.fulfill({ json: { items, unknown: [...ids, ...codes, ...productIds].filter((ref) => !known.has(ref)).map((ref) => (productIds.includes(ref) && !ids.includes(ref) ? `ürün ${ref}` : ref)) } });
     }
     return route.fulfill({ status: 404, json: { error: "Unexpected test endpoint" } });
   });
@@ -173,4 +179,66 @@ test("test sheet is available without any SKU and roles are enforced", async ({ 
   await support.goto("/etiketler");
   await expect(support.getByRole("heading", { name: "Bu sayfaya erişiminiz yok" })).toBeVisible();
   expect(supportState.requests).toEqual(["auth/me"]);
+});
+
+for (const width of [320, 1440]) {
+  test(`variant and pack text distinguishes sibling labels, "all variants" adds the whole product at ${width}px`, async ({ page }) => {
+    const state = await mockLabels(page);
+    await page.setViewportSize({ width, height: 950 });
+    await page.goto("/etiketler");
+    await page.getByLabel("SKU ara").fill("TSH-RED");
+    // The search result already tells siblings apart.
+    await expect(page.locator(".label-results")).toContainText("Renk: Kırmızı, Beden: M");
+    await page.getByRole("button", { name: "Ürünün tüm varyantlarını ekle: Pamuklu Tişört Uzun Kollu Basic" }).click();
+    await expect(page.getByText("3 varyant listeye eklendi.")).toBeVisible();
+    expect(state.dataQueries.at(-1)?.searchParams.getAll("productIds")).toEqual(["7"]);
+    await expect(page.getByRole("cell", { name: "TSH-RED-M", exact: true })).toBeVisible();
+    await expect(page.getByRole("row", { name: /TSH-BLU-L/ }).getByText("Pasif SKU")).toBeVisible();
+    const variants = page.getByTestId("label-variant");
+    await expect(variants).toHaveText(["Renk: Kırmızı, Beden: M", "Renk: Mavi, Beden: L", "12'li kutu"]);
+    // Clicking it again never duplicates a SKU.
+    await page.getByRole("button", { name: "Ürünün tüm varyantlarını ekle: Pamuklu Tişört Uzun Kollu Basic" }).click();
+    await expect(page.getByTestId("label-count")).toHaveText("3 etiket · 1 sayfa");
+
+    // Every printed label carries its own variant/pack line even though the product name is identical.
+    const names = page.locator(".label-preview .lbl-name");
+    await expect(names).toHaveCount(3);
+    await expect(names.nth(0)).toContainText("Renk: Kırmızı, Beden: M");
+    await expect(names.nth(1)).toContainText("Renk: Mavi, Beden: L");
+    await expect(names.nth(2)).toContainText("12'li kutu");
+    await expect(names.nth(2)).toContainText("Pamuklu");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    // The print document and the thermal 50x30 label (one name line + variant line) keep the variant.
+    await page.getByLabel("Şablon").selectOption("roll-50x30");
+    await page.getByRole("button", { name: "Etiketleri yazdır" }).click();
+    const srcdoc = await page.locator("iframe[data-label-print]").getAttribute("srcdoc");
+    expect(srcdoc).toContain("12&#39;li kutu");
+    expect(srcdoc).toContain("Renk: Kırmızı, Beden: M");
+    await page.screenshot({ path: `test-results/labels-variants-${width}.png`, fullPage: true });
+
+    // Switching the option off removes the text again; settings stay a per-browser convenience.
+    await page.getByLabel("Varyant ve paket (renk, beden, 12'li kutu)").uncheck();
+    await expect(page.locator(".label-preview")).not.toContainText("12'li kutu");
+    await expect(page.locator(".label-preview")).not.toContainText("Kırmızı");
+    await page.getByLabel("Varyant ve paket (renk, beden, 12'li kutu)").check();
+
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(blocking.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(" | ")}`)).toEqual([]);
+  });
+}
+
+test("a product link loads all of its variants from the URL; unknown products and API errors are shown", async ({ page }) => {
+  const state = await mockLabels(page);
+  await page.goto("/etiketler?productIds=7&productIds=99");
+  await expect(page.getByTestId("label-count")).toHaveText("3 etiket · 1 sayfa");
+  await expect(page.getByText("Bulunamayan SKU: ürün 99")).toBeVisible();
+  expect(state.dataQueries[0].searchParams.getAll("productIds")).toEqual(["7", "99"]);
+
+  state.productFailure = true;
+  await page.getByLabel("SKU ara").fill("KLM-001");
+  await page.getByRole("button", { name: "Ürünün tüm varyantlarını ekle: Boyama Kalemi 12'li Ahşap Kutulu Set" }).click();
+  await expect(page.getByText("En fazla 200 SKU istenebilir.")).toBeVisible();
+  await expect(page.getByTestId("label-count")).toHaveText("3 etiket · 1 sayfa");
 });

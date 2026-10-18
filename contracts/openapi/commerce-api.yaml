@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 29 Harf Commerce API
-  version: 0.17.0
+  version: 0.18.0
 servers:
   - url: http://localhost:8081
 paths:
@@ -4938,7 +4938,7 @@ paths:
     post:
       operationId: previewCatalogImport
       summary: Kataloğu değiştirmeden 30 dakikalık personel önizlemesi oluştur.
-      description: ADMIN/MANAGEMENT/CONTENT ve X-CSRF-Token gerekir. 1–200 satır, sayı
+      description: ADMIN/MANAGEMENT/CONTENT ve X-CSRF-Token gerekir. 1–1000 satır, sayı
         alanları metin, nokta/virgül ondalık, binlik ayırıcı yok. Yeni ürün taslak açılır.
         Mevcut manuel SKU yalnız barkod, fiyat, stok, KDV ile güncellenir.
       requestBody:
@@ -5053,7 +5053,7 @@ paths:
     get:
       operationId: getAdminLabelData
       summary: Verilen SKU kimlikleri ve/veya SKU kodları için etiket verisi.
-      description: 'ADMIN, MANAGEMENT, CONTENT, WAREHOUSE. Fiyat catalog_skus.public_price değeridir (KDV dahil, vitrindeki fiyat). symbology yalnız barkod biçiminden çıkarılan ipucudur; geçerli GTIN iddiası değildir, kontrol hanesi istemcide doğrulanır. Bilinmeyen referanslar unknown içinde döner. En fazla 200 referans.'
+      description: 'ADMIN, MANAGEMENT, CONTENT, WAREHOUSE. Fiyat catalog_skus.public_price değeridir (KDV dahil, vitrindeki fiyat). symbology yalnız barkod biçiminden çıkarılan ipucudur; geçerli GTIN iddiası değildir, kontrol hanesi istemcide doğrulanır. Bilinmeyen referanslar unknown içinde döner (bilinmeyen ürün "ürün <id>"). Her SKU için varyant seçenekleri (variantLabel) ve satış birimi/paket adedi döner. productIds, ürünün tüm SKU''larına (aktif ve pasif) genişler; tekilleştirilir. En fazla 200 referans ve en fazla 200 SKU; aşılırsa 400, sessiz kırpma yapılmaz.'
       parameters:
         - in: query
           name: ids
@@ -5067,13 +5067,19 @@ paths:
           schema: { type: array, items: { type: string } }
           style: form
           explode: true
+        - in: query
+          name: productIds
+          description: Virgülle ayrılmış ürün kimlikleri (tekrarlanabilir); her biri ürünün bütün SKU'larına genişler.
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
       responses:
         '200':
           description: Etiket verisi.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminLabelData' }
-        '400': { description: Geçersiz kimlik veya 200'den fazla referans. }
+        '400': { description: Geçersiz SKU/ürün kimliği, 200'den fazla referans veya 200'den fazla SKU. }
         '401': { description: Personel oturumu gerekli. }
         '403': { description: Personel rolü yetkisiz. }
   /api/v1/admin/catalog-health:
@@ -5632,7 +5638,7 @@ components:
         href: { type: string }
     AdminLabelItem:
       type: object
-      required: [skuId, productId, productName, skuCode, barcode, symbology, publicPrice, currency, active, published]
+      required: [skuId, productId, productName, skuCode, barcode, symbology, publicPrice, currency, active, published, variantLabel, saleUnit, packageQuantity]
       properties:
         skuId: { type: integer, format: int64 }
         productId: { type: integer, format: int64 }
@@ -5644,6 +5650,9 @@ components:
         currency: { type: string }
         active: { type: boolean }
         published: { type: boolean }
+        variantLabel: { type: string, nullable: true, description: 'SKU''nun seçenek kombinasyonu ("Renk: Mavi, Beden: M"); seçeneksiz SKU için null.' }
+        saleUnit: { type: string, enum: [ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE], description: Yönetilen satış birimi; ERP birim metni değildir. }
+        packageQuantity: { type: number, description: Paket birimlerinde içerik adedi (KUTU + 12 = 12'li kutu); diğer birimlerde 1. }
     AdminLabelData:
       type: object
       required: [items, unknown]
