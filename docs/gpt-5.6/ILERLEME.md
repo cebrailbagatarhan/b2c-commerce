@@ -562,6 +562,19 @@ Kalan dış bağımlılık: Merchant Center hesabı, doğrulanmış alan adı, �
 Sıradaki hazır görev: Değişmedi.
 ```
 
+```text
+Görev / durum: N15 iade faturası ve iptal belgesi, sağlayıcısız iç kısım (18 Ekim 2026) / KISMEN — iç kısım TAMAM, gerçek sağlayıcı/GİB senaryosu EXT bekliyor
+Base commit / değişiklik commit'i / PR: 3fea284 / dal ucu / PR yok
+Değişen dosyalar: services/commerce-api: V51__invoice_credit_documents.sql, InvoiceCreditService, InvoiceCreditAdminController, AccountCreditDocumentController, InvoiceGateway (cancel/issueReturn artık gerçek sözleşme), FakeInvoiceGateway, DisabledInvoiceGateway, InvoiceDocumentService/InvoiceWorker (tüm belge türleri), InvoicePreparationService, InvoiceProperties, RefundExecutionService (otomatik bayrak kancası), OrderHistoryService, application.yml; contracts/openapi/commerce-api.yaml; apps/admin: invoice-credit-documents.tsx, invoices-screen.tsx, admin-client.ts; apps/storefront: order-detail-view.tsx, account-client.ts; testler InvoiceCreditDocumentIntegrationTests, InvoiceDisabledProviderIntegrationTests, InvoiceGatewayConfigurationTests, InvoiceTestBase, admin-e2e/invoices.spec.ts, admin-e2e/responsive-tables.spec.ts, e2e/credit-documents.spec.ts; N15_FATURA_HAZIRLIGI.md, ORTAM_DEGISKENLERI.md, bu kayıt.
+Karşılanan kabul ölçütleri: İade başına tek RETURN, siparişe tek CANCEL (tekrar ve eşzamanlı tetikleme); tutarlar/KDV iade kaydından; zaman aşımı → sorgu → tek belge; ret otomatik tekrarlanmaz; roller (ADMIN/MANAGEMENT düzenler, +SUPPORT indirir) ve denetim; müşteri yalnız kendi belgesini indirir; INVOICE_PROVIDER=disabled iken hiçbir belge oluşmaz/görünmez; otomatik bayrak varsayılan kapalı; mevcut veri korunur.
+Çalıştırılan komutlar ve sonuç: PostgreSQL 16 (yerel, Docker yok) + TEST_EXTERNAL_POSTGRES_URL ile `mvn test '-Dtest=!PublicCatalogApiCacheIntegrationTests,!ElasticsearchSearchIntegrationTests'` (JDK 25.0.4, Maven 3.9.11): 628 test, 0 hata/0 atlanan (son küçük değişikliklerden sonra Invoice*, RefundIntegrationTests, OrderHistoryIntegrationTests 76/76 yeniden; eşzamanlı tetikleme testi 4 ardışık koşuda temiz). `npm run generate && npm run typecheck` (contracts/openapi), `npm run typecheck` (admin, storefront), admin `npm run build`; `playwright test -c playwright.admin.config.ts admin-e2e/invoices.spec.ts admin-e2e/responsive-tables.spec.ts` 27/27; `playwright test e2e/credit-documents.spec.ts` 4/4.
+UI / API / DB / EXT kanıtı: DB — Flyway V1..V51 sıfırdan ve V50 verisi üzerine V51 (mevcut SALE satırı korundu, elle doğrulandı); API — InvoiceCreditDocumentIntegrationTests (20) ve InvoiceDisabledProviderIntegrationTests; UI — panel 320/1440 px, müşteri sipariş sayfası 320/1440 px. EXT yok: demo sağlayıcı gerçek belge değildir.
+Yapılmayan kontroller ve nedeni: Redis/Elasticsearch konteyneri isteyen iki sınıf (PublicCatalogApiCacheIntegrationTests, ElasticsearchSearchIntegrationTests) Docker olmadığından çalıştırılmadı; Testcontainers yolu denenmedi (yalnız harici PostgreSQL 16; CI postgres:18.6 kullanır). Gerçek sandbox, GİB şeması, KDV beyanı etkisi ve staging yedeği/restore provası yapılmadı. Ödenmiş siparişi iptal eden akış yok.
+Migration / geri dönüş etkisi: V51 yalnız ekleme (yeni sütun/indeks/kısıt/tetikleyici; kind kısıtı SALE/RETURN/CANCEL'e genişledi). Geri dönüş: kod önceki sürüme alınırsa RETURN/CANCEL satırları eski işçi tarafından alınmaz (`kind = 'SALE'` süzgeci eski kodda vardı); gerekirse bu satırlar elle silinir. Production DB'ye uygulanmadı.
+Kalan dış bağımlılık: Gerçek e-fatura/e-arşiv sağlayıcısı (veya Netsis) sözleşmesi, iade/iptal belge senaryosu ve sandbox kanıtı; işletme kararı: iyi niyet iadelerinin belgesi, ödenmiş sipariş iptali akışı.
+Sıradaki hazır görev: Değişmedi.
+```
+
 ## Her görev sonrası kayıt şablonu
 
 ```text
@@ -575,17 +588,4 @@ Yapılmayan kontroller ve nedeni:
 Migration / geri dönüş etkisi:
 Kalan dış bağımlılık:
 Sıradaki hazır görev:
-```
-
-```text
-Görev / durum: N15 iade faturası ve iptal belgesi, sağlayıcısız iç kısım (18 Ekim 2026) / KISMEN — iç kısım TAMAM, gerçek sağlayıcı/GİB senaryosu EXT bekliyor
-Base commit / değişiklik commit'i / PR: 3fea284 / dal ucu / PR yok
-Değişen dosyalar: services/commerce-api: V51__invoice_credit_documents.sql, InvoiceCreditService, InvoiceCreditAdminController, AccountCreditDocumentController, InvoiceGateway (cancel/issueReturn artık gerçek sözleşme), FakeInvoiceGateway, DisabledInvoiceGateway, InvoiceDocumentService/InvoiceWorker (tüm belge türleri), InvoicePreparationService, InvoiceProperties, RefundExecutionService (otomatik bayrak kancası), OrderHistoryService, application.yml; contracts/openapi/commerce-api.yaml; apps/admin: invoice-credit-documents.tsx, invoices-screen.tsx, admin-client.ts; apps/storefront: order-detail-view.tsx, account-client.ts; testler InvoiceCreditDocumentIntegrationTests, InvoiceDisabledProviderIntegrationTests, InvoiceGatewayConfigurationTests, InvoiceTestBase, admin-e2e/invoices.spec.ts, admin-e2e/responsive-tables.spec.ts, e2e/credit-documents.spec.ts; N15_FATURA_HAZIRLIGI.md, ORTAM_DEGISKENLERI.md, bu kayıt.
-Karşılanan kabul ölçütleri: İade başına tek RETURN, siparişe tek CANCEL (tekrar ve eşzamanlı tetikleme); tutarlar/KDV iade kaydından; zaman aşımı → sorgu → tek belge; ret otomatik tekrarlanmaz; roller (ADMIN/MANAGEMENT düzenler, +SUPPORT indirir) ve denetim; müşteri yalnız kendi belgesini indirir; INVOICE_PROVIDER=disabled iken hiçbir belge oluşmaz/görünmez; otomatik bayrak varsayılan kapalı; mevcut veri korunur.
-Çalıştırılan komutlar ve sonuç: PostgreSQL 16 (yerel, Docker yok) + TEST_EXTERNAL_POSTGRES_URL ile `mvn test '-Dtest=!PublicCatalogApiCacheIntegrationTests,!ElasticsearchSearchIntegrationTests'` (JDK 25.0.4, Maven 3.9.11): 628 test, 0 hata/0 atlanan (son küçük değişikliklerden sonra Invoice*, RefundIntegrationTests, OrderHistoryIntegrationTests 76/76 yeniden; eşzamanlı tetikleme testi 4 ardışık koşuda temiz). `npm run generate && npm run typecheck` (contracts/openapi), `npm run typecheck` (admin, storefront), admin `npm run build`; `playwright test -c playwright.admin.config.ts admin-e2e/invoices.spec.ts admin-e2e/responsive-tables.spec.ts` 27/27; `playwright test e2e/credit-documents.spec.ts` 4/4.
-UI / API / DB / EXT kanıtı: DB — Flyway V1..V51 sıfırdan ve V50 verisi üzerine V51 (mevcut SALE satırı korundu, elle doğrulandı); API — InvoiceCreditDocumentIntegrationTests (20) ve InvoiceDisabledProviderIntegrationTests; UI — panel 320/1440 px, müşteri sipariş sayfası 320/1440 px. EXT yok: demo sağlayıcı gerçek belge değildir.
-Yapılmayan kontroller ve nedeni: Redis/Elasticsearch konteyneri isteyen iki sınıf (PublicCatalogApiCacheIntegrationTests, ElasticsearchSearchIntegrationTests) Docker olmadığından çalıştırılmadı; Testcontainers yolu denenmedi (yalnız harici PostgreSQL 16; CI postgres:18.6 kullanır). Gerçek sandbox, GİB şeması, KDV beyanı etkisi ve staging yedeği/restore provası yapılmadı. Ödenmiş siparişi iptal eden akış yok.
-Migration / geri dönüş etkisi: V51 yalnız ekleme (yeni sütun/indeks/kısıt/tetikleyici; kind kısıtı SALE/RETURN/CANCEL'e genişledi). Geri dönüş: kod önceki sürüme alınırsa RETURN/CANCEL satırları eski işçi tarafından alınmaz (`kind = 'SALE'` süzgeci eski kodda vardı); gerekirse bu satırlar elle silinir. Production DB'ye uygulanmadı.
-Kalan dış bağımlılık: Gerçek e-fatura/e-arşiv sağlayıcısı (veya Netsis) sözleşmesi, iade/iptal belge senaryosu ve sandbox kanıtı; işletme kararı: iyi niyet iadelerinin belgesi, ödenmiş sipariş iptali akışı.
-Sıradaki hazır görev: Değişmedi.
 ```
