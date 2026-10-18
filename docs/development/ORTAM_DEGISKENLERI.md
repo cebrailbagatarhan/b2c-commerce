@@ -287,6 +287,19 @@ Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `sto
 | `STAFF_2FA_MAX_ATTEMPTS` | `5` | hayır | İkinci adımda hesap başına (ve bilet başına) yanlış kod sınırı (3-20). Aşılınca bilet yanar, hesap `ACCOUNT_RATE_BLOCK_MINUTES` boyunca doğru kodla bile kilitli kalır | hayır |
 | `STAFF_2FA_CHALLENGE_MINUTES` | `5` | hayır | Parola doğrulandıktan sonra ikinci adım biletinin ömrü (1-15 dk) | hayır |
 
+### Satış kanalı ürün akışları (N23)
+
+Ayrıntı: [N23_SATIS_KANALLARI.md](../gpt-5.6/N23_SATIS_KANALLARI.md). Akış `FEED_GOOGLE_MERCHANT_ENABLED=true` **ve** geçerli `FEED_PUBLIC_BASE_URL` olmadan yoktur (404).
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `FEED_GOOGLE_MERCHANT_ENABLED` | `false` | akış istenirse `true` | Google Merchant Center ürün akışını açar | hayır |
+| `FEED_PUBLIC_BASE_URL` | **boş (varsayılan yok)** | akış açıksa **evet** | Mağazanın herkese açık kökü (`https://...`); ürün ve görsel bağlantıları bununla mutlak yapılır. Boş/geçersizse akış kapalı kalır. Yol kısmı atılır | hayır |
+| `FEED_GOOGLE_MERCHANT_TOKEN` | boş | önerilir | Doluysa akış `?token=` ister (yanlış/eksik: 403). Boşsa akış herkese açıktır (zaten herkese açık katalog verisidir). URL'de taşındığı için erişim günlüklerinde görünebilir; Merchant Center'a yazılacak adresin parçasıdır | evet |
+| `FEED_CACHE_SECONDS` | `900` | hayır | Üretilen akışın bellekte tutulma süresi (60–86400). Fiyat/stok değişimi Google'a en çok bu kadar gecikmeyle yansır | hayır |
+| `FEED_MAX_ITEMS` | `50000` | hayır | Akıştaki en çok SKU; aşan SKU'lar dışarıda sayılır (`MAX_ITEMS_EXCEEDED`) ve panelde uyarı çıkar | hayır |
+| `FEED_STORE_NAME` | `29 Harf AVM` | hayır | Akış kanal başlığı | hayır |
+
 ## Mağaza ve panel (Next.js)
 
 | Değişken | Servis | Varsayılan | Üretimde zorunlu | Amaç | Secret |

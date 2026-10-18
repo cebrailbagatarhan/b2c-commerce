@@ -531,6 +531,19 @@ Kalan dış bağımlılık: Railway projesini kapatmak/silmek kullanıcının pa
 Sıradaki hazır görev: Değişmedi.
 ```
 
+```text
+Görev / durum: N23 satış kanalları — Google Merchant Center ürün akışı (18 Ekim 2026) / KISMEN — akış, panel, testler tamam; Merchant Center'a gerçek yükleme yapılmadı, diğer kanallar yok
+Base commit / değişiklik commit'i / PR: 3fea284 / worktree-agent-a29abe7b8ebc05d75 dalı (bu commit) / PR yok
+Değişen dosyalar: services/commerce-api salesfeed paketi (FeedProperties, Gtin, FeedRow, FeedResult, GoogleMerchantFeedBuilder, FeedRepository, GoogleMerchantFeedService, GoogleMerchantFeedController); application.yml (feed.*); apps/storefront/app/feeds/google-merchant.xml/route.ts; apps/admin satis-kanallari sayfası, sales-feeds-screen.tsx, lib/sales-feeds.ts, admin-navigation; testler; docs/gpt-5.6/N23_SATIS_KANALLARI.md, README.md, docs/development/ORTAM_DEGISKENLERI.md.
+Karşılanan kabul ölçütleri: RSS 2.0 + g: XML; yalnız herkese açık projeksiyon (yayında, etkin, fiyatlı); SKU başına öğe + item_group_id; fiyat sunucuda "123.45 TRY"; GTIN yalnız geçerli kontrol haneli; yoksa identifier_exists=no; stoktan availability; base URL ortam değişkeni, varsayılan yok, boşsa akış kapalı; bayrak varsayılan kapalı; bellek önbelleği (ERP'ye gidilmez) + ETag/304; isteğe bağlı belirteç; XML kaçışı ve iyi biçimlilik; panelde salt okunur durum (öğe, dışarıda kalan ve nedenleri, uyarılar). Migration yok.
+Çalıştırılan komutlar ve sonuç: JAVA_HOME=/opt/jdk25 TEST_EXTERNAL_POSTGRES_URL=jdbc:postgresql://127.0.0.1:5433/commerce (yerel PostgreSQL 16.15) mvn test '-Dtest=!PublicCatalogApiCacheIntegrationTests,!ElasticsearchSearchIntegrationTests' — 625 test, 0 hata/başarısızlık. Yeni: GoogleMerchantFeedBuilderTests 14, GoogleMerchantFeedIntegrationTests 3, GoogleMerchantFeedDisabledIntegrationTests 2 geçti. apps/admin ve apps/storefront: npm ci + tsc --noEmit temiz.
+UI / API / DB / EXT kanıtı: API + DB (MockMvc ve gerçek PostgreSQL şeması, Flyway V50'ye kadar). UI: yalnız tür denetimi; panel sayfası tarayıcıda/Playwright ile çalıştırılmadı. EXT: Google belge sayfası okundu (alan sınırları); gerçek Merchant Center yüklemesi yok.
+Yapılmayan kontroller ve nedeni: Merchant Center teşhis raporu (hesap ve herkese açık adres yok). g:shipping ve ad alansız title/link/description biçimi resmi sayfadan doğrulanmadı (sayfa kapsamıyordu). Docker yok; PublicCatalogApiCacheIntegrationTests ve ElasticsearchSearchIntegrationTests README gereği hariç. Next rotası ve panel ekranı için tarayıcı testi yazılmadı. Playwright yok.
+Migration / geri dönüş etkisi: Yok. Geri dönüş: FEED_GOOGLE_MERCHANT_ENABLED=false (varsayılan) akışı 404 yapar.
+Kalan dış bağımlılık: Merchant Center hesabı, doğrulanmış alan adı, üretimde FEED_PUBLIC_BASE_URL ve belirteç; google_product_category eşlemesi iş kararı; mağazada gerçek indirimli fiyat gösterimi olursa sale_price; varyanta özel ürün bağlantısı; diğer kanallar.
+Sıradaki hazır görev: Değişmedi.
+```
+
 ## Her görev sonrası kayıt şablonu
 
 ```text
