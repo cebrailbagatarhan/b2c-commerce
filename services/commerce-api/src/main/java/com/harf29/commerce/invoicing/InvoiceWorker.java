@@ -74,8 +74,7 @@ public class InvoiceWorker {
                 if (existing.isPresent()) return handle(job, existing.get());
                 if (!service.extendLease(job)) return false;
             }
-            IssueResult result = gateway.issue(service.buildPayload(job), job.idempotencyKey());
-            return handle(job, result);
+            return handle(job, create(job));
         } catch (InvoiceRejectedException exception) {
             service.finishRejected(job, exception.code());
         } catch (InvoiceTimeoutException exception) {
@@ -89,6 +88,18 @@ public class InvoiceWorker {
             service.finishFailure(job, "INTERNAL", exception.getClass().getSimpleName(), true);
         }
         return false;
+    }
+
+    /** The provider call that creates the legal document, by kind. */
+    private IssueResult create(Claimed job) {
+        if (job.isSale()) return gateway.issue(service.buildPayload(job), job.idempotencyKey());
+        if (job.originalProviderDocumentId() == null || job.originalProviderDocumentId().isBlank()) {
+            throw new InvoiceRejectedException("original_document_missing");
+        }
+        if ("CANCEL".equals(job.kind())) {
+            return gateway.cancel(job.originalProviderDocumentId(), InvoiceCreditService.CANCEL_REASON, job.idempotencyKey());
+        }
+        return gateway.issueReturn(service.buildPayload(job), job.originalProviderDocumentId(), job.idempotencyKey());
     }
 
     /** Timeout: ask the provider by idempotency key. Found = handle; absent = safe to retry; unreachable = stay unknown. */

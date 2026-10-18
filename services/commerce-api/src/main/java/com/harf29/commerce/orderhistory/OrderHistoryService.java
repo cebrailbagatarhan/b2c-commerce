@@ -23,6 +23,7 @@ public class OrderHistoryService {
     private final CheckoutDraftRepository drafts;
     private final NotificationService notifications;
     private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
+    private final com.harf29.commerce.invoicing.InvoiceCreditService creditDocuments;
     private final com.harf29.commerce.pricing.PricingService pricing;
     private final com.harf29.commerce.orderexport.OrderExportService orderExports;
     private final com.harf29.commerce.carrier.CarrierTrackingService carrierTracking;
@@ -34,6 +35,7 @@ public class OrderHistoryService {
         CheckoutDraftRepository drafts,
         NotificationService notifications,
         com.harf29.commerce.invoicing.InvoicePreparationService invoices,
+        com.harf29.commerce.invoicing.InvoiceCreditService creditDocuments,
         com.harf29.commerce.pricing.PricingService pricing,
         com.harf29.commerce.orderexport.OrderExportService orderExports,
         com.harf29.commerce.carrier.CarrierTrackingService carrierTracking
@@ -46,6 +48,7 @@ public class OrderHistoryService {
         this.drafts = drafts;
         this.notifications = notifications;
         this.invoices = invoices;
+        this.creditDocuments = creditDocuments;
         this.pricing = pricing;
     }
 
@@ -175,7 +178,8 @@ public class OrderHistoryService {
             cancellationAllowed,
             invoices.customerStatus(order.id()),
             orderExports.customerNotice(order.id(), order.status()),
-            carrierTracking.timeline(order.id())
+            carrierTracking.timeline(order.id()),
+            creditDocuments.customerCredits(order.id())
         );
     }
 
@@ -290,7 +294,8 @@ public class OrderHistoryService {
         boolean cancellationAllowed,
         com.harf29.commerce.invoicing.InvoicePreparationService.CustomerStatus invoice,
         com.harf29.commerce.orderexport.OrderExportService.CustomerNotice processing,
-        List<com.harf29.commerce.carrier.CarrierTrackingService.TimelineEntry> tracking
+        List<com.harf29.commerce.carrier.CarrierTrackingService.TimelineEntry> tracking,
+        List<com.harf29.commerce.invoicing.InvoiceCreditService.CustomerCredit> creditDocuments
     ) {}
 
     public record ShipmentInput(

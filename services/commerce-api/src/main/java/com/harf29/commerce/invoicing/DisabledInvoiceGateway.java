@@ -22,7 +22,7 @@ public class DisabledInvoiceGateway implements InvoiceGateway {
     }
 
     @Override
-    public CancelResult cancel(String providerDocumentId, String reason, String idempotencyKey) {
+    public IssueResult cancel(String originalProviderDocumentId, String reason, String idempotencyKey) {
         throw new IllegalStateException(MESSAGE);
     }
 

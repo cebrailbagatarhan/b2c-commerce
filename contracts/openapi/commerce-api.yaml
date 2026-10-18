@@ -3319,6 +3319,139 @@ paths:
         "403": { description: ADMIN rolü veya CSRF doğrulaması yok. }
         "404": { description: Sipariş bulunamadı. }
         "409": { description: Sipariş ödenmemiş, fatura düzenlenmiş/iptal veya şu anda düzenleniyor. }
+  /api/v1/admin/credit-documents:
+    get:
+      operationId: listInvoiceCreditDocuments
+      summary: ADMIN/MANAGEMENT. İade faturası (RETURN) ve iptal belgesi (CANCEL) listesi; ayrıca belgesi henüz olmayan başarılı iade ödemeleri ve satış faturası kesilmiş iptal edilmiş siparişler. Kişisel veri içermez; belge oluşturmaz.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 200 }
+      responses:
+        "200":
+          description: Sağlayıcı kapalıyken de liste okunur; issuanceEnabled false olur.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceCreditOverview" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+  /api/v1/admin/credit-documents/refunds/{refundKey}/issue:
+    post:
+      operationId: issueInvoiceReturnDocument
+      summary: ADMIN/MANAGEMENT "İade faturası düzenle". Başarıyla tamamlanmış RETURN iadesi için belge işini kuyruğa alır; satırlar ve KDV iadenin kendi kayıtlarından alınır, istekte tutar yoktur. İade başına tek belge (idempotent); ilk istek denetlenir.
+      parameters:
+        - in: path
+          name: refundKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Kuyruğa alındı (changed=true) veya belge zaten vardı (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: İade kaydı yok. }
+        "409": { description: Sağlayıcı yapılandırılmadı; iade başarılı değil, iyi niyet iadesi, satış faturası düzenlenmemiş veya siparişin iptal belgesi var; satır tutarları iade toplamıyla uyuşmuyor. }
+  /api/v1/admin/credit-documents/orders/{orderKey}/cancellation/issue:
+    post:
+      operationId: issueInvoiceCancellationDocument
+      summary: ADMIN/MANAGEMENT "İptal belgesi düzenle". İptal edilmiş ve satış faturası düzenlenmiş siparişin faturasını iptal eden belge işini kuyruğa alır. Siparişe tek iptal belgesi (idempotent); iade faturası varsa reddedilir. İptal belgesi düzenlenince satış faturası CANCELLED olur.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Kuyruğa alındı (changed=true) veya belge zaten vardı (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: Sipariş bulunamadı. }
+        "409": { description: Sağlayıcı yapılandırılmadı; sipariş iptal edilmemiş, satış faturası düzenlenmemiş veya siparişin iade faturası var. }
+  /api/v1/admin/credit-documents/{documentKey}/retry:
+    post:
+      operationId: retryInvoiceCreditDocument
+      summary: ADMIN/MANAGEMENT. FAILED/DEAD/REJECTED iade faturası veya iptal belgesini hemen tekrar deneme sırasına alır; sonuç belirsizse önce sağlayıcı sorgulanır. Denetlenir.
+      parameters:
+        - in: path
+          name: documentKey
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sıraya alındı (changed=true) veya durum değişmedi (changed=false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceActionResult" }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol veya CSRF doğrulaması başarısız. }
+        "404": { description: Belge yok. }
+        "409": { description: Sağlayıcı yapılandırılmadı. }
+  /api/v1/admin/credit-documents/{documentKey}/document:
+    get:
+      operationId: downloadInvoiceCreditDocumentStaff
+      summary: ADMIN/MANAGEMENT/SUPPORT düzenlenmiş iade faturası veya iptal belgesi dosyasını indirir (PDF veya XML). no-store, attachment; her erişim denetlenir.
+      parameters:
+        - in: path
+          name: documentKey
+          required: true
+          schema: { type: string }
+        - in: query
+          name: format
+          schema: { type: string, enum: [pdf, xml], default: pdf }
+      responses:
+        "200":
+          description: Belge baytları.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/xml:
+              schema: { type: string, format: binary }
+        "400": { description: Biçim geçersiz. }
+        "401": { description: Personel oturumu yok. }
+        "403": { description: Rol yetersiz. }
+        "404": { description: Belge veya dosya yok. }
+        "409": { description: Belge henüz düzenlenmedi. }
+        "502": { description: Dosya sağlayıcıdan alınamadı. }
+  /api/v1/account/orders/{orderKey}/credit-documents/{documentKey}/document:
+    get:
+      operationId: downloadCustomerCreditDocument
+      summary: Müşteri yalnız kendi siparişinin düzenlenmiş iade faturası veya iptal belgesi PDF'ini indirir. Başkasının/olmayan belge 404; sağlayıcı kapalıyken 404. no-store, attachment.
+      parameters:
+        - in: path
+          name: orderKey
+          required: true
+          schema: { type: string }
+        - in: path
+          name: documentKey
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: PDF baytları.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { description: Müşteri oturumu yok. }
+        "404": { description: Belge yok, sahibi değil veya sağlayıcı kapalı. }
+        "502": { description: Dosya sağlayıcıdan alınamadı. }
   /api/v1/account/orders/{orderKey}/invoice/document:
     get:
       operationId: downloadCustomerInvoiceDocument
@@ -8526,7 +8659,7 @@ components:
       type: object
       required: [status, documentAvailable, message]
       properties:
-        status: { type: string, enum: [NOT_APPLICABLE, NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER, PREPARING, ISSUED] }
+        status: { type: string, enum: [NOT_APPLICABLE, NOT_PREPARED, NEEDS_INFORMATION, WAITING_PROVIDER, PREPARING, ISSUED, CANCELLED], description: "CANCELLED: the issued invoice was voided by a cancellation document (listed in creditDocuments)." }
         documentAvailable: { type: boolean, description: "true only for an ISSUED document with a stored PDF while a provider is configured." }
         message: { type: string }
     InvoicePreparationOverview:
@@ -8559,6 +8692,53 @@ components:
               nextAttemptAt: { type: [string, "null"], format: date-time }
               issuedAt: { type: [string, "null"], format: date-time }
               triggerSource: { type: [string, "null"], enum: [AUTO, MANUAL, null] }
+    InvoiceCreditOverview:
+      type: object
+      required: [providerConfigured, issuanceEnabled, autoIssue, message, items]
+      properties:
+        providerConfigured: { type: boolean, description: "false while INVOICE_PROVIDER=disabled." }
+        issuanceEnabled: { type: boolean, description: "true when issue/retry are possible (provider configured)." }
+        autoIssue: { type: boolean, description: "INVOICE_CREDIT_AUTO_ISSUE; RETURN documents are queued when a return refund succeeds. Cancellation documents are never automatic." }
+        message: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/InvoiceCreditRow" }
+    InvoiceCreditRow:
+      type: object
+      required: [kind, orderKey, reference, amount, currency, canIssue]
+      properties:
+        kind: { type: string, enum: [RETURN, CANCEL] }
+        orderKey: { type: string }
+        reference: { type: string, description: "RETURN: the refund key to pass to issue; CANCEL: the order key." }
+        amount: { type: number, description: "RETURN: the refunded amount; CANCEL: the order total." }
+        currency: { type: string }
+        createdAt: { type: [string, "null"], format: date-time }
+        documentKey: { type: [string, "null"], description: "Set once a document job exists; used by retry/download." }
+        documentStatus: { type: [string, "null"], enum: [PENDING, IN_PROGRESS, ISSUED, REJECTED, FAILED, DEAD, CANCELLED, null] }
+        documentNumber: { type: [string, "null"] }
+        ettn: { type: [string, "null"], format: uuid }
+        originalDocumentNumber: { type: [string, "null"], description: "Number of the sales invoice this document refers to." }
+        errorClass: { type: [string, "null"] }
+        errorCode: { type: [string, "null"] }
+        attempts: { type: [integer, "null"] }
+        nextAttemptAt: { type: [string, "null"], format: date-time }
+        issuedAt: { type: [string, "null"], format: date-time }
+        triggerSource: { type: [string, "null"], enum: [AUTO, MANUAL, null] }
+        canIssue: { type: boolean, description: "true when no document exists yet and the rules allow queueing one." }
+        blockedReason: { type: [string, "null"] }
+    AccountCreditDocument:
+      type: object
+      required: [documentKey, kind, title, status, amount, currency, documentAvailable, message]
+      properties:
+        documentKey: { type: string }
+        kind: { type: string, enum: [RETURN, CANCEL] }
+        title: { type: string }
+        status: { type: string, enum: [PREPARING, ISSUED] }
+        amount: { type: number }
+        currency: { type: string }
+        issuedAt: { type: [string, "null"], format: date-time }
+        documentAvailable: { type: boolean, description: "true only for an ISSUED document with a stored PDF while a provider is configured." }
+        message: { type: string }
     InvoiceActionResult:
       type: object
       required: [changed, status]
@@ -8724,8 +8904,12 @@ components:
         location: { type: [string, "null"] }
     AccountOrderDetail:
       type: object
-      required: [order, lines, events, shipments, cancellationAllowed, invoice]
+      required: [order, lines, events, shipments, cancellationAllowed, invoice, creditDocuments]
       properties:
+        creditDocuments:
+          type: array
+          description: Müşterinin kendi siparişine ait iade faturaları ve iptal belgesi; iç referans, belge numarası veya hata içermez.
+          items: { $ref: "#/components/schemas/AccountCreditDocument" }
         tracking:
           type: array
           description: Kargo firmasından gelen normalize takip olayları (yalnız entegrasyonla takip edilen paketler); occurredAt'e göre sıralı.

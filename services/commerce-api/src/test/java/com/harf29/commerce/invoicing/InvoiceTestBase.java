@@ -9,10 +9,17 @@ import com.harf29.commerce.account.AccountCsrfFilter;
 import com.harf29.commerce.order.OrderService;
 import com.harf29.commerce.payment.FakePaymentGateway;
 import com.harf29.commerce.payment.PaymentGateway;
+import com.harf29.commerce.payment.RefundService;
+import com.harf29.commerce.returns.ReturnService;
+import com.harf29.commerce.staff.StaffPrincipal;
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,11 +78,17 @@ abstract class InvoiceTestBase {
     @Autowired InvoiceBillingCorrectionService corrections;
     @Autowired InvoiceProperties invoiceProperties;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired RefundService refunds;
+    @Autowired ReturnService returnService;
+
+    private StaffPrincipal refundStaff;
 
     @BeforeEach
     void cleanAndSeed() {
         if (invoiceGateway instanceof FakeInvoiceGateway fake) fake.reset();
         invoiceProperties.setAutoIssue(false);
+        invoiceProperties.setCreditAutoIssue(false);
+        refundStaff = null;
         jdbc.update("delete from payment_provider_events");
         jdbc.update("delete from payment_reconciliation_jobs");
         jdbc.update("delete from payment_attempts");
@@ -118,7 +131,11 @@ abstract class InvoiceTestBase {
 
     /** Pays an order; {@code profileJson} null leaves the legacy "no billing profile" state. */
     Fixture payOrder(String email, String profileJson) throws Exception {
-        Fixture f = fixture(email);
+        return payOrder(email, profileJson, 1);
+    }
+
+    Fixture payOrder(String email, String profileJson, int quantity) throws Exception {
+        Fixture f = fixture(email, quantity);
         jdbc.update("update commerce_orders set billing_profile_snapshot = ?::jsonb where order_key = ?", profileJson, f.orderKey());
         startAndKey(f);
         byte[] body = eventBody(f, "evt-" + UUID.randomUUID(), "SUCCEEDED", f.amount().toPlainString(), "TRY");
@@ -135,7 +152,7 @@ abstract class InvoiceTestBase {
     }
 
     Map<String, Object> doc(String orderKey) {
-        return jdbc.queryForMap("select * from invoice_documents where order_id = ?", orderId(orderKey));
+        return jdbc.queryForMap("select * from invoice_documents where order_id = ? and kind = 'SALE'", orderId(orderKey));
     }
 
     long count(String table) {
@@ -232,12 +249,16 @@ abstract class InvoiceTestBase {
     }
 
     Fixture fixture(String email) throws Exception {
+        return fixture(email, 1);
+    }
+
+    Fixture fixture(String email, int quantity) throws Exception {
         Session session = registerVerifyAndLogin(email, PASSWORD);
         long accountId = jdbc.queryForObject("select id from customer_accounts where email = ?", Long.class, email);
         long addressId = createAddress(session);
         mvc.perform(post("/api/v1/cart/items").cookie(sessionCookie(session), csrfCookie())
             .header(AccountCsrfFilter.HEADER_NAME, CSRF).contentType(MediaType.APPLICATION_JSON)
-            .content(json.writeValueAsString(Map.of("skuCode", "PAY-SKU-1", "quantity", 1)))).andExpect(status().isOk());
+            .content(json.writeValueAsString(Map.of("skuCode", "PAY-SKU-1", "quantity", quantity)))).andExpect(status().isOk());
         mvc.perform(put("/api/v1/checkout/addresses").cookie(sessionCookie(session), csrfCookie())
             .header(AccountCsrfFilter.HEADER_NAME, CSRF).contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("shippingAddressId", addressId, "billingAddressId", addressId))))
@@ -334,6 +355,39 @@ abstract class InvoiceTestBase {
             )
             values (?, 'ERP-PAY-SKU-1', ?, 'default', '8690000014001', 'AD', 'TRY', 20.00, ?, ?, true, 1)
             """, product, skuCode, new BigDecimal(price), new BigDecimal(stock));
+    }
+
+    // ---- returns and refunds through the real services (fake payment provider) ----
+
+    /** SUPPORT principal that requests refunds; created once per test. */
+    StaffPrincipal refundStaff() {
+        if (refundStaff == null) {
+            String email = "refund-staff-inv@example.test";
+            long id = seedStaff(email, "InvStaffPass-123", "SUPPORT");
+            refundStaff = new StaffPrincipal(id, email, new HashSet<>(Set.of("SUPPORT")));
+        }
+        return refundStaff;
+    }
+
+    /** An approved and physically received return request of the customer's paid order. */
+    String receivedReturn(Fixture f, String email, Map<Integer, String> quantities) {
+        long accountId = jdbc.queryForObject("select id from customer_accounts where email = ?", Long.class, email);
+        List<ReturnService.LineInput> lines = new ArrayList<>();
+        quantities.forEach((lineNo, qty) -> lines.add(new ReturnService.LineInput(lineNo, new BigDecimal(qty))));
+        String returnKey = returnService.create(accountId, f.orderKey(), new ReturnService.CreateInput(
+            UUID.randomUUID().toString(), "DAMAGED", "test", lines)).returnKey();
+        returnService.transition(returnKey, new ReturnService.Transition(0, "APPROVED", ""), refundStaff().staffId());
+        returnService.transition(returnKey, new ReturnService.Transition(1, "RECEIVED", ""), refundStaff().staffId());
+        return returnKey;
+    }
+
+    /** Requests (and, with the fake payment provider, completes) a refund for a received return. */
+    RefundService.RefundView refund(Fixture f, String email, boolean includeShipping, Map<Integer, String> quantities) {
+        String returnKey = receivedReturn(f, email, quantities);
+        List<RefundService.LineInput> lines = new ArrayList<>();
+        quantities.forEach((lineNo, qty) -> lines.add(new RefundService.LineInput(lineNo, new BigDecimal(qty))));
+        return refunds.requestForReturn(refundStaff(), returnKey, new RefundService.ReturnRefundInput(
+            "req-" + UUID.randomUUID(), includeShipping, null, lines));
     }
 
     record Fixture(String orderKey, BigDecimal amount, Session session) {}

@@ -81,4 +81,67 @@ class InvoiceDisabledProviderIntegrationTests extends InvoiceTestBase {
         // Staff can still read what was legally issued.
         mvc.perform(get("/api/v1/admin/invoices/" + f.orderKey() + "/document").cookie(staff("SUPPORT"))).andExpect(status().isOk());
     }
+
+    /** The ISSUED sales invoice a provider created earlier; the disabled gateway can never issue one. */
+    private void issuedSale(Fixture f) {
+        long orderId = orderId(f.orderKey());
+        long prep = jdbc.queryForObject("select id from invoice_preparations where order_id = ?", Long.class, orderId);
+        jdbc.update("""
+            insert into invoice_documents(order_id, preparation_id, idempotency_key, status, trigger_source,
+                provider_document_id, document_number, issued_at)
+            values (?, ?, ?, 'ISSUED', 'MANUAL', 'old-1', 'OLD-1', now())
+            """, orderId, prep, "b2c-inv:" + f.orderKey());
+    }
+
+    @Test
+    void creditAndCancellationDocumentsAreRefusedWhileTheProviderIsDisabled() throws Exception {
+        String email = "inv-disabled-credit@example.test";
+        Fixture f = payOrder(email, INDIVIDUAL, 2);
+        issuedSale(f);
+        var refund = refund(f, email, false, java.util.Map.of(1, "1"));
+        jdbc.update("update commerce_orders set fulfilment_status = 'CANCELLED' where order_key = ?", f.orderKey());
+        Cookie admin = staff("ADMIN");
+        mvc.perform(postEmpty("/api/v1/admin/credit-documents/refunds/" + refund.refundKey() + "/issue", admin))
+            .andExpect(status().isConflict());
+        mvc.perform(postEmpty("/api/v1/admin/credit-documents/orders/" + f.orderKey() + "/cancellation/issue", admin))
+            .andExpect(status().isConflict());
+        mvc.perform(postEmpty("/api/v1/admin/credit-documents/icn_x/retry", admin)).andExpect(status().isConflict());
+        assertThat(count("invoice_documents")).isEqualTo(1L); // only the old sales invoice
+
+        JsonNode overview = readJson(mvc.perform(get("/api/v1/admin/credit-documents").cookie(admin)).andExpect(status().isOk()).andReturn());
+        assertThat(overview.path("providerConfigured").asBoolean()).isFalse();
+        assertThat(overview.path("issuanceEnabled").asBoolean()).isFalse();
+        assertThat(overview.path("message").asString()).contains("bağlanmadı");
+        assertThat(overview.path("items")).hasSize(2); // the refund and the cancelled order are listed but nothing is created
+        assertThat(customerOrder(f).path("creditDocuments")).isEmpty();
+    }
+
+    @Test
+    void autoQueuedCreditDocumentsWaitWithAReasonAndAreHiddenFromCustomers() throws Exception {
+        invoiceProperties.setCreditAutoIssue(true);
+        String email = "inv-disabled-credit-2@example.test";
+        Fixture f = payOrder(email, INDIVIDUAL, 2);
+        issuedSale(f);
+        var refund = refund(f, email, false, java.util.Map.of(1, "1"));
+        assertThat(count("invoice_documents")).isEqualTo(2L); // auto-issue still queues; it just waits
+        for (int i = 0; i < 3; i++) {
+            makeDue();
+            assertThat(worker.runOnce()).isZero();
+        }
+        Map<String, Object> row = jdbc.queryForMap("select * from invoice_documents where kind = 'RETURN'");
+        assertThat(row.get("status")).isEqualTo("PENDING");
+        assertThat(row.get("attempts")).isEqualTo(0);
+        assertThat(row.get("error_class")).isEqualTo("PROVIDER_DISABLED");
+        assertThat(row.get("document_number")).isNull();
+        assertThat(row.get("ettn")).isNull();
+        assertThat(refund.status()).isEqualTo("SUCCEEDED");
+
+        JsonNode credit = customerOrder(f).path("creditDocuments").get(0);
+        assertThat(credit.path("status").asString()).isEqualTo("PREPARING");
+        assertThat(credit.path("documentAvailable").asBoolean()).isFalse();
+        mvc.perform(get("/api/v1/account/orders/" + f.orderKey() + "/credit-documents/" + row.get("document_key") + "/document")
+            .cookie(sessionCookie(f.session()))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/admin/credit-documents/" + row.get("document_key") + "/document").cookie(staff("SUPPORT")))
+            .andExpect(status().isConflict());
+    }
 }

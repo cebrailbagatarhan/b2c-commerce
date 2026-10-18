@@ -29,11 +29,13 @@ public class FakeInvoiceGateway implements InvoiceGateway {
 
     public enum Step { SUCCESS, TRANSIENT_FAILURE, TIMEOUT_NOT_STORED, TIMEOUT_STORED, REJECTION, PROCESSING }
 
-    private record Doc(String providerDocumentId, String number, UUID ettn, boolean processing) {}
+    private record Doc(String providerDocumentId, String number, UUID ettn, boolean processing, String kind, String originalNumber) {}
 
     private final Map<String, Doc> documents = new ConcurrentHashMap<>();
     private final Queue<Step> script = new ConcurrentLinkedQueue<>();
     private final AtomicInteger issueCalls = new AtomicInteger();
+    private final AtomicInteger returnCalls = new AtomicInteger();
+    private final AtomicInteger cancelCalls = new AtomicInteger();
     private final AtomicInteger queryCalls = new AtomicInteger();
     private final AtomicInteger fetchCalls = new AtomicInteger();
     private final AtomicInteger queryFailures = new AtomicInteger();
@@ -81,6 +83,8 @@ public class FakeInvoiceGateway implements InvoiceGateway {
         documents.clear();
         script.clear();
         issueCalls.set(0);
+        returnCalls.set(0);
+        cancelCalls.set(0);
         queryCalls.set(0);
         fetchCalls.set(0);
         queryFailures.set(0);
@@ -90,7 +94,10 @@ public class FakeInvoiceGateway implements InvoiceGateway {
     }
 
     public InvoicePayload lastPayload() { return lastPayload; }
+    /** Calls of {@link #issue} (sales documents only). */
     public int issueCalls() { return issueCalls.get(); }
+    public int returnCalls() { return returnCalls.get(); }
+    public int cancelCalls() { return cancelCalls.get(); }
     public int queryCalls() { return queryCalls.get(); }
     public int fetchCalls() { return fetchCalls.get(); }
     public int documentCount() { return documents.size(); }
@@ -99,22 +106,27 @@ public class FakeInvoiceGateway implements InvoiceGateway {
     public IssueResult issue(InvoicePayload payload, String idempotencyKey) {
         issueCalls.incrementAndGet();
         lastPayload = payload;
+        return create(idempotencyKey, "SALE", null);
+    }
+
+    /** Scripted outcome (shared with {@link #issue}), then a stored demo document of the given kind. */
+    private IssueResult create(String idempotencyKey, String kind, String originalNumber) {
         Step step = script.poll();
         if (step == null) step = Step.SUCCESS;
         switch (step) {
             case TRANSIENT_FAILURE -> throw new InvoiceTransientException("fake_unavailable");
             case TIMEOUT_NOT_STORED -> throw new InvoiceTimeoutException("fake_timeout");
             case TIMEOUT_STORED -> {
-                store(idempotencyKey, false);
+                store(idempotencyKey, false, kind, originalNumber);
                 throw new InvoiceTimeoutException("fake_timeout");
             }
             case REJECTION -> throw new InvoiceRejectedException("fake_rejected");
             case PROCESSING -> {
-                return result(store(idempotencyKey, true));
+                return result(store(idempotencyKey, true, kind, originalNumber));
             }
             default -> { }
         }
-        return result(store(idempotencyKey, false));
+        return result(store(idempotencyKey, false, kind, originalNumber));
     }
 
     @Override
@@ -127,7 +139,7 @@ public class FakeInvoiceGateway implements InvoiceGateway {
         if (doc == null) return Optional.empty();
         if (doc.processing()) {
             // The demo provider finishes processing the first time somebody asks.
-            Doc done = new Doc(doc.providerDocumentId(), doc.number(), doc.ettn(), false);
+            Doc done = new Doc(doc.providerDocumentId(), doc.number(), doc.ettn(), false, doc.kind(), doc.originalNumber());
             documents.put(idempotencyKey, done);
             return Optional.of(result(done));
         }
@@ -135,13 +147,27 @@ public class FakeInvoiceGateway implements InvoiceGateway {
     }
 
     @Override
-    public CancelResult cancel(String providerDocumentId, String reason, String idempotencyKey) {
-        throw new UnsupportedOperationException("İptal belgesi henüz uygulanmadı.");
+    public IssueResult cancel(String originalProviderDocumentId, String reason, String idempotencyKey) {
+        cancelCalls.incrementAndGet();
+        String originalNumber = original(originalProviderDocumentId);
+        return create(idempotencyKey, "CANCEL", originalNumber);
     }
 
     @Override
     public IssueResult issueReturn(InvoicePayload payload, String originalProviderDocumentId, String idempotencyKey) {
-        throw new UnsupportedOperationException("İade faturası henüz uygulanmadı.");
+        returnCalls.incrementAndGet();
+        lastPayload = payload;
+        String originalNumber = original(originalProviderDocumentId);
+        return create(idempotencyKey, "RETURN", originalNumber);
+    }
+
+    /** A credit document can only refer to a sales document this provider really issued. */
+    private String original(String originalProviderDocumentId) {
+        return documents.values().stream()
+            .filter(d -> d.providerDocumentId().equals(originalProviderDocumentId) && "SALE".equals(d.kind())
+                && !d.processing())
+            .map(Doc::number).findFirst()
+            .orElseThrow(() -> new InvoiceRejectedException("fake_original_not_found"));
     }
 
     @Override
@@ -153,13 +179,15 @@ public class FakeInvoiceGateway implements InvoiceGateway {
         Doc doc = documents.values().stream()
             .filter(d -> d.providerDocumentId().equals(providerDocumentId)).findFirst()
             .orElseThrow(() -> new InvoiceRejectedException("fake_not_found"));
-        return new DocumentFile(format, format == DocumentFormat.PDF ? placeholderPdf(doc.number()) : placeholderXml(doc));
+        return new DocumentFile(format, format == DocumentFormat.PDF
+            ? placeholderPdf(doc.number(), doc.kind(), doc.originalNumber()) : placeholderXml(doc));
     }
 
-    private Doc store(String key, boolean processing) {
+    private Doc store(String key, boolean processing, String kind, String originalNumber) {
         return documents.computeIfAbsent(key, k -> {
             int n = sequence.incrementAndGet();
-            return new Doc("demo-doc-" + n, String.format("DEMO%09d", n), UUID.nameUUIDFromBytes(("demo:" + k).getBytes(StandardCharsets.UTF_8)), processing);
+            return new Doc("demo-doc-" + n, String.format("DEMO%09d", n),
+                UUID.nameUUIDFromBytes(("demo:" + k).getBytes(StandardCharsets.UTF_8)), processing, kind, originalNumber);
         });
     }
 
@@ -171,7 +199,9 @@ public class FakeInvoiceGateway implements InvoiceGateway {
     private static byte[] placeholderXml(Doc doc) {
         // Deliberately NOT a UBL/GİB document: a plainly invented marker so it can never pass for one.
         return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DemoBelge gecerli=\"false\" not=\"" + NOT_VALID_NOTICE
-            + "\" numara=\"" + doc.number() + "\"/>\n").getBytes(StandardCharsets.UTF_8);
+            + "\" tur=\"" + doc.kind() + "\" numara=\"" + doc.number() + "\""
+            + (doc.originalNumber() == null ? "" : " referans=\"" + doc.originalNumber() + "\"")
+            + "/>\n").getBytes(StandardCharsets.UTF_8);
     }
 
     /**
@@ -179,9 +209,19 @@ public class FakeInvoiceGateway implements InvoiceGateway {
      * "İ"; the exact notice is also stored as the UTF-16 document title.
      */
     static byte[] placeholderPdf(String number) {
+        return placeholderPdf(number, "SALE", null);
+    }
+
+    static byte[] placeholderPdf(String number, String kind, String originalNumber) {
+        String what = switch (kind) {
+            case "RETURN" -> "DEMO credit note (iade faturasi) placeholder - not a legal document";
+            case "CANCEL" -> "DEMO cancellation (iptal) placeholder - not a legal document";
+            default -> "DEMO invoice placeholder - not a legal document";
+        };
         String content = "BT /F1 24 Tf 60 760 Td (\\326RNEK \\227 GE\\307ERS\\200Z BELGE) Tj ET\n"
-            + "BT /F1 12 Tf 60 730 Td (DEMO invoice placeholder - not a legal document) Tj ET\n"
-            + "BT /F1 12 Tf 60 710 Td (No: " + number + ") Tj ET\n";
+            + "BT /F1 12 Tf 60 730 Td (" + what + ") Tj ET\n"
+            + "BT /F1 12 Tf 60 710 Td (No: " + number + ") Tj ET\n"
+            + (originalNumber == null ? "" : "BT /F1 12 Tf 60 690 Td (Ref: " + originalNumber + ") Tj ET\n");
         StringBuilder title = new StringBuilder("FEFF");
         for (byte b : NOT_VALID_NOTICE.getBytes(StandardCharsets.UTF_16BE)) title.append(String.format("%02X", b));
         List<String> objects = new ArrayList<>();

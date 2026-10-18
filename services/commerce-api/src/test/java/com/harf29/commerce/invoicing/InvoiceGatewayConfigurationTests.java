@@ -72,8 +72,18 @@ class InvoiceGatewayConfigurationTests {
 
         String xml = new String(fake.fetchDocument(result.providerDocumentId(), InvoiceGateway.DocumentFormat.XML).content(), StandardCharsets.UTF_8);
         assertThat(xml).contains("gecerli=\"false\"").doesNotContain("Invoice xmlns");
-        assertThatThrownBy(() -> fake.cancel("d", "r", "k")).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> fake.issueReturn(null, "d", "k")).isInstanceOf(UnsupportedOperationException.class);
+        // Credit documents can only refer to a sales document this provider issued.
+        assertThatThrownBy(() -> fake.cancel("unknown", "r", "k")).isInstanceOf(InvoiceGateway.InvoiceRejectedException.class);
+        assertThatThrownBy(() -> fake.issueReturn(null, "unknown", "k")).isInstanceOf(InvoiceGateway.InvoiceRejectedException.class);
+        var credit = fake.issueReturn(null, result.providerDocumentId(), "b2c-inv-ret:rf_x");
+        assertThat(credit.documentNumber()).isEqualTo("DEMO000000002");
+        assertThat(fake.issueReturn(null, result.providerDocumentId(), "b2c-inv-ret:rf_x")).isEqualTo(credit);
+        String creditPdf = new String(fake.fetchDocument(credit.providerDocumentId(), InvoiceGateway.DocumentFormat.PDF).content(),
+            StandardCharsets.ISO_8859_1);
+        assertThat(creditPdf).contains("credit note").contains("Ref: DEMO000000001").contains("<FEFF");
+        String creditXml = new String(fake.fetchDocument(credit.providerDocumentId(), InvoiceGateway.DocumentFormat.XML).content(),
+            StandardCharsets.UTF_8);
+        assertThat(creditXml).contains("gecerli=\"false\"").contains("tur=\"RETURN\"").contains("referans=\"DEMO000000001\"");
     }
 
     @Test
