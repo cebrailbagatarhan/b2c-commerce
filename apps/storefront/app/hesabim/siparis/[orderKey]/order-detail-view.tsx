@@ -84,7 +84,8 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
       {message && <p className="account-message" role="status">{message}</p>}
 
       {detail.processing && <p className="account-message" role="status" data-testid="order-processing">{detail.processing.message}</p>}
-      {detail.invoice && <section className="account-section"><div className="account-section__heading"><div><span>Fatura</span><h2>Fatura durumu</h2></div></div><p data-testid="invoice-message">{detail.invoice.message}</p>{detail.invoice.documentAvailable && <p><a data-testid="invoice-download" href={`/api/account/orders/${encodeURIComponent(detail.order.orderKey)}/invoice/document`} download>Faturayı indir (PDF) →</a></p>}</section>}
+      {detail.invoice && <section className="account-section"><div className="account-section__heading"><div><span>Fatura</span><h2>Fatura durumu</h2></div></div><p data-testid="invoice-message">{detail.invoice.message}</p>{detail.invoice.documentAvailable && <p><a data-testid="invoice-download" href={`/api/account/orders/${encodeURIComponent(detail.order.orderKey)}/invoice/document`} download>Faturayı indir (PDF) →</a></p>}
+        {(detail.creditDocuments ?? []).map((credit) => <div key={credit.documentKey} data-testid="credit-document"><h3>{credit.title} · {money(credit.amount)}</h3><p>{credit.message}</p>{credit.documentAvailable && <p><a data-testid="credit-document-download" href={`/api/account/orders/${encodeURIComponent(detail.order.orderKey)}/credit-documents/${encodeURIComponent(credit.documentKey)}/document`} download>Belgeyi indir (PDF) →</a></p>}</div>)}</section>}
 
       <section className="account-section">
         <div className="account-section__heading">

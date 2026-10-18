@@ -267,6 +267,7 @@ invoicing:
   # to start unless account.preview-mode=true and no production profile is active. No real e-fatura adapter exists yet.
   provider: ${INVOICE_PROVIDER:disabled}
   auto-issue: ${INVOICE_AUTO_ISSUE:false}
+  credit-auto-issue: ${INVOICE_CREDIT_AUTO_ISSUE:false}
   worker-enabled: ${INVOICE_WORKER_ENABLED:false}
   worker-delay-ms: ${INVOICE_WORKER_DELAY_MS:5000}
   batch-size: ${INVOICE_BATCH_SIZE:10}

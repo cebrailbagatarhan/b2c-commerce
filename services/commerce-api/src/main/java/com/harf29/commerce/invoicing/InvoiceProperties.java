@@ -10,6 +10,12 @@ public class InvoiceProperties {
     private String provider = "disabled";
     /** When true a document job is queued as soon as the invoice preparation is ready after payment. */
     private boolean autoIssue;
+    /**
+     * When true a RETURN credit document job is queued as soon as a return refund SUCCEEDS and its sales
+     * invoice is already ISSUED. Off by default; staff issue from /faturalar otherwise. Cancellation
+     * documents are never created automatically.
+     */
+    private boolean creditAutoIssue;
     private boolean workerEnabled;
     private int batchSize = 10;
     private int maxAttempts = 10;
@@ -23,6 +29,8 @@ public class InvoiceProperties {
     public void setProvider(String provider) { this.provider = provider; }
     public boolean isAutoIssue() { return autoIssue; }
     public void setAutoIssue(boolean autoIssue) { this.autoIssue = autoIssue; }
+    public boolean isCreditAutoIssue() { return creditAutoIssue; }
+    public void setCreditAutoIssue(boolean creditAutoIssue) { this.creditAutoIssue = creditAutoIssue; }
     public boolean isWorkerEnabled() { return workerEnabled; }
     public void setWorkerEnabled(boolean workerEnabled) { this.workerEnabled = workerEnabled; }
     public int getBatchSize() { return batchSize; }

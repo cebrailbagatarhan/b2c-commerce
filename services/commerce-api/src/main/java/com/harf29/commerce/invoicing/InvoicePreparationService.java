@@ -94,6 +94,10 @@ public class InvoicePreparationService {
                             ? "Faturanız düzenlendi. Aşağıdan indirebilirsiniz."
                             : "Faturanız düzenlendi.");
                     }
+                    if ("CANCELLED".equals(document.status())) {
+                        // Voided by a cancellation document; that document is listed separately.
+                        return new CustomerStatus("CANCELLED", false, "Bu sipariş için düzenlenen fatura iptal edildi.");
+                    }
                     if (!"CANCELLED".equals(document.status())) {
                         return new CustomerStatus("PREPARING", false,
                             List.of("REJECTED", "DEAD").contains(document.status())

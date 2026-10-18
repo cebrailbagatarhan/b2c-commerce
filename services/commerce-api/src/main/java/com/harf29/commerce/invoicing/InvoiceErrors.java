@@ -5,7 +5,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {InvoiceDocumentAdminController.class, AccountInvoiceController.class})
+@RestControllerAdvice(assignableTypes = {
+    InvoiceDocumentAdminController.class, AccountInvoiceController.class, InvoiceCreditAdminController.class,
+    AccountCreditDocumentController.class
+})
 class InvoiceErrors {
     @ExceptionHandler(InvoiceException.class)
     ResponseEntity<Map<String, String>> invoice(InvoiceException exception) {
