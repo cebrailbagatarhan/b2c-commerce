@@ -172,6 +172,15 @@ preview:
     seed-once: ${PREVIEW_CATALOG_SEED_ONCE:false}
 
 
+# Shopping-channel feeds (N23 satış kanalları). OFF by default; public-base-url has NO default on purpose.
+feed:
+  google-merchant-enabled: ${FEED_GOOGLE_MERCHANT_ENABLED:false}
+  public-base-url: ${FEED_PUBLIC_BASE_URL:}
+  google-merchant-token: ${FEED_GOOGLE_MERCHANT_TOKEN:}
+  cache-seconds: ${FEED_CACHE_SECONDS:900}
+  max-items: ${FEED_MAX_ITEMS:50000}
+  store-name: ${FEED_STORE_NAME:29 Harf AVM}
+
 pricing:
   shipping-gross: ${PRICING_SHIPPING_GROSS:79.90}
   free-shipping-threshold: ${PRICING_FREE_SHIPPING_THRESHOLD:1500.00}
