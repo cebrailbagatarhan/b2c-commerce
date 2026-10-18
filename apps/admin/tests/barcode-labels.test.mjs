@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   barcodeSvg, chooseModuleWidth, chooseSymbology, dotMm, geometry, defaultSettings, gtinCheckDigit, layoutLabel,
   minModuleDots, moduleCount, pagesHtml, planPrint, sanitizeSettings, snapToDot, testSheetHtml, validateBarcode, wrapName,
-  formatPriceTry, TEST_ITEMS, templateById, TEMPLATES, QUIET_MODULES,
+  formatPriceTry, nameBlockLines, TEST_ITEMS, templateById, TEMPLATES, QUIET_MODULES,
 } from "../lib/barcode-labels.ts";
 
 test("GS1 check digit matches known codes", () => {
@@ -201,4 +201,47 @@ test("barcodeSvg is sized in whole-module millimetres", () => {
   assert.match(svg, /viewBox="0 0 95 /);
   assert.match(svg, /width="35.625mm"/);
   assert.match(svg, /height="12mm"/);
+});
+
+const shirt = (variantText) => ({ skuId: 1, productName: "Pamuklu Tişört Uzun Kollu Basic", skuCode: "TSH-1", barcode: "4006381333931", publicPrice: 10, variantText });
+
+test("variant text gets its own last line; the product name is what gets shortened", () => {
+  const content = { showName: true, showVariant: true };
+  assert.deepEqual(nameBlockLines(shirt("Renk: Mavi, Beden: M"), content, 40, 2), ["Pamuklu Tişört Uzun Kollu Basic", "Renk: Mavi, Beden: M"]);
+  const long = nameBlockLines(shirt("Renk: Mavi, Beden: M · 12'li kutu"), content, 20, 2);
+  assert.equal(long.length, 2);
+  assert.match(long[0], /…$/);
+  assert.ok(long[1].startsWith("Renk: Mavi"));
+  // One-line labels put the variant first so truncation cuts the name, never the variant.
+  assert.deepEqual(nameBlockLines(shirt("Beden: M"), content, 45, 1), ["Beden: M · Pamuklu Tişört Uzun Kollu Basic"]);
+  assert.match(nameBlockLines(shirt("Beden: M"), content, 20, 1)[0], /^Beden: M · .+…$/);
+  // Without a variant text nothing changes (the name may still use every line).
+  assert.deepEqual(nameBlockLines(shirt(""), content, 14, 2), wrapName("Pamuklu Tişört Uzun Kollu Basic", 14, 2));
+  assert.deepEqual(nameBlockLines(shirt(null), content, 14, 2), wrapName("Pamuklu Tişört Uzun Kollu Basic", 14, 2));
+});
+
+test("name and variant switches are independent", () => {
+  assert.deepEqual(nameBlockLines(shirt("Beden: M"), { showName: false, showVariant: true }, 40, 2), ["Beden: M"]);
+  assert.deepEqual(nameBlockLines(shirt("Beden: M"), { showName: true, showVariant: false }, 40, 2), ["Pamuklu Tişört Uzun Kollu Basic"]);
+  assert.deepEqual(nameBlockLines(shirt("Beden: M"), { showName: false, showVariant: false }, 40, 2), []);
+  assert.deepEqual(nameBlockLines(shirt("Beden: M"), { showName: true, showVariant: true }, 40, 0), []);
+});
+
+test("variant text is printed on the label, in the PDF text lines and does not change labels without it", () => {
+  const settings = defaultSettings("roll-58x40");
+  const geo = geometry(settings);
+  const withVariant = layoutLabel(geo.labelW, geo.labelH, settings, shirt("Renk: Mavi · 12'li kutu"), "AUTO", settings.dpi);
+  assert.equal(withVariant.ok, true);
+  assert.ok(withVariant.name.lines.some((line) => line.includes("12'li kutu")));
+  const plain = layoutLabel(geo.labelW, geo.labelH, settings, shirt(null), "AUTO", settings.dpi);
+  const plainNoField = layoutLabel(geo.labelW, geo.labelH, settings, { ...shirt(null), variantText: undefined }, "AUTO", settings.dpi);
+  assert.deepEqual(plain, plainNoField);
+  const html = pagesHtml(planPrint([{ item: shirt("Renk: Mavi & <b>"), copies: 1, symbology: "AUTO" }], settings).labels, settings).html;
+  assert.match(html, /Renk: Mavi &amp; &lt;b&gt;/);
+});
+
+test("older stored settings without showVariant default to showing the variant", () => {
+  assert.equal(sanitizeSettings({ templateId: "roll-50x30", showName: false }).showVariant, true);
+  assert.equal(sanitizeSettings({ showVariant: false }).showVariant, false);
+  assert.equal(sanitizeSettings({ showVariant: "nope" }).showVariant, true);
 });

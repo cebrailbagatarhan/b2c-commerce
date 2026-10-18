@@ -17,7 +17,7 @@ export function CatalogImportScreen() {
   async function template(){setBusy(true);setError("");try{await downloadImportTemplate();}catch{setError("Şablon hazırlanamadı.");}finally{setBusy(false);}}
   return <div className="catalog-import-screen"><Link href="/urunler">← Ürünlere dön</Link>
     <section className="admin-section"><h1>Toplu ürün aktarımı</h1>
-      <p>Önce dosyayı kontrol edin, değişiklikleri inceleyin ve sonra onaylayın. En fazla 200 satır ve 2 MB. Önizleme 30 dakika geçerlidir.</p>
+      <p>Önce dosyayı kontrol edin, değişiklikleri inceleyin ve sonra onaylayın. En fazla 1000 satır ve 2 MB. Önizleme 30 dakika geçerlidir.</p>
       <p>Yeni SKU: ad, ürün adresi, kategori kodu ve marka zorunludur; ürün taslak açılır. Mevcut SKU: yalnız barkod, fiyat, stok ve KDV güncellenir. Kategori, marka ve açıklamayı boş bırakın. Netsis kayıtları değiştirilemez.</p>
       <details><summary>Şablon sütunları</summary><ul><li>skuCode / barcode: SKU ve barkod; Excel’de metin hücresi kullanın.</li><li>publicPrice / stockQuantity / vatRate: fiyat, stok, KDV; binlik ayırıcı kullanmayın.</li><li>name / slug: ürün adı ve küçük harfli ürün adresi.</li><li>categorySlug / brandName / description: kategori kodu, marka ve açıklama.</li><li>saleUnit / packageQuantity (isteğe bağlı): satış birimi (ADET, KUTU, PAKET, KOLI, GRAM, KG, LITRE, METRE) ve paket adedi. Boş bırakılırsa mevcut SKU’da değer korunur, yeni SKU’da ADET ve 1 olur. Yalnız KUTU, PAKET ve KOLI için adet 1’den büyük olabilir; pakete geçerken adedi de yazın. Aynı barkod iki farklı paket içeriğini temsil edemez.</li></ul></details>
       <div className="import-actions"><button className="table-action" disabled={busy} onClick={()=>void template()}>Excel şablonunu indir</button>

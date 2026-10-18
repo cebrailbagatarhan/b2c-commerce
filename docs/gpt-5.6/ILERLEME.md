@@ -1,5 +1,20 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 18 Ekim 2026 — 9. tur: varyant bilgili barkod etiketi ve 1000 satırlık toplu aktarım
+
+```text
+Görev / durum: N24 K2 (etiket–varyant uyumu) ve K3 (aktarım kapasitesi) — tamamlandı; K1 kodda zaten tam bulundu, yeniden yapılmadı.
+Base commit / değişiklik commit'i / PR: 3fea284 / bd2d989 / PR yok (push edilmedi)
+Değişen dosyalar: LabelDataController, AdminCatalogImportService (+ iki Java test sınıfı); apps/admin labels-screen, barcode-labels.ts, labels.css, variants-screen, catalog-import (.ts/.tsx), barcode-labels.test.mjs; apps/storefront/admin-e2e labels.spec.ts, variants.spec.ts; contracts/openapi/commerce-api.yaml (0.18.0); N24/N30 belgeleri.
+Karşılanan kabul ölçütleri: iki varyantlı ürünün etiketleri ayırt edilir; kutu/paket adedi etikette görünür; sıfırlı kodlar korunur; 1000+ satır aktarım tek transaction; ortada hata hiçbir satırı uygulamaz; tekrar onay ikinci kez yazmaz; ERP/ADMIN sahipliği (mevcut testler) korunur.
+Çalıştırılan komutlar ve sonuç: yerel PostgreSQL 16 (Docker yok) ile mvnw test LabelDataIntegrationTests 7/7, CatalogWorkflowIntegrationTests 14/14, katalog paketi 105 başarılı (Docker isteyen PublicCatalogApiCacheIntegrationTests hariç); admin npm run test:unit 51/51; admin ve storefront tsc temiz; contracts/openapi generate + typecheck temiz; admin Playwright 224/225 (staff-two-factor 320 px'te 8 px yatay taşma, bu işle ilgisiz, Inter yok).
+UI / API / DB / EXT kanıtı: 320 ve 1440 px etiket ekranı (CSP koruması + axe 0 ciddi ihlal), PostgreSQL üzerinde SKU seçenek/birim sorguları ve 1000 satır (yaklaşık 4 sn). EXT yok.
+Yapılmayan kontroller ve nedeni: Testcontainers/PostgreSQL 18.6 CI koşusu (Docker yok); gerçek yazıcı/okuyucu baskı testi; storefront Playwright (storefront kodu değişmedi); tam Java paketi.
+Migration / geri dönüş etkisi: Migration yok (V53 kullanılmadı). Geri dönüş: commit geri alınır; veri değişmez. Silinen yalnız süresi 1 günden fazla dolmuş, uygulanmamış önizleme planlarıdır.
+Kalan dış bağımlılık: gerçek yazıcı/okuyucu; Netsis, ödeme, kargo, e-posta sağlayıcısı (bu işte kullanılmadı).
+Sıradaki hazır görev: N24 K3 geri alma planı / 1000 üstü parçalı aktarım; N25 afiş yükleme ve serbest ürün seçkisi (V53 buna uygun); karşılaştırmada kategoriye özel zorunlu özellik şeması.
+```
+
 ## 18 Ekim 2026 — e-fatura iade faturası ve iptal belgesi (iç kısım, V51)
 
 - **İade faturası (RETURN) ve iptal belgesi (CANCEL), sağlayıcısız:** `invoice_documents` tablosunun yeni türleridir, böylece satış faturasının durum makinesi, kilit süresi, geri çekilmesi, zaman aşımı → sorgula → gerekirse yeniden gönder davranışı ve "ret otomatik tekrarlanmaz" kuralı aynen geçerlidir. İade faturası `SUCCEEDED` durumdaki ürün iadesinden (`b2c-inv-ret:<refundKey>`, iade başına en fazla bir), iptal belgesi iptal edilmiş ve faturası düzenlenmiş siparişten (`b2c-inv-cnl:<orderKey>`, siparişe bir) oluşur; ikisi birbirini dışlar. Satırlar, KDV ve toplamlar iadenin kendi `payment_refund_lines` kayıtlarından ve sipariş snapshot'ından alınır, istekte tutar yoktur; snapshot sonradan değişmez (tetikleyici). İyi niyet iadesi satır dağılımı taşımadığından belge almaz. Demo sağlayıcı yalnız önizlemede çalışır ("DEMO" numara, "ÖRNEK — GEÇERSİZ BELGE"); `INVOICE_PROVIDER=disabled` her şeyi kapalı tutar. `INVOICE_CREDIT_AUTO_ISSUE` varsayılan **kapalıdır**, yalnız iade faturası içindir ve iade akışını asla bozmaz. Panelde `/faturalar` altında liste, düzenle, yeniden dene ve indir (satış faturasıyla aynı roller ve denetim); müşteri kendi belgesini sipariş sayfasından indirir. Ayrıntı: [N15](N15_FATURA_HAZIRLIGI.md).

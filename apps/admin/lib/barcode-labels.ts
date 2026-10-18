@@ -216,6 +216,7 @@ export type LabelSettings = {
   gapX: number;
   gapY: number;
   showName: boolean;
+  showVariant: boolean;
   showSku: boolean;
   showCode: boolean;
   showPrice: boolean;
@@ -224,7 +225,7 @@ export type LabelSettings = {
 
 export function defaultSettings(templateId: TemplateId = "a4-3x8"): LabelSettings {
   const t = templateById(templateId);
-  return { templateId, dpi: t.defaultDpi, marginX: t.defaultMarginX, marginY: t.defaultMarginY, gapX: t.defaultGapX, gapY: t.defaultGapY, showName: true, showSku: true, showCode: true, showPrice: false, border: false };
+  return { templateId, dpi: t.defaultDpi, marginX: t.defaultMarginX, marginY: t.defaultMarginY, gapX: t.defaultGapX, gapY: t.defaultGapY, showName: true, showVariant: true, showSku: true, showCode: true, showPrice: false, border: false };
 }
 
 export function templateById(id: string): Template {
@@ -247,6 +248,7 @@ export function sanitizeSettings(input: unknown): LabelSettings {
     gapX: template.kind === "sheet" ? num(raw.gapX, base.gapX, 0, 20) : 0,
     gapY: template.kind === "sheet" ? num(raw.gapY, base.gapY, 0, 20) : 0,
     showName: flag(raw.showName, base.showName),
+    showVariant: flag(raw.showVariant, base.showVariant),
     showSku: flag(raw.showSku, base.showSku),
     showCode: flag(raw.showCode, base.showCode),
     showPrice: flag(raw.showPrice, base.showPrice),
@@ -296,8 +298,27 @@ export type LabelItem = {
   skuCode: string;
   barcode: string | null;
   publicPrice: number | null;
+  /** Option combination and pack ("Renk: Mavi, Beden: M · 12'li kutu"); empty for a plain single-variant item. */
+  variantText?: string | null;
 };
-export type LabelContent = Pick<LabelSettings, "showName" | "showSku" | "showCode" | "showPrice">;
+export type LabelContent = Pick<LabelSettings, "showName" | "showVariant" | "showSku" | "showCode" | "showPrice">;
+
+/**
+ * Text lines of the name block. With a variant text the variant always gets its own last line (so a long product name
+ * can never push it out); on a one-line label the variant comes first and the product name is what gets cut.
+ */
+export function nameBlockLines(item: LabelItem, content: Pick<LabelContent, "showName" | "showVariant">, maxChars: number, maxLines: number): string[] {
+  if (maxLines < 1) return [];
+  const variant = content.showVariant ? (item.variantText ?? "").replace(/\s+/g, " ").trim() : "";
+  const name = content.showName ? item.productName : "";
+  if (variant && name) {
+    return maxLines >= 2
+      ? [...wrapName(name, maxChars, maxLines - 1), truncate(variant, Math.floor(maxChars))]
+      : [truncate(`${variant} · ${name}`, Math.floor(maxChars))];
+  }
+  if (variant) return [truncate(variant, Math.floor(maxChars))];
+  return name ? wrapName(name, maxChars, maxLines) : [];
+}
 export type Box = { x: number; y: number; w: number; h: number };
 export type LabelLayout =
   | { ok: false; error: string }
@@ -350,10 +371,10 @@ export function layoutLabel(
 
   const charW = (pt: number) => pt * PT_MM * AVG_CHAR_EM;
   let nameLines: string[] = [];
-  let maxNameLines = content.showName ? (labelH >= 26 ? 2 : 1) : 0;
+  let maxNameLines = content.showName || content.showVariant ? (labelH >= 26 ? 2 : 1) : 0;
   let barH = 0;
   for (;;) {
-    nameLines = maxNameLines > 0 ? wrapName(item.productName, innerW / charW(namePt), maxNameLines) : [];
+    nameLines = nameBlockLines(item, content, innerW / charW(namePt), maxNameLines);
     const blocks = (nameLines.length ? 1 : 0) + 1 + (codeH ? 1 : 0) + (infoH ? 1 : 0);
     barH = innerH - nameLines.length * lineH - codeH - infoH - GAP_MM * (blocks - 1);
     if (barH >= 7 || maxNameLines === 0) break;
@@ -513,7 +534,7 @@ export function testSheetHtml(settings: LabelSettings): { html: string; pageCoun
   if (geo.error) return { html: "", pageCount: 0, geo, error: geo.error };
   const labels: PlacedLabel[] = [];
   for (const item of TEST_ITEMS) {
-    const layout = layoutLabel(geo.labelW, geo.labelH, { showName: true, showSku: true, showCode: true, showPrice: false }, item, "AUTO", settings.dpi);
+    const layout = layoutLabel(geo.labelW, geo.labelH, { showName: true, showVariant: false, showSku: true, showCode: true, showPrice: false }, item, "AUTO", settings.dpi);
     if (!layout.ok) return { html: "", pageCount: 0, geo, error: layout.error };
     labels.push({ entry: { item, copies: 1, symbology: "AUTO" }, layout });
   }
