@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { accountGet, accountMutation } from "@/lib/account-client";
 import { newRequestId, normalizeQuestion, QUESTION_MAX, QUESTION_MIN, validateQuestion } from "@/lib/product-qa-rules";
@@ -85,7 +86,7 @@ export function AskQuestionForm({ slug }: { slug: string }) {
         />
       </label>
       <p id="urun-sorusu-yardim" className={styles.hint}>
-        En az {QUESTION_MIN} karakter. Bağlantı ve kişisel iletişim bilgisi paylaşma. Soruların yalnızca 29 Harf AVM yanıtlar;
+        En az {QUESTION_MIN} karakter. Bağlantı ve kişisel iletişim bilgisi paylaşma. Soruların yalnızca {brand.name} yanıtlar;
         sorun incelendikten sonra yayımlanır. ({length}/{QUESTION_MAX})
       </p>
       <p id="urun-sorusu-hata" className={styles.error} role="alert">{error}</p>

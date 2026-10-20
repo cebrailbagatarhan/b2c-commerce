@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../labels.css";
 import { adminGet } from "../../lib/admin-client";
@@ -181,7 +182,7 @@ export function LabelsScreen() {
     setPdfBusy(true); setPdfError("");
     try {
       const { createLabelPdf } = await import("../../lib/label-pdf");
-      const blob = await createLabelPdf(plan.labels, settings, "29 Harf AVM - Barkod etiketleri");
+      const blob = await createLabelPdf(plan.labels, settings, `${brand.name} - Barkod etiketleri`);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url; link.download = `etiketler-${template.id}.pdf`;
@@ -299,9 +300,9 @@ export function LabelsScreen() {
       {plan.errors.length > 0 && <p role="alert" className="admin-alert" data-testid="label-blocked">Hatalı etiket var; düzeltilene veya listeden çıkarılana kadar yazdırma ve PDF kapalı. Hatalı barkodlar kendiliğinden düzeltilmez.</p>}
 
       <div className="label-actions">
-        <button type="button" className="primary-action" disabled={!canPrint} onClick={() => rendered && printInFrame(rendered.html, "29 Harf AVM - Barkod etiketleri", rendered.geo)}>Etiketleri yazdır</button>
+        <button type="button" className="primary-action" disabled={!canPrint} onClick={() => rendered && printInFrame(rendered.html, `${brand.name} - Barkod etiketleri`, rendered.geo)}>Etiketleri yazdır</button>
         <button type="button" className="table-action" disabled={!canPrint} onClick={() => void downloadPdf()}>{pdfBusy ? "PDF hazırlanıyor…" : "PDF indir"}</button>
-        <button type="button" className="table-action" disabled={!!test.error} onClick={() => printInFrame(test.html, "29 Harf AVM - Etiket test sayfası", test.geo)}>Test sayfasını aç</button>
+        <button type="button" className="table-action" disabled={!!test.error} onClick={() => printInFrame(test.html, `${brand.name} - Etiket test sayfası`, test.geo)}>Test sayfasını aç</button>
         <span className="label-count" data-testid="label-count">{plan.total} etiket · {rendered ? rendered.pageCount : 0} sayfa</span>
       </div>
       {pdfError && <p role="alert" className="admin-alert">{pdfError}</p>}

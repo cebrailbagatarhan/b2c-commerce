@@ -1,9 +1,10 @@
+import { brand } from "@29harf/ui/brand";
 import ExcelJS from "exceljs";
 import { type AnalyticsReport, reportTimestamp } from "./analytics-report";
 
 export async function createXlsxReport(report: AnalyticsReport): Promise<Blob> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "29 Harf AVM";
+  workbook.creator = brand.name;
   workbook.created = report.generatedAt;
   const sheet = workbook.addWorksheet("Rapor", {
     views: [{ state: "frozen", ySplit: 5 }],
@@ -16,7 +17,7 @@ export async function createXlsxReport(report: AnalyticsReport): Promise<Blob> {
   }));
   for (const [index, value] of [report.title, report.scope, `İndirme zamanı: ${reportTimestamp(report.generatedAt)}`].entries()) {
     sheet.mergeCells(index + 1, 1, index + 1, count);
-    sheet.getCell(index + 1, 1).value = index === 0 ? `29 Harf AVM | ${value}` : value;
+    sheet.getCell(index + 1, 1).value = index === 0 ? `${brand.name} | ${value}` : value;
     sheet.getRow(index + 1).height = index === 1 ? 32 : 26;
   }
   sheet.getCell("A1").font = { name: "Calibri", size: 18, bold: true, color: { argb: "FF382778" } };

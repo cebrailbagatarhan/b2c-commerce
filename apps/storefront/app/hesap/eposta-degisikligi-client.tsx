@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { useState } from "react";
 import { accountMutation } from "@/lib/account-client";
 
@@ -55,7 +56,7 @@ export function EmailChangeLinkClient({ token, mode }: { token: string; mode: Mo
 
   return (
     <section className="account-section account-link-result" aria-live="polite">
-      <span>29 Harf hesabı</span>
+      <span>{brand.name} hesabı</span>
       <h1>{status === "success" ? text.doneTitle : status === "error" ? "Bağlantı kullanılamadı" : text.title}</h1>
       {status === "success" && <p>{text.done}</p>}
       {status === "error" && <p role="alert">{message}</p>}

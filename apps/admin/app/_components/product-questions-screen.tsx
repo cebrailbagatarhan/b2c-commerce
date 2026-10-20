@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { adminMutation } from "../../lib/admin-client";
@@ -43,7 +44,7 @@ export function ProductQuestionsScreen() {
 
   return <section className="admin-section">
     <div className="admin-section-heading"><div><span>Mağaza içeriği</span><h1>Soru &amp; Cevap</h1></div></div>
-    <p className="admin-note">Müşteri soruları siz yayımlayana kadar mağazada görünmez. Cevaplar mağazada her zaman “29 Harf AVM” adıyla yayımlanır; soranın kimliği bu ekranda gösterilmez.</p>
+    <p className="admin-note">Müşteri soruları siz yayımlayana kadar mağazada görünmez. Cevaplar mağazada her zaman “{brand.name}” adıyla yayımlanır; soranın kimliği bu ekranda gösterilmez.</p>
     <div className="admin-actions" role="group" aria-label="Soru durumu">
       {Object.entries(statusLabels).map(([value, text]) => <button
         key={value} type="button" className="table-action" aria-pressed={status === value}
@@ -114,7 +115,7 @@ function QuestionPanel({ question, onDone }: { question: Question; onDone: (mess
     {error && <p className="admin-alert" role="alert">{error}</p>}
 
     {canAnswer ? <form onSubmit={saveAnswer}>
-      <label>Cevap (mağazada “29 Harf AVM” adıyla görünür)
+      <label>Cevap (mağazada “{brand.name}” adıyla görünür)
         <textarea value={answer} onChange={(event) => setAnswer(event.target.value)} rows={4} maxLength={2000} />
       </label>
       <button type="submit" className="primary-action" disabled={busy}>{question.answer ? "Cevabı güncelle" : "Cevabı kaydet"}</button>

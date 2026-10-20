@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { expect, test } from "@playwright/test";
 import { watchCsp, type CspGuard } from "./csp-guard";
 
@@ -33,9 +34,10 @@ test("desktop gallery, modal keyboard and contrast", async ({ page }) => {
     );
   });
   for (const color of palette) expect(ratio(color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
-  const mark = page.locator(".h29-brand__mark img").first();
+  const mark = page.locator(".h29-brand__mark svg").first();
   await expect(mark).toBeVisible();
-  await expect.poll(() => mark.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(1536);
+  await expect(mark).toHaveText(brand.initials);
+  await expect(page.getByRole("img", { name: brand.name }).first()).toBeVisible();
 
   await page.keyboard.press("Tab");
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement as HTMLElement).outlineStyle);

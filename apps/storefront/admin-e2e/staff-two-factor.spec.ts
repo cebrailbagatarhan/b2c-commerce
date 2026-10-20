@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { watchCsp, type CspGuard } from "./csp-guard";
@@ -12,7 +13,8 @@ test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 type Req = { method: string; path: string; body: unknown };
 const TIME = "2026-10-03T08:00:00Z";
 const SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-const URI = `otpauth://totp/29%20Harf%20AVM:admin%40example.test?secret=${SECRET}&issuer=29%20Harf%20AVM&algorithm=SHA1&digits=6&period=30`;
+const ISSUER = encodeURIComponent(brand.name);
+const URI = `otpauth://totp/${ISSUER}:admin%40example.test?secret=${SECRET}&issuer=${ISSUER}&algorithm=SHA1&digits=6&period=30`;
 const RECOVERY = Array.from({ length: 10 }, (_, i) => `ABCD${i}-EFGH${i}`);
 const staff = (extra: Record<string, unknown> = {}) => ({ id: 1, email: "admin@example.test", roles: ["ADMIN"], ...extra });
 
@@ -104,7 +106,7 @@ for (const width of [320, 1280]) {
       }
       if (req.path === "auth/2fa/enroll/start") {
         if ((req.body as { password: string }).password !== "Parola-Fixture-1") { route.fulfill({ status: 400, json: { error: "Mevcut parola hatalı." } }); return true; }
-        route.fulfill({ json: { secret: SECRET, otpauthUri: URI, issuer: "29 Harf AVM", account: "admin@example.test" } });
+        route.fulfill({ json: { secret: SECRET, otpauthUri: URI, issuer: brand.name, account: "admin@example.test" } });
         return true;
       }
       if (req.path === "auth/2fa/enroll/confirm") {
@@ -169,7 +171,7 @@ test("a role that requires 2FA sees only the enrolment screen until it is set up
       route.fulfill({ json: { available: true, enabled: !required, pendingEnrolment: false, required: true, recoveryCodesRemaining: required ? 0 : 10, enabledAt: required ? null : TIME } });
       return true;
     }
-    if (req.path === "auth/2fa/enroll/start") { route.fulfill({ json: { secret: SECRET, otpauthUri: URI, issuer: "29 Harf AVM", account: "admin@example.test" } }); return true; }
+    if (req.path === "auth/2fa/enroll/start") { route.fulfill({ json: { secret: SECRET, otpauthUri: URI, issuer: brand.name, account: "admin@example.test" } }); return true; }
     if (req.path === "auth/2fa/enroll/confirm") { route.fulfill({ json: { recoveryCodes: RECOVERY } }); return true; }
     if (req.path === "overview") { route.fulfill({ json: { membersTotal: 0, membersVerified: 0, activeMembers7d: 0, logins7d: 0, paidOrders7d: 0, revenue7d: 0, paidOrders30d: 0, revenue30d: 0 } }); return true; }
     if (req.path === "work-queue") { route.fulfill({ json: { computedAt: TIME, groups: [] } }); return true; }
@@ -272,7 +274,7 @@ test("two-factor screens have no serious accessibility violations", async ({ pag
       route.fulfill({ json: { available: true, enabled: false, pendingEnrolment: false, required: false, recoveryCodesRemaining: 0, enabledAt: null } });
       return true;
     }
-    if (req.path === "auth/2fa/enroll/start") { route.fulfill({ json: { secret: SECRET, otpauthUri: URI, issuer: "29 Harf AVM", account: "admin@example.test" } }); return true; }
+    if (req.path === "auth/2fa/enroll/start") { route.fulfill({ json: { secret: SECRET, otpauthUri: URI, issuer: brand.name, account: "admin@example.test" } }); return true; }
     if (req.path === "auth/2fa/enroll/confirm") { route.fulfill({ json: { recoveryCodes: RECOVERY } }); return true; }
     return false;
   });

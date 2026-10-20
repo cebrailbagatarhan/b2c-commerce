@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { FormEvent, useState } from "react";
 import { Button } from "@29harf/ui";
 import { accountMutation, type PublicAccount } from "@/lib/account-client";
@@ -120,7 +121,7 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
   return (
     <section className="account-access">
       <div className="account-access__intro">
-        <span>29 Harf hesabı</span>
+        <span>{brand.name} hesabı</span>
         <h1>Adreslerini ve favorilerini tek yerde tut.</h1>
         <p>Gerçek e-posta adresinle hesap oluşturabilirsin. Üyelik ve parola işlemlerinde tek kullanımlık doğrulama bağlantısı gönderilir.</p>
         <div className="account-security-note">

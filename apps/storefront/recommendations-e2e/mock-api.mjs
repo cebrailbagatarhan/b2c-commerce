@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 const port = Number(process.env.MOCK_API_PORT ?? 8792);
 
 const product = (slug, name, price, extra = {}) => ({
-  slug, categorySlug: "kirtasiye", brand: "29 Harf Seçkisi", name, description: null,
+  slug, categorySlug: "kirtasiye", brand: "Örnek Seçkisi", name, description: null,
   publicPrice: price, currency: "TRY", imageUrl: null, imageAlt: null, ...extra,
 });
 

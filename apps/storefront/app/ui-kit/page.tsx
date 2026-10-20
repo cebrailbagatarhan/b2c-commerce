@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { useState } from "react";
 import { BrandLogo, Button, Drawer, Header, Modal, ProductCard, TextInput } from "@29harf/ui";
 
@@ -12,7 +13,7 @@ export default function UiKitPage() {
       <Header />
       <main id="main-content" className="ui-kit">
         <section className="ui-kit__hero">
-          <span className="ui-kit__kicker">29 Harf Design System · N02</span>
+          <span className="ui-kit__kicker">{brand.name} Design System · N02</span>
           <h1>Ürün keşfini hızlandıran, sakin ve erişilebilir bir mağaza dili.</h1>
           <p>Bu galeri tasarım token'larını ve temel bileşenleri masaüstü/mobil kabulü için tek yüzeyde gösterir.</p>
           <div className="ui-kit__actions">
@@ -23,7 +24,7 @@ export default function UiKitPage() {
 
         <section className="ui-kit__section" aria-labelledby="brand-title">
           <div className="ui-kit__section-heading">
-            <span>01</span><div><h2 id="brand-title">Marka ve renk</h2><p>29 Harf logosu ve logodan türetilen mavi–mor marka paleti.</p></div>
+            <span>01</span><div><h2 id="brand-title">Marka ve renk</h2><p>Baş harflerden üretilen geçici marka işareti ve mavi–mor marka paleti.</p></div>
           </div>
           <div className="ui-kit__brand-panel"><BrandLogo /><BrandLogo compact /></div>
           <div className="ui-kit__swatches">
@@ -53,7 +54,7 @@ export default function UiKitPage() {
             <Button>Birincil buton</Button>
             <Button variant="secondary">İkincil buton</Button>
             <Button variant="ghost">Hayalet buton</Button>
-            <TextInput label="E-posta" type="email" placeholder="ornek@29harf.com" hint="Sipariş bilgilendirmeleri için kullanılır." />
+            <TextInput label="E-posta" type="email" placeholder="ornek@example.com" hint="Sipariş bilgilendirmeleri için kullanılır." />
             <TextInput label="Kupon kodu" defaultValue="GEÇERSİZ" error="Bu kod şu anda kullanılamıyor." />
           </div>
         </section>
@@ -63,8 +64,8 @@ export default function UiKitPage() {
             <span>04</span><div><h2 id="card-title">Ürün kartı</h2><p>Marka, başlık, puan, fiyat ve CTA aynı ritimde.</p></div>
           </div>
           <div className="ui-kit__cards">
-            <ProductCard brand="29 Harf Seçkisi" title="Demo ürün kartı — kategori yerleşimi örneği" rating="4.8" price="1.249,90 TL" previousPrice="1.499,90 TL" badge="Örnek" />
-            <ProductCard brand="29 Harf Seçkisi" title="İkinci örnek ürün — uzun başlık davranışı" rating="4.6" price="849,00 TL" />
+            <ProductCard brand="Örnek Seçkisi" title="Demo ürün kartı — kategori yerleşimi örneği" rating="4.8" price="1.249,90 TL" previousPrice="1.499,90 TL" badge="Örnek" />
+            <ProductCard brand="Örnek Seçkisi" title="İkinci örnek ürün — uzun başlık davranışı" rating="4.6" price="849,00 TL" />
           </div>
         </section>
 

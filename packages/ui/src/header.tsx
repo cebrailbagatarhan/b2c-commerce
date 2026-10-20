@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { brand } from "./brand";
 import { BrandLogo } from "./brand-logo";
 import { Button } from "./button";
 import { Drawer } from "./dialog";
@@ -42,13 +43,13 @@ export function Header({ categories = defaults, cartCount = 0, suggestSearch }: 
       <a className="h29-skip-link" href="#main-content">İçeriğe geç</a>
       <header className="h29-header">
         <div className="h29-header__utility">
-          <div><span>29 Harf AVM</span><nav aria-label="Yardımcı bağlantılar"><a href="/yardim">Yardım</a><a href="/siparis-takip">Sipariş Takibi</a></nav></div>
+          <div><span>{brand.name}</span><nav aria-label="Yardımcı bağlantılar"><a href="/yardim">Yardım</a><a href="/siparis-takip">Sipariş Takibi</a></nav></div>
         </div>
         <div className="h29-header__main">
           <button className="h29-icon-button h29-header__menu" aria-label="Kategorileri aç" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
             <MenuIcon />
           </button>
-          <a className="h29-header__brand" href="/" aria-label="29 Harf AVM ana sayfa">
+          <a className="h29-header__brand" href="/" aria-label={`${brand.name} ana sayfa`}>
             <BrandLogo />
           </a>
           <SearchBox suggest={suggestSearch} />
@@ -86,7 +87,7 @@ export function Header({ categories = defaults, cartCount = 0, suggestSearch }: 
           )}
         </div>
       </header>
-      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Kategoriler" description="29 Harf AVM ürün grupları">
+      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Kategoriler" description={`${brand.name} ürün grupları`}>
         <nav className="h29-drawer-nav">
           {categories.map((item) => <a href={item.href} key={item.label} onClick={() => setMenuOpen(false)}>{item.label}<span aria-hidden="true">›</span></a>)}
         </nav>

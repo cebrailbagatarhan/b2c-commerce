@@ -6,6 +6,14 @@ Bu belge `services/commerce-api/src/main/resources/application.yml` içindeki he
 
 ## commerce-api (Java / Spring Boot)
 
+### Mağaza markası
+
+Gerçek marka adı henüz kararlaştırılmadı (kullanıcı kararı, 20 Ekim 2026); varsayılan **Örnek Mağaza**. Ad e-postalarda, deneme fatura belgelerinde, etiketlerde, satış kanalı akışında, TOTP yayıncı adında ve ürün değerlendirme/soru yanıtlarının yazarında kullanılır. Arayüz karşılığı için "Mağaza ve panel (Next.js)" bölümüne bak. Adı değiştirince API'yi yeniden başlat; storefront/admin için aşağıdaki öncelik ve derleme notunu uygula.
+
+| Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
+|---|---|---|---|---|
+| `STORE_BRAND_NAME` | `Örnek Mağaza` | hayır (gerçek ad belli olunca **evet**) | Spring `store.brand-name`. `FEED_STORE_NAME` ve `STAFF_2FA_ISSUER` boşsa onların varsayılanı da budur | hayır |
+
 ### Çalışma, veritabanı, Redis
 
 | Değişken | Varsayılan | Üretimde zorunlu | Amaç | Secret |
@@ -284,7 +292,7 @@ Aktarım işi (backfill) idempotenttir ve kaldığı yerden sürer: yalnız `sto
 | `STAFF_TOTP_ENCRYPTION_KEY_PREVIOUS` | boş | hayır (yalnız anahtar döndürürken) | Virgülle ayrılmış eski anahtarlar (Base64, 32 bayt); **yalnız okuma** içindir, yeni veri hep güncel anahtarla yazılır. Güncel anahtar olmadan verilirse API açılmaz. Döndürme: (1) yeni anahtarı `STAFF_TOTP_ENCRYPTION_KEY`'e, eskisini `..._PREVIOUS`'a koyun; (2) personel girişte (TOTP veya kurtarma kodu) sırrı kendiliğinden güncel anahtarla yeniden şifrelenir; (3) hiç girmeyenler için ADMIN `POST /api/v1/admin/staff/two-factor-rekey` ile önce deneme (`dryRun=true`, varsayılan, yalnız okur) sonra gerçek çalıştırma yapar; (4) rapordaki `unreadable` 0 olunca eski anahtar listeden çıkarılır. Hangi anahtarla yazıldığı satırda parmak izi olarak saklanır; listede olmayan anahtarın kayıtları okunmaz (kapalı hata, 503). **Kurtarma kodu özetleri geri hesaplanamaz:** eski anahtarla üretilmiş kodlar `..._PREVIOUS` listesinde kaldığı sürece çalışır; eski anahtarı çıkarmadan önce `recoveryCodeAccountsToRegenerate` sayısındaki personelin kodlarını yenileyin (V48 öncesi kodların anahtarı bilinmediğinden bu sayıya dahildir) | **evet** |
 | `STAFF_TOTP_REKEY_ENABLED` | `false` | hayır | Toplu yeniden şifreleme uç noktasının yazmasına izin verir; kapalıyken yalnız `dryRun=true` çalışır, gerçek çalıştırma 409 verir. Çalıştırma denetim kaydına (`STAFF_2FA_REKEY`, yalnız sayılar) yazılır. İş bittikten sonra kapatın | hayır |
 | `STAFF_2FA_REQUIRED_ROLES` | boş | **öneri: `ADMIN,MANAGEMENT`** | Virgülle ayrılmış roller; bu rollerden birine sahip personel iki adımlı doğrulamayı kurmadan panelin hiçbir bölümünü kullanamaz (yalnız `/guvenlik` kurulumu, parola değişimi ve çıkış açık; sunucu `TWO_FACTOR_ENROLMENT_REQUIRED` ile 403 verir) ve kapatamaz. Boş = herkes için isteğe bağlı. Açmadan önce `STAFF_TOTP_ENCRYPTION_KEY`'i verin ve en az iki ADMIN'in kurulumunu tamamlayın | hayır |
-| `STAFF_2FA_ISSUER` | `29 Harf AVM` | hayır | Doğrulama uygulamasında görünen yayıncı adı | hayır |
+| `STAFF_2FA_ISSUER` | `STORE_BRAND_NAME` | hayır | Doğrulama uygulamasında görünen yayıncı adı. Değişirse daha önce kurulmuş kimlik doğrulayıcı kayıtları eski adı gösterir | hayır |
 | `STAFF_2FA_MAX_ATTEMPTS` | `5` | hayır | İkinci adımda hesap başına (ve bilet başına) yanlış kod sınırı (3-20). Aşılınca bilet yanar, hesap `ACCOUNT_RATE_BLOCK_MINUTES` boyunca doğru kodla bile kilitli kalır | hayır |
 | `STAFF_2FA_CHALLENGE_MINUTES` | `5` | hayır | Parola doğrulandıktan sonra ikinci adım biletinin ömrü (1-15 dk) | hayır |
 
@@ -299,7 +307,7 @@ Ayrıntı: [N23_SATIS_KANALLARI.md](../gpt-5.6/N23_SATIS_KANALLARI.md). Akış `
 | `FEED_GOOGLE_MERCHANT_TOKEN` | boş | önerilir | Doluysa akış `?token=` ister (yanlış/eksik: 403). Boşsa akış herkese açıktır (zaten herkese açık katalog verisidir). URL'de taşındığı için erişim günlüklerinde görünebilir; Merchant Center'a yazılacak adresin parçasıdır | evet |
 | `FEED_CACHE_SECONDS` | `900` | hayır | Üretilen akışın bellekte tutulma süresi (60–86400). Fiyat/stok değişimi Google'a en çok bu kadar gecikmeyle yansır | hayır |
 | `FEED_MAX_ITEMS` | `50000` | hayır | Akıştaki en çok SKU; aşan SKU'lar dışarıda sayılır (`MAX_ITEMS_EXCEEDED`) ve panelde uyarı çıkar | hayır |
-| `FEED_STORE_NAME` | `29 Harf AVM` | hayır | Akış kanal başlığı | hayır |
+| `FEED_STORE_NAME` | `STORE_BRAND_NAME` | hayır | Akış kanal başlığı | hayır |
 
 ## Mağaza ve panel (Next.js)
 
@@ -308,6 +316,10 @@ Ayrıntı: [N23_SATIS_KANALLARI.md](../gpt-5.6/N23_SATIS_KANALLARI.md). Akış `
 | `COMMERCE_API_SERVER_URL` | storefront, admin | `COMMERCE_API_BASE_URL` sonra `http://127.0.0.1:8081` | **evet** | BFF'nin API'ye ulaştığı adres (özel ağ tercih edilir) | hayır |
 | `COMMERCE_API_BASE_URL` | storefront, admin | `http://127.0.0.1:8081` | `COMMERCE_API_SERVER_URL` yoksa | Yedek API adresi | hayır |
 | `STOREFRONT_CATALOG_SOURCE` | storefront | `api` | **`api` (veya boş)**; `fixture` yalnız demo/test | `fixture` demo katalog kullanır, gerçek veri değildir | hayır |
+| `STORE_BRAND_NAME` | storefront, admin (sunucu) | `NEXT_PUBLIC_STORE_BRAND_NAME` sonra `Örnek Mağaza` | hayır (gerçek ad belli olunca **evet**) | Mağaza/panel başlığı, meta, JSON-LD Organization, üst bilgi/alt bilgi, bakım sayfası, PDF/XLSX ve etiket başlıkları, değerlendirme/soru yazarı. Öncelik: `STORE_BRAND_NAME` > `NEXT_PUBLIC_STORE_BRAND_NAME` > varsayılan (`packages/ui/src/brand.ts`). Java tarafı ile aynı değeri kullan | hayır |
+| `NEXT_PUBLIC_STORE_BRAND_NAME` | storefront, admin (derleme) | boş | `next build` sırasında tarayıcı paketlerine gömülür; istemci bileşenleri yalnız bunu görür. Sunucu/istemci metni ayrışmasın diye `STORE_BRAND_NAME` ile **aynı değeri** ver. Docker'da `--build-arg NEXT_PUBLIC_STORE_BRAND_NAME=...` | hayır |
+| `STORE_BRAND_SHORT_NAME`, `NEXT_PUBLIC_STORE_BRAND_SHORT_NAME` | storefront, admin | marka adı | Başlık içindeki dar yer (logo yanındaki yazı); aynı öncelik sırası | hayır |
+| `STORE_BRAND_INITIALS`, `NEXT_PUBLIC_STORE_BRAND_INITIALS` | storefront, admin | addan türetilir (ilk iki sözcüğün baş harfi; "Örnek Mağaza" için `ÖM`) | Üretilen marka işareti (en çok 3 harf); aynı öncelik sırası | hayır |
 | `STOREFRONT_MAINTENANCE_MODE` | storefront | kapalı | hayır | `true` iken mağaza bakım sayfası gösterir | hayır |
 | `STOREFRONT_VITALS_SAMPLE_RATE` | storefront | `0.05` | hayır | Saha web vitals (N20) örnekleme oranı: sayfa yüklemelerinin bu kesri ölçer ve gönderir. `0` kapatır, `1` hepsini ölçer; geçersiz değer varsayılana düşer. Çalışma zamanı değeridir, yeniden derleme gerekmez | hayır |
 | `STOREFRONT_CSP_MODE` | storefront | `enforce` | hayır | Content-Security-Policy (istek başına nonce, `proxy.ts`): `enforce` uygular, `report-only` yalnız raporlar (ihlaller tarayıcı konsolunda), `off` kapatır. Çalışma zamanı değeri | hayır |

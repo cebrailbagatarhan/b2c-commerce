@@ -23,7 +23,7 @@ async function mock(page:Page){
 for(const width of [320,1440]) {
   test(`CSV preview blocks invalid rows and preserves conflict at ${width}px`,async({page})=>{
     const state=await mock(page);await page.setViewportSize({width,height:950});await page.goto("/urunler/aktarim");
-    await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.csv",mimeType:"text/csv",buffer:Buffer.from(`${header}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;29 Harf;Açıklama`)});
+    await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.csv",mimeType:"text/csv",buffer:Buffer.from(`${header}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;Örnek Marka;Açıklama`)});
     state.invalid=true;await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
     await expect(page.getByText("Kategori bulunamadı.")).toBeVisible();await expect(page.getByRole("button",{name:"Onaylanan aktarımı uygula"})).toBeDisabled();expect(state.writes).toBe(0);
     state.invalid=false;await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
@@ -55,7 +55,7 @@ test("unit columns: template lists them, preview shows them, blank means keep an
   expect(workbook.worksheets[0].getRow(1).values).toEqual([undefined,...header12.split(";")]);
   await page.getByText("Şablon sütunları").click();await expect(page.getByText("Aynı barkod iki farklı paket içeriğini temsil edemez")).toBeVisible();
 
-  await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.csv",mimeType:"text/csv",buffer:Buffer.from(`${header12}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;29 Harf;Açıklama;KUTU;12\n000SK2;0000130;1,00;1;20;Tek;tek-urun;kirtasiye;29 Harf;;;`)});
+  await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.csv",mimeType:"text/csv",buffer:Buffer.from(`${header12}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;Örnek Marka;Açıklama;KUTU;12\n000SK2;0000130;1,00;1;20;Tek;tek-urun;kirtasiye;Örnek Marka;;;`)});
   await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
   await expect(page.locator(".import-preview-list article")).toHaveCount(2);
   expect(state.rows[0]).toMatchObject({saleUnit:"KUTU",packageQuantity:"12"});expect(state.rows[1]).toMatchObject({saleUnit:"",packageQuantity:""});
@@ -64,17 +64,17 @@ test("unit columns: template lists them, preview shows them, blank means keep an
   await expect(page.locator(".import-preview-list article").nth(1).getByText("ADET",{exact:true})).toBeVisible();
 
   // The earlier 10-column shape is still accepted; the unit fields are then blank (keep existing / ADET,1).
-  await page.getByLabel("Ürün dosyası").setInputFiles({name:"eski.csv",mimeType:"text/csv",buffer:Buffer.from(`${header}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;29 Harf;Açıklama`)});
+  await page.getByLabel("Ürün dosyası").setInputFiles({name:"eski.csv",mimeType:"text/csv",buffer:Buffer.from(`${header}\n000SKU;0000129;12,50;2;20;Yeni defter;yeni-defter;kirtasiye;Örnek Marka;Açıklama`)});
   await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
   await expect(page.locator(".import-preview-list article")).toHaveCount(1);expect(state.rows[0].saleUnit).toBe("");
   // A wrong column order is refused before anything is sent.
-  await page.getByLabel("Ürün dosyası").setInputFiles({name:"yanlis.csv",mimeType:"text/csv",buffer:Buffer.from(`${header};packageQuantity;saleUnit\n000SKU;0000129;12,50;2;20;Yeni;yeni;kirtasiye;29 Harf;;;`)});
+  await page.getByLabel("Ürün dosyası").setInputFiles({name:"yanlis.csv",mimeType:"text/csv",buffer:Buffer.from(`${header};packageQuantity;saleUnit\n000SKU;0000129;12,50;2;20;Yeni;yeni;kirtasiye;Örnek Marka;;;`)});
   await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
   await expect(page.locator(".catalog-import-screen").getByRole("alert")).toContainText("Sütun adları");
 });
 test("Excel template accepts text codes and rejects numeric barcode",async({page})=>{
   const state=await mock(page);await page.goto("/urunler/aktarim");
-  const {Workbook}=createRequire(resolve(__dirname,"../../admin/package.json"))("exceljs");const workbook=new Workbook();const sheet=workbook.addWorksheet("Urunler");sheet.addRow(header.split(";"));sheet.addRow(["000SKU",129,"12.50","2","20","Yeni defter","yeni-defter","kirtasiye","29 Harf",""]);
+  const {Workbook}=createRequire(resolve(__dirname,"../../admin/package.json"))("exceljs");const workbook=new Workbook();const sheet=workbook.addWorksheet("Urunler");sheet.addRow(header.split(";"));sheet.addRow(["000SKU",129,"12.50","2","20","Yeni defter","yeni-defter","kirtasiye","Örnek Marka",""]);
   await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(await workbook.xlsx.writeBuffer())});await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
   await expect(page.locator(".catalog-import-screen").getByRole("alert")).toContainText("metin olarak girin");expect(state.rows).toHaveLength(0);
   sheet.getCell("B2").value="0000129";

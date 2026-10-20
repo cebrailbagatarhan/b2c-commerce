@@ -1,3 +1,5 @@
+import { brand } from "@29harf/ui/brand";
+
 /**
  * Pure helpers for verified product reviews. The backend enforces the same rules and is
  * authoritative; these give instant feedback and keep the UI honest (no invented stars).
@@ -13,7 +15,7 @@ export const REVIEW_TITLE_MIN = 3;
 export const REVIEW_TITLE_MAX = 120;
 export const REVIEW_BODY_MIN = 10;
 export const REVIEW_BODY_MAX = 2000;
-export const STORE_AUTHOR = "29 Harf AVM";
+export const STORE_AUTHOR = brand.name;
 
 export type ReviewStatus = "PENDING" | "PUBLISHED" | "REJECTED" | "HIDDEN";
 

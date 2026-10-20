@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -157,7 +158,7 @@ for (const width of [320, 1440]) {
       await expect(page.getByRole("button", { name: "Excel indir" })).toBeVisible();
       const before = requests.length;
       const sheet = await readWorkbook(await nativeDownload(page, "xlsx", name, testInfo.outputPath(`${name}.xlsx`)));
-      expect(sheet.getCell("A1").value).toContain("29 Harf AVM");
+      expect(sheet.getCell("A1").value).toContain(brand.name);
       expect(sheet.views[0].ySplit).toBe(5);
       if (name === "ozet") {
         expect(sheet.getCell("A6").value).toBe(29);
@@ -177,7 +178,7 @@ for (const width of [320, 1440]) {
       }
       const pdf = await readPdf(await nativeDownload(page, "pdf", name, testInfo.outputPath(`${name}.pdf`)));
       expect(pdf).toHaveLength(1);
-      expect(pdf[0]).toContain("29 HARF AVM");
+      expect(pdf[0]).toContain(brand.name.toLocaleUpperCase("tr-TR"));
       expect(pdf[0]).toContain("1 / 1");
       expect(pdf[0]).not.toContain("undefined");
       if (name === "ozet") expect(pdf[0]).toContain("1.234,56");

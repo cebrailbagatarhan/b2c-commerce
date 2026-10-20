@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import {
   categories as fixtureCategories,
   getCategory as getFixtureCategory,
@@ -163,9 +164,9 @@ export function summaryToProduct(product: ApiProductSummary): DemoProduct {
     id: product.slug,
     slug: product.slug,
     categorySlug: product.categorySlug,
-    brand: product.brand ?? "29 Harf AVM",
+    brand: product.brand ?? brand.name,
     name: product.name,
-    shortDescription: product.description ?? "29 Harf AVM katalog ürünü.",
+    shortDescription: product.description ?? `${brand.name} katalog ürünü.`,
     priceMinor: minor(product.publicPrice),
     currency: "TRY",
     visual: fallback.visual,
@@ -189,9 +190,9 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     id: product.slug,
     slug: product.slug,
     categorySlug,
-    brand: product.brand ?? "29 Harf AVM",
+    brand: product.brand ?? brand.name,
     name: product.name,
-    shortDescription: product.description ?? "29 Harf AVM katalog ürünü.",
+    shortDescription: product.description ?? `${brand.name} katalog ürünü.`,
     priceMinor: minor(pricedVariant?.publicPrice ?? 0),
     currency: "TRY",
     visual: fallback.visual,

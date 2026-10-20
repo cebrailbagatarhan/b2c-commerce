@@ -5,10 +5,12 @@ import test from "node:test";
 import bwipjs from "bwip-js";
 import { PNG } from "pngjs";
 import { readBarcodes } from "zxing-wasm/reader";
+import { DEFAULT_BRAND_NAME } from "@29harf/ui/brand";
 import { groupSecret, qrOptions } from "../lib/two-factor-qr.ts";
 
 const SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-const URI = `otpauth://totp/29%20Harf%20AVM:ayse%2Btest%40example.test?secret=${SECRET}&issuer=29%20Harf%20AVM&algorithm=SHA1&digits=6&period=30`;
+const ISSUER = encodeURIComponent(DEFAULT_BRAND_NAME);
+const URI = `otpauth://totp/${ISSUER}:ayse%2Btest%40example.test?secret=${SECRET}&issuer=${ISSUER}&algorithm=SHA1&digits=6&period=30`;
 
 test("the enrolment QR code decodes to the original otpauth URI", async () => {
   const png = await bwipjs.toBuffer(qrOptions(URI));
@@ -24,7 +26,7 @@ test("the enrolment QR code decodes to the original otpauth URI", async () => {
   assert.equal(parsed.protocol, "otpauth:");
   assert.equal(parsed.host, "totp");
   assert.equal(parsed.searchParams.get("secret"), SECRET);
-  assert.equal(parsed.searchParams.get("issuer"), "29 Harf AVM");
+  assert.equal(parsed.searchParams.get("issuer"), DEFAULT_BRAND_NAME);
 });
 
 test("the manual-entry key is grouped by four", () => {

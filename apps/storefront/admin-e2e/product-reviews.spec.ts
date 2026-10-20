@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { expect, test, type Page } from "@playwright/test";
 import { watchCsp, type CspGuard } from "./csp-guard";
 
@@ -50,7 +51,7 @@ async function mockQueue(page: Page, roles: string[]) {
       if (action[2] === "publish") { review.status = "PUBLISHED"; review.countsTowardRating = true; }
       if (action[2] === "reject") { review.status = "REJECTED"; review.reason = body.reason ?? null; }
       if (action[2] === "hide") review.status = "HIDDEN";
-      if (action[2] === "reply") review.reply = { author: "29 Harf AVM", body: body.reply!, repliedAt: "2026-10-03T10:00:00Z", updatedAt: null };
+      if (action[2] === "reply") review.reply = { author: brand.name, body: body.reply!, repliedAt: "2026-10-03T10:00:00Z", updatedAt: null };
       return route.fulfill({ json: review });
     }
     return route.fulfill({ status: 404, json: { error: "Unexpected test endpoint" } });
