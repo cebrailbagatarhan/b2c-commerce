@@ -1,6 +1,7 @@
 package com.harf29.commerce.productqa;
 
 import com.harf29.commerce.account.AccountRateLimitService;
+import com.harf29.commerce.brand.BrandProperties;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -23,8 +24,11 @@ public class ProductQaService {
     private final JdbcTemplate jdbc;
     private final ProductQaProperties properties;
     private final AccountRateLimitService rateLimits;
+    private final BrandProperties brand;
 
-    public ProductQaService(JdbcTemplate jdbc, ProductQaProperties properties, AccountRateLimitService rateLimits) {
+    public ProductQaService(JdbcTemplate jdbc, ProductQaProperties properties, AccountRateLimitService rateLimits,
+                            BrandProperties brand) {
+        this.brand = brand;
         this.jdbc = jdbc;
         this.properties = properties;
         this.rateLimits = rateLimits;
@@ -53,7 +57,7 @@ public class ProductQaService {
                 rs.getString("body"),
                 rs.getObject("asked_at", OffsetDateTime.class),
                 rs.getString("answer_body") == null ? null : new PublicAnswer(
-                    ProductQaRules.STAFF_AUTHOR,
+                    brand.getBrandName(),
                     rs.getString("answer_body"),
                     rs.getObject("answered_at", OffsetDateTime.class))),
             productId, pageSize, (long) pageIndex * pageSize);
@@ -75,7 +79,7 @@ public class ProductQaService {
             order by q.created_at desc, q.id desc
             limit ? offset ?
             """,
-            (rs, n) -> myView(rs), accountId, pageSize, (long) pageIndex * pageSize);
+            (rs, n) -> myView(rs, brand.getBrandName()), accountId, pageSize, (long) pageIndex * pageSize);
         return new MinePage(items, pageIndex, pageSize, total == null ? 0 : total);
     }
 
@@ -147,10 +151,10 @@ public class ProductQaService {
                    p.slug, p.name, q.answer_body, q.answered_at
             from product_questions q join catalog_products p on p.id = q.product_id
             where q.id = ?
-            """, (rs, n) -> myView(rs), id).getFirst();
+            """, (rs, n) -> myView(rs, brand.getBrandName()), id).getFirst();
     }
 
-    private static MyQuestion myView(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private static MyQuestion myView(java.sql.ResultSet rs, String staffAuthor) throws java.sql.SQLException {
         String status = rs.getString("status");
         boolean showAnswer = "PUBLISHED".equals(status) && rs.getString("answer_body") != null;
         boolean showReason = "REJECTED".equals(status);
@@ -162,7 +166,7 @@ public class ProductQaService {
             status,
             showReason ? rs.getString("moderation_reason") : null,
             rs.getObject("created_at", OffsetDateTime.class),
-            showAnswer ? new PublicAnswer(ProductQaRules.STAFF_AUTHOR, rs.getString("answer_body"),
+            showAnswer ? new PublicAnswer(staffAuthor, rs.getString("answer_body"),
                 rs.getObject("answered_at", OffsetDateTime.class)) : null);
     }
 

@@ -1,5 +1,6 @@
 package com.harf29.commerce.productreview;
 
+import com.harf29.commerce.brand.BrandProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -288,13 +289,13 @@ class ProductReviewIntegrationTests {
         assertThat(rated.path("items").get(0).path("count").asInt()).isEqualTo(3);
         assertThat(rated.path("items").get(0).path("average").decimalValue()).isEqualByComparingTo(new BigDecimal("4.3"));
 
-        // Store reply is shown as "29 Harf AVM"; edits keep the previous text in the audit trail.
+        // Store reply is shown as the configured store brand name; edits keep the previous text in the audit trail.
         postStaff(admin, ids[0], "reply", Map.of("reply", "Teşekkür ederiz.")).andExpect(status().isOk());
         postStaff(admin, ids[0], "reply", Map.of("reply", "Çok teşekkür ederiz.")).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("""
             select metadata->>'previousReply' from staff_audit_events where action = 'PRODUCT_REVIEW_REPLY_EDITED'
             """, String.class)).contains("Teşekkür ederiz.");
-        assertThat(publicReviews(SLUG).toString()).contains("29 Harf AVM").contains("Çok teşekkür ederiz.");
+        assertThat(publicReviews(SLUG).toString()).contains(BrandProperties.DEFAULT_BRAND_NAME).contains("Çok teşekkür ederiz.");
 
         // Hiding removes the review from the list and from the average; republishing restores it.
         postStaff(admin, ids[1], "hide", Map.of("reason", "Güncel değil")).andExpect(status().isOk());

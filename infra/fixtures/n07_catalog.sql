@@ -1,6 +1,6 @@
 insert into catalog_brands(id, slug, name, erp_external_id, is_active)
 values
-  (7001, 'n07-test-brand', '29 Harf API Test', 'ERP-N07-BRAND', true);
+  (7001, 'n07-test-brand', 'Örnek API Test Markası', 'ERP-N07-BRAND', true);
 
 insert into catalog_categories(id, slug, name, sort_order, is_active)
 values

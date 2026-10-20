@@ -1,5 +1,6 @@
 package com.harf29.commerce.mail;
 
+import com.harf29.commerce.brand.BrandProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -72,7 +73,7 @@ class DevMailboxIntegrationTests {
 
         String body = mvc.perform(get("/api/v1/admin/dev-mailbox").cookie(admin))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].subject").value("29 Harf AVM e-posta doğrulama"))
+            .andExpect(jsonPath("$[0].subject").value(BrandProperties.DEFAULT_BRAND_NAME + " e-posta doğrulama"))
             .andExpect(jsonPath("$[0].recipientMasked").value("b***@example.test"))
             .andExpect(jsonPath("$[1].recipientMasked").value("a***@example.test"))
             .andReturn().getResponse().getContentAsString();

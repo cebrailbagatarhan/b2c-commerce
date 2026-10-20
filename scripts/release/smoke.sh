@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release smoke test for the 29 Harf AVM stack. Anonymous requests only: no credentials, no cookies, and nothing
+# Release smoke test for the storefront/commerce-api stack. Anonymous requests only: no credentials, no cookies, and nothing
 # from a response body or header value is printed (only status codes and header NAMES), so it is safe in CI logs.
 #
 #   STOREFRONT_URL=https://magaza.example ADMIN_URL=https://panel.example API_URL=https://api.example \

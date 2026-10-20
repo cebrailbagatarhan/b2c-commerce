@@ -11,7 +11,6 @@ public final class ProductQaRules {
     public static final int ANSWER_MIN = 2;
     public static final int ANSWER_MAX = 2000;
     public static final int REASON_MAX = 300;
-    public static final String STAFF_AUTHOR = "29 Harf AVM";
     public static final String ANONYMOUS_ASKER = "Müşteri";
 
     private static final Pattern REQUEST_ID = Pattern.compile("[A-Za-z0-9_-]{8,64}");

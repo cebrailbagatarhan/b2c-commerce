@@ -1,5 +1,6 @@
 package com.harf29.commerce.staff;
 
+import com.harf29.commerce.brand.BrandProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -89,10 +90,10 @@ class TotpTests {
 
     @Test
     void otpauthUriIsEscapedAndComplete() {
-        String uri = Totp.otpauthUri("29 Harf AVM", "ayse+test@example.test", SHA1_SECRET);
-        assertThat(uri).startsWith("otpauth://totp/29%20Harf%20AVM:ayse%2Btest%40example.test?");
+        String uri = Totp.otpauthUri(BrandProperties.DEFAULT_BRAND_NAME, "ayse+test@example.test", SHA1_SECRET);
+        assertThat(uri).startsWith("otpauth://totp/%C3%96rnek%20Ma%C4%9Faza:ayse%2Btest%40example.test?");
         assertThat(uri).contains("secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
-            .contains("issuer=29%20Harf%20AVM")
+            .contains("issuer=%C3%96rnek%20Ma%C4%9Faza")
             .contains("algorithm=SHA1").contains("digits=6").contains("period=30");
     }
 }

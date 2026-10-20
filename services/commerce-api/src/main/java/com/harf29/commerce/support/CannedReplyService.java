@@ -5,6 +5,7 @@ import static com.harf29.commerce.orderops.OperationInput.conflict;
 import static com.harf29.commerce.orderops.OperationInput.missing;
 import static com.harf29.commerce.orderops.OperationInput.text;
 
+import com.harf29.commerce.brand.BrandProperties;
 import com.harf29.commerce.staff.StaffAuditRepository;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -30,10 +31,12 @@ public class CannedReplyService {
 
     private final JdbcTemplate jdbc;
     private final StaffAuditRepository audit;
+    private final BrandProperties brand;
 
-    public CannedReplyService(JdbcTemplate jdbc, StaffAuditRepository audit) {
+    public CannedReplyService(JdbcTemplate jdbc, StaffAuditRepository audit, BrandProperties brand) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.brand = brand;
     }
 
     @Transactional(readOnly = true)
@@ -145,8 +148,8 @@ public class CannedReplyService {
             String name = "DELETED".equals(account[1]) ? null : clean(account[0]);
             values.put("musteriAdi", name == null ? "Müşterimiz" : name);
         }
-        String staffName = jdbc.query("select coalesce(nullif(display_name, ''), '29 Harf AVM Müşteri Hizmetleri') from staff_accounts where id = ?",
-            (rs, i) -> rs.getString(1), staffId).stream().findFirst().orElse(null);
+        String staffName = jdbc.query("select coalesce(nullif(display_name, ''), ?) from staff_accounts where id = ?",
+            (rs, i) -> rs.getString(1), brand.getBrandName() + " Müşteri Hizmetleri", staffId).stream().findFirst().orElse(null);
         values.put("personelAdi", clean(staffName));
         values.values().removeIf(java.util.Objects::isNull);
         return new Context(values);
