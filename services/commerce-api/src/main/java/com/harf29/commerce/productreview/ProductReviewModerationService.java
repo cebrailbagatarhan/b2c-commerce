@@ -1,5 +1,6 @@
 package com.harf29.commerce.productreview;
 
+import com.harf29.commerce.brand.BrandProperties;
 import com.harf29.commerce.staff.StaffAuditRepository;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Staff side: queue, store replies (author is always shown as "29 Harf AVM") and moderation.
+ * Staff side: queue, store replies (author is always shown as the configured store brand name) and moderation.
  * Every state change and reply edit is written to staff_audit_events; the previous reply text is
  * kept there so an edit never loses history. Callers must already hold
  * ADMIN/MANAGEMENT/SUPPORT/CONTENT.
@@ -25,8 +26,10 @@ public class ProductReviewModerationService {
 
     private final JdbcTemplate jdbc;
     private final StaffAuditRepository audit;
+    private final BrandProperties brand;
 
-    public ProductReviewModerationService(JdbcTemplate jdbc, StaffAuditRepository audit) {
+    public ProductReviewModerationService(JdbcTemplate jdbc, StaffAuditRepository audit, BrandProperties brand) {
+        this.brand = brand;
         this.jdbc = jdbc;
         this.audit = audit;
     }
@@ -52,7 +55,7 @@ public class ProductReviewModerationService {
                      rv.created_at desc, rv.id desc
             limit ? offset ?
             """,
-            (rs, n) -> view(rs),
+            (rs, n) -> view(rs, brand.getBrandName()),
             statusFilter, statusFilter, slugFilter, slugFilter, pageSize, (long) pageIndex * pageSize);
 
         Map<String, Long> counts = new LinkedHashMap<>();
@@ -64,7 +67,7 @@ public class ProductReviewModerationService {
 
     @Transactional(readOnly = true)
     public StaffReview get(long id) {
-        return jdbc.query(SELECT + " where rv.id = ?", (rs, n) -> view(rs), id)
+        return jdbc.query(SELECT + " where rv.id = ?", (rs, n) -> view(rs, brand.getBrandName()), id)
             .stream().findFirst().orElseThrow(ProductReviewModerationService::notFound);
     }
 
@@ -177,7 +180,7 @@ public class ProductReviewModerationService {
         join commerce_order_lines ol on ol.order_id = rv.order_id and ol.line_no = rv.line_no
         """.formatted(ProductReviewService.REFUNDED_QTY);
 
-    private static StaffReview view(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private static StaffReview view(java.sql.ResultSet rs, String storeAuthor) throws java.sql.SQLException {
         return new StaffReview(
             rs.getLong("id"),
             rs.getObject("review_key", UUID.class).toString(),
@@ -198,7 +201,7 @@ public class ProductReviewModerationService {
             rs.getBoolean("fully_refunded"),
             rs.getBoolean("counted"),
             rs.getString("reply_body") == null ? null : new StaffReply(
-                ProductReviewRules.STORE_AUTHOR, rs.getString("reply_body"),
+                storeAuthor, rs.getString("reply_body"),
                 rs.getObject("replied_at", OffsetDateTime.class),
                 rs.getObject("reply_updated_at", OffsetDateTime.class)));
     }

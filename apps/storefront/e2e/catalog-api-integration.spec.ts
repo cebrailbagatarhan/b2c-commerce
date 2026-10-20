@@ -165,7 +165,7 @@ test("checkout flow validates address delivery terms and keeps real payment clos
   await expect(page.getByRole("heading", { name: /Siparişini tamamlamadan önce/i })).toBeVisible();
 
   await page.getByRole("radio", { name: "Kurumsal", exact: true }).check();
-  await page.getByLabel("Ticari unvan").fill("29 Harf Test Şirketi");
+  await page.getByLabel("Ticari unvan").fill("Örnek Test Şirketi");
   await page.getByLabel("Vergi dairesi", { exact: true }).fill("Test Vergi Dairesi");
   await page.getByLabel("Vergi / T.C. kimlik numarası").fill("0123456789");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -175,7 +175,7 @@ test("checkout flow validates address delivery terms and keeps real payment clos
   await expect(page.getByRole("heading", { name: "Teslimat ve kupon" })).toBeVisible();
 
   const persisted = await (await page.request.get("/api/checkout")).json();
-  expect(persisted.billingProfile).toEqual({ type: "BUSINESS", companyName: "29 Harf Test Şirketi", taxOffice: "Test Vergi Dairesi", taxId: "0123456789" });
+  expect(persisted.billingProfile).toEqual({ type: "BUSINESS", companyName: "Örnek Test Şirketi", taxOffice: "Test Vergi Dairesi", taxId: "0123456789" });
   await page.getByRole("button", { name: "Ödeme adımına geç" }).click();
   await expect(page.getByRole("heading", { name: "Ödeme öncesi son kontrol" })).toBeVisible();
   await expect(page.getByText("Teslim tarihi henüz sağlayıcıdan alınmıyor.")).toHaveCount(0);
@@ -223,7 +223,7 @@ test("DB to API to storefront variant price update invalidates cache and archive
   const csrf=await(await request.get(`${api}/account/csrf`)).json(),headers={"X-CSRF-Token":csrf.token};
   expect((await request.post(`${api}/admin/auth/login`,{headers,data:{email:"editorial-browser@example.test",password:"EditorialBrowser-Test-1234"}})).ok()).toBeTruthy();
   const slug=`variant-browser-${crypto.randomUUID()}`;
-  const created=await request.post(`${api}/admin/catalog/products`,{headers,data:{name:"Varyant doğrulama defteri",slug,description:"Sentetik varyant testi",brandName:"29 Harf",categorySlug:"kirtasiye",skuCode:`SKU-${slug}`,barcode:"00000129",publicPrice:10,stockQuantity:3,vatRate:20,published:true}});
+  const created=await request.post(`${api}/admin/catalog/products`,{headers,data:{name:"Varyant doğrulama defteri",slug,description:"Sentetik varyant testi",brandName:"Örnek Marka",categorySlug:"kirtasiye",skuCode:`SKU-${slug}`,barcode:"00000129",publicPrice:10,stockQuantity:3,vatRate:20,published:true}});
   expect(created.ok()).toBeTruthy();const product=await created.json();
   const path=`${api}/admin/catalog/products/${product.id}/variants`;
   let variant=(await(await request.get(path)).json()).items[0];

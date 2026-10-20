@@ -6,14 +6,19 @@ import {
   parseCspMode,
   parseOrigins,
 } from "@29harf/ui/csp";
+import { brand } from "@29harf/ui/brand";
 import { CSP_REPORT_PATH, parseReportingEnabled, reportingEndpointsHeader } from "@29harf/ui/csp-report";
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 
 const MAINTENANCE_HTML = `<!doctype html>
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>29 Harf AVM · Bakım</title>
+  <title>${escapeHtml(brand.name)} · Bakım</title>
   <style>
     :root{color-scheme:light;font-family:Arial,Helvetica,sans-serif}
     *{box-sizing:border-box}
@@ -27,10 +32,10 @@ const MAINTENANCE_HTML = `<!doctype html>
 </head>
 <body>
   <main>
-    <div class="brand">29</div>
+    <div class="brand" aria-hidden="true">${escapeHtml(brand.initials)}</div>
     <h1>Kısa bir bakım yapıyoruz.</h1>
     <p>Mağaza üzerinde ürün, kampanya ve yönetim ekranlarını iyileştiriyoruz. Kısa süre sonra tekrar açılacak.</p>
-    <small>29 Harf AVM</small>
+    <small>${escapeHtml(brand.name)}</small>
   </main>
 </body>
 </html>`;

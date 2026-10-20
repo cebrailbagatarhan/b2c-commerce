@@ -456,7 +456,7 @@ class CatalogSyncCoreIntegrationTests {
         return new CatalogProductSnapshot(
             productId,
             name,
-            new CatalogBrandSnapshot("ERP-BRAND-1", "29 Harf Test"),
+            new CatalogBrandSnapshot("ERP-BRAND-1", "Örnek Test Markası"),
             true,
             revision,
             "v" + revision,

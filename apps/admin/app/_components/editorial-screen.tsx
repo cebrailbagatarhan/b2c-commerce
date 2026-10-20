@@ -1,4 +1,5 @@
 "use client";
+import { brand } from "@29harf/ui/brand";
 import { useEffect, useState } from "react";
 import { adminGet, adminRequest, adminUpload, type AdminCategory } from "../../lib/admin-client";
 import { blankImage, sectionLabels, type EditorialDocument, type EditorialImage, type EditorialState } from "../../lib/editorial";
@@ -86,7 +87,7 @@ export function EditorialScreen() {
     <section className="admin-section"><h2>İçerik önizlemesi</h2><p>Kaydedilmemiş değişiklikleri de gösterir. Ürün bölümleri mağazanın güncel kataloğundan gelir.</p>
       <div className="editorial-actions"><button aria-pressed={mobile} onClick={()=>setMobile(true)}>Mobil önizleme</button><button aria-pressed={!mobile} onClick={()=>setMobile(false)}>Masaüstü önizleme</button></div>
       <div className="editorial-preview" data-mobile={mobile}>
-        <strong className="editorial-preview-brand">29 Harf AVM</strong>
+        <strong className="editorial-preview-brand">{brand.name}</strong>
         {draft.sections.map(key=><div key={key} className={`editorial-preview-section editorial-preview-${key}`}>
           {key==="hero"?<><div><h2>{draft.hero.title}</h2><p>{draft.hero.text}</p><strong>{draft.hero.label} →</strong></div><div className="editorial-preview-photo"><Picture value={draft.hero.image} /></div></>:key==="categories"?<><h3>Kategoriler</h3><div className="editorial-preview-categories">{previewCategories.map(c=><div key={c.slug}><Picture value={draft.categories.find(x=>x.slug===c.slug)?.image??blankImage()} /><strong>{c.name}</strong></div>)}</div></>:key==="stories"?<>{draft.stories.length?draft.stories.map((s,i)=><div className="editorial-preview-story" key={i}><Picture value={s.image} /><h3>{s.title}</h3><p>{s.text}</p></div>):<p>Mevcut kategori tanıtımları</p>}</>:<p>{sectionLabels[key]} · katalog ürünleri</p>}
         </div>)}

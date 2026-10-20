@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "@29harf/ui";
 import styles from "./account-dashboard.module.css";
@@ -266,7 +267,7 @@ export function AccountDashboard() {
           {favorites.map((favorite) => (
             <article key={favorite.slug}>
               <div>
-                <span>{favorite.brand ?? "29 Harf AVM"}</span>
+                <span>{favorite.brand ?? brand.name}</span>
                 <a href={`/urun/${favorite.slug}`}>{favorite.name}</a>
                 <small>{new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(favorite.publicPrice)}</small>
               </div>

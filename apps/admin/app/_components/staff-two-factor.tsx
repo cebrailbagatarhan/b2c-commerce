@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import bwipjs from "bwip-js/browser";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -126,7 +127,7 @@ export function StaffTwoFactorPanel({ forced = false, onChanged }: { forced?: bo
     () => setError("Kopyalanamadı; kodları elle seçin."),
   );
   function download() {
-    const blob = new Blob([`29 Harf AVM yönetim paneli - kurtarma kodları\nHer kod bir kez kullanılabilir.\n\n${codes.join("\n")}\n`], { type: "text/plain" });
+    const blob = new Blob([`${brand.name} yönetim paneli - kurtarma kodları\nHer kod bir kez kullanılabilir.\n\n${codes.join("\n")}\n`], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

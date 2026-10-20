@@ -1,9 +1,10 @@
+import { brand } from "@29harf/ui/brand";
 import Link from "next/link";
 import { StoreHeader } from "../components/store-header";
 import { loadComparison } from "@/lib/discovery-data";
 import { ComparisonTable } from "./comparison-table";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Ürün karşılaştırma | 29 Harf AVM", robots: { index: false, follow: true } };
+export const metadata = { title: `Ürün karşılaştırma | ${brand.name}`, robots: { index: false, follow: true } };
 export default async function ComparisonPage({ searchParams }: { searchParams: Promise<{ urun?: string | string[] }> }) {
   const params = await searchParams, slugs = typeof params.urun === "string" ? [params.urun] : params.urun ?? [];
   let message = "", items: Awaited<ReturnType<typeof loadComparison>> = null;

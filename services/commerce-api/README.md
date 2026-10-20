@@ -1,6 +1,6 @@
 # Commerce API
 
-29 Harf AVM Java/Spring Boot ticaret motoru.
+Java/Spring Boot ticaret motoru. Kullanıcıya görünen marka adı `store.brand-name` (env `STORE_BRAND_NAME`, varsayılan "Örnek Mağaza") ayarından gelir.
 
 ## Gereksinimler
 

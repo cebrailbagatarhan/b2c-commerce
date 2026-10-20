@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: 29 Harf Commerce API
+  title: Commerce API
   version: 0.18.0
 servers:
   - url: http://localhost:8081
@@ -487,7 +487,7 @@ paths:
       summary: Yayınlanmış ürünün moderasyondan geçmiş soru ve cevapları.
       description: >-
         Cevaplananlar önce (en yeni cevap başta). Soran kişi maskelenir ("A*** Y." veya "Müşteri");
-        e-posta, hesap numarası veya iç kimlik dönmez. Cevabın yazarı her zaman "29 Harf AVM"dir.
+        e-posta, hesap numarası veya iç kimlik dönmez. Cevabın yazarı her zaman yapılandırılmış mağaza adıdır (store.brand-name).
       parameters:
         - in: path
           name: slug
@@ -514,7 +514,7 @@ paths:
         Yalnız PUBLISHED, ödenmiş siparişe bağlı ve satırı tamamen iade edilmemiş değerlendirmeler sayılır
         (summary ve liste aynı kümeyi kullanır). Ortalama sunucuda hesaplanır, yarım yukarı yuvarlanarak tek ondalıkla verilir;
         değerlendirme yoksa count 0 ve average null olur, varsayılan puan yoktur. Yazan kişi maskelenir ("A*** Y." veya "Müşteri");
-        e-posta, hesap veya sipariş bilgisi dönmez. Mağaza yanıtının yazarı her zaman "29 Harf AVM"dir.
+        e-posta, hesap veya sipariş bilgisi dönmez. Mağaza yanıtının yazarı her zaman yapılandırılmış mağaza adıdır (store.brand-name).
       parameters:
         - in: path
           name: slug
@@ -2708,7 +2708,7 @@ paths:
   /api/v1/admin/product-questions/{id}/answer:
     post:
       operationId: answerAdminProductQuestion
-      summary: Soruyu "29 Harf AVM" adıyla yanıtla veya cevabı düzenle (önceki metin denetim kaydında kalır).
+      summary: Soruyu mağaza adıyla yanıtla veya cevabı düzenle (önceki metin denetim kaydında kalır).
       description: Yalnız PENDING veya PUBLISHED soru. CSRF korumalı.
       parameters:
         - in: path
@@ -2911,7 +2911,7 @@ paths:
   /api/v1/admin/product-reviews/{id}/reply:
     post:
       operationId: replyAdminProductReview
-      summary: Değerlendirmeyi "29 Harf AVM" adıyla yanıtla veya yanıtı düzenle (önceki metin denetim kaydında kalır).
+      summary: Değerlendirmeyi mağaza adıyla yanıtla veya yanıtı düzenle (önceki metin denetim kaydında kalır).
       description: Yalnız PENDING veya PUBLISHED değerlendirme. CSRF korumalı.
       parameters:
         - in: path
@@ -8223,7 +8223,7 @@ components:
       type: object
       required: [author, body, answeredAt]
       properties:
-        author: { type: string, description: Her zaman "29 Harf AVM". }
+        author: { type: string, description: Her zaman yapılandırılmış mağaza adı (store.brand-name). }
         body: { type: string }
         answeredAt: { type: string, format: date-time }
     PublicProductQuestion:
@@ -8330,7 +8330,7 @@ components:
       type: object
       required: [author, body, repliedAt]
       properties:
-        author: { type: string, description: Her zaman "29 Harf AVM". }
+        author: { type: string, description: Her zaman yapılandırılmış mağaza adı (store.brand-name). }
         body: { type: string }
         repliedAt: { type: string, format: date-time }
     ProductReviewSummary:

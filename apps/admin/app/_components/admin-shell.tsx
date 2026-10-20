@@ -1,6 +1,6 @@
 "use client";
 
-import { BrandLogo } from "@29harf/ui";
+import { BrandLogo, brand } from "@29harf/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -9,6 +9,7 @@ import { adminSections, canAccess, isActiveSection, type AdminSectionId } from "
 import { StaffTwoFactorPanel } from "./staff-two-factor";
 import "../security.css";
 
+const brandUpper = brand.name.toLocaleUpperCase("tr-TR");
 const StaffContext = createContext<Staff | null>(null);
 export function useStaff() {
   const staff = useContext(StaffContext);
@@ -52,7 +53,7 @@ function ForcedPasswordChange({ staff, onChanged, onLogout }: { staff: Staff; on
     <main className="admin-shell admin-login-shell">
       <section className="admin-login-card">
         <BrandLogo />
-        <p className="eyebrow">29 HARF AVM · PERSONEL</p>
+        <p className="eyebrow">{brandUpper} · PERSONEL</p>
         <h1>Parolanızı değiştirin</h1>
         <p>{staff.email} hesabı geçici parola ile açıldı. Devam etmek için kendi parolanızı belirleyin.</p>
         {message && <div className="admin-alert" role="alert">{message}</div>}
@@ -73,7 +74,7 @@ function ForcedTwoFactorEnrolment({ staff, onDone, onLogout }: { staff: Staff; o
     <main className="admin-shell admin-login-shell">
       <section className="admin-login-card">
         <BrandLogo />
-        <p className="eyebrow">29 HARF AVM · PERSONEL</p>
+        <p className="eyebrow">{brandUpper} · PERSONEL</p>
         <h1>İki adımlı doğrulamayı kurun</h1>
         <p>{staff.email} hesabının rolü için iki adımlı doğrulama zorunludur. Kurulumu tamamlayana kadar panelin diğer bölümleri kapalıdır.</p>
         <StaffTwoFactorPanel forced onChanged={onDone} />
@@ -115,7 +116,7 @@ function TwoFactorStep({ challenge, onSuccess, onRestart }: {
     <main className="admin-shell admin-login-shell">
       <section className="admin-login-card" aria-labelledby="tfa-login-title">
         <BrandLogo />
-        <p className="eyebrow">29 HARF AVM · PERSONEL</p>
+        <p className="eyebrow">{brandUpper} · PERSONEL</p>
         <h1 id="tfa-login-title">İki adımlı doğrulama</h1>
         <p>Doğrulama uygulamanızdaki 6 haneli kodu girin. Cihazınıza erişemiyorsanız kurtarma kodlarınızdan birini yazın (her biri bir kez geçerlidir).</p>
         {message && <div className="admin-alert" role="alert">{message}</div>}
@@ -202,7 +203,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <main className="admin-shell admin-login-shell">
       <section className="admin-login-card">
         <BrandLogo />
-        <p className="eyebrow">29 HARF AVM · PERSONEL</p>
+        <p className="eyebrow">{brandUpper} · PERSONEL</p>
         <h1>Operasyon merkezi</h1>
         <p>Devam etmek için personel hesabınızla giriş yapın.</p>
         {message && <div className="admin-alert" role="alert">{message}</div>}
@@ -211,7 +212,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <label><span>Parola</span><input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
           <button type="submit" disabled={busy}>{busy ? "Giriş yapılıyor…" : "Personel girişi"}</button>
         </form>
-        <small>Bu alan yetkili 29 Harf personeli içindir. Erişim için yöneticinizle görüşün.</small>
+        <small>Bu alan yetkili {brand.name} personeli içindir. Erişim için yöneticinizle görüşün.</small>
       </section>
     </main>
   );
@@ -241,7 +242,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="admin-topbar">
           <div className="admin-identity">
             <BrandLogo compact />
-            <div><p className="eyebrow">29 HARF AVM · YÖNETİM</p><strong title={staff.email}>{staff.email}</strong><small>{staff.roles.join(" · ")}</small></div>
+            <div><p className="eyebrow">{brandUpper} · YÖNETİM</p><strong title={staff.email}>{staff.email}</strong><small>{staff.roles.join(" · ")}</small></div>
           </div>
           <button type="button" onClick={() => void logout()} disabled={busy}>Çıkış</button>
         </header>

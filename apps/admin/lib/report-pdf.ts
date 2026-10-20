@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
@@ -45,12 +46,12 @@ export async function createPdfReport(report: AnalyticsReport): Promise<Blob> {
     },
   });
   const definition: TDocumentDefinitions = {
-    info: { title: `29 Harf AVM - ${report.title}`, author: "29 Harf AVM" },
+    info: { title: `${brand.name} - ${report.title}`, author: brand.name },
     pageSize: "A4", pageOrientation: isTable ? "landscape" : "portrait",
     pageMargins: [32, 54, 32, 42],
     defaultStyle: { font: "Roboto", fontSize: isTable ? 8 : 11, lineHeight: 1.15 },
-    header: { text: "29 HARF AVM  |  YÖNETİM RAPORU", fontSize: 10, bold: true, color: "#5140b8", margin: [32, 22, 32, 0] },
-    footer: (page, total) => ({ text: `29 Harf AVM | ${report.title} | ${page} / ${total}`, alignment: "right", color: "#626477", fontSize: 9, margin: [32, 12, 32, 0] }),
+    header: { text: `${brand.name.toLocaleUpperCase("tr-TR")}  |  YÖNETİM RAPORU`, fontSize: 10, bold: true, color: "#5140b8", margin: [32, 22, 32, 0] },
+    footer: (page, total) => ({ text: `${brand.name} | ${report.title} | ${page} / ${total}`, alignment: "right", color: "#626477", fontSize: 9, margin: [32, 12, 32, 0] }),
     content,
   };
   return pdfMake.createPdf(definition).getBlob();

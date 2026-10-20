@@ -1,3 +1,5 @@
+import { brand } from "@29harf/ui/brand";
+
 /**
  * Pure helpers for product Q&A. The backend enforces the same rules (and is authoritative);
  * these exist to give instant feedback and to keep the UI safe if an upstream value ever looks
@@ -7,7 +9,7 @@
 export const QUESTION_MIN = 10;
 export const QUESTION_MAX = 1000;
 export const ANONYMOUS_ASKER = "Müşteri";
-export const STAFF_AUTHOR = "29 Harf AVM";
+export const STAFF_AUTHOR = brand.name;
 
 const URL_PATTERN = /(https?:\/\/|ftp:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|info|biz|ru|tr|io|co|me|xyz|shop|site|online|link|ly|app|store|click|top)\b)/i;
 const EMAIL_PATTERN = /[^\s@]+\s*(@|\(at\)|\[at\])\s*[^\s@]+/i;

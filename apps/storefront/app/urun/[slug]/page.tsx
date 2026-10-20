@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { loadProductRatings } from "@/lib/product-rating-server";
 import { cache } from "react";
 import type { Metadata } from "next";
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const canonical = slugCanonicalUrl("urun", product.slug);
   const image = absoluteUrl(product.imageUrl);
   const title = metaTitle(product.name);
-  const description = metaDescription(product.shortDescription, `${product.name} 29 Harf AVM'de. Güncel fiyat, stok durumu ve teslimat bilgisini inceleyin.`);
+  const description = metaDescription(product.shortDescription, `${product.name} ${brand.name} sayfasında. Güncel fiyat, stok durumu ve teslimat bilgisini inceleyin.`);
   return {
     title,
     description,
@@ -109,7 +110,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
           <dl>
             {product.features.map((feature, index) => <div key={feature}><dt>Özellik {String(index + 1).padStart(2, "0")}</dt><dd>{feature}</dd></div>)}
-            <div><dt>Satıcı</dt><dd>29 Harf AVM</dd></div>
+            <div><dt>Satıcı</dt><dd>{brand.name}</dd></div>
           </dl>
         </section>
 

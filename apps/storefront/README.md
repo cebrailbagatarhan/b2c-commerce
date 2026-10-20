@@ -1,6 +1,6 @@
 # Storefront
 
-29 Harf AVM müşteri mağazası için Next.js App Router çalışma alanı.
+Müşteri mağazası için Next.js App Router çalışma alanı.
 
 ## Gereksinim
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import Link from "next/link";
 import { DailyWork } from "./daily-work";
 import { HealthCards } from "./health-cards";
@@ -37,7 +38,7 @@ export function OverviewScreen() {
   return <>
     <DailyWork />
     <HealthCards />
-    {canAccess(staff, "members") ? <OverviewData /> : <section className="admin-section"><div className="admin-section-heading"><div><span>29 Harf AVM</span><h1>Çalışma alanınız</h1></div></div><p className="admin-note">İşlem yapmak için bir bölüm seçin.</p></section>}
+    {canAccess(staff, "members") ? <OverviewData /> : <section className="admin-section"><div className="admin-section-heading"><div><span>{brand.name}</span><h1>Çalışma alanınız</h1></div></div><p className="admin-note">İşlem yapmak için bir bölüm seçin.</p></section>}
     <div className="admin-shortcuts" aria-label="Bölüm kısayolları">
       {sections.map((item) => <Link href={item.href} key={item.id} prefetch={false}><strong>{item.label}</strong><span>{item.description}</span></Link>)}
     </div>

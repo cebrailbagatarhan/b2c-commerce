@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { useEffect, useState } from "react";
 import { accountMutation, type PublicAccount } from "@/lib/account-client";
 
@@ -34,7 +35,7 @@ export function VerifyEmailClient({ token }: { token: string }) {
 
   return (
     <section className="account-section account-link-result" aria-live="polite">
-      <span>29 Harf hesabı</span>
+      <span>{brand.name} hesabı</span>
       <h1>{status === "success" ? "E-posta doğrulandı" : status === "error" ? "Bağlantı doğrulanamadı" : "Doğrulanıyor"}</h1>
       <p>{message}</p>
       {status !== "loading" && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { useEffect, useState } from "react";
 import { ProductPhoto } from "@/app/components/product-photo";
 import { formatDemoPrice } from "@/lib/demo-catalog";
@@ -84,7 +85,7 @@ export function RecentlyViewedRail({ recordSlug, excludeSlug }: { recordSlug?: s
               <span className={styles.railMedia}>
                 <ProductPhoto src={item.imageUrl ?? undefined} alt="" />
               </span>
-              <span className={styles.railBrand}>{item.brand ?? "29 Harf AVM"}</span>
+              <span className={styles.railBrand}>{item.brand ?? brand.name}</span>
               <span className={styles.railName}>{item.name}</span>
               <span className={styles.railPrice}>{formatDemoPrice(Math.round(Number(item.publicPrice) * 100))}</span>
             </a>

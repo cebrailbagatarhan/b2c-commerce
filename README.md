@@ -1,6 +1,8 @@
-# 29 Harf AVM
+# Tek satıcılı B2C mağaza
 
-29 Harf'in kendi ürünlerini sattığı tek satıcılı B2C mağaza ve personel yönetim sistemi. React / TypeScript / Next.js ön yüz, Java / Spring Boot ticaret API'si.
+Marka adı geçici olarak yapılandırılabilir varsayılan **Örnek Mağaza**'dır (kullanıcı kararı, 20 Ekim 2026; gerçek ad sonra verilecek). Ad tek yerden değişir: arayüzde `STORE_BRAND_NAME` / `NEXT_PUBLIC_STORE_BRAND_NAME` (`packages/ui/src/brand.ts`), Java tarafında `store.brand-name` (`STORE_BRAND_NAME`). Ayrıntı: [Ortam değişkenleri](docs/development/ORTAM_DEGISKENLERI.md).
+
+Şirketin kendi ürünlerini sattığı tek satıcılı B2C mağaza ve personel yönetim sistemi. React / TypeScript / Next.js ön yüz, Java / Spring Boot ticaret API'si.
 
 27 Eylül 2026 kararıyla eski Laravel/Livewire B2B uygulaması, cari hesap ekranları ve PHP dağıtımı repodan kaldırıldı. Önceki sürümler Git geçmişinde bulunur. Repo adı tarihsel nedenlerle korunmuştur.
 
@@ -11,7 +13,7 @@
 | `apps/storefront` | Müşteri mağazası, hesap, sepet ve checkout |
 | `apps/admin` | Personel yönetim paneli |
 | `services/commerce-api` | Katalog, fiyat, stok, sipariş, ödeme ve entegrasyonlar |
-| `packages/ui` | Ortak React bileşenleri ve 29 Harf markası |
+| `packages/ui` | Ortak React bileşenleri ve yapılandırılabilir marka (ad, baş harfler, işaret) |
 | `contracts/openapi` | API sözleşmesi ve TypeScript tip üretimi |
 | `infra` | Yerel PostgreSQL, Redis ve Elasticsearch |
 

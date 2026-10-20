@@ -9,6 +9,13 @@ RUN cd apps/admin && npm ci --ignore-scripts --no-audit --no-fund
 
 COPY packages/ui packages/ui
 COPY apps/admin apps/admin
+# Brand values that browser bundles need are inlined at build time (see docs/development/ORTAM_DEGISKENLERI.md).
+ARG NEXT_PUBLIC_STORE_BRAND_NAME=""
+ARG NEXT_PUBLIC_STORE_BRAND_SHORT_NAME=""
+ARG NEXT_PUBLIC_STORE_BRAND_INITIALS=""
+ENV NEXT_PUBLIC_STORE_BRAND_NAME=$NEXT_PUBLIC_STORE_BRAND_NAME \
+    NEXT_PUBLIC_STORE_BRAND_SHORT_NAME=$NEXT_PUBLIC_STORE_BRAND_SHORT_NAME \
+    NEXT_PUBLIC_STORE_BRAND_INITIALS=$NEXT_PUBLIC_STORE_BRAND_INITIALS
 RUN cd apps/admin && npm run build
 
 FROM node:24.21.0-bookworm-slim AS runtime

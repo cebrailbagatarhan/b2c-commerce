@@ -118,7 +118,7 @@ select,textarea{font:inherit}
 .admin-topbar strong, .member-detail h1, .admin-alert { overflow-wrap: anywhere; }
 
 
-/* 29 Harf shared brand palette and navigation */
+/* Shared brand palette and navigation */
 :root{
   --admin-brand:var(--h29-color-brand-900);
   --admin-brand-action:var(--h29-color-brand-700);

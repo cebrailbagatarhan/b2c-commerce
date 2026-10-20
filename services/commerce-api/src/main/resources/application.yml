@@ -172,6 +172,11 @@ preview:
     seed-once: ${PREVIEW_CATALOG_SEED_ONCE:false}
 
 
+# Public brand name used in e-mails, documents, labels, feed, TOTP issuer and store reply author.
+# The real brand is not decided yet: change the name only here (env STORE_BRAND_NAME).
+store:
+  brand-name: ${STORE_BRAND_NAME:Örnek Mağaza}
+
 # Shopping-channel feeds (N23 satış kanalları). OFF by default; public-base-url has NO default on purpose.
 feed:
   google-merchant-enabled: ${FEED_GOOGLE_MERCHANT_ENABLED:false}
@@ -179,7 +184,7 @@ feed:
   google-merchant-token: ${FEED_GOOGLE_MERCHANT_TOKEN:}
   cache-seconds: ${FEED_CACHE_SECONDS:900}
   max-items: ${FEED_MAX_ITEMS:50000}
-  store-name: ${FEED_STORE_NAME:29 Harf AVM}
+  store-name: ${FEED_STORE_NAME:${store.brand-name}}
 
 pricing:
   shipping-gross: ${PRICING_SHIPPING_GROSS:79.90}
@@ -382,7 +387,7 @@ staff:
   totp-rekey-enabled: ${STAFF_TOTP_REKEY_ENABLED:false}
   # Comma separated roles that must use a second factor; empty = optional. Recommended: ADMIN,MANAGEMENT.
   two-factor-required-roles: ${STAFF_2FA_REQUIRED_ROLES:}
-  two-factor-issuer: ${STAFF_2FA_ISSUER:29 Harf AVM}
+  two-factor-issuer: ${STAFF_2FA_ISSUER:${store.brand-name}}
   two-factor-max-attempts: ${STAFF_2FA_MAX_ATTEMPTS:5}
   two-factor-challenge-minutes: ${STAFF_2FA_CHALLENGE_MINUTES:5}
 

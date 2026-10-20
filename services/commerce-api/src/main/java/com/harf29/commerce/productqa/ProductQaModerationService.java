@@ -1,5 +1,6 @@
 package com.harf29.commerce.productqa;
 
+import com.harf29.commerce.brand.BrandProperties;
 import com.harf29.commerce.staff.StaffAuditRepository;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Staff side: queue, answers (author is always shown as "29 Harf AVM") and moderation. Every
+ * Staff side: queue, answers (author is always shown as the configured store brand name) and moderation. Every
  * state change and answer edit is written to staff_audit_events; the previous answer text is kept
  * there so an edit never loses history. Callers must already hold ADMIN/MANAGEMENT/SUPPORT/CONTENT.
  */
@@ -24,8 +25,10 @@ public class ProductQaModerationService {
 
     private final JdbcTemplate jdbc;
     private final StaffAuditRepository audit;
+    private final BrandProperties brand;
 
-    public ProductQaModerationService(JdbcTemplate jdbc, StaffAuditRepository audit) {
+    public ProductQaModerationService(JdbcTemplate jdbc, StaffAuditRepository audit, BrandProperties brand) {
+        this.brand = brand;
         this.jdbc = jdbc;
         this.audit = audit;
     }
@@ -53,7 +56,7 @@ public class ProductQaModerationService {
                      q.created_at desc, q.id desc
             limit ? offset ?
             """,
-            (rs, n) -> view(rs),
+            (rs, n) -> view(rs, brand.getBrandName()),
             statusFilter, statusFilter, slugFilter, slugFilter, unanswered, pageSize, (long) pageIndex * pageSize);
 
         Map<String, Long> counts = new LinkedHashMap<>();
@@ -65,7 +68,7 @@ public class ProductQaModerationService {
 
     @Transactional(readOnly = true)
     public StaffQuestion get(long id) {
-        return jdbc.query(SELECT + " where q.id = ?", (rs, n) -> view(rs), id)
+        return jdbc.query(SELECT + " where q.id = ?", (rs, n) -> view(rs, brand.getBrandName()), id)
             .stream().findFirst().orElseThrow(ProductQaModerationService::notFound);
     }
 
@@ -172,7 +175,7 @@ public class ProductQaModerationService {
         from product_questions q join catalog_products p on p.id = q.product_id
         """;
 
-    private static StaffQuestion view(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private static StaffQuestion view(java.sql.ResultSet rs, String staffAuthor) throws java.sql.SQLException {
         return new StaffQuestion(
             rs.getLong("id"),
             rs.getObject("question_key", UUID.class).toString(),
@@ -187,7 +190,7 @@ public class ProductQaModerationService {
             rs.getObject("published_at", OffsetDateTime.class),
             rs.getObject("moderated_at", OffsetDateTime.class),
             rs.getString("answer_body") == null ? null : new StaffAnswer(
-                ProductQaRules.STAFF_AUTHOR, rs.getString("answer_body"),
+                staffAuthor, rs.getString("answer_body"),
                 rs.getObject("answered_at", OffsetDateTime.class),
                 rs.getObject("answer_updated_at", OffsetDateTime.class)));
     }

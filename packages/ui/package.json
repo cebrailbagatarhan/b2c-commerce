@@ -8,6 +8,7 @@
     "./styles.css": "./src/styles.css",
     "./csp": "./src/csp.ts",
     "./csp-report": "./src/csp-report.ts",
+    "./brand": "./src/brand.ts",
     "./brand-mark": "./src/brand-mark.ts"
   },
   "peerDependencies": {

@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { JsonLd } from "@/app/components/json-ld";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { loadEditorial } from "@/lib/editorial";
@@ -25,7 +26,7 @@ export default async function HomePage() {
   const sections: Record<string,ReactNode> = {
 hero: (<section className="home-story" aria-labelledby="market-hero-title">
           <div className="home-story__copy">
-            <span className="home-story__eyebrow">29 Harf AVM</span>
+            <span className="home-story__eyebrow">{brand.name}</span>
             <h1 id="market-hero-title">{editorial?.hero.title ?? <>Günlük hayatına<br />küçük bir yenilik.</>}</h1>
             <p>{editorial?.hero.text ?? "Masan için bir defter, evin için küçük bir dokunuş. İhtiyacın olanları birlikte keşfedelim."}</p>
             <a className="home-story__link" href={editorial?.hero.href ?? "#category-title"}>{editorial?.hero.label ?? "Kategorileri keşfet"} <span aria-hidden="true">→</span></a>
@@ -98,7 +99,7 @@ daily: (daily.length > 0 && <section className="market-section" aria-labelledby=
         </section>
       </main>
       <footer className="store-footer">
-        <div><strong>29 Harf AVM</strong><span>Alışverişin her günü, 29 Harf AVM</span></div>
+        <div><strong>{brand.name}</strong><span>Alışverişin her günü, {brand.name}</span></div>
         <nav aria-label="Alt menü"><a href="/yardim">Yardım</a><a href="#category-title">Kategoriler</a></nav>
       </footer>
     </>

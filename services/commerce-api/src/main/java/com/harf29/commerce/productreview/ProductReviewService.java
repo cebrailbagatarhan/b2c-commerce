@@ -1,6 +1,7 @@
 package com.harf29.commerce.productreview;
 
 import com.harf29.commerce.account.AccountRateLimitService;
+import com.harf29.commerce.brand.BrandProperties;
 import com.harf29.commerce.productqa.ProductQaRules;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -46,8 +47,11 @@ public class ProductReviewService {
     private final JdbcTemplate jdbc;
     private final ProductReviewProperties properties;
     private final AccountRateLimitService rateLimits;
+    private final BrandProperties brand;
 
-    public ProductReviewService(JdbcTemplate jdbc, ProductReviewProperties properties, AccountRateLimitService rateLimits) {
+    public ProductReviewService(JdbcTemplate jdbc, ProductReviewProperties properties, AccountRateLimitService rateLimits,
+                                BrandProperties brand) {
+        this.brand = brand;
         this.jdbc = jdbc;
         this.properties = properties;
         this.rateLimits = rateLimits;
@@ -76,7 +80,7 @@ public class ProductReviewService {
                 rs.getString("body"),
                 rs.getObject("reviewed_at", OffsetDateTime.class),
                 rs.getString("reply_body") == null ? null : new StoreReply(
-                    ProductReviewRules.STORE_AUTHOR, rs.getString("reply_body"),
+                    brand.getBrandName(), rs.getString("reply_body"),
                     rs.getObject("replied_at", OffsetDateTime.class))),
             productId, pageSize, (long) pageIndex * pageSize);
         return new PublicPage(summary, items, pageIndex, pageSize, summary.count(),
@@ -129,7 +133,7 @@ public class ProductReviewService {
             where rv.account_id = ?
             order by rv.created_at desc, rv.id desc
             limit ? offset ?
-            """, (rs, n) -> myView(rs), accountId, pageSize, (long) pageIndex * pageSize);
+            """, (rs, n) -> myView(rs, brand.getBrandName()), accountId, pageSize, (long) pageIndex * pageSize);
         return new MinePage(items, pageIndex, pageSize, total == null ? 0 : total);
     }
 
@@ -273,7 +277,7 @@ public class ProductReviewService {
     }
 
     private MyReview load(long id) {
-        return jdbc.query(MINE_SELECT + " where rv.id = ?", (rs, n) -> myView(rs), id).getFirst();
+        return jdbc.query(MINE_SELECT + " where rv.id = ?", (rs, n) -> myView(rs, brand.getBrandName()), id).getFirst();
     }
 
     private static final String MINE_SELECT = """
@@ -283,7 +287,7 @@ public class ProductReviewService {
         from product_reviews rv join catalog_products p on p.id = rv.product_id
         """;
 
-    private static MyReview myView(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private static MyReview myView(java.sql.ResultSet rs, String storeAuthor) throws java.sql.SQLException {
         String status = rs.getString("status");
         boolean showReply = "PUBLISHED".equals(status) && rs.getString("reply_body") != null;
         return new MyReview(
@@ -297,7 +301,7 @@ public class ProductReviewService {
             "REJECTED".equals(status) ? rs.getString("moderation_reason") : null,
             rs.getObject("created_at", OffsetDateTime.class),
             "PUBLISHED".equals(status) && rs.getBoolean("counted"),
-            showReply ? new StoreReply(ProductReviewRules.STORE_AUTHOR, rs.getString("reply_body"),
+            showReply ? new StoreReply(storeAuthor, rs.getString("reply_body"),
                 rs.getObject("replied_at", OffsetDateTime.class)) : null);
     }
 

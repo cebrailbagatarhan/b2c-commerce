@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { breadcrumbJsonLd, encodeSlug, metaDescription, metaTitle, slugCanonicalUrl } from "@/lib/seo";
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!result) return { title: "Koleksiyon bulunamadı", robots: { index: false, follow: false } };
   const canonical = slugCanonicalUrl("firsatlar", slug);
   const title = metaTitle(result.collection.name);
-  const description = metaDescription(result.collection.bannerText, `${result.collection.name} koleksiyonundaki güncel ürünleri ve fiyatları 29 Harf AVM'de inceleyin.`);
+  const description = metaDescription(result.collection.bannerText, `${result.collection.name} koleksiyonundaki güncel ürünleri ve fiyatları ${brand.name} sayfasında inceleyin.`);
   return {
     title,
     description,

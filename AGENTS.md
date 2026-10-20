@@ -4,7 +4,7 @@
 
 Kullanıcı yeni mağazanın Laravel/PHP yerine **React + TypeScript + Next.js** ön yüz ve **Java + Spring Boot** backend ile kurulmasını istedi. Bu karar eski Laravel/Livewire yönünü değiştirir. Repository adındaki laravel ifadesi eski uygulamayı tanımlar. Yeni geliştirmeyi PHP/Livewire'a yönlendirme.
 
-Ürün: 29 Harf AVM için tek satıcılı B2C mağaza. Tasarım Trendyol/Hepsiburada'ya yakın alışveriş düzeni, marka/logolar 29 Harf. React/Java ile aynı teknoloji ailesi kullanılır; şirketlerin tüm özel mimarisinin birebir bilindiği iddia edilmez.
+Ürün: tek satıcılı B2C mağaza. Tasarım Trendyol/Hepsiburada'ya yakın alışveriş düzeni. Marka geçici olarak yapılandırılabilir varsayılan "Örnek Mağaza"dır (kullanıcı kararı, 20 Ekim 2026; gerçek ad sonra verilecek; 29 Harf adı ve logosu kullanıcıya görünen yerlerden kaldırıldı). Ad, kısa ad ve baş harfler tek yerde tutulur: arayüzde `packages/ui/src/brand.ts` (`STORE_BRAND_NAME` / `NEXT_PUBLIC_STORE_BRAND_NAME`), Java'da `store.brand-name` (`STORE_BRAND_NAME`). Marka adını veya logoyu uygulama koduna sabit yazma. React/Java ile aynı teknoloji ailesi kullanılır; şirketlerin tüm özel mimarisinin birebir bilindiği iddia edilmez.
 
 ## Railway kaldırıldı — 16 Ekim 2026
 
