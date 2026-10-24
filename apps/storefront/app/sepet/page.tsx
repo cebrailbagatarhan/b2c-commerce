@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@29harf/ui";
 import { DiscountRows } from "@/app/components/discount-rows";
@@ -22,7 +23,7 @@ function CartVisual({ line }: { line: ServerCartLine }) {
   if (line.imageUrl) {
     return <img className="store-product-image" src={line.imageUrl} alt={line.productName} />;
   }
-  return <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">29H</span>;
+  return <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">{brand.initials}</span>;
 }
 
 export default function CartPage() {
@@ -89,7 +90,7 @@ export default function CartPage() {
                     <CartVisual line={line} />
                   </a>
                   <div className="cart-line__info">
-                    <span>{line.brand ?? "29 Harf AVM"}</span>
+                    <span>{line.brand ?? brand.name}</span>
                     <h2><a href={`/urun/${line.productSlug}`}>{line.productName}</a></h2>
                     <small>SKU: {line.skuCode} · {line.available ? "Satışa açık" : "Stok/satış durumu değişti"}</small>
                     {saleUnitLabel(line.saleUnit, line.packageQuantity) && (

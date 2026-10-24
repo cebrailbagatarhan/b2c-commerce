@@ -65,7 +65,7 @@ test("recently viewed rail is built from live API data, excludes the current pro
     await route.fulfill({
       json: {
         items: slugs.filter((slug) => slug !== "compact-tr-klavye").map((slug) => ({
-          slug, categorySlug: "elektronik", brand: "29 Harf Seçkisi", name: `Canlı ${slug}`,
+          slug, categorySlug: "elektronik", brand: "Örnek Seçkisi", name: `Canlı ${slug}`,
           description: null, publicPrice: 123.45, currency: "TRY", imageUrl: null, imageAlt: null,
         })),
         page: 0, size: slugs.length, totalItems: slugs.length, totalPages: 1,

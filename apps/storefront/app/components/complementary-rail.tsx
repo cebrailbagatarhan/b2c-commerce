@@ -1,10 +1,11 @@
+import { brand } from "@29harf/ui/brand";
 import { ProductPhoto } from "@/app/components/product-photo";
 import { formatDemoPrice } from "@/lib/demo-catalog";
 import { loadComplementary } from "@/lib/complementary-data";
 import styles from "./store-extras.module.css";
 
 /**
- * "Bununla birlikte kullanılır": products curated by 29 Harf staff. Prices come fresh from the API
+ * "Bununla birlikte kullanılır": products curated by store staff. Prices come fresh from the API
  * on every request; the section is omitted when the list is empty or the endpoint fails.
  */
 export async function ComplementaryRail({ slug }: { slug: string }) {
@@ -22,7 +23,7 @@ export async function ComplementaryRail({ slug }: { slug: string }) {
               <span className={styles.railMedia}>
                 <ProductPhoto src={item.imageUrl ?? undefined} alt="" />
               </span>
-              <span className={styles.railBrand}>{item.brand ?? "29 Harf AVM"}</span>
+              <span className={styles.railBrand}>{item.brand ?? brand.name}</span>
               <span className={styles.railName}>{item.name}</span>
               <span className={styles.railPrice}>{formatDemoPrice(Math.round(item.publicPrice * 100))}</span>
             </a>

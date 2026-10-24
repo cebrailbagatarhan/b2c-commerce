@@ -23,7 +23,7 @@ test("local Docker: staff login, uploaded photo, real catalog, customer and cart
   const headers = { "X-CSRF-Token": csrf.token };
   const slug = `yerel-${randomUUID()}`;
   const created = await request.post(admin + "/api/admin/catalog/products", { headers, data: {
-    name: "Bilgisayar deneme ürünü", slug, description: "Yerel kalıcılık denemesi", brandName: "29 Harf",
+    name: "Bilgisayar deneme ürünü", slug, description: "Yerel kalıcılık denemesi", brandName: "Örnek Marka",
     categorySlug: "kirtasiye", skuCode: slug, barcode: "0000000029", publicPrice: 123.45,
     stockQuantity: 5, vatRate: 20, published: true,
   } });

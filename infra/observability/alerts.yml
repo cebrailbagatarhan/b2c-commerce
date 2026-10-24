@@ -1,4 +1,4 @@
-# Prometheus alert rules for the 29 Harf commerce-api (N21).
+# Prometheus alert rules for the commerce-api (N21).
 #
 # EŞİKLER YER TUTUCUDUR: sayılar işletmeyle (sipariş hacmi, vardiya saatleri, kabul edilen gecikme)
 # konuşulup ayarlanmadan gerçek satış açılışına taşınmaz. Uygulamanın kendi /sistem-durumu eşikleri

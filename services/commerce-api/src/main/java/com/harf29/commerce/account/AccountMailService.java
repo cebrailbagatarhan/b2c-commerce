@@ -1,5 +1,6 @@
 package com.harf29.commerce.account;
 
+import com.harf29.commerce.brand.BrandProperties;
 import com.harf29.commerce.mail.MailSendResult;
 import com.harf29.commerce.mail.MailSender;
 import java.net.URLEncoder;
@@ -11,10 +12,12 @@ import org.springframework.stereotype.Service;
 public class AccountMailService {
     private final MailSender sender;
     private final AccountMailProperties properties;
+    private final BrandProperties brand;
 
-    public AccountMailService(MailSender sender, AccountMailProperties properties) {
+    public AccountMailService(MailSender sender, AccountMailProperties properties, BrandProperties brand) {
         this.sender = sender;
         this.properties = properties;
+        this.brand = brand;
     }
 
     public void requireReady() {
@@ -28,8 +31,8 @@ public class AccountMailService {
     public void sendVerification(String recipient, String token) {
         sendRaw(
             recipient,
-            "29 Harf AVM e-posta doğrulama",
-            "29 Harf AVM hesabını doğrulamak için bağlantıyı aç:\n\n"
+            brand.getBrandName() + " e-posta doğrulama",
+            brand.getBrandName() + " hesabını doğrulamak için bağlantıyı aç:\n\n"
                 + link("/hesap/dogrula", token)
                 + "\n\nBu bağlantı süreli ve tek kullanımlıktır."
         );
@@ -38,7 +41,7 @@ public class AccountMailService {
     public void sendPasswordReset(String recipient, String token) {
         sendRaw(
             recipient,
-            "29 Harf AVM parola yenileme",
+            brand.getBrandName() + " parola yenileme",
             "Parolanı yenilemek için bağlantıyı aç:\n\n"
                 + link("/hesap/parola-yenile", token)
                 + "\n\nBu isteği sen yapmadıysan e-postayı yok sayabilirsin."

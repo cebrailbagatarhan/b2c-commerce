@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
@@ -42,7 +43,7 @@ export function labelPdfDefinition(labels: PlacedLabel[], settings: LabelSetting
     });
   });
   return {
-    info: { title, author: "29 Harf AVM" },
+    info: { title, author: brand.name },
     pageSize: { width: pt(geo.template.pageW), height: pt(geo.template.pageH) },
     pageMargins: [0, 0, 0, 0],
     defaultStyle: { font: "Roboto", lineHeight: 1 },

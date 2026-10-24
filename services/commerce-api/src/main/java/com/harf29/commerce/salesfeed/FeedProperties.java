@@ -1,5 +1,6 @@
 package com.harf29.commerce.salesfeed;
 
+import com.harf29.commerce.brand.BrandProperties;
 import java.net.URI;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -16,7 +17,7 @@ public class FeedProperties {
     private String googleMerchantToken = "";
     private int cacheSeconds = 900;
     private int maxItems = 50000;
-    private String storeName = "29 Harf AVM";
+    private String storeName = BrandProperties.DEFAULT_BRAND_NAME;
 
     public boolean isGoogleMerchantEnabled() { return googleMerchantEnabled; }
     public void setGoogleMerchantEnabled(boolean value) { this.googleMerchantEnabled = value; }
@@ -28,7 +29,7 @@ public class FeedProperties {
     public void setCacheSeconds(int value) { this.cacheSeconds = value; }
     public int getMaxItems() { return Math.max(1, Math.min(maxItems, 200000)); }
     public void setMaxItems(int value) { this.maxItems = value; }
-    public String getStoreName() { return storeName == null || storeName.isBlank() ? "29 Harf AVM" : storeName.trim(); }
+    public String getStoreName() { return storeName == null || storeName.isBlank() ? BrandProperties.DEFAULT_BRAND_NAME : storeName.trim(); }
     public void setStoreName(String value) { this.storeName = value; }
 
     /** Origin (scheme://host[:port]) without trailing slash, or null when unset/invalid. Paths are dropped. */

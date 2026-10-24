@@ -1,5 +1,6 @@
 package com.harf29.commerce.productqa;
 
+import com.harf29.commerce.brand.BrandProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -224,7 +225,7 @@ class ProductQaIntegrationTests {
 
         JsonNode pub = publicQuestions("qa-product-p1");
         assertThat(pub.path("items").size()).isEqualTo(1);
-        assertThat(pub.path("items").get(0).path("answer").path("author").asText()).isEqualTo("29 Harf AVM");
+        assertThat(pub.path("items").get(0).path("answer").path("author").asText()).isEqualTo(BrandProperties.DEFAULT_BRAND_NAME);
 
         // Editing an answer keeps the previous text in the audit trail.
         postStaff(admin, id, "answer", Map.of("answer", "Garanti süresi 3 yıldır.")).andExpect(status().isOk());

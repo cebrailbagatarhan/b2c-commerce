@@ -15,7 +15,6 @@ public final class ProductReviewRules {
     public static final int REPLY_MIN = 2;
     public static final int REPLY_MAX = 1000;
     public static final int REASON_MAX = 300;
-    public static final String STORE_AUTHOR = "29 Harf AVM";
     public static final String ANONYMOUS_REVIEWER = ProductQaRules.ANONYMOUS_ASKER;
 
     private static final Pattern REQUEST_ID = Pattern.compile("[A-Za-z0-9_-]{8,64}");

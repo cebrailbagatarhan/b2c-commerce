@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
 test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const adminRequire = createRequire(path.resolve(__dirname, "../../admin/package.json"));
-const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Kontrol ürünü", slug: "kontrol-urunu", description: "", active: true, publicationStatus: "DRAFT", publishedAt: null, brandName: "29 Harf", categorySlug: "ev", categoryName: "Ev", skuCode: "00129", barcode: "0000012345678", publicPrice: 29.90, stockQuantity: 0, vatRate: 20, imageCount: 0, videoCount: 0, updatedAt: "2026-09-28T10:00:00Z", skuCount: 2, qualityIssues: ["MISSING_IMAGE", "NO_STOCK"] };
+const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Kontrol ürünü", slug: "kontrol-urunu", description: "", active: true, publicationStatus: "DRAFT", publishedAt: null, brandName: "Örnek Marka", categorySlug: "ev", categoryName: "Ev", skuCode: "00129", barcode: "0000012345678", publicPrice: 29.90, stockQuantity: 0, vatRate: 20, imageCount: 0, videoCount: 0, updatedAt: "2026-09-28T10:00:00Z", skuCount: 2, qualityIssues: ["MISSING_IMAGE", "NO_STOCK"] };
 
 async function mockCatalog(page: Page) {
   const state = { failSearch: false, failExport: false, queries: [] as URL[], patches: [] as Record<string, unknown>[] };

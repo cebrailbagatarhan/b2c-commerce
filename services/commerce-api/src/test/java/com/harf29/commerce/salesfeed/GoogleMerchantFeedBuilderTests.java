@@ -1,5 +1,6 @@
 package com.harf29.commerce.salesfeed;
 
+import com.harf29.commerce.brand.BrandProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
@@ -17,7 +18,7 @@ import org.w3c.dom.NodeList;
 
 class GoogleMerchantFeedBuilderTests {
     private static final GoogleMerchantFeedBuilder.Config CONFIG = new GoogleMerchantFeedBuilder.Config(
-        "https://magaza.example", "29 Harf AVM", 100, new BigDecimal("79.90"), new BigDecimal("1500.00"));
+        "https://magaza.example", BrandProperties.DEFAULT_BRAND_NAME, 100, new BigDecimal("79.90"), new BigDecimal("1500.00"));
 
     private static FeedRow row(String sku, String price) {
         return new FeedRow("kupa-seti", "Kupa Seti", "<p>Güzel &amp; sağlam</p>", "Marka", sku, "4006381333931",
@@ -208,7 +209,7 @@ class GoogleMerchantFeedBuilderTests {
     @Test
     void maxItemsCapsOutputAndReportsTruncation() throws Exception {
         GoogleMerchantFeedBuilder.Config small = new GoogleMerchantFeedBuilder.Config(
-            "https://magaza.example", "29 Harf AVM", 2, new BigDecimal("79.90"), new BigDecimal("1500.00"));
+            "https://magaza.example", BrandProperties.DEFAULT_BRAND_NAME, 2, new BigDecimal("79.90"), new BigDecimal("1500.00"));
         FeedResult result = GoogleMerchantFeedBuilder.build(
             List.of(row("A1", "1"), row("A2", "1"), row("A3", "1")), small, Instant.EPOCH);
         assertThat(result.itemCount()).isEqualTo(2);

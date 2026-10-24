@@ -1,6 +1,7 @@
 package com.harf29.commerce.notification;
 
 import com.harf29.commerce.account.AccountMailProperties;
+import com.harf29.commerce.brand.BrandProperties;
 import com.harf29.commerce.notification.NotificationOutboxRepository.OutboxItem;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -13,10 +14,12 @@ import tools.jackson.databind.ObjectMapper;
 public class NotificationTemplateService {
     private final ObjectMapper json;
     private final AccountMailProperties mail;
+    private final BrandProperties brand;
 
-    public NotificationTemplateService(ObjectMapper json, AccountMailProperties mail) {
+    public NotificationTemplateService(ObjectMapper json, AccountMailProperties mail, BrandProperties brand) {
         this.json = json;
         this.mail = mail;
+        this.brand = brand;
     }
 
     public RenderedNotification render(OutboxItem item) {
@@ -25,40 +28,42 @@ public class NotificationTemplateService {
             new TypeReference<Map<String, Object>>() {}
         );
 
+        String store = brand.getBrandName();
+
         return switch (item.templateKey()) {
             case "VERIFY_EMAIL" -> new RenderedNotification(
-                "29 Harf AVM e-posta doğrulama",
-                "29 Harf AVM hesabını doğrulamak için bağlantıyı aç:\n\n"
+                store + " e-posta doğrulama",
+                store + " hesabını doğrulamak için bağlantıyı aç:\n\n"
                     + link("/hesap/dogrula", string(payload, "token"))
                     + "\n\nBu bağlantı süreli ve tek kullanımlıktır."
             );
             case "PASSWORD_RESET" -> new RenderedNotification(
-                "29 Harf AVM parola yenileme",
+                store + " parola yenileme",
                 "Parolanı yenilemek için bağlantıyı aç:\n\n"
                     + link("/hesap/parola-yenile", string(payload, "token"))
                     + "\n\nBu isteği sen yapmadıysan e-postayı yok sayabilirsin."
             );
             case "ACCOUNT_EXISTS" -> new RenderedNotification(
-                "29 Harf AVM hesabın zaten var",
-                "Bu e-posta adresiyle yeni bir kayıt denendi, ancak bu adresle zaten bir 29 Harf AVM hesabın var.\n\n"
+                store + " hesabın zaten var",
+                "Bu e-posta adresiyle yeni bir kayıt denendi, ancak bu adresle zaten bir " + store + " hesabın var.\n\n"
                     + "Giriş yapabilirsin. Parolanı hatırlamıyorsan yenilemek için bağlantıyı aç:\n\n"
                     + link("/hesap/parola-yenile", string(payload, "token"))
                     + "\n\nBu bağlantı süreli ve tek kullanımlıktır. Kaydı sen denemediysen bu e-postayı yok sayabilirsin; "
                     + "hesabında hiçbir şey değişmedi."
             );
             case "PASSWORD_CHANGED" -> new RenderedNotification(
-                "29 Harf AVM parolan değiştirildi",
+                store + " parolan değiştirildi",
                 "Hesabının parolası az önce değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"
                     + "Bu değişikliği sen yapmadıysan hemen parolanı yenile ve bizimle iletişime geç."
             );
             case "EMAIL_CHANGE_CONFIRM" -> new RenderedNotification(
-                "29 Harf AVM yeni e-posta adresini doğrula",
-                "29 Harf AVM hesabının e-posta adresini bu adresle değiştirmek için bağlantıyı aç:\n\n"
+                store + " yeni e-posta adresini doğrula",
+                store + " hesabının e-posta adresini bu adresle değiştirmek için bağlantıyı aç:\n\n"
                     + link("/hesap/eposta-dogrula", string(payload, "token"))
                     + "\n\nBu bağlantı süreli ve tek kullanımlıktır. Bu isteği sen yapmadıysan e-postayı yok sayabilirsin."
             );
             case "EMAIL_CHANGE_NOTICE" -> new RenderedNotification(
-                "29 Harf AVM e-posta değişikliği istendi",
+                store + " e-posta değişikliği istendi",
                 "Hesabının e-posta adresinin " + string(payload, "newEmailMasked")
                     + " olarak değiştirilmesi istendi.\n\n"
                     + "Bu isteği sen yaptıysan bir şey yapman gerekmez; yeni adrese gönderilen bağlantıyla onaylayabilirsin.\n"
@@ -67,12 +72,12 @@ public class NotificationTemplateService {
                     + "\n\nİptal ettikten sonra parolanı da değiştirmeni öneririz."
             );
             case "EMAIL_CHANGED" -> new RenderedNotification(
-                "29 Harf AVM e-posta adresin değiştirildi",
+                store + " e-posta adresin değiştirildi",
                 "Hesabının e-posta adresi " + string(payload, "newEmailMasked") + " olarak değiştirildi ve diğer cihazlardaki oturumların kapatıldı.\n\n"
                     + undoParagraph(payload)
             );
             case "EMAIL_CHANGE_UNDONE" -> new RenderedNotification(
-                "29 Harf AVM e-posta değişikliği geri alındı",
+                store + " e-posta değişikliği geri alındı",
                 "Hesabının e-posta adresi bu adrese geri döndürüldü ve tüm cihazlardaki oturumların kapatıldı.\n\n"
                     + "Değişikliği sen yapmadıysan hesabına başkası erişmiş olabilir. Eski parolan güvenlik için geçersiz kılındı; "
                     + "yeni bir parola belirleyene kadar hesabına giriş yapılamaz:\n\n"
@@ -139,7 +144,7 @@ public class NotificationTemplateService {
                     + "Bu bildirim yalnızca bir kez gönderilir; hesabındaki \"Fiyat alarmlarım\" bölümünden yeni alarm kurabilirsin."
             );
             case "SUPPORT_MESSAGE" -> new RenderedNotification(
-                "29 Harf AVM müşteri hizmetleri",
+                store + " müşteri hizmetleri",
                 string(payload, "message")
             );
             default -> throw new IllegalArgumentException(

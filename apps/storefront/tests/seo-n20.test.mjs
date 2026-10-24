@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -14,11 +15,11 @@ const on = { STOREFRONT_INDEXING: "enabled", STOREFRONT_SITE_URL: "https://www.e
 test("organization JSON-LD names the company and points at the real logo route", () => {
   const ld = organizationJsonLd(on);
   assert.equal(ld["@type"], "Organization");
-  assert.equal(ld.name, "29 Harf AVM");
+  assert.equal(ld.name, brand.name);
   assert.equal(ld.url, "https://www.example.test");
   assert.equal(ld.logo, "https://www.example.test" + LOGO_PATH);
   // Without a configured site URL there is no url and no logo (nothing invented).
-  assert.deepEqual(organizationJsonLd({}), { "@context": "https://schema.org", "@type": "Organization", name: "29 Harf AVM" });
+  assert.deepEqual(organizationJsonLd({}), { "@context": "https://schema.org", "@type": "Organization", name: brand.name });
 });
 
 test("WebSite SearchAction targets the real /arama?q= route and is omitted without a site URL", () => {
@@ -86,7 +87,7 @@ test("titles and descriptions stay within search-result length limits", () => {
   assert.equal(metaTitle("Daily Grid Defter"), "Daily Grid Defter");
   assert.ok(!/\s…$/.test(title));
 
-  const fallback = "Daily Grid Defter 29 Harf AVM'de. Güncel fiyat, stok durumu ve teslimat bilgisini inceleyin.";
+  const fallback = `Daily Grid Defter ${brand.name} sayfasında. Güncel fiyat, stok durumu ve teslimat bilgisini inceleyin.`;
   for (const source of [undefined, "", "Kısa.", "Kısa açıklama", "x".repeat(400), "kelime ".repeat(80)]) {
     const text = metaDescription(source, fallback);
     assert.ok(text.length >= DESCRIPTION_MIN && text.length <= DESCRIPTION_MAX, `${text.length}: ${text}`);

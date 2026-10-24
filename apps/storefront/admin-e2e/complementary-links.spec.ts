@@ -6,7 +6,7 @@ let cspGuard: CspGuard;
 test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
 test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
-const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Ana ürün", slug: "ana-urun", description: "", active: true, publicationStatus: "PUBLISHED", publishedAt: null, brandName: "29 Harf", categorySlug: "ev", categoryName: "Ev", skuCode: "00129", barcode: "0000012345678", publicPrice: 29.9, stockQuantity: 3, vatRate: 20, imageCount: 0, videoCount: 0, updatedAt: "2026-09-28T10:00:00Z", skuCount: 1, qualityIssues: [] };
+const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Ana ürün", slug: "ana-urun", description: "", active: true, publicationStatus: "PUBLISHED", publishedAt: null, brandName: "Örnek Marka", categorySlug: "ev", categoryName: "Ev", skuCode: "00129", barcode: "0000012345678", publicPrice: 29.9, stockQuantity: 3, vatRate: 20, imageCount: 0, videoCount: 0, updatedAt: "2026-09-28T10:00:00Z", skuCount: 1, qualityIssues: [] };
 const link = (productId: number, name: string, position: number, extra = {}) => ({ productId, slug: name.toLowerCase().replace(/ /g, "-"), name, publicationStatus: "PUBLISHED", active: true, position, visibleOnStore: true, ...extra });
 
 for (const width of [320, 1440]) {

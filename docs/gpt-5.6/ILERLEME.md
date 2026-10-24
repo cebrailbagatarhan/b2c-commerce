@@ -590,6 +590,19 @@ Kalan dış bağımlılık: Gerçek e-fatura/e-arşiv sağlayıcısı (veya Nets
 Sıradaki hazır görev: Değişmedi.
 ```
 
+```text
+Görev / durum: Marka adının geçici nötr varsayılana çevrilmesi, "Örnek Mağaza" (20 Ekim 2026) / TAMAM — gerçek marka adı ve logo kullanıcıdan bekleniyor
+Base commit / değişiklik commit'i / PR: 26a7522 / worktree dalı (bu commit) / PR yok
+Değişen dosyalar: packages/ui (brand.ts yeni, brand-mark.ts, brand-logo.tsx, header.tsx, product-card.tsx, styles.css, tokens.css, package.json export, README); apps/storefront (layout, proxy bakım sayfası, seo.ts, marka/logo route SVG, sayfa/bileşenler, demo katalog, testler); apps/admin (layout, panel sayfa başlıkları, admin-shell, PDF/XLSX/etiket, testler); services/commerce-api (BrandProperties yeni, application.yml store.brand-name, bildirim/hesap e-postaları, değerlendirme/soru yazarı, hazır yanıt, feed/TOTP varsayılanı, önizleme tohumu, testler); contracts/openapi açıklamaları; Dockerfile (NEXT_PUBLIC ARG); AGENTS.md, README'ler, ORTAM_DEGISKENLERI.md.
+Karşılanan kabul ölçütleri: Arayüzde tek kaynak packages/ui/src/brand.ts (STORE_BRAND_NAME > NEXT_PUBLIC_STORE_BRAND_NAME > "Örnek Mağaza"; kısa ad ve baş harf için ayrı değişkenler); Java'da store.brand-name (STORE_BRAND_NAME). Kullanıcıya görünen "29 Harf" kalmadı; logo baş harflerden üretilen SVG (eski görsel baytları kaldırıldı). Çerez adları, @29harf/*, com.harf29.*, Docker/compose, DB adları, localStorage anahtarı ve mevcut env adları değişmedi.
+Çalıştırılan komutlar ve sonuç: storefront ve admin: npm ci --ignore-scripts, tsc --noEmit temiz, test:unit 121 ve 51 geçti. Java: JAVA_HOME=/opt/jdk25 TEST_EXTERNAL_POSTGRES_URL=jdbc:postgresql://127.0.0.1:5432/commerce mvn -o test '-Dtest=!PublicCatalogApiCacheIntegrationTests,!ElasticsearchSearchIntegrationTests': 652 test, 0 hata. Playwright (PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers): storefront 96 geçti/15 atlandı (Inter ile ve Inter'siz), admin Inter'siz 231/231, recommendations 10/10 (her iki yazı tipiyle).
+UI / API / DB / EXT kanıtı: UI tarayıcıda (320/390/1440 px, ui-kit ekran görüntüsü); API/DB gerçek PostgreSQL 16. EXT yok.
+Yapılmayan kontroller ve nedeni: local-e2e (tam yerel yığın gerekir), PublicCatalogApiCacheIntegrationTests ve ElasticsearchSearchIntegrationTests (Docker yok; ilkinde yalnız test verisi marka adı değişti). Admin Playwright Inter varken staff-two-factor 320 px testi taşıyor (giriş kutusu min-content 274 px, markadan bağımsız); invoices testi bir koşuda dalgalandı. CI'da Inter yok ve Inter'siz hepsi geçti.
+Migration / geri dönüş etkisi: Yok. V27 yorum satırındaki eski ad bilerek değiştirilmedi (Flyway sağlama toplamı). Önizleme tohumu marka slug'ları ornek-* oldu (erp_external_id ile upsert).
+Kalan dış bağımlılık: Gerçek marka adı ve onaylı logo; adı değiştirirken sunucu ve NEXT_PUBLIC değerini aynı ver, derleme gerekir.
+Sıradaki hazır görev: Değişmedi.
+```
+
 ## Her görev sonrası kayıt şablonu
 
 ```text

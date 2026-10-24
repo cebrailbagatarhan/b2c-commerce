@@ -4,7 +4,7 @@
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.1</version><relativePath/></parent>
   <groupId>com.harf29</groupId><artifactId>commerce-api</artifactId><version>0.0.1-SNAPSHOT</version>
-  <name>commerce-api</name><description>29 Harf AVM commerce API</description>
+  <name>commerce-api</name><description>Commerce API</description>
   <properties>
     <java.version>25</java.version>
     <testcontainers.version>2.0.5</testcontainers.version>

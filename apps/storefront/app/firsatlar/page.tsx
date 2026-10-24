@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { canonicalUrl } from "@/lib/seo";
 import Link from "next/link";
 import { StoreHeader } from "../components/store-header";
@@ -9,7 +10,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   const result = await loadCollections(phase, page);
   const href = (p: number) => `/firsatlar?donem=${phase === "UPCOMING" ? "yakinda" : "guncel"}&sayfa=${p}`;
   return <><StoreHeader /><main id="main-content" className="discovery-page">
-    <header className="collection-hero"><span>29 Harf seçkileri</span><h1>Haftanın fırsatları</h1><p>Güncel koleksiyonları keşfet, yaklaşan kampanyaları takip et.</p></header>
+    <header className="collection-hero"><span>{brand.name} seçkileri</span><h1>Haftanın fırsatları</h1><p>Güncel koleksiyonları keşfet, yaklaşan kampanyaları takip et.</p></header>
     {process.env.STOREFRONT_CATALOG_SOURCE === "fixture" && <p className="discovery-note">Demo koleksiyonlar; gerçek kampanya veya indirim değildir.</p>}
     <nav className="collection-tabs" aria-label="Kampanya dönemi"><Link href="/firsatlar" aria-current={phase === "CURRENT" ? "page" : undefined}>Güncel fırsatlar</Link><Link href="/firsatlar?donem=yakinda" aria-current={phase === "UPCOMING" ? "page" : undefined}>Yakında · 7 gün</Link></nav>
     <p>{result.totalItems} koleksiyon · Tarihler Türkiye saatidir.</p>

@@ -124,7 +124,7 @@ class PublicCatalogApiCacheIntegrationTests {
         writer.apply(runId, new CatalogProductSnapshot(
             "ERP-CACHE-1",
             "Yeni Ad",
-            new CatalogBrandSnapshot("ERP-BRAND-N07", "29 Harf N07"),
+            new CatalogBrandSnapshot("ERP-BRAND-N07", "Örnek N07 Markası"),
             true,
             2,
             "v2",
@@ -173,7 +173,7 @@ class PublicCatalogApiCacheIntegrationTests {
 
     private long insertBrand() {
         return jdbc.queryForObject(
-            "insert into catalog_brands(slug, name, erp_external_id) values ('n07-brand', '29 Harf N07', 'ERP-BRAND-N07') returning id",
+            "insert into catalog_brands(slug, name, erp_external_id) values ('n07-brand', 'Örnek N07 Markası', 'ERP-BRAND-N07') returning id",
             Long.class
         );
     }

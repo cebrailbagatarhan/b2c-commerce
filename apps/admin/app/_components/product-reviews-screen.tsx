@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { adminMutation } from "../../lib/admin-client";
@@ -44,7 +45,7 @@ export function ProductReviewsScreen() {
 
   return <section className="admin-section">
     <div className="admin-section-heading"><div><span>Mağaza içeriği</span><h1>Değerlendirmeler</h1></div></div>
-    <p className="admin-note">Yalnız ürünü satın alıp teslim alan müşteriler değerlendirme yazar. Değerlendirmeler siz yayımlayana kadar mağazada görünmez ve ortalamaya girmez. Satırı tamamen iade edilen alışverişin değerlendirmesi yayında olsa bile mağazada ve ortalamada görünmez. Yazanın kimliği bu ekranda gösterilmez; yanıtlar mağazada “29 Harf AVM” adıyla yayımlanır.</p>
+    <p className="admin-note">Yalnız ürünü satın alıp teslim alan müşteriler değerlendirme yazar. Değerlendirmeler siz yayımlayana kadar mağazada görünmez ve ortalamaya girmez. Satırı tamamen iade edilen alışverişin değerlendirmesi yayında olsa bile mağazada ve ortalamada görünmez. Yazanın kimliği bu ekranda gösterilmez; yanıtlar mağazada “{brand.name}” adıyla yayımlanır.</p>
     <div className="admin-actions" role="group" aria-label="Değerlendirme durumu">
       {Object.entries(statusLabels).map(([value, text]) => <button
         key={value} type="button" className="table-action" aria-pressed={status === value}
@@ -115,7 +116,7 @@ function ReviewPanel({ review, onDone }: { review: Review; onDone: (message: str
     {error && <p className="admin-alert" role="alert">{error}</p>}
 
     {canReply ? <form onSubmit={saveReply}>
-      <label>Mağaza yanıtı (mağazada “29 Harf AVM” adıyla görünür)
+      <label>Mağaza yanıtı (mağazada “{brand.name}” adıyla görünür)
         <textarea value={reply} onChange={(event) => setReply(event.target.value)} rows={3} maxLength={1000} />
       </label>
       <button type="submit" className="primary-action" disabled={busy}>{review.reply ? "Yanıtı güncelle" : "Yanıtı kaydet"}</button>

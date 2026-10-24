@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { expect, test, type Page } from "@playwright/test";
 import { watchCsp, type CspGuard } from "./csp-guard";
 
@@ -21,7 +22,7 @@ async function mockQueue(page: Page, roles: string[]) {
     { id: 6, key: "22222222-2222-4222-8222-222222222222", productId: 9, productSlug: "test-urunu", productName: "Test ürünü",
       question: "Kutu içinden ne çıkıyor?", askerDisplay: "Müşteri", status: "PUBLISHED", reason: null,
       createdAt: "2026-10-02T10:00:00Z", publishedAt: "2026-10-02T11:00:00Z", moderatedAt: null,
-      answer: { author: "29 Harf AVM", body: "Adaptör ve kılavuz.", answeredAt: "2026-10-02T12:00:00Z", updatedAt: null } },
+      answer: { author: brand.name, body: "Adaptör ve kılavuz.", answeredAt: "2026-10-02T12:00:00Z", updatedAt: null } },
   ];
   const state = { requests: [] as string[], bodies: [] as unknown[], questions };
   const staff = { id: 1, email: "staff@example.test", roles };
@@ -48,7 +49,7 @@ async function mockQueue(page: Page, roles: string[]) {
       if (action[2] === "publish") question.status = "PUBLISHED";
       if (action[2] === "reject") { question.status = "REJECTED"; question.reason = body.reason ?? null; }
       if (action[2] === "hide") question.status = "HIDDEN";
-      if (action[2] === "answer") question.answer = { author: "29 Harf AVM", body: body.answer!, answeredAt: "2026-10-03T10:00:00Z", updatedAt: null };
+      if (action[2] === "answer") question.answer = { author: brand.name, body: body.answer!, answeredAt: "2026-10-03T10:00:00Z", updatedAt: null };
       return route.fulfill({ json: question });
     }
     return route.fulfill({ status: 404, json: { error: "Unexpected test endpoint" } });

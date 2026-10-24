@@ -12,7 +12,7 @@ test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 const TIME = "2026-10-03T08:00:00Z";
 const staffMember = { id: 2, email: "depo@example.test", displayName: "Depo Personeli", status: "ACTIVE", roles: ["WAREHOUSE"], mustChangePassword: false, version: 1, createdAt: TIME, updatedAt: TIME };
-const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Kontrol ürünü", slug: "kontrol-urunu", description: "", active: true, publicationStatus: "DRAFT", publishedAt: null, brandName: "29 Harf", categorySlug: "ev", categoryName: "Ev", skuCode: "00129", barcode: "0000012345678", publicPrice: 29.9, stockQuantity: 0, vatRate: 20, imageCount: 0, videoCount: 0, updatedAt: TIME, skuCount: 1, qualityIssues: ["MISSING_IMAGE"] };
+const product = { id: 1, sourceKind: "ADMIN", erpProductId: "ADMIN-1", name: "Kontrol ürünü", slug: "kontrol-urunu", description: "", active: true, publicationStatus: "DRAFT", publishedAt: null, brandName: "Örnek Marka", categorySlug: "ev", categoryName: "Ev", skuCode: "00129", barcode: "0000012345678", publicPrice: 29.9, stockQuantity: 0, vatRate: 20, imageCount: 0, videoCount: 0, updatedAt: TIME, skuCount: 1, qualityIssues: ["MISSING_IMAGE"] };
 const order = { orderKey: "TEST-29", accountId: 29, email: "customer@example.test", status: "PAID", fulfilmentStatus: "PENDING", currency: "TRY", grandTotal: 129.9, createdAt: TIME, paidAt: TIME };
 const question = { id: 5, key: "11111111-1111-4111-8111-111111111111", productId: 9, productSlug: "test-urunu", productName: "Test ürünü", question: "Garanti süresi kaç yıl?", askerDisplay: "A*** Y.", status: "PENDING", reason: null, createdAt: TIME, publishedAt: null, moderatedAt: null, answer: null };
 

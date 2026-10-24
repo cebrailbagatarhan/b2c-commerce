@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import { FilteredCategory } from "./filtered-category";
 import type { CatalogFilterValues } from "@/app/components/catalog-filter-fields";
 import { loadEditorial } from "@/lib/editorial";
@@ -34,7 +35,7 @@ export async function generateMetadata({
   // Two or more filters, or a sort order, is noindex (see listingRobots).
   const canonical = listingCanonicalUrl("kategori", slug, page);
   const title = metaTitle(catalog.category.name) + (page > 0 ? ` - Sayfa ${page + 1}` : "");
-  const description = metaDescription(catalog.category.description, `${catalog.category.name} kategorisindeki ürünleri fiyat, marka ve özelliklerine göre karşılaştırın; 29 Harf AVM güvencesiyle sipariş verin.`);
+  const description = metaDescription(catalog.category.description, `${catalog.category.name} kategorisindeki ürünleri fiyat, marka ve özelliklerine göre karşılaştırın; ${brand.name} güvencesiyle sipariş verin.`);
   const photo = categoryPhoto(slug);
   const image = photo ? absoluteUrl(photo) : undefined;
   return {

@@ -5,7 +5,7 @@ import styles from "./product-qa.module.css";
 
 /**
  * "Soru & Cevap" section of the product page. Only moderated questions are listed; answers always
- * come from 29 Harf staff. If the Q&A endpoint is empty or unavailable the page still renders.
+ * come from store staff. If the Q&A endpoint is empty or unavailable the page still renders.
  */
 export async function ProductQuestions({ slug }: { slug: string }) {
   const page = await loadPublicQuestions(slug);

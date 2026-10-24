@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { watchCsp, type CspGuard } from "./csp-guard";
@@ -157,6 +158,7 @@ test("JSON-LD script tags carry the response's CSP nonce and the logo route serv
   const logo = await request.get("/marka/logo");
   expect(logo.ok()).toBe(true);
   expect(logo.headers()["content-type"]).toMatch(/^image\//);
+  expect(await logo.text()).toContain(brand.initials);
 });
 
 for (const path of ["/sepet", "/odeme", "/hesabim", "/hesap/giris", "/siparis-takip", "/arama?q=olmayan-urun", "/karsilastir"]) {

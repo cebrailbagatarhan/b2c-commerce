@@ -1,5 +1,6 @@
 package com.harf29.commerce.staff;
 
+import com.harf29.commerce.brand.BrandProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,7 @@ public class StaffProperties {
     private String totpEncryptionKeyPrevious = "";
     private boolean totpRekeyEnabled;
     private String twoFactorRequiredRoles = "";
-    private String twoFactorIssuer = "29 Harf AVM";
+    private String twoFactorIssuer = BrandProperties.DEFAULT_BRAND_NAME;
     private int twoFactorMaxAttempts = 5;
     private int twoFactorChallengeMinutes = 5;
 
@@ -58,7 +59,7 @@ public class StaffProperties {
     public String getTwoFactorRequiredRoles() { return twoFactorRequiredRoles; }
     public void setTwoFactorRequiredRoles(String value) { this.twoFactorRequiredRoles = value == null ? "" : value.trim(); }
     public String getTwoFactorIssuer() { return twoFactorIssuer; }
-    public void setTwoFactorIssuer(String value) { this.twoFactorIssuer = value == null || value.isBlank() ? "29 Harf AVM" : value.trim(); }
+    public void setTwoFactorIssuer(String value) { this.twoFactorIssuer = value == null || value.isBlank() ? BrandProperties.DEFAULT_BRAND_NAME : value.trim(); }
     /** Wrong second-step codes tolerated per sign-in ticket and per account before a lockout. */
     public int getTwoFactorMaxAttempts() { return twoFactorMaxAttempts; }
     public void setTwoFactorMaxAttempts(int value) { this.twoFactorMaxAttempts = Math.max(3, Math.min(value, 20)); }

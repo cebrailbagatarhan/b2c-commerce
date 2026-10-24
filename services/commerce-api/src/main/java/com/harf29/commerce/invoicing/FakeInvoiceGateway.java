@@ -231,7 +231,7 @@ public class FakeInvoiceGateway implements InvoiceGateway {
         objects.add("<< /Length " + content.length() + " >>\nstream\n" + content + "endstream");
         objects.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding 6 0 R >>");
         objects.add("<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 /Idotaccent] >>");
-        objects.add("<< /Title <" + title + "> /Producer (29 Harf demo) >>");
+        objects.add("<< /Title <" + title + "> /Producer (commerce-api demo) >>");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         write(out, "%PDF-1.4\n");
         List<Integer> offsets = new ArrayList<>();

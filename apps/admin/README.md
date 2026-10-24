@@ -1,6 +1,6 @@
 # Admin
 
-29 Harf personel operasyon arayüzü için ayrı Next.js uygulaması.
+Personel operasyon arayüzü için ayrı Next.js uygulaması.
 
 ## Gereksinim
 
