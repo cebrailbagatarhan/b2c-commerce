@@ -9,6 +9,9 @@
 - **Sonraki iş:** Gerçek tarayıcıda mobil klavye/ekran okuyucu incelemesi; gerçek dış servis doğrulamaları ayrı kabul kapısıdır.
 
 
+## 27 Ekim 2026 — PR #24 (yol haritası ve uygulama planı) main'e alındı
+
+PR #24 26 Eylül'de eski bir main üzerinde açılmıştı. Birleştirilirken güncel main ile çakışan README, YOL_HARITASI ve ILERLEME belgelerinde main'in sürümü esas alındı (27 Eylül Laravel temizliği ve sonraki turlar korunur). PR'dan yalnız UYGULAMA_PLANI.md (R00–R16) ve GOREVLER.md giriş metni alındı; UYGULAMA_PLANI.md başına, eski Laravel'i koruma ifadelerinin geçersiz olduğunu belirten tarihsel not eklendi. PR'ın 26 Eylül durum kaydı tarihsel olduğu için ILERLEME'ye taşınmadı. Kod, test veya dağıtım değişikliği yoktur.
 
 ## 18 Ekim 2026 — 9. tur: varyant bilgili barkod etiketi ve 1000 satırlık toplu aktarım
 
