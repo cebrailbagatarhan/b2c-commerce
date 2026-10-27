@@ -12,6 +12,7 @@ Hedef: 29 Harf'in kendi ürünlerini sattığı tek satıcılı B2C mağaza ve y
 4. [GOREVLER.md](GOREVLER.md) — görevlerin kabul ölçütleri.
 5. Canlıya geçişte [N21_CANLI_VERITABANI.md](N21_CANLI_VERITABANI.md) — yedek, restore, migration ve satış açılışı kapıları.
 6. Netsis işinde [NETSIS_ENTEGRASYON.md](NETSIS_ENTEGRASYON.md).
+7. Ayrıntılı kalan iş paketleri için [UYGULAMA_PLANI.md](UYGULAMA_PLANI.md) (R00–R16; 26 Eylül tarihli statik inceleme, yalnız yardımcı kaynaktır, önce güncel main ve ILERLEME.md ile doğrulanır).
 
 ## Uygulayıcı talimatı
 
