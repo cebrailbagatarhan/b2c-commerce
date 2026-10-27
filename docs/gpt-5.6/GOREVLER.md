@@ -1,10 +1,10 @@
 # GPT-5.6 görev kartları — React/Java yeniden kurulum
 
-25 Eylül 2026. Yeni görev kimlikleri N00–N23'tür; arşivdeki T görevleriyle aynı iş sayılmaz. Durumun tek kaynağı [ILERLEME.md](ILERLEME.md). Kapsam ve mimari için [YOL_HARITASI.md](YOL_HARITASI.md).
+Güncelleme: 26 Eylül 2026. N00–N23 ana kabul kartları korunur; arşivdeki T görevleriyle aynı iş sayılmaz. Durumun kaynağı [ILERLEME.md](ILERLEME.md), ürün kapsamı [YOL_HARITASI.md](YOL_HARITASI.md), güncel uygulanacak sıra ve ayrıntılı kalan işler [UYGULAMA_PLANI.md](UYGULAMA_PLANI.md) R00–R16 paketleridir. N00–N13 için mevcut kodu yeniden yazma; R00 ile main ve açık PR durumunu kontrol et. N16/N18/N19 kısmi uygulamalarının tam kabulünü ayrıca tamamla.
 
 ## Uygulama kuralı
 
-Bağımlılıklar başlama önkoşullarıdır; kartta belirtilen ek nihai kabul koşulları da bitiş için zorunludur. Fixture ile yerel geliştirme, gerçek dış servis kabulünü tamamlamaz. Bir görev dış bilgi bekliyorsa bağımsız hazır işe geç. Yeni kodun çalışma yolları aşağıdaki hedef dizinlerdir; henüz oluşturulmuş olduklarını varsayma.
+Bağımlılıklar başlama önkoşullarıdır; kartta belirtilen ek nihai kabul koşulları da bitiş için zorunludur. Fixture ile yerel geliştirme, gerçek dış servis kabulünü tamamlamaz. Bir görev dış bilgi bekliyorsa bağımsız hazır işe geç. Yeni kod mevcut apps/storefront, apps/admin, packages/ui, services/commerce-api, contracts/openapi ve infra dizinlerinde geliştirilir; her kartta güncel uygulama ve açık PR yeniden kontrol edilir.
 
 ## N00 — Mevcut durumu kaydet ve yeni çalışma alanını hazırla
 
