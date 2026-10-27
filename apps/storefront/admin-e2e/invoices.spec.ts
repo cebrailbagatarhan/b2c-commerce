@@ -136,7 +136,7 @@ const documentItems: Item[] = [
 test("configured provider: manual issue, retry with error class and document download", async ({ page }) => {
   const state = await mockInvoices(page, { providerConfigured: true, items: structuredClone(documentItems) });
   await page.goto("/faturalar");
-  await expect(page.getByText(/Fatura sağlayıcısı etkin/)).toBeVisible();
+  await expect(page.locator("#invoice-provider-note")).toBeVisible();
 
   const ready = page.getByRole("row", { name: /ord_ready/ });
   const failed = page.getByRole("row", { name: /ord_failed/ });

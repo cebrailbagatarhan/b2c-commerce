@@ -1,5 +1,14 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 27 Ekim 2026 — Yardım merkezi SSS araması (PR #55)
+
+- **Kapsam:** `/yardim` ekranındaki dört mevcut soru/cevapta Türkçe karakter duyarsız arama; sonuç sayısı ve boş sonuç mesajı. Hesabım sipariş takibi yönlendirmesi güncel ekrana göre netleştirildi.
+- **Dosyalar:** `apps/storefront/lib/help-faq.ts`, `app/components/help-faq-search.tsx`, `app/yardim/page.tsx`, `app/yardim/help-faq.css`, `tests/help-faq.test.mjs` (yollar storefront köküne göredir).
+- **Kanıt:** Yerel Node 22 `--experimental-strip-types --test apps/storefront/tests/help-faq.test.mjs`: 5/5 başarılı. PR #55 Platform CI sonucuna ayrıca bakılmalıdır; canlı tarayıcı/DB/EXT kabulü yapılmadı.
+- **Risk/geri dönüş:** Yalnız statik kamuya açık SSS içeriği ve istemci filtresi; API, migration, ödeme, Netsis, veri yazma veya deploy yok. PR merge edilmedi. Geri dönüş PR branch değişikliklerinin alınmamasıdır.
+- **Sonraki iş:** Gerçek tarayıcıda mobil klavye/ekran okuyucu incelemesi; gerçek dış servis doğrulamaları ayrı kabul kapısıdır.
+
+
 ## 27 Ekim 2026 — PR #24 (yol haritası ve uygulama planı) main'e alındı
 
 PR #24 26 Eylül'de eski bir main üzerinde açılmıştı. Birleştirilirken güncel main ile çakışan README, YOL_HARITASI ve ILERLEME belgelerinde main'in sürümü esas alındı (27 Eylül Laravel temizliği ve sonraki turlar korunur). PR'dan yalnız UYGULAMA_PLANI.md (R00–R16) ve GOREVLER.md giriş metni alındı; UYGULAMA_PLANI.md başına, eski Laravel'i koruma ifadelerinin geçersiz olduğunu belirten tarihsel not eklendi. PR'ın 26 Eylül durum kaydı tarihsel olduğu için ILERLEME'ye taşınmadı. Kod, test veya dağıtım değişikliği yoktur.
