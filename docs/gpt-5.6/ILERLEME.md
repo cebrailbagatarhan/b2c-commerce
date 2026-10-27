@@ -1,5 +1,15 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 27 Ekim 2026 — müşteri sipariş numarası kopyalama (PR #56)
+
+- **Görev / durum:** Sipariş detayında erişilebilir panoya kopyalama ve panoya erişim reddinde elle kopyalama yönlendirmesi; incelemeye açık.
+- **Base / PR:** `beddfde892d5113829ef0e0142582d6a1437c4df` / #56. Kod: `apps/storefront/app/hesabim/siparis/[orderKey]/order-detail-view.tsx`; tarayıcı testleri: `apps/storefront/e2e/order-reference-copy.spec.ts`.
+- **Test / UI:** Platform CI #40477518778 storefront işi başarılı: 121/121 birim testi, TypeScript ve Next.js build; 98 başarılı / 15 atlanan Playwright testi (iki yeni kopyalama testi dahil), ek 10/10 öneri tarayıcı testi. Local computer stack #40477519109 başarılı. Tam Platform CI'ın diğer işleri not yazılırken sürüyordu.
+- **API / DB / EXT:** Yeni test sahte sipariş API yanıtı kullanır; gerçek kullanıcı hesabı, ödeme, veritabanı veya dış servis çağrısı yapılmadı. Gerçek cihaz panosu ayrıca denenmeli.
+- **Migration / geri dönüş:** Yok. Sipariş, veri, yetki ve backend değişmez; bileşen ve test geri alınabilir. Canlıya dağıtım veya main'e merge yapılmadı.
+- **Çakışma:** Açık #55 yardım merkezi ve #24 yol haritası işlevi tekrarlanmadı.
+
+
 ## 18 Ekim 2026 — 9. tur: varyant bilgili barkod etiketi ve 1000 satırlık toplu aktarım
 
 ```text
