@@ -22,19 +22,34 @@ public class OrderHistoryService {
     private final ObjectMapper json;
     private final CheckoutDraftRepository drafts;
     private final NotificationService notifications;
+    private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
+    private final com.harf29.commerce.invoicing.InvoiceCreditService creditDocuments;
+    private final com.harf29.commerce.pricing.PricingService pricing;
+    private final com.harf29.commerce.orderexport.OrderExportService orderExports;
+    private final com.harf29.commerce.carrier.CarrierTrackingService carrierTracking;
 
     public OrderHistoryService(
         OrderHistoryRepository repository,
         OrderHistoryProperties properties,
         ObjectMapper json,
         CheckoutDraftRepository drafts,
-        NotificationService notifications
+        NotificationService notifications,
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices,
+        com.harf29.commerce.invoicing.InvoiceCreditService creditDocuments,
+        com.harf29.commerce.pricing.PricingService pricing,
+        com.harf29.commerce.orderexport.OrderExportService orderExports,
+        com.harf29.commerce.carrier.CarrierTrackingService carrierTracking
     ) {
+        this.carrierTracking = carrierTracking;
+        this.orderExports = orderExports;
         this.repository = repository;
         this.properties = properties;
         this.json = json;
         this.drafts = drafts;
         this.notifications = notifications;
+        this.invoices = invoices;
+        this.creditDocuments = creditDocuments;
+        this.pricing = pricing;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +84,7 @@ public class OrderHistoryService {
         }
 
         repository.cancelUnpaid(order.id());
+        pricing.releaseCoupon("order:" + order.orderKey());
         drafts.close(repository.checkoutDraftId(order.id()), OffsetDateTime.now(ZoneOffset.UTC));
         repository.addEvent(
             order.id(),
@@ -95,13 +111,13 @@ public class OrderHistoryService {
         ShipmentInput input
     ) {
         requireOperations(operationsToken);
-        OrderSummaryRow order = repository.findByKey(orderKey)
+        OrderSummaryRow order = repository.lockByKey(orderKey)
             .orElseThrow(() -> new OrderHistoryException(HttpStatus.NOT_FOUND, "Sipariş bulunamadı."));
 
-        if ("CANCELLED".equals(order.status()) || "EXPIRED".equals(order.status())) {
+        if (!"PAID".equals(order.status())) {
             throw new OrderHistoryException(
                 HttpStatus.CONFLICT,
-                "İptal veya süresi dolmuş siparişe paket eklenemez."
+                "Yalnız ödemesi tamamlanmış siparişe paket eklenebilir."
             );
         }
 
@@ -159,7 +175,11 @@ public class OrderHistoryService {
             lines,
             events,
             shipments,
-            cancellationAllowed
+            cancellationAllowed,
+            invoices.customerStatus(order.id()),
+            orderExports.customerNotice(order.id(), order.status()),
+            carrierTracking.timeline(order.id()),
+            creditDocuments.customerCredits(order.id())
         );
     }
 
@@ -271,7 +291,11 @@ public class OrderHistoryService {
         List<OrderHistoryRepository.OrderLineRow> lines,
         List<OrderHistoryRepository.OrderEventRow> events,
         List<OrderHistoryRepository.ShipmentRow> shipments,
-        boolean cancellationAllowed
+        boolean cancellationAllowed,
+        com.harf29.commerce.invoicing.InvoicePreparationService.CustomerStatus invoice,
+        com.harf29.commerce.orderexport.OrderExportService.CustomerNotice processing,
+        List<com.harf29.commerce.carrier.CarrierTrackingService.TimelineEntry> tracking,
+        List<com.harf29.commerce.invoicing.InvoiceCreditService.CustomerCredit> creditDocuments
     ) {}
 
     public record ShipmentInput(

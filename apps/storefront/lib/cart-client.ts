@@ -1,3 +1,5 @@
+import { csrfToken } from "@/lib/csrf";
+
 export type CartQuoteLine = {
   skuCode: string;
   productSlug: string;
@@ -10,6 +12,18 @@ export type CartQuoteLine = {
   net: number;
   vat: number;
   gross: number;
+  /** Part of `discount` given by an automatic promotion; the rest is the coupon share. */
+  promotionDiscount?: number;
+  promotionId?: number | null;
+  promotionName?: string | null;
+};
+
+export type AppliedPromotion = {
+  id: number;
+  name: string;
+  type: "PERCENT_OFF" | "THRESHOLD_FIXED" | "BUY_X_PAY_Y";
+  discount: number;
+  stackableWithCoupon: boolean;
 };
 
 export type CartQuote = {
@@ -22,6 +36,10 @@ export type CartQuote = {
   vatTotal: number;
   grandTotal: number;
   couponCode: string | null;
+  /** discount = promotionDiscount + couponDiscount. */
+  promotionDiscount?: number;
+  couponDiscount?: number;
+  promotions?: AppliedPromotion[];
 };
 
 export type ServerCartLine = {
@@ -38,6 +56,8 @@ export type ServerCartLine = {
   priceChanged: boolean;
   stockChanged: boolean;
   available: boolean;
+  saleUnit?: string | null;
+  packageQuantity?: number | null;
 };
 
 export type ServerCart = {
@@ -48,20 +68,13 @@ export type ServerCart = {
   quote: CartQuote | null;
   hasChanges: boolean;
   pricingError: string | null;
+  mergePending: boolean;
 };
 
-async function csrf() {
-  const response = await fetch("/api/account/csrf", {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Sepet güvenlik anahtarı alınamadı.");
-  return (await response.json() as { token: string }).token;
-}
 
 async function decode(response: Response): Promise<ServerCart> {
   if (!response.ok) {
-    let message = `Sepet isteği başarısız: ${response.status}`;
+    let message = "Sepet şu anda yüklenemiyor. Lütfen biraz sonra tekrar deneyin.";
     try {
       const payload = await response.json() as { error?: string };
       if (payload.error) message = payload.error;
@@ -83,7 +96,7 @@ export async function cartMutation(
   method: "POST" | "PUT" | "DELETE",
   body?: unknown,
 ): Promise<ServerCart> {
-  const token = await csrf();
+  const token = await csrfToken();
   const response = await fetch(`/api/cart${path}`, {
     method,
     credentials: "include",
@@ -95,4 +108,43 @@ export async function cartMutation(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return decode(response);
+}
+
+export type ReorderOutcome = {
+  skuCode: string;
+  productName: string;
+  requested: number;
+  quantity: number;
+  reason: "UNAVAILABLE" | "OUT_OF_STOCK" | "STOCK_LIMITED" | "LINE_LIMIT" | "CART_FULL" | null;
+};
+
+export type ReorderResult = {
+  added: ReorderOutcome[];
+  reduced: ReorderOutcome[];
+  skipped: ReorderOutcome[];
+  cart: ServerCart;
+};
+
+/** Adds a past order's SKUs to the current cart at current prices and stock (server decides). */
+export async function reorderToCart(orderKey: string): Promise<ReorderResult> {
+  const token = await csrfToken();
+  const response = await fetch(`/api/cart/reorder/${encodeURIComponent(orderKey)}`, {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: { "X-CSRF-Token": token },
+  });
+  if (!response.ok) {
+    let message = "Ürünler sepete eklenemedi. Lütfen biraz sonra tekrar dene.";
+    if (response.status === 401) message = "Oturumun sona ermiş. Lütfen yeniden giriş yap.";
+    else if (response.status === 404) message = "Sipariş bulunamadı.";
+    else {
+      try {
+        const payload = await response.json() as { error?: string };
+        if (payload.error) message = payload.error;
+      } catch {}
+    }
+    throw new Error(message);
+  }
+  return await response.json() as ReorderResult;
 }

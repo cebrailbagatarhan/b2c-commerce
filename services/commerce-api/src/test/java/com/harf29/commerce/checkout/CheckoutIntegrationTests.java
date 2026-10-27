@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,19 +19,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
 class CheckoutIntegrationTests {
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -44,6 +36,8 @@ class CheckoutIntegrationTests {
         registry.add("cart.cookie-secure", () -> "false");
         registry.add("checkout.terms-version", () -> "terms-test-v1");
         registry.add("checkout.draft-ttl-hours", () -> "24");
+        registry.add("account.coupon-failure-max-attempts", () -> "3");
+        registry.add("account.coupon-failure-account-max-attempts", () -> "3");
     }
 
     @Autowired MockMvc mvc;
@@ -147,6 +141,27 @@ class CheckoutIntegrationTests {
         assertThat(acceptedJson.path("readyForPayment").asBoolean()).isTrue();
         assertThat(acceptedJson.path("paymentProviderReady").asBoolean()).isFalse();
 
+        jdbc.update("update customer_addresses set address_line1 = 'Changed after consent' where id = ?", addressId);
+        MvcResult addressChanged = mvc.perform(get("/api/v1/checkout").cookie(sessionCookie(session)))
+            .andExpect(status().isOk()).andReturn();
+        JsonNode addressChangedJson = json.readTree(addressChanged.getResponse().getContentAsString());
+        assertThat(addressChangedJson.path("quoteChanged").asBoolean()).isTrue();
+        assertThat(addressChangedJson.path("termsAccepted").asBoolean()).isFalse();
+        assertThat(addressChangedJson.path("readyForPayment").asBoolean()).isFalse();
+        // Reaccept, then change VAT without changing the gross price.
+        mvc.perform(post("/api/v1/checkout/terms")
+            .cookie(sessionCookie(session), csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(new TermsAcceptance("terms-test-v1", true))))
+            .andExpect(status().isOk());
+        jdbc.update("update catalog_skus set vat_rate = 10 where sku_code = 'CHECKOUT-SKU-1'");
+        MvcResult taxChanged = mvc.perform(get("/api/v1/checkout").cookie(sessionCookie(session)))
+            .andExpect(status().isOk()).andReturn();
+        JsonNode taxChangedJson = json.readTree(taxChanged.getResponse().getContentAsString());
+        assertThat(taxChangedJson.path("quoteChanged").asBoolean()).isTrue();
+        assertThat(taxChangedJson.path("termsAccepted").asBoolean()).isFalse();
+
         jdbc.update("""
             update catalog_skus
             set public_price = 120.00, updated_at = now()
@@ -167,7 +182,7 @@ class CheckoutIntegrationTests {
 
         jdbc.update("""
             update checkout_drafts
-            set expires_at = now() - interval '1 minute'
+            set expires_at = now() - interval '1 minute', billing_profile_snapshot = '{"type":"BUSINESS","companyName":"Expired","taxOffice":"Test","taxId":"1234567890"}'::jsonb
             where account_id = (
                 select id from customer_accounts where email = 'checkout-user@example.test'
             )
@@ -181,6 +196,8 @@ class CheckoutIntegrationTests {
         assertThat(expiredJson.path("step").asText()).isEqualTo("ADDRESS");
         assertThat(expiredJson.path("shippingAddressId").isNull()).isTrue();
         assertThat(expiredJson.path("termsAccepted").asBoolean()).isFalse();
+        assertThat(expiredJson.path("billingProfile").path("type").asText()).isEqualTo("INDIVIDUAL");
+        assertThat(expiredJson.path("billingProfile").path("taxId").isNull()).isTrue();
     }
 
     @Test
@@ -204,6 +221,52 @@ class CheckoutIntegrationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(new AddressSelection(ownerAddressId, ownerAddressId)))
         ).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void invalidCouponGuessesOnDeliveryAreRateLimitedButCouponlessAreNot() throws Exception {
+        Session session = registerVerifyAndLogin("coupon-guess@example.test", "CheckoutPass-123");
+        long addressId = createAddress(session);
+        mvc.perform(
+            post("/api/v1/cart/items")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new CartItem("CHECKOUT-SKU-1", 1)))
+        ).andExpect(status().isOk());
+        mvc.perform(
+            put("/api/v1/checkout/addresses")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new AddressSelection(addressId, addressId)))
+        ).andExpect(status().isOk());
+
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(
+                put("/api/v1/checkout/delivery")
+                    .cookie(sessionCookie(session), csrfCookie())
+                    .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(new DeliverySelection("STANDARD", "GUESS" + i)))
+            ).andExpect(status().isConflict());
+        }
+        MvcResult limited = mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", "GUESS99")))
+        ).andExpect(status().isTooManyRequests()).andReturn();
+        assertThat(limited.getResponse().getHeader("Retry-After")).isNotBlank();
+
+        mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(session), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", null)))
+        ).andExpect(status().isOk());
     }
 
     private long createAddress(Session session) throws Exception {

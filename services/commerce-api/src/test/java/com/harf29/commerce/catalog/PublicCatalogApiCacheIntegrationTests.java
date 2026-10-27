@@ -21,21 +21,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 class PublicCatalogApiCacheIntegrationTests {
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
     @Container
     static final GenericContainer<?> redis = new GenericContainer<>("redis:7.4-alpine")
@@ -129,7 +124,7 @@ class PublicCatalogApiCacheIntegrationTests {
         writer.apply(runId, new CatalogProductSnapshot(
             "ERP-CACHE-1",
             "Yeni Ad",
-            new CatalogBrandSnapshot("ERP-BRAND-N07", "29 Harf N07"),
+            new CatalogBrandSnapshot("ERP-BRAND-N07", "Örnek N07 Markası"),
             true,
             2,
             "v2",
@@ -178,7 +173,7 @@ class PublicCatalogApiCacheIntegrationTests {
 
     private long insertBrand() {
         return jdbc.queryForObject(
-            "insert into catalog_brands(slug, name, erp_external_id) values ('n07-brand', '29 Harf N07', 'ERP-BRAND-N07') returning id",
+            "insert into catalog_brands(slug, name, erp_external_id) values ('n07-brand', 'Örnek N07 Markası', 'ERP-BRAND-N07') returning id",
             Long.class
         );
     }

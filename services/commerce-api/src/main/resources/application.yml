@@ -16,6 +16,10 @@ spring:
       timeout: 2s
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${CATALOG_MEDIA_UPLOAD_MAX_FILE_SIZE:25MB}
+      max-request-size: ${CATALOG_MEDIA_UPLOAD_MAX_REQUEST_SIZE:26MB}
   mail:
     host: ${MAIL_HOST:}
     port: ${MAIL_PORT:587}
@@ -36,6 +40,14 @@ netsis:
   driver: ${NETSIS_DRIVER:disabled}
 
 catalog:
+  anomaly:
+    enabled: ${CATALOG_ANOMALY_ENABLED:true}
+    stock-drop-percent: ${CATALOG_ANOMALY_STOCK_DROP_PERCENT:70}
+    stock-drop-min-units: ${CATALOG_ANOMALY_STOCK_DROP_MIN_UNITS:20}
+    stock-jump-percent: ${CATALOG_ANOMALY_STOCK_JUMP_PERCENT:300}
+    stock-jump-min-units: ${CATALOG_ANOMALY_STOCK_JUMP_MIN_UNITS:100}
+    price-change-percent: ${CATALOG_ANOMALY_PRICE_CHANGE_PERCENT:30}
+    price-critical-percent: ${CATALOG_ANOMALY_PRICE_CRITICAL_PERCENT:70}
   cache:
     enabled: ${CATALOG_CACHE_ENABLED:false}
     ttl-seconds: ${CATALOG_CACHE_TTL_SECONDS:300}
@@ -65,7 +77,17 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+  metrics:
+    distribution:
+      # Fixed latency buckets (_bucket series) so Prometheus can compute histogram_quantile for the
+      # HTTP latency alert (infra/observability). A handful of SLO buckets, not a full histogram.
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s,2500ms,5s
   endpoint:
     health:
       probes:
@@ -98,9 +120,16 @@ account:
   session-ttl-hours: ${ACCOUNT_SESSION_TTL_HOURS:168}
   verification-ttl-minutes: ${ACCOUNT_VERIFICATION_TTL_MINUTES:30}
   password-reset-ttl-minutes: ${ACCOUNT_PASSWORD_RESET_TTL_MINUTES:20}
+  email-change-ttl-minutes: ${ACCOUNT_EMAIL_CHANGE_TTL_MINUTES:60}
+  email-change-max-attempts: ${ACCOUNT_EMAIL_CHANGE_MAX_ATTEMPTS:5}
+  email-change-undo-hours: ${CUSTOMER_EMAIL_CHANGE_UNDO_HOURS:72}
   login-max-attempts: ${ACCOUNT_LOGIN_MAX_ATTEMPTS:6}
+  login-email-max-attempts: ${ACCOUNT_LOGIN_EMAIL_MAX_ATTEMPTS:20}
   reset-max-attempts: ${ACCOUNT_RESET_MAX_ATTEMPTS:5}
   register-max-attempts: ${ACCOUNT_REGISTER_MAX_ATTEMPTS:5}
+  ip-login-max-attempts: ${ACCOUNT_IP_LOGIN_MAX_ATTEMPTS:150}
+  ip-register-max-attempts: ${ACCOUNT_IP_REGISTER_MAX_ATTEMPTS:30}
+  ip-reset-max-attempts: ${ACCOUNT_IP_RESET_MAX_ATTEMPTS:30}
   rate-window-minutes: ${ACCOUNT_RATE_WINDOW_MINUTES:15}
   rate-block-minutes: ${ACCOUNT_RATE_BLOCK_MINUTES:15}
   mail:
@@ -108,15 +137,61 @@ account:
     from: ${ACCOUNT_MAIL_FROM:}
     storefront-base-url: ${ACCOUNT_MAIL_STOREFRONT_BASE_URL:}
 
+private-documents:
+  # Where NEW invoices, carrier labels and export files are written: database (default) or s3. Old rows keep their backend.
+  backend: ${PRIVATE_DOCUMENTS_BACKEND:database}
+  s3:
+    enabled: ${PRIVATE_DOCUMENTS_S3_ENABLED:false}
+    endpoint: ${PRIVATE_DOCUMENTS_S3_ENDPOINT:}
+    region: ${PRIVATE_DOCUMENTS_S3_REGION:us-east-1}
+    bucket: ${PRIVATE_DOCUMENTS_S3_BUCKET:}
+    prefix: ${PRIVATE_DOCUMENTS_S3_PREFIX:private/}
+    access-key: ${PRIVATE_DOCUMENTS_S3_ACCESS_KEY:}
+    secret-key: ${PRIVATE_DOCUMENTS_S3_SECRET_KEY:}
+    path-style: ${PRIVATE_DOCUMENTS_S3_PATH_STYLE:true}
+    sse: ${PRIVATE_DOCUMENTS_S3_SSE:AES256}
+    kms-key-id: ${PRIVATE_DOCUMENTS_S3_KMS_KEY_ID:}
+  backfill:
+    enabled: ${PRIVATE_DOCUMENTS_BACKFILL_ENABLED:false}
+    dry-run: ${PRIVATE_DOCUMENTS_BACKFILL_DRY_RUN:true}
+    batch-size: ${PRIVATE_DOCUMENTS_BACKFILL_BATCH_SIZE:100}
+    max-rows: ${PRIVATE_DOCUMENTS_BACKFILL_MAX_ROWS:0}
+  # Orphan sweeper: deletes bucket objects no row references and older than grace-hours. Off; dry-run until disabled.
+  sweeper:
+    enabled: ${PRIVATE_DOCUMENTS_SWEEPER_ENABLED:false}
+    dry-run: ${PRIVATE_DOCUMENTS_SWEEPER_DRY_RUN:true}
+    grace-hours: ${PRIVATE_DOCUMENTS_SWEEPER_GRACE_HOURS:24}
+    page-size: ${PRIVATE_DOCUMENTS_SWEEPER_PAGE_SIZE:500}
+    max-deletes: ${PRIVATE_DOCUMENTS_SWEEPER_MAX_DELETES:1000}
+    interval-ms: ${PRIVATE_DOCUMENTS_SWEEPER_INTERVAL_MS:21600000}
+    initial-delay-ms: ${PRIVATE_DOCUMENTS_SWEEPER_INITIAL_DELAY_MS:600000}
+
 preview:
   catalog:
     seed: ${PREVIEW_CATALOG_SEED:false}
+    seed-once: ${PREVIEW_CATALOG_SEED_ONCE:false}
 
+
+# Public brand name used in e-mails, documents, labels, feed, TOTP issuer and store reply author.
+# The real brand is not decided yet: change the name only here (env STORE_BRAND_NAME).
+store:
+  brand-name: ${STORE_BRAND_NAME:Örnek Mağaza}
+
+# Shopping-channel feeds (N23 satış kanalları). OFF by default; public-base-url has NO default on purpose.
+feed:
+  google-merchant-enabled: ${FEED_GOOGLE_MERCHANT_ENABLED:false}
+  public-base-url: ${FEED_PUBLIC_BASE_URL:}
+  google-merchant-token: ${FEED_GOOGLE_MERCHANT_TOKEN:}
+  cache-seconds: ${FEED_CACHE_SECONDS:900}
+  max-items: ${FEED_MAX_ITEMS:50000}
+  store-name: ${FEED_STORE_NAME:${store.brand-name}}
 
 pricing:
   shipping-gross: ${PRICING_SHIPPING_GROSS:79.90}
   free-shipping-threshold: ${PRICING_FREE_SHIPPING_THRESHOLD:1500.00}
   shipping-vat-rate: ${PRICING_SHIPPING_VAT_RATE:20.00}
+  dispatch-min-business-days: ${PRICING_DISPATCH_MIN_BUSINESS_DAYS:}
+  dispatch-max-business-days: ${PRICING_DISPATCH_MAX_BUSINESS_DAYS:}
 
 
 cart:
@@ -137,11 +212,151 @@ order:
   reconciliation-base-backoff-seconds: ${ORDER_RECONCILIATION_BASE_BACKOFF_SECONDS:30}
   reconciliation-max-backoff-seconds: ${ORDER_RECONCILIATION_MAX_BACKOFF_SECONDS:3600}
   reconciliation-max-attempts: ${ORDER_RECONCILIATION_MAX_ATTEMPTS:12}
+  reservation-expiry:
+    worker:
+      enabled: ${ORDER_RESERVATION_EXPIRY_WORKER_ENABLED:true}
+      poll-delay-ms: ${ORDER_RESERVATION_EXPIRY_POLL_DELAY_MS:30000}
+      batch-size: ${ORDER_RESERVATION_EXPIRY_BATCH_SIZE:50}
+
+
+payment:
+  # disabled (default) | fake. "fake" is a demo provider (no real money) and refuses to start
+  # unless account.preview-mode=true and no production profile is active.
+  provider: ${PAYMENT_PROVIDER:disabled}
+  fake:
+    webhook-secret: ${PAYMENT_FAKE_WEBHOOK_SECRET:}
+    max-skew-seconds: ${PAYMENT_FAKE_MAX_SKEW_SECONDS:300}
+  refund:
+    # Retry / timeout-recovery / polling worker for refunds. Off by default like the other workers;
+    # the request path still submits synchronously. It does nothing while the gateway is disabled.
+    worker-enabled: ${PAYMENT_REFUND_WORKER_ENABLED:false}
+    batch-size: ${PAYMENT_REFUND_BATCH_SIZE:10}
+    max-attempts: ${PAYMENT_REFUND_MAX_ATTEMPTS:12}
+    lease-seconds: ${PAYMENT_REFUND_LEASE_SECONDS:120}
+    backoff-base-seconds: ${PAYMENT_REFUND_BACKOFF_BASE_SECONDS:30}
+    backoff-max-seconds: ${PAYMENT_REFUND_BACKOFF_MAX_SECONDS:3600}
+    pending-poll-seconds: ${PAYMENT_REFUND_PENDING_POLL_SECONDS:60}
+
+approval:
+  # Four-eyes approvals. Open requests expire after this many hours.
+  expiry-hours: ${APPROVAL_EXPIRY_HOURS:48}
+  # Refunds above this amount (TRY) need approval; goodwill refunds always do.
+  # DEFAULT IS A PLACEHOLDER business decision to be confirmed by the shop owner.
+  refund-threshold: ${APPROVAL_REFUND_THRESHOLD:1000.00}
+  # When true, admin password reset and escalation to ADMIN create a pending approval instead of
+  # executing. Disabled by default so a single-admin installation cannot lock itself out.
+  staff-actions-enabled: ${APPROVAL_STAFF_ACTIONS_ENABLED:false}
+  # Pending requests older than this raise a system-health warning.
+  stale-warning-hours: ${APPROVAL_STALE_WARNING_HOURS:24}
+  expiry-worker-delay-ms: ${APPROVAL_EXPIRY_WORKER_DELAY_MS:60000}
 
 
 order-history:
   operations-token: ${ORDER_HISTORY_OPERATIONS_TOKEN:}
 
+
+order-export:
+  # disabled (default) | fake. "fake" is an in-memory demo ERP and refuses to start unless
+  # account.preview-mode=true and no production profile is active. A real Netsis adapter is open.
+  provider: ${ORDER_EXPORT_PROVIDER:disabled}
+  worker-enabled: ${ORDER_EXPORT_WORKER_ENABLED:false}
+  worker-delay-ms: ${ORDER_EXPORT_WORKER_DELAY_MS:5000}
+  batch-size: ${ORDER_EXPORT_BATCH_SIZE:10}
+  max-attempts: ${ORDER_EXPORT_MAX_ATTEMPTS:10}
+  lease-seconds: ${ORDER_EXPORT_LEASE_SECONDS:120}
+  backoff-base-seconds: ${ORDER_EXPORT_BACKOFF_BASE_SECONDS:30}
+  backoff-max-seconds: ${ORDER_EXPORT_BACKOFF_MAX_SECONDS:3600}
+
+invoicing:
+  # disabled (default) | fake. "fake" issues clearly marked DEMO / ÖRNEK — GEÇERSİZ BELGE documents in memory and refuses
+  # to start unless account.preview-mode=true and no production profile is active. No real e-fatura adapter exists yet.
+  provider: ${INVOICE_PROVIDER:disabled}
+  auto-issue: ${INVOICE_AUTO_ISSUE:false}
+  credit-auto-issue: ${INVOICE_CREDIT_AUTO_ISSUE:false}
+  worker-enabled: ${INVOICE_WORKER_ENABLED:false}
+  worker-delay-ms: ${INVOICE_WORKER_DELAY_MS:5000}
+  batch-size: ${INVOICE_BATCH_SIZE:10}
+  max-attempts: ${INVOICE_MAX_ATTEMPTS:10}
+  lease-seconds: ${INVOICE_LEASE_SECONDS:120}
+  backoff-base-seconds: ${INVOICE_BACKOFF_BASE_SECONDS:30}
+  backoff-max-seconds: ${INVOICE_BACKOFF_MAX_SECONDS:3600}
+  max-document-bytes: ${INVOICE_MAX_DOCUMENT_BYTES:5242880}
+
+carrier:
+  # disabled (default) | fake. "fake" is an in-memory demo carrier (tracking numbers start with DEMO,
+  # placeholder label, no public tracking URL) and refuses to start unless account.preview-mode=true
+  # and no production profile is active. A real carrier adapter needs that carrier's sandbox evidence.
+  provider: ${CARRIER_PROVIDER:disabled}
+  worker-enabled: ${CARRIER_WORKER_ENABLED:false}
+  worker-delay-ms: ${CARRIER_WORKER_DELAY_MS:5000}
+  batch-size: ${CARRIER_BATCH_SIZE:10}
+  max-attempts: ${CARRIER_MAX_ATTEMPTS:8}
+  lease-seconds: ${CARRIER_LEASE_SECONDS:120}
+  backoff-base-seconds: ${CARRIER_BACKOFF_BASE_SECONDS:30}
+  backoff-max-seconds: ${CARRIER_BACKOFF_MAX_SECONDS:3600}
+  # Sender profile printed on every shipment. Deliberately no defaults: set it from the company's data.
+  sender:
+    company-name: ${CARRIER_SENDER_COMPANY_NAME:}
+    address-line: ${CARRIER_SENDER_ADDRESS_LINE:}
+    district: ${CARRIER_SENDER_DISTRICT:}
+    city: ${CARRIER_SENDER_CITY:}
+    postal-code: ${CARRIER_SENDER_POSTAL_CODE:}
+    phone: ${CARRIER_SENDER_PHONE:}
+  fake:
+    webhook-secret: ${CARRIER_FAKE_WEBHOOK_SECRET:}
+    max-skew-seconds: ${CARRIER_FAKE_MAX_SKEW_SECONDS:300}
+
+stock-alert:
+  worker-enabled: ${STOCK_ALERT_WORKER_ENABLED:false}
+  worker-delay-ms: ${STOCK_ALERT_WORKER_DELAY_MS:5000}
+  batch-size: ${STOCK_ALERT_BATCH_SIZE:20}
+  max-active-per-account: ${STOCK_ALERT_MAX_ACTIVE_PER_ACCOUNT:50}
+  max-requests-per-window: ${STOCK_ALERT_MAX_REQUESTS_PER_WINDOW:30}
+  max-attempts: ${STOCK_ALERT_MAX_ATTEMPTS:8}
+  lease-seconds: ${STOCK_ALERT_LEASE_SECONDS:120}
+
+price-alert:
+  worker-enabled: ${PRICE_ALERT_WORKER_ENABLED:false}
+  worker-delay-ms: ${PRICE_ALERT_WORKER_DELAY_MS:5000}
+  batch-size: ${PRICE_ALERT_BATCH_SIZE:20}
+  max-active-per-account: ${PRICE_ALERT_MAX_ACTIVE_PER_ACCOUNT:50}
+  max-requests-per-window: ${PRICE_ALERT_MAX_REQUESTS_PER_WINDOW:30}
+  max-attempts: ${PRICE_ALERT_MAX_ATTEMPTS:8}
+  lease-seconds: ${PRICE_ALERT_LEASE_SECONDS:120}
+
+product-qa:
+  max-questions-per-window: ${PRODUCT_QA_MAX_QUESTIONS_PER_WINDOW:5}
+  max-pending-per-account: ${PRODUCT_QA_MAX_PENDING_PER_ACCOUNT:10}
+
+product-review:
+  max-reviews-per-window: ${PRODUCT_REVIEW_MAX_PER_WINDOW:5}
+
+# "Bunu alanlar bunları da aldı" (N23). The scheduled job is OFF by default; staff can always run it from the panel.
+recommendations:
+  job-enabled: ${RECOMMENDATIONS_JOB_ENABLED:false}
+  job-interval-ms: ${RECOMMENDATIONS_JOB_INTERVAL_MS:21600000}
+  job-initial-delay-ms: ${RECOMMENDATIONS_JOB_INITIAL_DELAY_MS:300000}
+  # k-anonymity floor: values below 3 are raised to 3.
+  min-support: ${RECOMMENDATIONS_MIN_SUPPORT:3}
+  window-days: ${RECOMMENDATIONS_WINDOW_DAYS:365}
+  max-order-products: ${RECOMMENDATIONS_MAX_ORDER_PRODUCTS:30}
+  per-product-limit: ${RECOMMENDATIONS_PER_PRODUCT_LIMIT:20}
+  # Minimum confidence (0..1) of A->B to keep a pair; 0 keeps everything that passes the k floor.
+  min-confidence: ${RECOMMENDATIONS_MIN_CONFIDENCE:0}
+  max-pending-per-account: ${PRODUCT_REVIEW_MAX_PENDING_PER_ACCOUNT:10}
+
+# Field web vitals (RUM, N20): anonymous hourly histograms, see V40__web_vitals.sql.
+webvitals:
+  enabled: ${WEB_VITALS_ENABLED:true}
+  max-requests-per-minute-per-client: ${WEB_VITALS_MAX_REQUESTS_PER_MINUTE_PER_CLIENT:30}
+  max-requests-per-minute-global: ${WEB_VITALS_MAX_REQUESTS_PER_MINUTE_GLOBAL:3000}
+  retention:
+    enabled: ${WEB_VITALS_RETENTION_ENABLED:true}
+    days: ${WEB_VITALS_RETENTION_DAYS:30}
+
+mail:
+  provider: ${MAIL_PROVIDER:smtp}
+  dev-mailbox-size: ${MAIL_DEV_MAILBOX_SIZE:100}
 
 notification:
   worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}
@@ -157,5 +372,65 @@ staff:
   cookie-secure: ${STAFF_COOKIE_SECURE:true}
   session-ttl-hours: ${STAFF_SESSION_TTL_HOURS:12}
   login-max-attempts: ${STAFF_LOGIN_MAX_ATTEMPTS:8}
+  login-email-max-attempts: ${STAFF_LOGIN_EMAIL_MAX_ATTEMPTS:30}
+  ip-login-max-attempts: ${STAFF_IP_LOGIN_MAX_ATTEMPTS:60}
   bootstrap-email: ${STAFF_BOOTSTRAP_EMAIL:}
   bootstrap-password: ${STAFF_BOOTSTRAP_PASSWORD:}
+  bootstrap-reset-existing-password: ${STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD:false}
+  bootstrap-reset-two-factor: ${STAFF_BOOTSTRAP_RESET_2FA:false}
+  # Base64 of 32 random bytes. No default: dev/test generate an ephemeral key (with a warning),
+  # a production profile refuses to enrol anyone without it and fails to start when roles require 2FA.
+  totp-encryption-key: ${STAFF_TOTP_ENCRYPTION_KEY:}
+  # Comma separated older keys, decrypt-only (key rotation). Secrets are re-encrypted with the current key at sign-in.
+  totp-encryption-key-previous: ${STAFF_TOTP_ENCRYPTION_KEY_PREVIOUS:}
+  # Allows the admin-triggered bulk re-encryption to write (a dry run is always allowed). Default off.
+  totp-rekey-enabled: ${STAFF_TOTP_REKEY_ENABLED:false}
+  # Comma separated roles that must use a second factor; empty = optional. Recommended: ADMIN,MANAGEMENT.
+  two-factor-required-roles: ${STAFF_2FA_REQUIRED_ROLES:}
+  two-factor-issuer: ${STAFF_2FA_ISSUER:${store.brand-name}}
+  two-factor-max-attempts: ${STAFF_2FA_MAX_ATTEMPTS:5}
+  two-factor-challenge-minutes: ${STAFF_2FA_CHALLENGE_MINUTES:5}
+
+system-health:
+  dead-warning: ${SYSTEM_HEALTH_DEAD_WARNING:1}
+  dead-critical: ${SYSTEM_HEALTH_DEAD_CRITICAL:10}
+  payment-dead-critical: ${SYSTEM_HEALTH_PAYMENT_DEAD_CRITICAL:1}
+  backlog-warning: ${SYSTEM_HEALTH_BACKLOG_WARNING:100}
+  backlog-critical: ${SYSTEM_HEALTH_BACKLOG_CRITICAL:1000}
+  age-warning-seconds: ${SYSTEM_HEALTH_AGE_WARNING_SECONDS:300}
+  age-critical-seconds: ${SYSTEM_HEALTH_AGE_CRITICAL_SECONDS:1800}
+  reservation-grace-seconds: ${SYSTEM_HEALTH_RESERVATION_GRACE_SECONDS:120}
+  sync-stale-warning-hours: ${SYSTEM_HEALTH_SYNC_STALE_WARNING_HOURS:6}
+  sync-stale-critical-hours: ${SYSTEM_HEALTH_SYNC_STALE_CRITICAL_HOURS:24}
+  sync-failed-warning: ${SYSTEM_HEALTH_SYNC_FAILED_WARNING:1}
+  sync-failed-critical: ${SYSTEM_HEALTH_SYNC_FAILED_CRITICAL:5}
+  cache-seconds: ${SYSTEM_HEALTH_CACHE_SECONDS:15}
+
+logging:
+  # Request correlation id (RequestIdFilter MDC key) in plain-text local logs.
+  pattern:
+    correlation: "[%X{requestId:-}] "
+  # Structured JSON console logs: off locally; the "production" profile (SPRING_PROFILES_ACTIVE=production)
+  # turns ECS on (last document of this file). Override anywhere with the standard Spring Boot
+  # variable LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs|logstash|gelf (empty/unset = plain text).
+
+commerce:
+  metrics:
+    # Bearer token for GET /actuator/prometheus (min 16 chars). Empty = endpoint answers 404.
+    token: ${METRICS_TOKEN:}
+  security:
+    # X-Forwarded-For is honored only from these peers (CIDR list). Default: loopback and private ranges.
+    trusted-proxies: ${COMMERCE_TRUSTED_PROXIES:127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16,fc00::/7,fe80::/10}
+  http:
+    # Largest non-multipart request body (bytes). Protects the unauthenticated webhooks and auth endpoints.
+    max-body-bytes: ${COMMERCE_MAX_BODY_BYTES:2097152}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+logging:
+  structured:
+    format:
+      console: ecs

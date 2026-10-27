@@ -1,0 +1,96 @@
+name: Local computer stack
+
+on:
+  pull_request:
+    paths: ["apps/**", "services/**", "packages/**", "compose.local.yml", "baslat.*", "scripts/local.*", ".dockerignore", ".github/workflows/local-stack.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/**", "services/**", "packages/**", "compose.local.yml", "baslat.*", "scripts/local.*", ".dockerignore", ".github/workflows/local-stack.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  local-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24.21.0" }
+      - name: Cold start using the same launcher as a local computer
+        run: bash baslat.sh
+      - name: Protect temporary generated credentials in test logs
+        run: node -e "for(const line of require('fs').readFileSync('.local/.env','utf8').trim().split('\n')) console.log('::add-mask::'+line.split('=')[1])"
+      - name: Verify localhost bindings and private database
+        run: |
+          set -euo pipefail
+          docker compose --project-name 29harf-local --env-file .local/.env -f compose.local.yml config --format json > /tmp/local-compose.json
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const {services} = require('/tmp/local-compose.json');
+          assert.equal(services.postgres.ports, undefined);
+          for (const name of ['storefront', 'admin', 'commerce-api']) {
+            assert.ok(services[name].ports.every(p => p.host_ip === '127.0.0.1'));
+          }
+          NODE
+          rm /tmp/local-compose.json
+          sha256sum .local/.env > /tmp/local-credentials.sha256
+      - name: Install browser test dependencies
+        working-directory: apps/storefront
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Browser acceptance of real Docker applications
+        working-directory: apps/storefront
+        run: npx playwright test --config playwright.local.config.ts --grep "staff login"
+      - name: Edit a seeded row and remove containers while keeping the volume
+        run: |
+          set -euo pipefail
+          docker compose --project-name 29harf-local --env-file .local/.env -f compose.local.yml exec -T postgres psql -U commerce -d commerce -v ON_ERROR_STOP=1 <<'SQL'
+          update catalog_products set name='Yerel kalıcı değişiklik' where slug='daily-grid-defter';
+          update catalog_skus set public_price=12.34 where sku_code='PV-PAPER-01';
+          SQL
+          bash baslat.sh durdur
+      - name: Reject missing credentials without replacing the existing database
+        run: |
+          set -euo pipefail
+          mv .local/.env .local/.env.saved
+          if bash baslat.sh > /tmp/local-missing-env.log 2>&1; then
+            echo 'Missing credentials unexpectedly replaced'; exit 1
+          fi
+          test ! -f .local/.env
+          mv .local/.env.saved .local/.env
+          grep -q 'veritabani var' /tmp/local-missing-env.log
+      - name: Restart through the PowerShell launcher
+        shell: pwsh
+        run: ./scripts/local.ps1 -Action baslat
+      - name: Check credentials and browser state survived recreation
+        run: |
+          sha256sum --check /tmp/local-credentials.sha256
+          cd apps/storefront
+          LOCAL_CHECK_PHASE=restart npx playwright test --config playwright.local.config.ts --grep "recreated containers"
+      - name: Docker service status on failure
+        if: failure()
+        run: bash baslat.sh durum
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-computer-browser
+          path: apps/storefront/test-results/local-*.png
+          if-no-files-found: warn
+      - name: Stop isolated CI stack
+        if: always()
+        run: bash baslat.sh durdur
+
+  windows-launcher-syntax:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens = $null; $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/local.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors; exit 1 }

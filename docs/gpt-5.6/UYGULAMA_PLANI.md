@@ -1,5 +1,8 @@
 # GPT-5.6 Sol — 29 Harf AVM uygulama ve teslim planı
 
+> **Tarihsel plan notu (PR #24 birleştirilirken eklendi).** Bu belge 26 Eylül 2026'da main `71b22ed7` üzerinde yazılmış statik bir uygulama planıdır. 27 Eylül 2026 kararıyla eski Laravel/Livewire kodu ve T görev arşivi repodan kaldırılmıştır; bu plandaki "mevcut B2B'yi/eski kodu koru" ifadeleri artık geçerli değildir ve yeni PHP/Laravel işi yapılmaz. Çelişki halinde [README.md](README.md), [YOL_HARITASI.md](YOL_HARITASI.md) ve [ILERLEME.md](ILERLEME.md) esastır. B01–B12 bulguları ve R paketleri, güncel main'deki kod ve testlerle doğrulanmadan uygulanmaz; N24–N27 ve sonraki turlarda tamamlanan işler yeniden yapılmaz.
+
+
 26 Eylül 2026. Bu plan [YOL_HARITASI.md](YOL_HARITASI.md) ürün hedefini uygulanabilir PR'lara böler. R kimlikleri yeni bir sıfırdan proje değildir; N00–N23 görevlerinin kalan iş paketleridir. Durumun kaynağı [ILERLEME.md](ILERLEME.md), gerçek uygulamanın kaynağı güncel main ve açık PR'lardır.
 
 ## 1. Uygulayıcıya başlangıç talimatı

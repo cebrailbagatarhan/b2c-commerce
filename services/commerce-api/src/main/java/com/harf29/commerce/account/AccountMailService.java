@@ -1,34 +1,27 @@
 package com.harf29.commerce.account;
 
+import com.harf29.commerce.brand.BrandProperties;
+import com.harf29.commerce.mail.MailSendResult;
+import com.harf29.commerce.mail.MailSender;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+/** Direct (non-outbox) account mails. Transport is the {@link MailSender} port. */
 @Service
 public class AccountMailService {
-    private final ObjectProvider<JavaMailSender> mailSenders;
+    private final MailSender sender;
     private final AccountMailProperties properties;
-    private final org.springframework.core.env.Environment environment;
+    private final BrandProperties brand;
 
-    public AccountMailService(
-        ObjectProvider<JavaMailSender> mailSenders,
-        AccountMailProperties properties,
-        org.springframework.core.env.Environment environment
-    ) {
-        this.mailSenders = mailSenders;
+    public AccountMailService(MailSender sender, AccountMailProperties properties, BrandProperties brand) {
+        this.sender = sender;
         this.properties = properties;
-        this.environment = environment;
+        this.brand = brand;
     }
 
     public void requireReady() {
-        String smtpHost = environment.getProperty("spring.mail.host", "");
-        if (!properties.configured()
-            || smtpHost == null
-            || smtpHost.isBlank()
-            || mailSenders.getIfAvailable() == null) {
+        if (!sender.ready()) {
             throw new AccountDeliveryException(
                 "E-posta gönderimi henüz yapılandırılmadı. Lütfen daha sonra tekrar dene."
             );
@@ -38,8 +31,8 @@ public class AccountMailService {
     public void sendVerification(String recipient, String token) {
         sendRaw(
             recipient,
-            "29 Harf AVM e-posta doğrulama",
-            "29 Harf AVM hesabını doğrulamak için bağlantıyı aç:\n\n"
+            brand.getBrandName() + " e-posta doğrulama",
+            brand.getBrandName() + " hesabını doğrulamak için bağlantıyı aç:\n\n"
                 + link("/hesap/dogrula", token)
                 + "\n\nBu bağlantı süreli ve tek kullanımlıktır."
         );
@@ -48,7 +41,7 @@ public class AccountMailService {
     public void sendPasswordReset(String recipient, String token) {
         sendRaw(
             recipient,
-            "29 Harf AVM parola yenileme",
+            brand.getBrandName() + " parola yenileme",
             "Parolanı yenilemek için bağlantıyı aç:\n\n"
                 + link("/hesap/parola-yenile", token)
                 + "\n\nBu isteği sen yapmadıysan e-postayı yok sayabilirsin."
@@ -57,22 +50,11 @@ public class AccountMailService {
 
     public void sendRaw(String recipient, String subject, String text) {
         requireReady();
-        JavaMailSender sender = mailSenders.getIfAvailable();
-        if (sender == null) {
-            throw new AccountDeliveryException("E-posta servisi kullanılamıyor.");
-        }
-
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(properties.getFrom());
-        message.setTo(recipient);
-        message.setSubject(subject);
-        message.setText(text);
-
-        try {
-            sender.send(message);
-        } catch (RuntimeException exception) {
+        MailSendResult result = sender.send(recipient, subject, text);
+        if (!result.isDelivered()) {
             throw new AccountDeliveryException(
-                "E-posta gönderilemedi. Lütfen birkaç dakika sonra tekrar dene."
+                "E-posta gönderilemedi. Lütfen birkaç dakika sonra tekrar dene.",
+                result.outcome()
             );
         }
     }

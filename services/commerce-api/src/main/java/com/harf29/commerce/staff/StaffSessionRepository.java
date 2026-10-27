@@ -25,7 +25,7 @@ public class StaffSessionRepository {
 
     public Optional<StaffPrincipal> authenticate(String tokenHash) {
         List<StaffPrincipal> rows = jdbc.query("""
-            select a.id, a.email
+            select a.id, a.email, a.must_change_password
             from staff_sessions s
             join staff_accounts a on a.id = s.staff_account_id
             where s.token_hash = ?
@@ -36,7 +36,8 @@ public class StaffSessionRepository {
             (rs, rowNum) -> new StaffPrincipal(
                 rs.getLong("id"),
                 rs.getString("email"),
-                staff.roles(rs.getLong("id"))
+                staff.roles(rs.getLong("id")),
+                rs.getBoolean("must_change_password")
             ),
             tokenHash
         );
@@ -58,5 +59,23 @@ public class StaffSessionRepository {
             set revoked_at = coalesce(revoked_at, now())
             where token_hash = ?
             """, tokenHash);
+    }
+
+    /** Revokes every live session of the account; returns the number of sessions revoked. */
+    public int revokeAll(long staffId) {
+        return jdbc.update("""
+            update staff_sessions
+            set revoked_at = now()
+            where staff_account_id = ? and revoked_at is null
+            """, staffId);
+    }
+
+    /** Revokes every live session of the account except the one with the given token hash. */
+    public int revokeAllExcept(long staffId, String keepTokenHash) {
+        return jdbc.update("""
+            update staff_sessions
+            set revoked_at = now()
+            where staff_account_id = ? and revoked_at is null and token_hash <> ?
+            """, staffId, keepTokenHash);
     }
 }

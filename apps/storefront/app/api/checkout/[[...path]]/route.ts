@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { appendSetCookies, setClientForwardedFor, setRequestId } from "@/lib/upstream-headers";
+import { upstreamPathSuffix } from "@/lib/upstream-path";
 
 function apiBase() {
   return (
@@ -13,7 +15,8 @@ async function proxy(
   context: { params: Promise<{ path?: string[] }> },
 ) {
   const { path = [] } = await context.params;
-  const suffix = path.length ? `/${path.map(encodeURIComponent).join("/")}` : "";
+  const suffix = upstreamPathSuffix(path);
+  if (suffix === null) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const target = new URL(`${apiBase()}/api/v1/checkout${suffix}`);
 
   const headers = new Headers();
@@ -24,8 +27,8 @@ async function proxy(
   if (cookie) headers.set("cookie", cookie);
   const csrf = request.headers.get("x-csrf-token");
   if (csrf) headers.set("x-csrf-token", csrf);
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) headers.set("x-forwarded-for", forwarded);
+  setClientForwardedFor(headers, request.headers);
+  setRequestId(headers, request.headers);
 
   const method = request.method;
   const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
@@ -40,8 +43,7 @@ async function proxy(
   const responseHeaders = new Headers();
   const upstreamContentType = upstream.headers.get("content-type");
   if (upstreamContentType) responseHeaders.set("content-type", upstreamContentType);
-  const setCookie = upstream.headers.get("set-cookie");
-  if (setCookie) responseHeaders.append("set-cookie", setCookie);
+  appendSetCookies(upstream.headers, responseHeaders);
 
   return new NextResponse(upstream.body, {
     status: upstream.status,

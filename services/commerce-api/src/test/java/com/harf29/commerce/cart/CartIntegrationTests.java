@@ -16,7 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,19 +23,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
 class CartIntegrationTests {
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -224,6 +216,54 @@ class CartIntegrationTests {
         assertThat(cart.items()).singleElement().satisfies(line ->
             assertThat(line.quantity()).isEqualTo(3)
         );
+    }
+
+    @Test
+    void overflowingMergeKeepsBothCartsAndCookieUntilCustomerMakesRoom() throws Exception {
+        Session session = registerVerifyAndLogin("capacity@example.test", "StrongPass-123");
+        long accountId = jdbc.queryForObject("select id from customer_accounts where email = 'capacity@example.test'", Long.class);
+        carts.get(accountId, null);
+        long customerCart = jdbc.queryForObject("select id from commerce_carts where customer_account_id = ?", Long.class, accountId);
+        jdbc.update("""
+            insert into catalog_skus(product_id, erp_sku_id, sku_code, variant_key,
+                unit, currency, vat_rate, public_price, stock_quantity, is_active)
+            select p.id, 'CAP-' || n, 'CAP-' || n, 'cap-' || n, 'AD', 'TRY', 20, 1, 10, true
+            from catalog_products p cross join generate_series(1, 100) n
+            where p.slug = 'cart-product'
+            """);
+        jdbc.update("""
+            insert into commerce_cart_items(cart_id, sku_id, quantity, observed_unit_price, observed_stock_quantity)
+            select ?, id, 1, public_price, stock_quantity from catalog_skus where sku_code like 'CAP-%'
+            """, customerCart);
+        String rawGuest = tokens.randomToken();
+        String guestHash = tokens.sha256(rawGuest);
+        carts.add(null, guestHash, "CART-SKU-1", 1);
+
+        for (int repeat = 0; repeat < 2; repeat++) {
+            MvcResult pending = mvc.perform(get("/api/v1/cart")
+                .cookie(sessionCookie(session), new Cookie("29harf_cart", rawGuest)))
+                .andExpect(status().isOk()).andReturn();
+            JsonNode view = json.readTree(pending.getResponse().getContentAsString());
+            assertThat(view.path("mergePending").asBoolean()).isTrue();
+            assertThat(view.path("items").size()).isEqualTo(100);
+            assertThat(view.path("quote").isNull()).isFalse();
+            assertThat(pending.getResponse().getHeaders("Set-Cookie")).isEmpty();
+            assertThat(carts.get(null, guestHash).itemCount()).isEqualTo(1);
+        }
+        MvcResult explicit = mvc.perform(post("/api/v1/cart/merge")
+            .cookie(sessionCookie(session), new Cookie("29harf_cart", rawGuest), csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()))
+            .andExpect(status().isOk()).andReturn();
+        assertThat(explicit.getResponse().getHeaders("Set-Cookie")).isEmpty();
+        carts.remove(accountId, guestHash, "CAP-1");
+        MvcResult merged = mvc.perform(get("/api/v1/cart")
+            .cookie(sessionCookie(session), new Cookie("29harf_cart", rawGuest)))
+            .andExpect(status().isOk()).andReturn();
+        JsonNode view = json.readTree(merged.getResponse().getContentAsString());
+        assertThat(view.path("mergePending").asBoolean()).isFalse();
+        assertThat(view.path("items").size()).isEqualTo(100);
+        assertThat(carts.hasOpenGuest(guestHash)).isFalse();
+        assertThat(carts.get(accountId, guestHash).itemCount()).isEqualTo(100);
     }
 
     private Session registerVerifyAndLogin(String email, String password) throws Exception {

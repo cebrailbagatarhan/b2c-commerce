@@ -1,0 +1,19 @@
+/* Field web vitals (N20): one card per route; tables are narrow on purpose so 320px needs no horizontal scroll. */
+.vitals-routes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; margin-top: 8px; }
+.vitals-card { min-width: 0; padding: 14px; border: 1px solid #e2e7e5; border-radius: 12px; background: #fff; }
+.vitals-card h2 { margin: 0 0 10px; font-size: 15px; overflow-wrap: anywhere; }
+.vitals-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
+.vitals-table th, .vitals-table td { padding: 8px 6px; font-size: 12px; overflow-wrap: anywhere; vertical-align: top; text-align: left; }
+.vitals-table thead th { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.vitals-table tbody th { width: 34%; font-weight: 700; color: inherit; background: transparent; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.vitals-cell { display: table-cell; }
+.vitals-cell strong, .vitals-cell small { display: block; }
+.vitals-cell strong { font-size: 14px; margin-bottom: 4px; }
+.vitals-cell small { margin-top: 4px; color: #4b5565; }
+.vitals-empty { color: #4b5565; }
+.vitals-legend-title { margin: 22px 0 8px; font-size: 15px; }
+.vitals-legend { max-width: 520px; border: 1px solid #e2e7e5; border-radius: 12px; }
+@media (max-width: 480px) {
+  .vitals-card { padding: 10px; }
+  .vitals-table th, .vitals-table td { padding: 6px 4px; }
+}

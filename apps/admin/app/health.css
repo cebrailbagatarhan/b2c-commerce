@@ -1,0 +1,13 @@
+/* Katalog sağlığı / sistem durumu */
+.health-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.health-pill.ok { background: #e6f4ea; color: #1e6b35; }
+.health-pill.warning { background: #fff3d6; color: #8a5a00; }
+.health-pill.critical { background: #fde3e1; color: #a1241b; }
+.health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.health-grid article { display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; background: #f7f5fc; border-left: 4px solid #c7c2d8; align-content: start; }
+.health-grid article.warning { border-left-color: #e0a100; }
+.health-grid article.critical { border-left-color: #c9372c; }
+.health-grid article h3 { margin: 0; font-size: 14px; }
+.health-grid article strong { font-size: 24px; color: var(--h29-color-brand-900); }
+.health-grid article p { margin: 0; color: #667085; font-size: 12px; overflow-wrap: anywhere; }
+.health-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #c9372c; color: #fff; font-size: 12px; font-weight: 800; }

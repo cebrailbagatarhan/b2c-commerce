@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,25 +19,30 @@ public class CouponRepository {
     public Optional<Coupon> findEligible(String rawCode) {
         String code = normalize(rawCode);
         if (code == null) return Optional.empty();
+
         List<Coupon> rows = jdbc.query("""
-            select id, code, discount_type, discount_value, starts_at, ends_at, max_uses, used_count
-            from pricing_coupons
-            where code = ?
-              and is_active = true
-              and starts_at <= now()
-              and ends_at > now()
-              and (max_uses is null or used_count < max_uses)
+            select c.id, c.code, c.discount_type, c.discount_value,
+                   c.starts_at, c.ends_at, c.max_uses, c.used_count,
+                   coalesce(mc.target_scope, 'ALL') as target_scope,
+                   mc.target_key,
+                   mc.slug as campaign_slug
+            from pricing_coupons c
+            left join marketing_campaigns mc on mc.coupon_id = c.id
+            where c.code = ?
+              and c.is_active = true
+              and c.starts_at <= now()
+              and c.ends_at > now()
+              and (c.max_uses is null or c.used_count < c.max_uses)
+              and (
+                mc.id is null
+                or (
+                  mc.status = 'ACTIVE'
+                  and mc.starts_at <= now()
+                  and mc.ends_at > now()
+                )
+              )
             """,
-            (rs, rowNum) -> new Coupon(
-                rs.getLong("id"),
-                rs.getString("code"),
-                rs.getString("discount_type"),
-                rs.getBigDecimal("discount_value"),
-                rs.getObject("starts_at", OffsetDateTime.class),
-                rs.getObject("ends_at", OffsetDateTime.class),
-                (Integer) rs.getObject("max_uses"),
-                rs.getInt("used_count")
-            ),
+            (rs, rowNum) -> map(rs, rowNum),
             code
         );
         return rows.stream().findFirst();
@@ -65,16 +69,22 @@ public class CouponRepository {
             if (afterWait.isPresent() && afterWait.get().equals(code)) {
                 return findByCode(code).orElseThrow(() -> new PricingException("Kupon bulunamadı."));
             }
-            throw new PricingException("Kupon geçersiz, süresi dolmuş veya kullanım limiti dolmuş.");
+            throw new PricingException("Kupon geçersiz, kampanya aktif değil, süresi dolmuş veya kullanım limiti dolmuş.");
         }
         Coupon coupon = locked.get();
 
-        try {
-            jdbc.update("""
+        int inserted = jdbc.update("""
                 insert into pricing_coupon_redemptions(coupon_id, redemption_key)
                 values (?, ?)
+                on conflict (redemption_key) do nothing
                 """, coupon.id(), redemptionKey);
-        } catch (DuplicateKeyException duplicate) {
+        if (inserted == 0) {
+            // A contender may have committed while we waited for the coupon lock.
+            // ON CONFLICT keeps this PostgreSQL transaction usable.
+            String redeemedCode = redemptionCouponCode(redemptionKey).orElseThrow();
+            if (!redeemedCode.equals(code)) {
+                throw new PricingException("Bu kullanım anahtarı başka bir kuponla işlendi.");
+            }
             return findByCode(code).orElseThrow(() -> new PricingException("Kupon bulunamadı."));
         }
 
@@ -88,9 +98,40 @@ public class CouponRepository {
             throw new PricingException("Kupon kullanım limiti dolmuş.");
         }
         return new Coupon(
-            coupon.id(), coupon.code(), coupon.discountType(), coupon.discountValue(),
-            coupon.startsAt(), coupon.endsAt(), coupon.maxUses(), coupon.usedCount() + 1
+            coupon.id(),
+            coupon.code(),
+            coupon.discountType(),
+            coupon.discountValue(),
+            coupon.startsAt(),
+            coupon.endsAt(),
+            coupon.maxUses(),
+            coupon.usedCount() + 1,
+            coupon.targetScope(),
+            coupon.targetKey(),
+            coupon.campaignSlug()
         );
+    }
+
+    /**
+     * Releases a previously consumed coupon use exactly once. Safe to call repeatedly
+     * (cancel/expire races, retries): only the call that flips released_at decrements.
+     */
+    @Transactional
+    public boolean release(String redemptionKey) {
+        if (redemptionKey == null || redemptionKey.isBlank()) return false;
+        List<Long> couponIds = jdbc.query("""
+            update pricing_coupon_redemptions
+            set released_at = now()
+            where redemption_key = ? and released_at is null
+            returning coupon_id
+            """, (rs, rowNum) -> rs.getLong(1), redemptionKey);
+        if (couponIds.isEmpty()) return false;
+        jdbc.update("""
+            update pricing_coupons
+            set used_count = greatest(used_count - 1, 0), updated_at = now()
+            where id = ?
+            """, couponIds.get(0));
+        return true;
     }
 
     private Optional<String> redemptionCouponCode(String redemptionKey) {
@@ -105,42 +146,65 @@ public class CouponRepository {
 
     private Optional<Coupon> lockEligible(String code) {
         List<Coupon> rows = jdbc.query("""
-            select id, code, discount_type, discount_value, starts_at, ends_at, max_uses, used_count
-            from pricing_coupons
-            where code = ?
-              and is_active = true
-              and starts_at <= now()
-              and ends_at > now()
-              and (max_uses is null or used_count < max_uses)
-            for update
-            """, (rs, rowNum) -> new Coupon(
-                rs.getLong("id"),
-                rs.getString("code"),
-                rs.getString("discount_type"),
-                rs.getBigDecimal("discount_value"),
-                rs.getObject("starts_at", OffsetDateTime.class),
-                rs.getObject("ends_at", OffsetDateTime.class),
-                (Integer) rs.getObject("max_uses"),
-                rs.getInt("used_count")
-            ), code);
+            select c.id, c.code, c.discount_type, c.discount_value,
+                   c.starts_at, c.ends_at, c.max_uses, c.used_count,
+                   coalesce(mc.target_scope, 'ALL') as target_scope,
+                   mc.target_key,
+                   mc.slug as campaign_slug
+            from pricing_coupons c
+            left join marketing_campaigns mc on mc.coupon_id = c.id
+            where c.code = ?
+              and c.is_active = true
+              and c.starts_at <= now()
+              and c.ends_at > now()
+              and (c.max_uses is null or c.used_count < c.max_uses)
+              and (
+                mc.id is null
+                or (
+                  mc.status = 'ACTIVE'
+                  and mc.starts_at <= now()
+                  and mc.ends_at > now()
+                )
+              )
+            for update of c
+            """,
+            (rs, rowNum) -> map(rs, rowNum),
+            code
+        );
         return rows.stream().findFirst();
     }
 
     private Optional<Coupon> findByCode(String code) {
         List<Coupon> rows = jdbc.query("""
-            select id, code, discount_type, discount_value, starts_at, ends_at, max_uses, used_count
-            from pricing_coupons where code = ?
-            """, (rs, rowNum) -> new Coupon(
-                rs.getLong("id"),
-                rs.getString("code"),
-                rs.getString("discount_type"),
-                rs.getBigDecimal("discount_value"),
-                rs.getObject("starts_at", OffsetDateTime.class),
-                rs.getObject("ends_at", OffsetDateTime.class),
-                (Integer) rs.getObject("max_uses"),
-                rs.getInt("used_count")
-            ), code);
+            select c.id, c.code, c.discount_type, c.discount_value,
+                   c.starts_at, c.ends_at, c.max_uses, c.used_count,
+                   coalesce(mc.target_scope, 'ALL') as target_scope,
+                   mc.target_key,
+                   mc.slug as campaign_slug
+            from pricing_coupons c
+            left join marketing_campaigns mc on mc.coupon_id = c.id
+            where c.code = ?
+            """,
+            (rs, rowNum) -> map(rs, rowNum),
+            code
+        );
         return rows.stream().findFirst();
+    }
+
+    private Coupon map(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        return new Coupon(
+            rs.getLong("id"),
+            rs.getString("code"),
+            rs.getString("discount_type"),
+            rs.getBigDecimal("discount_value"),
+            rs.getObject("starts_at", OffsetDateTime.class),
+            rs.getObject("ends_at", OffsetDateTime.class),
+            (Integer) rs.getObject("max_uses"),
+            rs.getInt("used_count"),
+            rs.getString("target_scope"),
+            rs.getString("target_key"),
+            rs.getString("campaign_slug")
+        );
     }
 
     static String normalize(String rawCode) {
@@ -157,6 +221,9 @@ public class CouponRepository {
         OffsetDateTime startsAt,
         OffsetDateTime endsAt,
         Integer maxUses,
-        int usedCount
+        int usedCount,
+        String targetScope,
+        String targetKey,
+        String campaignSlug
     ) {}
 }

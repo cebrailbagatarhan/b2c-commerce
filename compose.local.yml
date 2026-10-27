@@ -1,0 +1,184 @@
+name: 29harf-local
+
+# Host Node/Java kurulumu gerektirmeyen yerel uygulama.
+# baslat.cmd veya bash baslat.sh ile calistirin; parolalar yerelde uretilir.
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    environment:
+      POSTGRES_DB: commerce
+      POSTGRES_USER: commerce
+      POSTGRES_PASSWORD: ${HARF_LOCAL_DB_PASSWORD:?Yerel baslatma dosyasini kullanin}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commerce -d commerce"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  commerce-api:
+    image: 29harf-local-commerce-api
+    build:
+      context: .
+      dockerfile: services/commerce-api/Dockerfile
+    environment:
+      API_PORT: "8081"
+      DB_URL: jdbc:postgresql://postgres:5432/commerce
+      DB_USERNAME: commerce
+      DB_PASSWORD: ${HARF_LOCAL_DB_PASSWORD:?Yerel baslatma dosyasini kullanin}
+      PREVIEW_CATALOG_SEED: "true"
+      PREVIEW_CATALOG_SEED_ONCE: "true"
+      STAFF_BOOTSTRAP_EMAIL: yonetici@example.test
+      STAFF_BOOTSTRAP_PASSWORD: ${HARF_LOCAL_ADMIN_PASSWORD:?Yerel baslatma dosyasini kullanin}
+      STAFF_BOOTSTRAP_RESET_EXISTING_PASSWORD: "false"
+      ACCOUNT_PREVIEW_MODE: "true"
+      ACCOUNT_EXPOSE_TEST_TOKENS: "true"
+      ACCOUNT_IP_LOGIN_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_REGISTER_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_RESET_MAX_ATTEMPTS: "100000"
+      STAFF_IP_LOGIN_MAX_ATTEMPTS: "100000"
+      ACCOUNT_COOKIE_SECURE: "false"
+      ACCOUNT_SESSION_COOKIE_NAME: 29harf_local_session
+      CART_COOKIE_SECURE: "false"
+      CART_COOKIE_NAME: 29harf_local_cart
+      STAFF_COOKIE_SECURE: "false"
+      STAFF_SESSION_COOKIE_NAME: 29harf_local_staff
+      CHECKOUT_TERMS_VERSION: local-demo-v1
+      # Demo odeme saglayicisi (gercek para cekilmez); yalniz ACCOUNT_PREVIEW_MODE ile calisir.
+      PAYMENT_PROVIDER: fake
+      PAYMENT_FAKE_WEBHOOK_SECRET: ${HARF_LOCAL_PAYMENT_SECRET:?Yerel baslatma dosyasini kullanin}
+      NETSIS_DRIVER: disabled
+      CATALOG_SYNC_WORKER_ENABLED: "false"
+      CATALOG_CACHE_ENABLED: "false"
+      SEARCH_ELASTICSEARCH_ENABLED: "false"
+      SEARCH_INDEX_WORKER_ENABLED: "false"
+      CATALOG_MEDIA_ENABLED: "false"
+      # Ozel belgeler (fatura, kargo etiketi, disa aktarma dosyasi): varsayilan veritabani. MinIO ile denemek icin
+      # `--profile storage` ile baslatip PRIVATE_DOCUMENTS_BACKEND=s3 verin; bkz. docs/development/ORTAM_DEGISKENLERI.md.
+      PRIVATE_DOCUMENTS_BACKEND: ${PRIVATE_DOCUMENTS_BACKEND:-database}
+      PRIVATE_DOCUMENTS_S3_ENABLED: ${PRIVATE_DOCUMENTS_S3_ENABLED:-false}
+      PRIVATE_DOCUMENTS_S3_ENDPOINT: http://minio:9000
+      PRIVATE_DOCUMENTS_S3_BUCKET: harf-private
+      PRIVATE_DOCUMENTS_S3_ACCESS_KEY: harf-local
+      PRIVATE_DOCUMENTS_S3_SECRET_KEY: ${HARF_LOCAL_MINIO_PASSWORD:-}
+      # Yerel MinIO'da sunucu tarafli sifreleme icin KMS ayari yoktur; uretimde AES256/aws:kms kullanin.
+      PRIVATE_DOCUMENTS_S3_SSE: none
+      ACCOUNT_MAIL_ENABLED: "false"
+      NOTIFICATION_WORKER_ENABLED: "false"
+      STOCK_ALERT_WORKER_ENABLED: "false"
+      CATALOG_EXPORT_WORKER_ENABLED: "true"
+      # Bos birakilirsa /actuator/prometheus 404 verir (varsayilan). Yerel Prometheus icin
+      # "observability" profilinde en az 16 karakterlik bir deger verin; bkz. infra/observability/README.md.
+      METRICS_TOKEN: ${HARF_LOCAL_METRICS_TOKEN:-}
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8081/actuator/health/readiness"]
+      start_period: 60s
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  storefront:
+    image: 29harf-local-storefront
+    build:
+      context: .
+      dockerfile: apps/storefront/Dockerfile
+    environment:
+      PORT: "3000"
+      COMMERCE_API_BASE_URL: http://commerce-api:8081
+      COMMERCE_API_SERVER_URL: http://commerce-api:8081
+      STOREFRONT_CATALOG_SOURCE: api
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      commerce-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      start_period: 30s
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  admin:
+    image: 29harf-local-admin
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    environment:
+      PORT: "3001"
+      COMMERCE_API_BASE_URL: http://commerce-api:8081
+      COMMERCE_API_SERVER_URL: http://commerce-api:8081
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on:
+      commerce-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      start_period: 30s
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # Yalniz `--profile storage` ile acilir: ozel belgeler icin S3 uyumlu yerel kova (herkese acik degildir, CDN yoktur).
+  # Sifre: HARF_LOCAL_MINIO_PASSWORD (en az 16 karakter; ornegin `openssl rand -hex 16`). Imaj surumleri sabittir.
+  minio:
+    profiles: ["storage"]
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: harf-local
+      MINIO_ROOT_PASSWORD: ${HARF_LOCAL_MINIO_PASSWORD:-}
+    volumes:
+      - minio:/data
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+
+  minio-setup:
+    profiles: ["storage"]
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_PASSWORD: ${HARF_LOCAL_MINIO_PASSWORD:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        until mc alias set local http://minio:9000 harf-local "$$MINIO_ROOT_PASSWORD"; do sleep 1; done &&
+        mc mb --ignore-existing local/harf-private &&
+        mc anonymous set none local/harf-private &&
+        mc version enable local/harf-private
+
+  # Yalniz `--profile observability` ile acilir; varsayilan baslatma bu servisleri icermez.
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.5
+    environment:
+      METRICS_TOKEN: ${HARF_LOCAL_METRICS_TOKEN:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '%s' "$$METRICS_TOKEN" > /tmp/metrics-token &&
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml
+        --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=3d
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on:
+      - commerce-api
+      - alertmanager
+
+  alertmanager:
+    profiles: ["observability"]
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./infra/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["127.0.0.1:9093:9093"]
+
+volumes:
+  minio:
+  postgres:

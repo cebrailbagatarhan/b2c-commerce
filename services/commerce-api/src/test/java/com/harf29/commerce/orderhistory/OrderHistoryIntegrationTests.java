@@ -10,21 +10,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
-@Testcontainers
 class OrderHistoryIntegrationTests {
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -36,6 +28,7 @@ class OrderHistoryIntegrationTests {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired OrderHistoryService history;
+    @Autowired com.harf29.commerce.pricing.PricingService pricing;
 
     private long alice;
     private long bob;
@@ -49,6 +42,8 @@ class OrderHistoryIntegrationTests {
         jdbc.update("delete from commerce_shipments");
         jdbc.update("delete from commerce_order_lines");
         jdbc.update("delete from commerce_orders");
+        jdbc.update("delete from pricing_coupon_redemptions");
+        jdbc.update("delete from pricing_coupons where code = 'N16CANCEL'");
         jdbc.update("delete from checkout_drafts");
         jdbc.update("delete from commerce_cart_items");
         jdbc.update("delete from commerce_carts");
@@ -88,6 +83,50 @@ class OrderHistoryIntegrationTests {
             .isInstanceOfSatisfying(OrderHistoryException.class, error ->
                 assertThat(error.status()).isEqualTo(HttpStatus.CONFLICT)
             );
+    }
+
+    @Test
+    void cancellingUnpaidOrderReleasesCouponOnce() {
+        long couponId = jdbc.queryForObject("""
+            insert into pricing_coupons(
+                code, discount_type, discount_value, starts_at, ends_at,
+                max_uses, used_count, is_active
+            )
+            values ('N16CANCEL', 'PERCENT', 10.00, now() - interval '5 minutes',
+                    now() + interval '1 hour', 5, 1, true)
+            returning id
+            """, Long.class);
+        jdbc.update("""
+            insert into pricing_coupon_redemptions(coupon_id, redemption_key)
+            values (?, 'order:ord_n16_unpaid')
+            """, couponId);
+
+        history.cancel(alice, "ord_n16_unpaid");
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where id = ?", Integer.class, couponId
+        )).isZero();
+
+        // Racing expiry/cancel or a retry must not decrement again.
+        assertThat(pricing.releaseCoupon("order:ord_n16_unpaid")).isFalse();
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where id = ?", Integer.class, couponId
+        )).isZero();
+    }
+
+    @Test
+    void shipmentsAreRejectedUnlessOrderIsPaid() {
+        order(alice, "ord_n16_review", "PAYMENT_REVIEW", "10.00");
+        for (String key : new String[] {"ord_n16_unpaid", "ord_n16_review"}) {
+            assertThatThrownBy(() -> history.upsertShipment(
+                "n16-operations-token-for-integration-test",
+                key,
+                new ShipmentInput("pkg-1", "Test Kargo", null, null, "PREPARING")
+            )).isInstanceOfSatisfying(OrderHistoryException.class, error ->
+                assertThat(error.status()).isEqualTo(HttpStatus.CONFLICT)
+            );
+        }
+        assertThat(jdbc.queryForObject("select count(*) from commerce_shipments", Long.class))
+            .isZero();
     }
 
     @Test

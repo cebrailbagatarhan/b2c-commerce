@@ -76,6 +76,27 @@ public class OrderHistoryRepository {
             ), orderKey).stream().findFirst();
     }
 
+    public Optional<OrderSummaryRow> lockByKey(String orderKey) {
+        return jdbc.query("""
+            select id, order_key, status, fulfilment_status, currency, grand_total,
+                   reservation_expires_at, paid_at, created_at, updated_at
+            from commerce_orders
+            where order_key = ?
+            for update
+            """, (rs, rowNum) -> new OrderSummaryRow(
+                rs.getLong("id"),
+                rs.getString("order_key"),
+                rs.getString("status"),
+                rs.getString("fulfilment_status"),
+                rs.getString("currency"),
+                rs.getBigDecimal("grand_total"),
+                rs.getObject("reservation_expires_at", OffsetDateTime.class),
+                rs.getObject("paid_at", OffsetDateTime.class),
+                rs.getObject("created_at", OffsetDateTime.class),
+                rs.getObject("updated_at", OffsetDateTime.class)
+            ), orderKey).stream().findFirst();
+    }
+
     public OrderSummaryRow lockOwned(long accountId, String orderKey) {
         return jdbc.query("""
             select id, order_key, status, fulfilment_status, currency, grand_total,
@@ -104,7 +125,8 @@ public class OrderHistoryRepository {
     public List<OrderLineRow> lines(long orderId) {
         return jdbc.query("""
             select line_no, sku_code, product_slug, product_name, quantity,
-                   unit_gross, vat_rate, discount, vat, gross
+                   unit_gross, vat_rate, discount, vat, gross, sale_unit, package_quantity,
+                   promotion_name, promotion_discount
             from commerce_order_lines
             where order_id = ?
             order by line_no
@@ -118,7 +140,11 @@ public class OrderHistoryRepository {
                 rs.getBigDecimal("vat_rate"),
                 rs.getBigDecimal("discount"),
                 rs.getBigDecimal("vat"),
-                rs.getBigDecimal("gross")
+                rs.getBigDecimal("gross"),
+                rs.getString("sale_unit"),
+                rs.getBigDecimal("package_quantity"),
+                rs.getString("promotion_name"),
+                rs.getBigDecimal("promotion_discount")
             ), orderId);
     }
 
@@ -332,7 +358,11 @@ public class OrderHistoryRepository {
         BigDecimal vatRate,
         BigDecimal discount,
         BigDecimal vat,
-        BigDecimal gross
+        BigDecimal gross,
+        String saleUnit,
+        BigDecimal packageQuantity,
+        String promotionName,
+        BigDecimal promotionDiscount
     ) {}
 
     public record OrderEventRow(

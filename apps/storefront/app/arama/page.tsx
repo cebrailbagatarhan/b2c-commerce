@@ -1,8 +1,11 @@
 import { StoreHeader } from "@/app/components/store-header";
 import { StoreProductCard } from "@/app/components/store-product-card";
-import { loadSearchCatalog } from "@/lib/catalog-data";
+import { CatalogFilterFields } from "@/app/components/catalog-filter-fields";
+import { loadProductRatings } from "@/lib/product-rating-server";
+import { loadSearchCatalog, loadSearchFacets } from "@/lib/catalog-data";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Ürün arama", robots: { index: false, follow: true } };
 
 type SearchParams = {
   q?: string;
@@ -27,7 +30,7 @@ function pageHref(params: SearchParams, page: number) {
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const page = Math.max(0, Number.parseInt(params.page ?? "0", 10) || 0);
-  const result = await loadSearchCatalog({
+  const [result, facets] = await Promise.all([loadSearchCatalog({
     q: params.q,
     category: params.category,
     brand: params.brand,
@@ -36,7 +39,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     attribute: params.attribute,
     sort: params.sort,
     page,
-  });
+  }),loadSearchFacets(params.category)]);
+  const ratings = await loadProductRatings(result.items);
 
   return (
     <>
@@ -46,8 +50,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <strong>{result.source === "api" ? "Katalog araması" : "Test araması"}</strong>
           <span>
             {result.source === "api"
-              ? `Kaynak: ${result.engine === "ELASTICSEARCH" ? "Elasticsearch" : "SQL fallback"} · sonuçlar PostgreSQL public projection'dan hydrate edilir.`
-              : "Fixture modu yalnız UI regresyonu içindir."}
+              ? "Ürün adı, kategori ve fiyat aralığıyla aramanızı daraltabilirsiniz."
+              : "Bu sayfadaki ürünler görsel önizleme içindir."}
           </span>
         </div>
 
@@ -72,37 +76,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <aside className="search-filters">
             <form method="get" action="/arama">
               <label>
-                <span>Arama</span>
-                <input name="q" type="search" defaultValue={params.q ?? ""} placeholder="Ürün, SKU veya barkod" />
-              </label>
-              <label>
                 <span>Kategori</span>
                 <select name="category" defaultValue={params.category ?? ""}>
                   <option value="">Tüm kategoriler</option>
                   {result.categories.map((category) => <option value={category.slug} key={category.slug}>{category.name}</option>)}
                 </select>
               </label>
-              <label>
-                <span>Marka slug</span>
-                <input name="brand" defaultValue={params.brand ?? ""} placeholder="örn. n07-test-brand" />
-              </label>
-              <div className="search-price-row">
-                <label><span>Min. fiyat</span><input name="minPrice" inputMode="decimal" defaultValue={params.minPrice ?? ""} /></label>
-                <label><span>Maks. fiyat</span><input name="maxPrice" inputMode="decimal" defaultValue={params.maxPrice ?? ""} /></label>
-              </div>
-              <label>
-                <span>Özellik</span>
-                <input name="attribute" defaultValue={params.attribute ?? ""} placeholder="örn. renk:siyah" />
-              </label>
-              <label>
-                <span>Sıralama</span>
-                <select name="sort" defaultValue={params.sort ?? "relevance"}>
-                  <option value="relevance">Önerilen</option>
-                  <option value="newest">En yeni</option>
-                  <option value="price-asc">Fiyat artan</option>
-                  <option value="price-desc">Fiyat azalan</option>
-                </select>
-              </label>
+              <CatalogFilterFields values={params} facets={facets}/>
               <button className="h29-button h29-button--primary h29-button--md" type="submit">Filtreleri uygula</button>
               <a className="search-reset" href="/arama">Temizle</a>
             </form>
@@ -112,7 +92,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {result.items.length > 0 ? (
               <>
                 <div className="catalog-grid">
-                  {result.items.map((product) => <StoreProductCard product={product} key={product.id} />)}
+                  {result.items.map((product) => <StoreProductCard product={product} ratings={ratings} key={product.id} />)}
                 </div>
                 {result.totalPages > 1 && (
                   <nav className="catalog-pagination" aria-label="Arama sonuç sayfaları">

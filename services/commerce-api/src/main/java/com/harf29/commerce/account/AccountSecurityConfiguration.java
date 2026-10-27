@@ -44,11 +44,12 @@ public class AccountSecurityConfiguration {
                 .requestMatchers("/api/v1/catalog/**").permitAll()
                 .requestMatchers("/api/v1/search/**").permitAll()
                 .requestMatchers("/api/v1/pricing/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/cart/reorder/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/cart/**", "/api/v1/cart").permitAll()
                 .requestMatchers("/api/v1/checkout/**", "/api/v1/checkout").hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/orders/**", "/api/v1/orders").hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.GET, "/api/v1/account/csrf").permitAll()
-                .requestMatchers("/api/v1/admin/auth/login").permitAll()
+                .requestMatchers("/api/v1/admin/auth/login", "/api/v1/admin/auth/login/2fa").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("STAFF")
                 .requestMatchers(
                     "/api/v1/account/register",
@@ -56,7 +57,10 @@ public class AccountSecurityConfiguration {
                     "/api/v1/account/verify-email",
                     "/api/v1/account/verification/resend",
                     "/api/v1/account/password/reset/request",
-                    "/api/v1/account/password/reset/confirm"
+                    "/api/v1/account/password/reset/confirm",
+                    "/api/v1/account/email-change/confirm",
+                    "/api/v1/account/email-change/cancel",
+                    "/api/v1/account/email-change/undo"
                 ).permitAll()
                 .requestMatchers("/api/v1/account/**").hasRole("CUSTOMER")
                 .anyRequest().permitAll()

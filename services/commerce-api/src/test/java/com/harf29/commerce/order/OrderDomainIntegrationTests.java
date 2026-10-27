@@ -22,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,19 +29,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
 class OrderDomainIntegrationTests {
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -55,6 +47,8 @@ class OrderDomainIntegrationTests {
         registry.add("checkout.terms-version", () -> "terms-order-test-v1");
         registry.add("checkout.draft-ttl-hours", () -> "24");
         registry.add("order.reservation-ttl-minutes", () -> "15");
+        registry.add("order.reservation-expiry.worker.enabled", () -> "true"); // off by default in tests; this class drives it
+        registry.add("order.reservation-expiry.worker.initial-delay-ms", () -> "3600000");
         registry.add("order.reconciliation-base-backoff-seconds", () -> "1");
         registry.add("order.reconciliation-max-backoff-seconds", () -> "8");
         registry.add("order.reconciliation-max-attempts", () -> "3");
@@ -69,6 +63,9 @@ class OrderDomainIntegrationTests {
     @Autowired ReconciliationQueueService reconciliationQueue;
     @Autowired ReconciliationRepository reconciliationRepository;
     @Autowired PaymentAttemptRepository paymentAttempts;
+    @Autowired OrderRepository orderRepository;
+    @Autowired com.harf29.commerce.pricing.PricingService pricing;
+    @Autowired ReservationExpiryScheduledWorker expiryWorker;
 
     @BeforeEach
     void cleanAndSeed() {
@@ -77,8 +74,10 @@ class OrderDomainIntegrationTests {
         jdbc.update("delete from inventory_reservations");
         jdbc.update("delete from commerce_order_events");
         jdbc.update("delete from commerce_shipments");
+        jdbc.update("delete from commerce_order_promotions");
         jdbc.update("delete from commerce_order_lines");
         jdbc.update("delete from commerce_orders");
+        jdbc.update("delete from pricing_promotions");
         jdbc.update("delete from checkout_drafts");
         jdbc.update("delete from commerce_cart_items");
         jdbc.update("delete from commerce_carts");
@@ -168,6 +167,107 @@ class OrderDomainIntegrationTests {
             orders.prepare(customer.accountId(), "different-key-for-same-checkout")
         ).isInstanceOf(OrderException.class)
             .hasMessageContaining("zaten aktif");
+    }
+
+    @Test
+    void automaticPromotionIsSnapshottedOnOrderAndLinesAndSurvivesRuleEdits() throws Exception {
+        jdbc.update("""
+            insert into pricing_promotions(name, promo_type, target_scope, percent_off, starts_at, ends_at,
+                                           is_active, priority, stackable_with_coupon)
+            values ('Kategori %20 indirim', 'PERCENT_OFF', 'CATEGORY', 20.00,
+                    now() - interval '1 hour', now() + interval '1 day', true, 1, false)
+            """);
+        jdbc.update("""
+            insert into pricing_promotion_targets(promotion_id, target_key)
+            select id, 'order-category' from pricing_promotions
+            """);
+        ReadyCustomer customer = readyCustomer("promo-order@example.test", "PromoPass-123", "Promo Mahallesi 13");
+
+        var first = orders.prepare(customer.accountId(), "order-promo-key-0001");
+        var replay = orders.prepare(customer.accountId(), "order-promo-key-0001");
+        assertThat(replay.orderKey()).isEqualTo(first.orderKey());
+
+        var order = jdbc.queryForMap("""
+            select discount, promotion_discount, grand_total, merchandise_gross
+            from commerce_orders where order_key = ?
+            """, first.orderKey());
+        assertThat((BigDecimal) order.get("merchandise_gross")).isEqualByComparingTo("100.00");
+        assertThat((BigDecimal) order.get("discount")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) order.get("promotion_discount")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) order.get("grand_total")).isEqualByComparingTo("159.90");
+
+        var line = jdbc.queryForMap("""
+            select l.promotion_id, l.promotion_name, l.promotion_discount, l.discount, l.gross, l.original_gross
+            from commerce_order_lines l join commerce_orders o on o.id = l.order_id where o.order_key = ?
+            """, first.orderKey());
+        long promotionId = jdbc.queryForObject("select id from pricing_promotions", Long.class);
+        assertThat(((Number) line.get("promotion_id")).longValue()).isEqualTo(promotionId);
+        assertThat(line.get("promotion_name")).isEqualTo("Kategori %20 indirim");
+        assertThat((BigDecimal) line.get("promotion_discount")).isEqualByComparingTo("20.00");
+        assertThat((BigDecimal) line.get("gross")).isEqualByComparingTo("80.00");
+        assertThat(jdbc.queryForObject(
+            "select count(*) from commerce_order_promotions op join commerce_orders o on o.id = op.order_id where o.order_key = ?",
+            Long.class, first.orderKey())).isEqualTo(1L);
+
+        // Later rule edits never rewrite history.
+        jdbc.update("update pricing_promotions set name = 'Yeni ad', percent_off = 50.00, is_active = false");
+        assertThat(jdbc.queryForObject(
+            "select promotion_name from commerce_order_promotions op join commerce_orders o on o.id = op.order_id where o.order_key = ?",
+            String.class, first.orderKey())).isEqualTo("Kategori %20 indirim");
+        assertThat(jdbc.queryForObject(
+            "select op.discount from commerce_order_promotions op join commerce_orders o on o.id = op.order_id where o.order_key = ?",
+            BigDecimal.class, first.orderKey())).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    void preparingOrderConsumesCouponOnceAndReplayDoesNotDoubleCount() throws Exception {
+        jdbc.update("""
+            insert into pricing_coupons(
+                code, discount_type, discount_value, starts_at, ends_at,
+                max_uses, used_count, is_active
+            )
+            values ('ORDER10', 'PERCENT', 10.00, now() - interval '5 minutes',
+                    now() + interval '1 hour', 1, 0, true)
+            """);
+
+        ReadyCustomer customer = readyCustomer(
+            "coupon-order@example.test",
+            "CouponPass-123",
+            "Coupon Mahallesi 13"
+        );
+
+        mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", "ORDER10")))
+        ).andExpect(status().isOk());
+
+        mvc.perform(
+            post("/api/v1/checkout/terms")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new TermsAcceptance(
+                    "terms-order-test-v1",
+                    true
+                )))
+        ).andExpect(status().isOk());
+
+        var prepared = orders.prepare(customer.accountId(), "coupon-order-key-0001");
+        assertThat(prepared.grandTotal()).isEqualByComparingTo("169.90");
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'ORDER10'",
+            Integer.class
+        )).isEqualTo(1);
+
+        var replay = orders.prepare(customer.accountId(), "coupon-order-key-0001");
+        assertThat(replay.idempotentReplay()).isTrue();
+        assertThat(jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'ORDER10'",
+            Integer.class
+        )).isEqualTo(1);
     }
 
     @Test
@@ -298,6 +398,7 @@ class OrderDomainIntegrationTests {
         );
 
         assertThat(late.orderStatus()).isEqualTo("PAYMENT_REVIEW");
+        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations", Integer.class)).isZero();
         assertThat(late.paymentStatus()).isEqualTo("LATE_CAPTURED");
         assertThat(late.reconciliationRequired()).isTrue();
 
@@ -322,6 +423,148 @@ class OrderDomainIntegrationTests {
         reconciliationQueue.complete(claimedAgain.id());
         assertThat(reconciliationRepository.findByAttempt(attemptId).orElseThrow().status())
             .isEqualTo("DONE");
+    }
+
+    @Test
+    void scheduledWorkerExpiresDueOrderAndReleasesCouponExactlyOnce() throws Exception {
+        var prepared = prepareCouponOrder("worker-coupon@example.test", "worker-coupon-key-0001");
+        assertThat(couponUsedCount()).isEqualTo(1);
+
+        // Not yet due: the worker must leave it alone.
+        expiryWorker.poll();
+        assertThat(orderStatus(prepared.orderKey())).isEqualTo("AWAITING_PAYMENT");
+        assertThat(couponUsedCount()).isEqualTo(1);
+
+        backdateReservation(prepared.orderKey());
+        expiryWorker.poll();
+        assertThat(orderStatus(prepared.orderKey())).isEqualTo("EXPIRED");
+        assertThat(couponUsedCount()).isZero();
+        assertThat(jdbc.queryForObject("""
+            select count(*) from notification_outbox
+            where template_key = 'ORDER_EXPIRED' and payload ->> 'orderKey' = ?
+            """, Long.class, prepared.orderKey())).isEqualTo(1L);
+
+        // Retry / second instance must not decrement again.
+        expiryWorker.poll();
+        assertThat(couponUsedCount()).isZero();
+
+        // The customer can order the same checkout again after expiry.
+        assertThat(orderRepository.findActiveByCheckout(
+            jdbc.queryForObject("select checkout_draft_id from commerce_orders where order_key = ?",
+                Long.class, prepared.orderKey())
+        )).isEmpty();
+    }
+
+    @Test
+    void couponReleaseNeverGoesBelowZeroAndIsIdempotent() throws Exception {
+        var prepared = prepareCouponOrder("release-coupon@example.test", "release-coupon-key-0001");
+        backdateReservation(prepared.orderKey());
+        assertThat(expiryService.expireDue(50)).isEqualTo(1);
+        assertThat(couponUsedCount()).isZero();
+
+        jdbc.update("update pricing_coupons set used_count = 0 where code = 'ORDER10'");
+        assertThat(pricing.releaseCoupon("order:" + prepared.orderKey())).isFalse();
+        assertThat(couponUsedCount()).isZero();
+        assertThat(pricing.releaseCoupon("order:does-not-exist")).isFalse();
+    }
+
+    @Test
+    void capturingPaymentEnqueuesSearchReindexForProduct() throws Exception {
+        ReadyCustomer customer = readyCustomer(
+            "search-stock@example.test",
+            "SearchPass-123",
+            "Search Mahallesi 13"
+        );
+        var prepared = orders.prepare(customer.accountId(), "search-stock-key-0001");
+        jdbc.update("delete from search_index_outbox");
+
+        paymentDomain.recordCapture(
+            prepared.paymentAttemptKey(), "TEST_PROVIDER", "provider-search-1",
+            "capture-search-1", prepared.grandTotal(), "TRY"
+        );
+
+        assertThat(jdbc.queryForObject("""
+            select count(*) from search_index_outbox o
+            join catalog_skus s on s.product_id = o.product_id
+            where s.sku_code = 'ORDER-SKU-1' and o.status = 'READY'
+            """, Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void paidOrderIsNeverDowngradedToPaymentReview() throws Exception {
+        ReadyCustomer customer = readyCustomer(
+            "no-downgrade@example.test",
+            "NoDowngrade-123",
+            "Downgrade Mahallesi 13"
+        );
+        var prepared = orders.prepare(customer.accountId(), "no-downgrade-key-0001");
+        paymentDomain.recordCapture(
+            prepared.paymentAttemptKey(), "TEST_PROVIDER", "provider-nd-1",
+            "capture-nd-1", prepared.grandTotal(), "TRY"
+        );
+        long orderId = jdbc.queryForObject(
+            "select id from commerce_orders where order_key = ?", Long.class, prepared.orderKey());
+
+        assertThat(orderRepository.markPaymentReview(orderId, OffsetDateTime.now(ZoneOffset.UTC)))
+            .isFalse();
+        assertThat(orderStatus(prepared.orderKey())).isEqualTo("PAID");
+
+        // Legitimate late-payment path still works for an expired order.
+        jdbc.update("update commerce_orders set status = 'EXPIRED' where id = ?", orderId);
+        assertThat(orderRepository.markPaymentReview(orderId, OffsetDateTime.now(ZoneOffset.UTC)))
+            .isTrue();
+        assertThat(orderStatus(prepared.orderKey())).isEqualTo("PAYMENT_REVIEW");
+    }
+
+    private com.harf29.commerce.order.OrderService.PreparedOrder prepareCouponOrder(
+        String email,
+        String idempotencyKey
+    ) throws Exception {
+        jdbc.update("""
+            insert into pricing_coupons(
+                code, discount_type, discount_value, starts_at, ends_at,
+                max_uses, used_count, is_active
+            )
+            values ('ORDER10', 'PERCENT', 10.00, now() - interval '5 minutes',
+                    now() + interval '1 hour', 5, 0, true)
+            """);
+        ReadyCustomer customer = readyCustomer(email, "CouponPass-123", "Coupon Mahallesi 13");
+        mvc.perform(
+            put("/api/v1/checkout/delivery")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new DeliverySelection("STANDARD", "ORDER10")))
+        ).andExpect(status().isOk());
+        mvc.perform(
+            post("/api/v1/checkout/terms")
+                .cookie(sessionCookie(customer.session()), csrfCookie())
+                .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new TermsAcceptance("terms-order-test-v1", true)))
+        ).andExpect(status().isOk());
+        return orders.prepare(customer.accountId(), idempotencyKey);
+    }
+
+    private int couponUsedCount() {
+        return jdbc.queryForObject(
+            "select used_count from pricing_coupons where code = 'ORDER10'", Integer.class);
+    }
+
+    private String orderStatus(String orderKey) {
+        return jdbc.queryForObject(
+            "select status from commerce_orders where order_key = ?", String.class, orderKey);
+    }
+
+    private void backdateReservation(String orderKey) {
+        jdbc.update("""
+            update inventory_reservations set expires_at = now() - interval '1 minute'
+            where order_id = (select id from commerce_orders where order_key = ?)
+            """, orderKey);
+        jdbc.update("""
+            update commerce_orders set reservation_expires_at = now() - interval '1 minute'
+            where order_key = ?
+            """, orderKey);
     }
 
     @Test
@@ -352,6 +595,66 @@ class OrderDomainIntegrationTests {
             "USD"
         )).isInstanceOf(OrderException.class)
             .hasMessageContaining("para birimi");
+    }
+
+    @Autowired com.harf29.commerce.checkout.CheckoutService checkoutService;
+    @Autowired com.harf29.commerce.invoicing.InvoicePreparationService invoices;
+
+    @Test
+    void billingProfileIsValidatedSnapshottedAndPreparedExactlyOnce() throws Exception {
+        ReadyCustomer customer = readyCustomer("billing@example.test", "BillingPass-123", "Fatura test adresi");
+        var profile = new com.harf29.commerce.invoicing.BillingProfile("BUSINESS", "Test Şirketi", "Test Vergi Dairesi", "1234567890");
+        var invalid = java.util.Map.of("shippingAddressId", customer.addressId(), "billingAddressId", customer.addressId(),
+            "billingProfile", java.util.Map.of("type", "BUSINESS", "companyName", "Eksik firma"));
+        mvc.perform(put("/api/v1/checkout/addresses").cookie(sessionCookie(customer.session()), csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(invalid))).andExpect(status().isBadRequest());
+        var body = java.util.Map.of("shippingAddressId", customer.addressId(), "billingAddressId", customer.addressId(), "billingProfile", profile);
+        mvc.perform(put("/api/v1/checkout/addresses").cookie(sessionCookie(customer.session()))
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isForbidden());
+        MvcResult saved = mvc.perform(put("/api/v1/checkout/addresses").cookie(sessionCookie(customer.session()), csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(saved.getResponse().getContentAsString()).path("billingProfile").path("companyName").asText()).isEqualTo("Test Şirketi");
+        checkoutService.saveDelivery(customer.accountId(), "STANDARD", null);
+        checkoutService.acceptTerms(customer.accountId(), "terms-order-test-v1", true);
+        var prepared = orders.prepare(customer.accountId(), "invoice-snapshot-test-01");
+        Long id = jdbc.queryForObject("select id from commerce_orders where order_key = ?", Long.class, prepared.orderKey());
+        assertThatThrownBy(() -> invoices.preparePaid(id, null)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        checkoutService.saveAddresses(customer.accountId(), customer.addressId(), customer.addressId(), com.harf29.commerce.invoicing.BillingProfile.individual());
+        assertThat(jdbc.queryForObject("select billing_profile_snapshot->>'companyName' from commerce_orders where id = ?", String.class, id)).isEqualTo("Test Şirketi");
+        assertThat(checkoutService.get(customer.accountId()).billingProfile().type()).isEqualTo("INDIVIDUAL");
+        paymentDomain.recordCapture(prepared.paymentAttemptKey(), "TEST_PROVIDER", "invoice-provider-1", "invoice-capture-1", prepared.grandTotal(), "TRY");
+        paymentDomain.recordCapture(prepared.paymentAttemptKey(), "TEST_PROVIDER", "invoice-provider-1", "invoice-capture-1", prepared.grandTotal(), "TRY");
+        invoices.preparePaid(id, null);
+        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations where order_id = ?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from staff_audit_events where action = 'INVOICE_PREPARED' and target_key = ?", Integer.class, prepared.orderKey())).isEqualTo(1);
+        assertThat(invoices.customerStatus(id).status()).isEqualTo("WAITING_PROVIDER");
+        assertThat(invoices.customerStatus(id).documentAvailable()).isFalse();
+        Session other = registerVerifyAndLogin("billing-other@example.test", "OtherBillingPass-123");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/account/orders/" + prepared.orderKey())
+            .cookie(sessionCookie(other))).andExpect(status().isNotFound());
+        MvcResult own = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/account/orders/" + prepared.orderKey())
+            .cookie(sessionCookie(customer.session()))).andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(own.getResponse().getContentAsString()).path("invoice").path("documentAvailable").asBoolean()).isFalse();
+        assertThat(own.getResponse().getContentAsString()).doesNotContain("1234567890");
+    }
+
+    @Test
+    void concurrentPreparationAndHistoricalMissingInformationStaySafe() throws Exception {
+        ReadyCustomer customer = readyCustomer("legacy-invoice@example.test", "LegacyInvoicePass-123", "Eski fatura test adresi");
+        var order = orders.prepare(customer.accountId(), "legacy-invoice-test-01");
+        Long id = jdbc.queryForObject("select id from commerce_orders where order_key = ?", Long.class, order.orderKey());
+        // Simulate a paid order imported before V12; never infer its profile from today's customer data.
+        jdbc.update("update commerce_orders set status='PAID', billing_profile_snapshot=null where id=?", id);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var a = executor.submit(() -> invoices.preparePaid(id, null));
+            var b = executor.submit(() -> invoices.preparePaid(id, null));
+            a.get(); b.get();
+        }
+        assertThat(invoices.customerStatus(id).status()).isEqualTo("NEEDS_INFORMATION");
+        assertThat(jdbc.queryForObject("select count(*) from invoice_preparations where order_id=?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select billing_profile_snapshot::text from commerce_orders where id=?", String.class, id)).isNull();
     }
 
     private ReadyCustomer readyCustomer(

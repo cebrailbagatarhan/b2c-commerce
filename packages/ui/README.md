@@ -1,10 +1,12 @@
 # UI
 
-Storefront ve admin tarafından paylaşılacak 29 Harf React tasarım sistemi.
+Storefront ve admin tarafından paylaşılacak React tasarım sistemi.
 
 ## Marka kararı
 
-Mevcut `public/dist/img/logo.svg` incelendi: 29 Harf işaretini taşıyor ancak alt metni **“AVM B2B”**. Yeni B2C storefront için doğrudan kullanılmıyor. Yetkili B2C logo varlığı sağlanana kadar `BrandLogo` bileşenindeki geçici **29 Harf AVM** yazı markası kullanılacak.
+Gerçek marka adı henüz kararlaştırılmadı (kullanıcı kararı, 20 Ekim 2026): varsayılan ad **Örnek Mağaza**. Ad, kısa ad ve baş harfler tek yerde, `src/brand.ts` içinde tutulur (`@29harf/ui/brand`); storefront ve admin buradan okur. Ortam değişkenleri ve öncelik sırası: `STORE_BRAND_NAME` (sunucu) > `NEXT_PUBLIC_STORE_BRAND_NAME` (derleme zamanında istemciye gömülür) > varsayılan; kısa ad için `STORE_BRAND_SHORT_NAME`, baş harfler için `STORE_BRAND_INITIALS` (`NEXT_PUBLIC_` karşılıklarıyla). Sunucu ve istemci metni ayrışmasın diye ikisini aynı değere ayarlayın. `BrandLogo` baş harflerden üretilen yalın bir SVG işaret ve kısa adı gösterir; onaylı logo gelince yalnız `brand-logo.tsx` ve `brand-mark.ts` değişir.
+
+Renklerin tek kaynağı `src/tokens.css`: geçici mavi `#419CDB`, mor `#5050DB`, magenta `#B820CF`; okunaklı buton/metin için koyu mor `#5140B8` ve vurgu `#8E279C`. Bunlar resmî Pantone değerleri iddiası taşımaz. Açık logo mavisi üzerinde küçük beyaz metin kullanılmaz; hero daha koyu bir geçiş kullanır. Başarı yeşili ve hata kırmızısı anlamlarını korur. Kontrast testi renkleri sabit eski değerlerden değil tarayıcıda uygulanmış CSS token'larından okur.
 
 ## İçerik
 

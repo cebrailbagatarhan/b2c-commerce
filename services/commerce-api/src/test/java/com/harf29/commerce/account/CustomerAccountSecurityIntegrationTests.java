@@ -15,24 +15,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
 class CustomerAccountSecurityIntegrationTests {
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
     @DynamicPropertySource
     static void accountProperties(DynamicPropertyRegistry registry) {
@@ -41,6 +33,7 @@ class CustomerAccountSecurityIntegrationTests {
         registry.add("account.session-cookie-name", () -> "29harf_session");
         registry.add("account.cookie-secure", () -> "false");
         registry.add("account.login-max-attempts", () -> "3");
+        registry.add("account.login-email-max-attempts", () -> "5");
         registry.add("account.register-max-attempts", () -> "10");
         registry.add("account.reset-max-attempts", () -> "10");
     }
@@ -48,6 +41,8 @@ class CustomerAccountSecurityIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired AccountRateLimitService rateLimits;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void clean() {
@@ -282,6 +277,76 @@ class CustomerAccountSecurityIntegrationTests {
                     {"email":"rate-limit@example.test","password":"WrongPassword-123"}
                     """)
         ).andExpect(status().isTooManyRequests());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions failedLoginFrom(String remote, String forwarded) throws Exception {
+        var request = post("/api/v1/account/login")
+            .cookie(csrfCookie())
+            .header(AccountCsrfFilter.HEADER_NAME, csrfToken())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"email":"spoof@example.test","password":"WrongPassword-123"}
+                """)
+            .with(r -> { r.setRemoteAddr(remote); return r; });
+        if (forwarded != null) request.header("X-Forwarded-For", forwarded);
+        return mvc.perform(request);
+    }
+
+    @Test
+    void spoofedForwardedForFromUntrustedPeerDoesNotBypassLoginLimit() throws Exception {
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            failedLoginFrom("203.0.113.9", "198.51.100." + attempt).andExpect(status().isUnauthorized());
+        }
+        failedLoginFrom("203.0.113.9", "198.51.100.200").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void perEmailBucketBlocksRotatingClientAddresses() throws Exception {
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            failedLoginFrom("203.0.113." + attempt, null).andExpect(status().isUnauthorized());
+        }
+        failedLoginFrom("203.0.113.100", null).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void csrfRefreshReusesCookieSoOtherTabsRemainValid() throws Exception {
+        MvcResult first = mvc.perform(get("/api/v1/account/csrf"))
+            .andExpect(status().isOk()).andReturn();
+        String token = json.readTree(first.getResponse().getContentAsString()).path("token").asText();
+        MvcResult second = mvc.perform(get("/api/v1/account/csrf")
+            .cookie(new Cookie(AccountCsrfFilter.COOKIE_NAME, token)))
+            .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(second.getResponse().getContentAsString()).path("token").asText())
+            .isEqualTo(token);
+        mvc.perform(post("/api/v1/account/password/reset/request")
+            .cookie(new Cookie(AccountCsrfFilter.COOKIE_NAME, token))
+            .header(AccountCsrfFilter.HEADER_NAME, token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"missing@example.test\"}"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void attemptAndBlockSurviveCallerRollbackAndWindowRollover() {
+        var outer = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> outer.executeWithoutResult(status -> {
+            rateLimits.consume("regression", "subject", 1);
+            throw new IllegalArgumentException("business validation failed");
+        })).isInstanceOf(IllegalArgumentException.class);
+        String key = new TokenCodec().sha256("regression:subject");
+        assertThat(jdbc.queryForObject("select attempts from customer_auth_rate_limits where scope_key = ?",
+            Integer.class, key)).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> rateLimits.consume("regression", "subject", 1))
+            .isInstanceOf(AccountRateLimitException.class);
+        assertThat(jdbc.queryForObject("select blocked_until > now() from customer_auth_rate_limits where scope_key = ?",
+            Boolean.class, key)).isTrue();
+        jdbc.update("update customer_auth_rate_limits set window_started_at = now() - interval '1 hour' where scope_key = ?", key);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> rateLimits.consume("regression", "subject", 1))
+            .isInstanceOf(AccountRateLimitException.class);
+        jdbc.update("update customer_auth_rate_limits set blocked_until = now() - interval '1 second' where scope_key = ?", key);
+        rateLimits.consume("regression", "subject", 1);
+        assertThat(jdbc.queryForObject("select attempts from customer_auth_rate_limits where scope_key = ?",
+            Integer.class, key)).isEqualTo(1);
     }
 
     private Session registerVerifyAndLogin(String email, String password) throws Exception {

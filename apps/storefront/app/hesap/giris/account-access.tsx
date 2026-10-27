@@ -1,11 +1,12 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { FormEvent, useState } from "react";
 import { Button } from "@29harf/ui";
 import { accountMutation, type PublicAccount } from "@/lib/account-client";
 
 type RegisterResult = {
-  account: PublicAccount;
+  accepted: boolean;
   testVerificationToken?: string | null;
 };
 
@@ -48,7 +49,7 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
           window.location.href = nextHref ?? "/hesabim?new=1";
           return;
         }
-        setMessage("Hesap oluşturuldu. Doğrulama bağlantısını e-posta adresine gönderdik.");
+        setMessage("Doğrulama bağlantısı e-postana gönderildi. E-postandaki bağlantıyı açtıktan sonra giriş yapabilirsin. Bu adresle daha önce hesap açtıysan e-postanda nasıl devam edeceğin yazıyor.");
         return;
       }
 
@@ -120,20 +121,20 @@ export function AccountAccess({ nextHref = null }: { nextHref?: string | null })
   return (
     <section className="account-access">
       <div className="account-access__intro">
-        <span>29 Harf hesabı</span>
+        <span>{brand.name} hesabı</span>
         <h1>Adreslerini ve favorilerini tek yerde tut.</h1>
         <p>Gerçek e-posta adresinle hesap oluşturabilirsin. Üyelik ve parola işlemlerinde tek kullanımlık doğrulama bağlantısı gönderilir.</p>
         <div className="account-security-note">
-          <strong>Güvenlik modeli</strong>
-          <span>HttpOnly session cookie · CSRF koruması · BCrypt · rate limit · nesne sahipliği</span>
+          <strong>Hesabın sana özel</strong>
+          <span>Adreslerini yönet, favorilerini kaydet ve siparişlerini takip et.</span>
         </div>
       </div>
 
       <div className="account-access__panel">
-        <div className="account-tabs" role="tablist" aria-label="Hesap işlemleri">
-          <button type="button" aria-selected={mode === "login"} onClick={() => setMode("login")}>Giriş</button>
-          <button type="button" aria-selected={mode === "register"} onClick={() => setMode("register")}>Üye ol</button>
-          <button type="button" aria-selected={mode === "reset"} onClick={() => setMode("reset")}>Parola</button>
+        <div className="account-tabs" role="group" aria-label="Hesap işlemleri">
+          <button type="button" aria-pressed={mode === "login"} onClick={() => { setMode("login"); setMessage(""); setResetToken(""); setPassword(""); }}>Giriş</button>
+          <button type="button" aria-pressed={mode === "register"} onClick={() => { setMode("register"); setMessage(""); setResetToken(""); setPassword(""); }}>Üye ol</button>
+          <button type="button" aria-pressed={mode === "reset"} onClick={() => { setMode("reset"); setMessage(""); setResetToken(""); setPassword(""); }}>Parola</button>
         </div>
 
         <form onSubmit={submit}>

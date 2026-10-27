@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
 import { FormEvent, useState } from "react";
 import { Button } from "@29harf/ui";
 import { accountMutation } from "@/lib/account-client";
@@ -37,7 +38,7 @@ export function PasswordResetClient({ token }: { token: string }) {
 
   return (
     <section className="account-section account-link-result">
-      <span>29 Harf hesabı</span>
+      <span>{brand.name} hesabı</span>
       <h1>Parola yenile</h1>
       {message && <p className="account-message" role="status">{message}</p>}
       {!done && token && (

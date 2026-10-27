@@ -2,15 +2,23 @@ name: Platform CI
 
 on:
   pull_request:
-    paths: ["apps/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
+    paths: ["apps/**", "services/**", "packages/**", "contracts/**", "infra/**", "package.json", ".dockerignore", "scripts/release/**", ".github/workflows/platform-ci.yml"]
   push:
     branches: [main]
-    paths: ["apps/**", "services/**", "contracts/**", "infra/**", ".github/workflows/platform-ci.yml"]
+    paths: ["apps/**", "services/**", "packages/**", "contracts/**", "infra/**", "package.json", ".dockerignore", "scripts/release/**", ".github/workflows/platform-ci.yml"]
 
 permissions:
   contents: read
 
 jobs:
+  postgres-persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify volume persistence and isolated backup restore
+        run: bash infra/verify-postgres-persistence.sh
+
   storefront:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -21,11 +29,14 @@ jobs:
         with: { node-version: "24.21.0" }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run build
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Verify design system in browser
         run: npm run test:ui
+      - name: Verify co-purchase shelf and recently viewed (fixture storefront, mock API)
+        run: npx playwright test --config playwright.recommendations.config.ts
       - name: Upload design system screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -44,7 +55,23 @@ jobs:
         with: { node-version: "24.21.0" }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run build
+
+      - name: Install admin browser test dependencies
+        working-directory: apps/storefront
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium for admin review
+        working-directory: apps/storefront
+        run: npx playwright install --with-deps chromium
+      - name: Verify admin mobile layout and failure handling
+        working-directory: apps/storefront
+        run: npx playwright test --config playwright.admin.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-browser-review
+          path: apps/storefront/test-results/
 
   contract:
     runs-on: ubuntu-latest
@@ -58,9 +85,68 @@ jobs:
       - run: npm run generate
       - run: npm run typecheck
 
+  release-scripts:
+    # N21: the release scripts are code. Pinned shellcheck (checksum verified) must be clean on scripts/release.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SHELLCHECK_VERSION: "0.10.0"
+      SHELLCHECK_SHA256: "6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned shellcheck
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shellcheck" && cd "$RUNNER_TEMP/shellcheck"
+          curl -fsSL -o shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  shellcheck.tar.xz" | sha256sum -c -
+          tar xJf shellcheck.tar.xz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          echo "$RUNNER_TEMP/shellcheck" >> "$GITHUB_PATH"
+      - name: Shellcheck scripts/release
+        run: shellcheck -x scripts/release/*.sh
+
+  observability-rules:
+    # N21: Prometheus alert rules are code. Pinned promtool/amtool (checksum verified) validate the rule
+    # syntax and run the synthetic-series unit tests in infra/observability/alerts.test.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PROMETHEUS_VERSION: "3.5.5"
+      PROMETHEUS_SHA256: "64d0beab873272b861a91df41668bc852c7e2e5b23f75c16059fb15b5630c577"
+      ALERTMANAGER_VERSION: "0.28.1"
+      ALERTMANAGER_SHA256: "5ac7ab5e4b8ee5ce4d8fb0988f9cb275efcc3f181b4b408179fafee121693311"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned promtool and amtool
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/obs" && cd "$RUNNER_TEMP/obs"
+          curl -fsSL -o prometheus.tgz "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
+          echo "${PROMETHEUS_SHA256}  prometheus.tgz" | sha256sum -c -
+          tar xzf prometheus.tgz --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
+          curl -fsSL -o alertmanager.tgz "https://github.com/prometheus/alertmanager/releases/download/v${ALERTMANAGER_VERSION}/alertmanager-${ALERTMANAGER_VERSION}.linux-amd64.tar.gz"
+          echo "${ALERTMANAGER_SHA256}  alertmanager.tgz" | sha256sum -c -
+          tar xzf alertmanager.tgz --strip-components=1 "alertmanager-${ALERTMANAGER_VERSION}.linux-amd64/amtool"
+          echo "$RUNNER_TEMP/obs" >> "$GITHUB_PATH"
+      - name: Check alert rules and configs
+        working-directory: infra/observability
+        run: |
+          promtool check rules alerts.yml
+          promtool check config --syntax-only prometheus.yml
+          amtool check-config alertmanager.yml
+      - name: Unit-test alert rules
+        working-directory: infra/observability
+        run: promtool test rules alerts.test.yml
+      - name: Every alert links to an existing runbook section
+        run: |
+          set -euo pipefail
+          for anchor in $(grep -o 'N21_CANLI_VERITABANI.md#[a-z0-9-]*' infra/observability/alerts.yml | sed 's/.*#//' | sort -u); do
+            grep -q "id=\"${anchor}\"" docs/gpt-5.6/N21_CANLI_VERITABANI.md || { echo "Missing runbook anchor: ${anchor}"; exit 1; }
+          done
+
   commerce-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18.6-alpine
@@ -138,10 +224,19 @@ jobs:
       COMMERCE_API_SERVER_URL: http://127.0.0.1:8081
       ACCOUNT_PREVIEW_MODE: "true"
       ACCOUNT_EXPOSE_TEST_TOKENS: "true"
+      # CI registers/logs in many accounts from one address; production defaults stay strict.
+      ACCOUNT_IP_LOGIN_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_REGISTER_MAX_ATTEMPTS: "100000"
+      ACCOUNT_IP_RESET_MAX_ATTEMPTS: "100000"
+      STAFF_IP_LOGIN_MAX_ATTEMPTS: "100000"
       ACCOUNT_COOKIE_SECURE: "false"
       ACCOUNT_SESSION_COOKIE_NAME: 29harf_session
       CART_COOKIE_SECURE: "false"
       CART_COOKIE_NAME: 29harf_cart
+      STAFF_BOOTSTRAP_EMAIL: editorial-browser@example.test
+      STAFF_BOOTSTRAP_PASSWORD: EditorialBrowser-Test-1234
+      STAFF_COOKIE_SECURE: "false"
+      STAFF_SESSION_COOKIE_NAME: 29harf_staff
       CHECKOUT_TERMS_VERSION: terms-ci-v1
       CHECKOUT_DRAFT_TTL_HOURS: "24"
     steps:
@@ -193,12 +288,60 @@ jobs:
       - name: Build storefront in API mode
         working-directory: apps/storefront
         run: npm run build
+      # N21 release smoke script against the real API + built storefront (admin is not built in this job).
+      # Own port: Playwright starts its own server on 3000 and refuses to reuse one.
+      - name: Release smoke test (API + storefront)
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd apps/storefront && PORT=3100 npx next start -p 3100 > /tmp/smoke-storefront.log 2>&1 & echo $! > /tmp/smoke-storefront.pid)
+          trap 'kill "$(cat /tmp/smoke-storefront.pid)" 2>/dev/null || true' EXIT
+          SMOKE_SKIP_ADMIN=1 API_URL=http://127.0.0.1:8081 STOREFRONT_URL=http://127.0.0.1:3100 \
+            bash scripts/release/smoke.sh || { cat /tmp/smoke-storefront.log; exit 1; }
       - name: Install Playwright Chromium
         working-directory: apps/storefront
         run: npx playwright install --with-deps chromium
       - name: Verify DB to API to storefront and customer account
         working-directory: apps/storefront
         run: npm run test:ui -- --grep "DB to API to storefront|customer account|server cart|checkout flow"
+      # N24: a verified review needs a PAID, DELIVERED order line, which no customer flow can create without a
+      # real payment and carrier. The spec therefore prepares and moderates through psql against this job's
+      # PostgreSQL service (installed above); without STOREFRONT_REVIEW_E2E_PSQL it is skipped. One worker:
+      # the spec deletes and republishes reviews, so nothing else may render review data meanwhile.
+      - name: Verify product reviews and server-rendered card ratings against the live API
+        working-directory: apps/storefront
+        env:
+          STOREFRONT_REVIEW_E2E_PSQL: postgresql://commerce:commerce@127.0.0.1:5432/commerce
+        run: npm run test:ui -- --workers=1 e2e/product-reviews-api-integration.spec.ts
+      # The default API above runs with PAYMENT_PROVIDER=disabled (production-like). The demo payment
+      # flow needs the demo provider, so it gets its own API restart with a throwaway webhook secret
+      # generated for this step only. The demo provider refuses to start outside preview mode.
+      - name: Restart commerce API with the demo payment provider (CI only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          old_pid="$(cat /tmp/n07-commerce-api.pid)"
+          kill "$old_pid" 2>/dev/null || true
+          for attempt in {1..30}; do
+            kill -0 "$old_pid" 2>/dev/null || break
+            sleep 1
+          done
+          PAYMENT_PROVIDER=fake PAYMENT_FAKE_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
+            java -jar services/commerce-api/target/commerce-api-0.0.1-SNAPSHOT.jar > /tmp/n07-commerce-api-demo-payment.log 2>&1 &
+          echo $! > /tmp/n07-commerce-api.pid
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:8081/api/v1/payments/config | grep -q '"demo":true'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/n07-commerce-api-demo-payment.log
+          exit 1
+      - name: Verify demo payment flow in browser
+        working-directory: apps/storefront
+        env:
+          PAYMENT_PROVIDER: fake
+        run: npm run test:ui -- --grep "demo payment"
       - name: Upload N07 integration screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -209,10 +352,14 @@ jobs:
             apps/storefront/test-results/n09-customer-account.png
             apps/storefront/test-results/n11-server-cart.png
             apps/storefront/test-results/n12-checkout-mobile.png
+            apps/storefront/test-results/n25-db-comparison.png
+            apps/storefront/test-results/n27-editorial-db-*.png
+            apps/storefront/test-results/n28-variant-db-storefront.png
+            apps/storefront/test-results/n30-*.png
           if-no-files-found: warn
       - name: Show API log on failure
         if: failure()
-        run: cat /tmp/n07-commerce-api.log || true
+        run: cat /tmp/n07-commerce-api.log /tmp/n07-commerce-api-demo-payment.log || true
       - name: Stop commerce API
         if: always()
         shell: bash

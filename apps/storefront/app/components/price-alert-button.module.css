@@ -1,0 +1,12 @@
+.root { display: grid; gap: 6px; margin: 4px 0; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.button:hover { background: rgba(0, 0, 0, 0.05); }
+.button:focus-visible { outline: 3px solid #1a56db; outline-offset: 2px; }
+.button:disabled { opacity: 0.6; cursor: progress; }
+.hint { margin: 0; font-size: 12px; line-height: 1.4; min-height: 1em; }
+.error { padding: 8px 10px; color: #922d22; background: #fff2ef; border-radius: 8px; }
+.form { display: grid; gap: 8px; padding: 10px; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; }
+.form small { font-size: 12px; line-height: 1.4; }
+.field { display: grid; gap: 4px; font-size: 13px; font-weight: 650; }
+.field input { min-height: 44px; padding: 0 10px; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 8px; font: inherit; }
+.field input:focus-visible { outline: 3px solid #1a56db; outline-offset: 2px; }

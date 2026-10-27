@@ -1,5 +1,6 @@
 package com.harf29.commerce.account;
 
+import com.harf29.commerce.security.ClientAddressResolver;
 import com.harf29.commerce.account.AccountService.LoginResult;
 import com.harf29.commerce.account.AccountService.PasswordResetRequestResult;
 import com.harf29.commerce.account.AccountService.PublicAccount;
@@ -35,24 +36,30 @@ public class AccountController {
     private final CustomerFavoriteRepository favorites;
     private final TokenCodec tokens;
     private final AccountProperties properties;
+    private final ClientAddressResolver clientAddresses;
 
     public AccountController(
         AccountService accounts,
         CustomerAddressRepository addresses,
         CustomerFavoriteRepository favorites,
         TokenCodec tokens,
-        AccountProperties properties
+        AccountProperties properties,
+        ClientAddressResolver clientAddresses
     ) {
         this.accounts = accounts;
         this.addresses = addresses;
         this.favorites = favorites;
         this.tokens = tokens;
         this.properties = properties;
+        this.clientAddresses = clientAddresses;
     }
 
     @GetMapping("/csrf")
-    public Map<String, String> csrf(HttpServletResponse response) {
-        String token = tokens.randomToken();
+    public Map<String, String> csrf(HttpServletRequest request, HttpServletResponse response) {
+        String token = SessionAuthenticationFilter.cookie(request, AccountCsrfFilter.COOKIE_NAME);
+        if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) {
+            token = tokens.randomToken();
+        }
         response.addHeader(
             HttpHeaders.SET_COOKIE,
             cookie(AccountCsrfFilter.COOKIE_NAME, token, false, Duration.ofHours(8)).toString()
@@ -92,7 +99,8 @@ public class AccountController {
         LoginResult login = accounts.login(
             request.email(),
             request.password(),
-            clientKey(http)
+            clientKey(http),
+            http.getHeader(HttpHeaders.USER_AGENT)
         );
         response.addHeader(
             HttpHeaders.SET_COOKIE,
@@ -242,10 +250,10 @@ public class AccountController {
     }
 
     @ExceptionHandler(AccountRateLimitException.class)
-    ResponseEntity<Map<String, String>> rateLimited() {
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-            .body(Map.of("error", "Too many attempts. Try again later."));
+    ResponseEntity<Map<String, String>> rateLimited(AccountRateLimitException exception) {
+        return AccountRateLimitResponses.tooManyRequests(exception);
     }
+
 
     private ResponseCookie cookie(
         String name,
@@ -263,11 +271,7 @@ public class AccountController {
     }
 
     private String clientKey(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        String ip = forwarded == null || forwarded.isBlank()
-            ? request.getRemoteAddr()
-            : forwarded.split(",")[0].trim();
-        return ip == null || ip.isBlank() ? "unknown" : ip;
+        return clientAddresses.resolve(request);
     }
 
     public record RegisterRequest(String email, String password) {}

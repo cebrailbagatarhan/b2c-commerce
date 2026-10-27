@@ -25,6 +25,8 @@ public class PaymentDomainService {
     private final CheckoutDraftRepository drafts;
     private final CartRepository carts;
     private final NotificationService notifications;
+    private final com.harf29.commerce.invoicing.InvoicePreparationService invoices;
+    private final com.harf29.commerce.orderexport.OrderExportService orderExports;
 
     public PaymentDomainService(
         PaymentAttemptRepository payments,
@@ -34,8 +36,11 @@ public class PaymentDomainService {
         OrderHistoryRepository history,
         CheckoutDraftRepository drafts,
         CartRepository carts,
-        NotificationService notifications
+        NotificationService notifications,
+        com.harf29.commerce.invoicing.InvoicePreparationService invoices,
+        com.harf29.commerce.orderexport.OrderExportService orderExports
     ) {
+        this.orderExports = orderExports;
         this.payments = payments;
         this.orders = orders;
         this.reservations = reservations;
@@ -44,6 +49,7 @@ public class PaymentDomainService {
         this.drafts = drafts;
         this.carts = carts;
         this.notifications = notifications;
+        this.invoices = invoices;
     }
 
     @Transactional
@@ -92,6 +98,9 @@ public class PaymentDomainService {
             );
             reservations.consume(order.id(), now);
             orders.markPaid(order.id(), now);
+            invoices.preparePaid(order.id(), null);
+            // Same transaction as PAID: a paid order always has exactly one ERP export job.
+            orderExports.enqueueIfPaid(order.id());
             history.addEvent(
                 order.id(),
                 "PAYMENT_CAPTURED",
@@ -114,7 +123,7 @@ public class PaymentDomainService {
                 providerAttemptId,
                 captureReference
             );
-            orders.markPaymentReview(order.id(), now);
+            boolean movedToReview = orders.markPaymentReview(order.id(), now);
             reconciliation.enqueue(order.id(), attempt.id(), LATE_PAYMENT_REASON);
             history.addEvent(
                 order.id(),
@@ -123,18 +132,81 @@ public class PaymentDomainService {
                 "Ödeme rezervasyon süresi sonrasında geldi; operasyon kontrolüne alındı.",
                 "{}"
             );
-            notifications.enqueueOrderEvent(
-                order.id(),
-                "ORDER_PAYMENT_REVIEW",
-                "PAYMENT_REVIEW",
-                Map.of("amount", attempt.amount(), "currency", attempt.currency())
-            );
+            if (movedToReview) {
+                notifications.enqueueOrderEvent(
+                    order.id(),
+                    "ORDER_PAYMENT_REVIEW",
+                    "PAYMENT_REVIEW",
+                    Map.of("amount", attempt.amount(), "currency", attempt.currency())
+                );
+            }
             closeCheckoutAndClearCart(order.checkoutDraftId(), now);
         }
 
         var updatedOrder = orders.lock(order.id());
         var updatedAttempt = payments.lock(attempt.id());
         return outcome(updatedOrder, updatedAttempt, false);
+    }
+
+    /**
+     * The provider reported a payment that cannot be applied automatically (amount or
+     * currency mismatch, a second capture for the same attempt). The order is never marked
+     * PAID; it goes to PAYMENT_REVIEW (unless already PAID) with a reconciliation job.
+     */
+    @Transactional
+    public CaptureOutcome flagForReview(String attemptKey, String reason, String provider) {
+        PaymentAttempt found = payments.findByKey(attemptKey)
+            .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Ödeme denemesi bulunamadı."));
+        PaymentAttempt attempt = payments.lock(found.id());
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        var order = orders.lock(attempt.orderId());
+        if (!"PAID".equals(order.status())) {
+            reservations.expireAllHeld(order.id(), now);
+            boolean moved = orders.markPaymentReview(order.id(), now);
+            if (moved && !"PAYMENT_REVIEW".equals(order.status())) {
+                notifications.enqueueOrderEvent(
+                    order.id(),
+                    "ORDER_PAYMENT_REVIEW",
+                    "PAYMENT_REVIEW",
+                    Map.of("amount", attempt.amount(), "currency", attempt.currency())
+                );
+            }
+            closeCheckoutAndClearCart(order.checkoutDraftId(), now);
+        }
+        reconciliation.enqueue(order.id(), attempt.id(), reason);
+        history.addEvent(
+            order.id(),
+            "PAYMENT_REVIEW",
+            "SYSTEM",
+            "Sağlayıcı bildirimi otomatik uygulanamadı; operasyon kontrolüne alındı.",
+            "{}"
+        );
+        var updatedOrder = orders.lock(order.id());
+        return outcome(updatedOrder, attempt, false);
+    }
+
+    /** Marks an unfinished attempt FAILED or CANCELLED; returns false when it was already final. */
+    @Transactional
+    public boolean recordFailure(String attemptKey, boolean cancelled, String code) {
+        PaymentAttempt found = payments.findByKey(attemptKey)
+            .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Ödeme denemesi bulunamadı."));
+        PaymentAttempt attempt = payments.lock(found.id());
+        if (!java.util.Set.of("CREATED", "PENDING_PROVIDER", "AUTHORIZED").contains(attempt.status())) {
+            return false;
+        }
+        if (cancelled) {
+            payments.markCancelled(attempt.id(), code, "Ödeme müşteri veya sağlayıcı tarafından iptal edildi.");
+        } else {
+            payments.markFailed(attempt.id(), code, "Ödeme sağlayıcı tarafından reddedildi.");
+        }
+        history.addEvent(
+            attempt.orderId(),
+            cancelled ? "PAYMENT_CANCELLED" : "PAYMENT_FAILED",
+            "PROVIDER",
+            cancelled ? "Ödeme iptal edildi." : "Ödeme başarısız oldu.",
+            "{}"
+        );
+        return true;
     }
 
     private void closeCheckoutAndClearCart(long checkoutDraftId, OffsetDateTime now) {

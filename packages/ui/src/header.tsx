@@ -1,16 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { brand } from "./brand";
 import { BrandLogo } from "./brand-logo";
 import { Button } from "./button";
 import { Drawer } from "./dialog";
-import { CartIcon, HeartIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
+import { CartIcon, HeartIcon, MenuIcon, UserIcon } from "./icons";
+import { SearchBox, type SearchSuggestFn } from "./search-box";
 
 export type HeaderLink = { label: string; href: string };
 
 export type HeaderProps = {
   categories?: HeaderLink[];
   cartCount?: number;
+  /** Optional autocomplete source; omit for a plain search form. */
+  suggestSearch?: SearchSuggestFn;
 };
 
 const defaults: HeaderLink[] = [
@@ -30,7 +34,7 @@ const defaults: HeaderLink[] = [
   { label: "Pet Shop", href: "/kategori/pet-shop" },
 ];
 
-export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
+export function Header({ categories = defaults, cartCount = 0, suggestSearch }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
 
@@ -39,24 +43,20 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
       <a className="h29-skip-link" href="#main-content">İçeriğe geç</a>
       <header className="h29-header">
         <div className="h29-header__utility">
-          <div><span>29 Harf AVM</span><nav aria-label="Yardımcı bağlantılar"><a href="/yardim">Yardım</a><a href="/siparis-takip">Sipariş Takibi</a></nav></div>
+          <div><span>{brand.name}</span><nav aria-label="Yardımcı bağlantılar"><a href="/yardim">Yardım</a><a href="/siparis-takip">Sipariş Takibi</a></nav></div>
         </div>
         <div className="h29-header__main">
           <button className="h29-icon-button h29-header__menu" aria-label="Kategorileri aç" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
             <MenuIcon />
           </button>
-          <a className="h29-header__brand" href="/" aria-label="29 Harf AVM ana sayfa">
+          <a className="h29-header__brand" href="/" aria-label={`${brand.name} ana sayfa`}>
             <BrandLogo />
           </a>
-          <form className="h29-search" action="/arama" method="get" role="search">
-            <label className="h29-visually-hidden" htmlFor="h29-global-search">Ürün, kategori veya marka ara</label>
-            <input id="h29-global-search" name="q" type="search" placeholder="Ürün, kategori veya marka ara" />
-            <button type="submit" aria-label="Ara"><SearchIcon /></button>
-          </form>
+          <SearchBox suggest={suggestSearch} />
           <nav className="h29-header__actions" aria-label="Hesap işlemleri">
-            <a href="/hesabim"><UserIcon /><span><small>Giriş / hesap</small>Hesabım</span></a>
-            <a href="/hesabim#favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
-            <a className="h29-header__cart" href="/sepet"><CartIcon /><span><small>Sepetim</small>{cartCount} ürün</span>{cartCount > 0 && <b className="h29-header__cart-badge" aria-label={`Sepette ${cartCount} ürün var`}>{cartCount}</b>}</a>
+            <a href="/hesabim" aria-label="Hesabım"><UserIcon /><span><small>Giriş / hesap</small>Hesabım</span></a>
+            <a href="/hesabim#favoriler" aria-label="Favoriler"><HeartIcon /><span><small>Listelerim</small>Favoriler</span></a>
+            <a className="h29-header__cart" href="/sepet" aria-label={`Sepetim, ${cartCount} ürün`}><CartIcon /><span><small>Sepetim</small>{cartCount} ürün</span>{cartCount > 0 && <b className="h29-header__cart-badge" aria-label={`Sepette ${cartCount} ürün var`}>{cartCount}</b>}</a>
           </nav>
         </div>
         <div className="h29-header__nav-row">
@@ -87,7 +87,7 @@ export function Header({ categories = defaults, cartCount = 0 }: HeaderProps) {
           )}
         </div>
       </header>
-      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Kategoriler" description="29 Harf AVM ürün grupları">
+      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Kategoriler" description={`${brand.name} ürün grupları`}>
         <nav className="h29-drawer-nav">
           {categories.map((item) => <a href={item.href} key={item.label} onClick={() => setMenuOpen(false)}>{item.label}<span aria-hidden="true">›</span></a>)}
         </nav>

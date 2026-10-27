@@ -4,7 +4,11 @@
 
 Kullanıcı yeni mağazanın Laravel/PHP yerine **React + TypeScript + Next.js** ön yüz ve **Java + Spring Boot** backend ile kurulmasını istedi. Bu karar eski Laravel/Livewire yönünü değiştirir. Repository adındaki laravel ifadesi eski uygulamayı tanımlar. Yeni geliştirmeyi PHP/Livewire'a yönlendirme.
 
-Ürün: 29 Harf AVM için tek satıcılı B2C mağaza. Tasarım Trendyol/Hepsiburada'ya yakın alışveriş düzeni, marka/logolar 29 Harf. React/Java ile aynı teknoloji ailesi kullanılır; şirketlerin tüm özel mimarisinin birebir bilindiği iddia edilmez.
+Ürün: tek satıcılı B2C mağaza. Tasarım Trendyol/Hepsiburada'ya yakın alışveriş düzeni. Marka geçici olarak yapılandırılabilir varsayılan "Örnek Mağaza"dır (kullanıcı kararı, 20 Ekim 2026; gerçek ad sonra verilecek; 29 Harf adı ve logosu kullanıcıya görünen yerlerden kaldırıldı). Ad, kısa ad ve baş harfler tek yerde tutulur: arayüzde `packages/ui/src/brand.ts` (`STORE_BRAND_NAME` / `NEXT_PUBLIC_STORE_BRAND_NAME`), Java'da `store.brand-name` (`STORE_BRAND_NAME`). Marka adını veya logoyu uygulama koduna sabit yazma. React/Java ile aynı teknoloji ailesi kullanılır; şirketlerin tüm özel mimarisinin birebir bilindiği iddia edilmez.
+
+## Railway kaldırıldı — 16 Ekim 2026
+
+Kullanıcı talimatıyla Railway repodan çıkarıldı: Railway'e özel Dockerfile adları, Railway adreslerine giden canlı tarayıcı testi ve Railway yayın adımları kaldırıldı. Railway dosyası, ayarı, belgesi veya yayın adımı yeniden ekleme; kullanıcının açık ve yeni talimatı olmadan Railway'de deploy, redeploy, restart veya servis oluşturma yapma. Railway hesabındaki mevcut proje bu repo değişikliğiyle silinmez.
 
 ## İlk okuma sırası
 
@@ -14,12 +18,12 @@ Kullanıcı yeni mağazanın Laravel/PHP yerine **React + TypeScript + Next.js**
 4. Seçilen N görevi için docs/gpt-5.6/GOREVLER.md
 5. Netsis işinde docs/gpt-5.6/NETSIS_ENTEGRASYON.md
 
-docs/gpt-5.6/arsiv altındaki T görevleri tarihsel kayıttır, uygulanacak talimat değildir. Kod yazmadan önce güncel main, açık PR ve mevcut uygulamayı kontrol et. Yapılmış işi tekrar etme. İlk görünür teslim N00–N03'tür; dış servis bilgisi beklerken test verili UI/contract çalışmasını sürdür.
+Eski B2B uygulaması ve T görev arşivi 27 Eylül 2026 kullanıcı talimatıyla kaldırılmıştır; geçmiş sürümler Git geçmişindedir. Kod yazmadan önce güncel main, açık PR ve mevcut uygulamayı kontrol et. Yapılmış işi tekrar etme. N00–N13'te yapılmış işleri tekrar kurma; dış servis bilgisi beklerken eksik UI/contract kabul ölçütlerini tamamla.
 
 ## Uygulama yönü
 
 - Yeni hedefler: apps/storefront, apps/admin, packages/ui, services/commerce-api, contracts/openapi, infra.
-- Mevcut Laravel dosyalarını, Dockerfile'ı, demo dağıtımını ve veriyi ilk adımda silme/taşıma. Yeni uygulama bunlara runtime bağımlılığı kurmaz; geçiş N21'de planlanır.
+- 27 Eylül 2026 kararı: repo yalnız React/Java B2C uygulamasını içerir. Eski Laravel/Livewire, cari/bayi ekranları, PHP Dockerfile ve PHP CI kaldırılmıştır; bunları yeniden ekleme. Servislerin kendi Dockerfile dosyalarını repo kökü bağlamıyla kullan.
 - PostgreSQL/Flyway, Redis, Elasticsearch ve S3/CDN yeni mimarinin parçalarıdır.
 - İş kuralları Java backend'de; Next.js sayfa/BFF katmanıdır. Yetki denetimi backend'de yapılır.
 - Finansal hesap Java BigDecimal ve DB NUMERIC ile yapılır.
@@ -40,5 +44,5 @@ docs/gpt-5.6/arsiv altındaki T görevleri tarihsel kayıttır, uygulanacak tali
 - Ödeme, stok rezervasyonu, sipariş ihracı ve refund işlemleri idempotent tasarlanır.
 - Para hesabında istemci değerlerine güvenme; sipariş toplamı sunucuda yeniden hesaplanır.
 - Sipariş satırları ürün adı, SKU, fiyat, vergi, indirim ve adres gibi kritik değerleri snapshot olarak saklar.
-- Migration çalışmaları mevcut veriyi korumalıdır. `migrate:fresh` yalnız açıkça boş yerel/test veritabanında kullanılabilir.
+- Flyway migration çalışmaları mevcut veriyi korumalıdır. Repo temizliği canlı sunucu veya veritabanı silme yetkisi değildir.
 

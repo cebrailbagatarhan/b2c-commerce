@@ -1,0 +1,23 @@
+/* Placeholder palette (blue/violet/magenta) until the final brand is decided. */
+:root {
+  --h29-color-brand-950: #201547;
+  --h29-color-brand-900: #382778;
+  --h29-color-brand-700: #5140b8;
+  --h29-color-brand-400: #7161d4;
+  --h29-color-brand-100: #eeeaff;
+  --h29-color-accent-700: #8e279c;
+  --h29-color-accent-500: #b820cf;
+  --h29-color-accent-100: #faebfc;
+  --h29-color-logo-blue: #419cdb;
+  --h29-color-logo-violet: #5050db;
+  --h29-color-logo-magenta: #b820cf;
+  --h29-gradient-brand: linear-gradient(135deg, #419cdb, #5050db 48%, #b820cf);
+  --h29-gradient-hero: linear-gradient(135deg, #223b83, #493297 65%, #702a92);
+  --h29-color-ink: #202039;
+  --h29-color-muted: #667085;
+  --h29-color-line: #e2dfee;
+  --h29-color-surface: #ffffff;
+  --h29-color-canvas: #f7f7fc;
+  --h29-color-danger: #b42318;
+  --h29-color-success: #17614f;
+}

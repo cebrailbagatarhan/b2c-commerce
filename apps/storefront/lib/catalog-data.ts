@@ -1,3 +1,4 @@
+import { brand } from "@29harf/ui/brand";
 import {
   categories as fixtureCategories,
   getCategory as getFixtureCategory,
@@ -10,6 +11,19 @@ import {
 } from "@/lib/demo-catalog";
 
 export type CatalogSource = "api" | "fixture";
+
+export type ActiveCampaign = {
+  slug: string;
+  name: string;
+  bannerText: string | null;
+  targetScope: "ALL" | "CATEGORY" | "PRODUCT";
+  targetKey: string | null;
+  startsAt: string;
+  endsAt: string;
+  couponCode: string | null;
+  discountType: "PERCENT" | "FIXED" | null;
+  discountValue: number | null;
+};
 
 type ApiCategory = {
   slug: string;
@@ -49,15 +63,18 @@ type ApiVariant = {
   stockQuantity: number;
   options: ApiOption[];
   images: ApiImage[];
+  saleUnit?: string | null;
+  packageQuantity?: number | null;
 };
 
-type ApiProduct = {
+export type ApiProduct = {
   slug: string;
   name: string;
   description: string | null;
   brand: string | null;
   primaryCategorySlug: string | null;
   images: ApiImage[];
+  video: { url: string; durationMs: number; width: number; height: number } | null;
   variants: ApiVariant[];
 };
 
@@ -90,17 +107,34 @@ function apiBaseUrl() {
   ).replace(/\/$/, "");
 }
 
-async function apiGet<T>(path: string): Promise<T | null> {
+export async function apiGet<T>(path: string): Promise<T | null> {
   const response = await fetch(apiBaseUrl() + path, {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
 
-  if (response.status === 404) return null;
+  if (response.status === 404 || response.status === 204) return null;
   if (!response.ok) {
     throw new Error(`Catalog API ${response.status} for ${path}`);
   }
   return (await response.json()) as T;
+}
+
+function publicApiBaseUrl() {
+  return (
+    process.env.COMMERCE_API_BASE_URL ??
+    process.env.COMMERCE_API_SERVER_URL ??
+    "http://127.0.0.1:8081"
+  ).replace(/\/$/, "");
+}
+
+function mediaUrl(value: string | null | undefined) {
+  if (!value) return undefined;
+  // Uploaded media is served by the same-origin BFF. Container DNS is private
+  // and must never become an image/video URL in the customer's browser.
+  if (value.startsWith("/api/v1/catalog/media/")) return value;
+  if (/^https?:\/\//i.test(value)) return value;
+  return publicApiBaseUrl() + (value.startsWith("/") ? value : "/" + value);
 }
 
 function fallbackFor(categorySlug: string) {
@@ -124,22 +158,22 @@ function minor(amount: number) {
   return Math.round(Number(amount) * 100);
 }
 
-function summaryToProduct(product: ApiProductSummary): DemoProduct {
+export function summaryToProduct(product: ApiProductSummary): DemoProduct {
   const fallback = fallbackFor(product.categorySlug);
   return {
     id: product.slug,
     slug: product.slug,
     categorySlug: product.categorySlug,
-    brand: product.brand ?? "29 Harf AVM",
+    brand: product.brand ?? brand.name,
     name: product.name,
-    shortDescription: product.description ?? "29 Harf AVM katalog ürünü.",
+    shortDescription: product.description ?? `${brand.name} katalog ürünü.`,
     priceMinor: minor(product.publicPrice),
     currency: "TRY",
     visual: fallback.visual,
     tone: fallback.tone,
     features: [],
     source: "api",
-    imageUrl: product.imageUrl ?? undefined,
+    imageUrl: mediaUrl(product.imageUrl),
     imageAlt: product.imageAlt ?? product.name,
   };
 }
@@ -156,24 +190,52 @@ function detailToProduct(product: ApiProduct): DemoProduct {
     id: product.slug,
     slug: product.slug,
     categorySlug,
-    brand: product.brand ?? "29 Harf AVM",
+    brand: product.brand ?? brand.name,
     name: product.name,
-    shortDescription: product.description ?? "29 Harf AVM katalog ürünü.",
+    shortDescription: product.description ?? `${brand.name} katalog ürünü.`,
     priceMinor: minor(pricedVariant?.publicPrice ?? 0),
     currency: "TRY",
     visual: fallback.visual,
     tone: fallback.tone,
-    features: features.length ? features : ["Commerce API katalog projection"],
+    features,
     source: "api",
-    imageUrl: product.images[0]?.url,
+    imageUrl: mediaUrl(product.images[0]?.url),
     imageAlt: product.images[0]?.altText ?? product.name,
     images: product.images.map((image) => ({
-      url: image.url,
+      url: mediaUrl(image.url) as string,
       altText: image.altText ?? product.name,
     })),
+    videoUrl: mediaUrl(product.video?.url),
+    videoDurationMs: product.video?.durationMs,
     stockQuantity: pricedVariant?.stockQuantity,
     skuCode: pricedVariant?.skuCode,
+    variants: product.variants.filter(v => v.publicPrice !== null).map(v => ({
+      skuCode: v.skuCode, barcode: v.barcode, label: v.options.map(o => o.label).join(" / ") || v.variantKey,
+      priceMinor: minor(v.publicPrice!), stockQuantity: v.stockQuantity,
+      saleUnit: v.saleUnit ?? null, packageQuantity: v.packageQuantity ?? null,
+    })),
   };
+}
+
+export async function loadActiveCampaigns(input?: { category?: string; product?: string }) {
+  if (source() === "fixture") return [] as ActiveCampaign[];
+  const params = new URLSearchParams();
+  if (input?.category) params.set("category", input.category);
+  if (input?.product) params.set("product", input.product);
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return (
+    await apiGet<ActiveCampaign[]>(`/api/v1/marketing/campaigns/active${suffix}`)
+  ) ?? [];
+}
+
+export type ProductPromotionBadge = { id: number; name: string; buyQuantity: number; payQuantity: number; label: string };
+
+/** Active "X al Y öde" rules for a product; empty on fixture data or API failure. */
+export async function loadProductPromotions(slug: string) {
+  if (source() === "fixture") return [] as ProductPromotionBadge[];
+  return (
+    await apiGet<ProductPromotionBadge[]>(`/api/v1/marketing/promotions/product/${encodeURIComponent(slug)}`)
+  ) ?? [];
 }
 
 export async function loadHomeCatalog() {
@@ -356,4 +418,10 @@ export async function loadSearchCatalog(input: StorefrontSearchInput) {
     suggestions: result.suggestions,
     categories: (apiCategories ?? []).map(categoryMetadata),
   };
+}
+
+export type SearchFacets = { brands: {value:string;label:string}[]; attributes: {value:string;label:string}[] };
+export async function loadSearchFacets(category?: string): Promise<SearchFacets> {
+  if(source()==="fixture") return {brands:[...new Set(fixtureProducts.filter(p=>!category||p.categorySlug===category).map(p=>p.brand))].sort().map(b=>({value:b,label:b})),attributes:[]};
+  return await apiGet<SearchFacets>(`/api/v1/search/facets?category=${encodeURIComponent(category??"")}`) ?? {brands:[],attributes:[]};
 }

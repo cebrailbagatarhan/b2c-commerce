@@ -17,9 +17,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/checkout")
 public class CheckoutController {
     private final CheckoutService checkout;
+    private final com.harf29.commerce.pricing.CouponAttemptGuard couponGuard;
 
-    public CheckoutController(CheckoutService checkout) {
+    public CheckoutController(
+        CheckoutService checkout,
+        com.harf29.commerce.pricing.CouponAttemptGuard couponGuard
+    ) {
         this.checkout = checkout;
+        this.couponGuard = couponGuard;
     }
 
     @GetMapping
@@ -41,20 +46,23 @@ public class CheckoutController {
         return checkout.saveAddresses(
             requireAccount(principal),
             request.shippingAddressId(),
-            request.billingAddressId()
+            request.billingAddressId(),
+            request.billingProfile()
         );
     }
 
     @PutMapping("/delivery")
     public CheckoutView delivery(
         @AuthenticationPrincipal CustomerPrincipal principal,
-        @RequestBody DeliverySelectionRequest request
+        @RequestBody DeliverySelectionRequest request,
+        jakarta.servlet.http.HttpServletRequest http
     ) {
-        return checkout.saveDelivery(
-            requireAccount(principal),
+        long accountId = requireAccount(principal);
+        return couponGuard.guard(request.couponCode(), accountId, http, () -> checkout.saveDelivery(
+            accountId,
             request.shippingMethod(),
             request.couponCode()
-        );
+        ));
     }
 
     @PostMapping("/terms")
@@ -67,6 +75,11 @@ public class CheckoutController {
             request.termsVersion(),
             Boolean.TRUE.equals(request.accepted())
         );
+    }
+
+    @ExceptionHandler(com.harf29.commerce.account.AccountRateLimitException.class)
+    ResponseEntity<Map<String, String>> rateLimited(com.harf29.commerce.account.AccountRateLimitException exception) {
+        return com.harf29.commerce.account.AccountRateLimitResponses.tooManyRequests(exception);
     }
 
     @ExceptionHandler(CheckoutException.class)
@@ -95,7 +108,8 @@ public class CheckoutController {
 
     public record AddressSelectionRequest(
         Long shippingAddressId,
-        Long billingAddressId
+        Long billingAddressId,
+        com.harf29.commerce.invoicing.BillingProfile billingProfile
     ) {}
 
     public record DeliverySelectionRequest(

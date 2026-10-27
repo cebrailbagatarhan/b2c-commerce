@@ -1,6 +1,7 @@
 package com.harf29.commerce.preview;
 
 import java.math.BigDecimal;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -14,14 +15,24 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(prefix = "preview.catalog", name = "seed", havingValue = "true")
 public class PreviewCatalogSeeder implements ApplicationRunner {
     private final JdbcTemplate jdbc;
+    private final boolean seedOnce;
 
-    public PreviewCatalogSeeder(JdbcTemplate jdbc) {
+    public PreviewCatalogSeeder(JdbcTemplate jdbc, @Value("${preview.catalog.seed-once:false}") boolean seedOnce) {
         this.jdbc = jdbc;
+        this.seedOnce = seedOnce;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        // Marker and seed commit together. Restarts must preserve local edits,
+        // archived products and changed stock, even if the catalog is now empty.
+        if (seedOnce && jdbc.update("""
+            insert into platform_metadata(metadata_key, metadata_value)
+            values ('local_preview_catalog_seed', 'preview-v3')
+            on conflict (metadata_key) do nothing
+            """) == 0) return;
+
         long electronics = category("elektronik", "Elektronik", 10);
         long home = category("ev-yasam", "Ev & Yaşam", 20);
         long stationery = category("kirtasiye", "Kırtasiye", 30);
@@ -37,20 +48,20 @@ public class PreviewCatalogSeeder implements ApplicationRunner {
         long books = category("kitap", "Kitap", 130);
         long pet = category("pet-shop", "Pet Shop", 140);
 
-        long select = brand("29-harf-seckisi", "29 Harf Seçkisi", "PREVIEW-BRAND-SELECT");
-        long homeBrand = brand("29-harf-home", "29 Harf Home", "PREVIEW-BRAND-HOME");
-        long paper = brand("29-harf-paper", "29 Harf Paper", "PREVIEW-BRAND-PAPER");
-        long careBrand = brand("29-harf-care", "29 Harf Care", "PREVIEW-BRAND-CARE");
-        long kidsBrand = brand("29-harf-kids", "29 Harf Kids", "PREVIEW-BRAND-KIDS");
-        long active = brand("29-harf-active", "29 Harf Active", "PREVIEW-BRAND-ACTIVE");
-        long tech = brand("29-harf-tech", "29 Harf Tech", "PREVIEW-BRAND-TECH");
-        long mobileBrand = brand("29-harf-mobile", "29 Harf Mobile", "PREVIEW-BRAND-MOBILE");
-        long kitchenBrand = brand("29-harf-kitchen", "29 Harf Kitchen", "PREVIEW-BRAND-KITCHEN");
-        long officeBrand = brand("29-harf-office", "29 Harf Office", "PREVIEW-BRAND-OFFICE");
-        long travelBrand = brand("29-harf-travel", "29 Harf Travel", "PREVIEW-BRAND-TRAVEL");
-        long hobbyBrand = brand("29-harf-hobby", "29 Harf Hobby", "PREVIEW-BRAND-HOBBY");
-        long bookBrand = brand("29-harf-books", "29 Harf Books", "PREVIEW-BRAND-BOOKS");
-        long petBrand = brand("29-harf-pet", "29 Harf Pet", "PREVIEW-BRAND-PET");
+        long select = brand("ornek-seckisi", "Örnek Seçkisi", "PREVIEW-BRAND-SELECT");
+        long homeBrand = brand("ornek-home", "Örnek Home", "PREVIEW-BRAND-HOME");
+        long paper = brand("ornek-paper", "Örnek Paper", "PREVIEW-BRAND-PAPER");
+        long careBrand = brand("ornek-care", "Örnek Care", "PREVIEW-BRAND-CARE");
+        long kidsBrand = brand("ornek-kids", "Örnek Kids", "PREVIEW-BRAND-KIDS");
+        long active = brand("ornek-active", "Örnek Active", "PREVIEW-BRAND-ACTIVE");
+        long tech = brand("ornek-tech", "Örnek Tech", "PREVIEW-BRAND-TECH");
+        long mobileBrand = brand("ornek-mobile", "Örnek Mobile", "PREVIEW-BRAND-MOBILE");
+        long kitchenBrand = brand("ornek-kitchen", "Örnek Kitchen", "PREVIEW-BRAND-KITCHEN");
+        long officeBrand = brand("ornek-office", "Örnek Office", "PREVIEW-BRAND-OFFICE");
+        long travelBrand = brand("ornek-travel", "Örnek Travel", "PREVIEW-BRAND-TRAVEL");
+        long hobbyBrand = brand("ornek-hobby", "Örnek Hobby", "PREVIEW-BRAND-HOBBY");
+        long bookBrand = brand("ornek-books", "Örnek Books", "PREVIEW-BRAND-BOOKS");
+        long petBrand = brand("ornek-pet", "Örnek Pet", "PREVIEW-BRAND-PET");
 
         product(select, electronics, "ELEC-01", "studio-kablosuz-kulaklik", "Studio Kablosuz Kulaklık",
             "Günlük kullanım için sade tasarımlı önizleme kulaklık.", "2499.90", "9");

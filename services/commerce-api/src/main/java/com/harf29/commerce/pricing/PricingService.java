@@ -5,6 +5,7 @@ import com.harf29.commerce.pricing.CouponRepository.Coupon;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -17,15 +18,18 @@ public class PricingService {
     private final CatalogPriceRepository catalog;
     private final CouponRepository coupons;
     private final PricingProperties properties;
+    private final PromotionRepository promotions;
 
     public PricingService(
         CatalogPriceRepository catalog,
         CouponRepository coupons,
-        PricingProperties properties
+        PricingProperties properties,
+        PromotionRepository promotions
     ) {
         this.catalog = catalog;
         this.coupons = coupons;
         this.properties = properties;
+        this.promotions = promotions;
     }
 
     public Quote quote(List<QuoteLineInput> requested, String couponCode) {
@@ -39,9 +43,13 @@ public class PricingService {
         List<RawLine> rawLines = new ArrayList<>();
         BigDecimal merchandiseGross = money(BigDecimal.ZERO);
 
+        var skuCodes = new HashSet<String>();
         for (QuoteLineInput input : requested) {
             if (input == null || input.skuCode() == null || input.skuCode().isBlank()) {
                 throw new PricingException("SKU kodu zorunludur.");
+            }
+            if (!skuCodes.add(input.skuCode().trim())) {
+                throw new PricingException("Aynı SKU birden fazla satırda gönderilemez.");
             }
             BigDecimal quantity = quantity(input.quantity());
             SkuPrice sku = catalog.findSellableSku(input.skuCode().trim())
@@ -54,18 +62,54 @@ public class PricingService {
             merchandiseGross = money(merchandiseGross.add(gross));
         }
 
+        // 1) Automatic promotions first, on the catalog price of every line.
+        PromotionEngine.Result promo = applyPromotions(rawLines);
+
+        // 2) Coupon on what is left. A line claimed by a promotion that is not stackable with
+        //    coupons is excluded from the coupon base; stackable promotions leave their
+        //    post-promotion amount as the coupon base.
         Coupon coupon = CouponRepository.normalize(couponCode) == null
             ? null
             : coupons.findEligible(couponCode)
-                .orElseThrow(() -> new PricingException("Kupon geçersiz veya süresi dolmuş."));
+                .orElseThrow(() -> new InvalidCouponException("Kupon geçersiz veya süresi dolmuş."));
 
-        BigDecimal discount = couponDiscount(coupon, merchandiseGross);
+        List<BigDecimal> couponBase = new ArrayList<>();
+        boolean targetMatched = false;
+        boolean blockedByPromotion = false;
+        for (int index = 0; index < rawLines.size(); index++) {
+            RawLine raw = rawLines.get(index);
+            boolean matches = coupon != null
+                && catalog.matchesTarget(raw.sku(), coupon.targetScope(), coupon.targetKey());
+            PromotionEngine.LineResult lineResult = promo.lines().get(index);
+            if (!matches) {
+                couponBase.add(money(BigDecimal.ZERO));
+                continue;
+            }
+            targetMatched = true;
+            if (lineResult.rule() != null && !lineResult.rule().stackableWithCoupon()) {
+                blockedByPromotion = true;
+                couponBase.add(money(BigDecimal.ZERO));
+            } else {
+                couponBase.add(money(raw.gross().subtract(lineResult.discount())));
+            }
+        }
+        BigDecimal eligibleBase = money(couponBase.stream().reduce(BigDecimal.ZERO, BigDecimal::add));
+        if (coupon != null && eligibleBase.signum() == 0) {
+            throw new InvalidCouponException(targetMatched && blockedByPromotion
+                ? "Kupon, kampanyalı ürünlerle birlikte kullanılamaz."
+                : "Kupon bu sepetteki ürünlerde geçerli değil.");
+        }
+
+        BigDecimal couponDiscount = couponDiscount(coupon, eligibleBase);
+        List<BigDecimal> couponShares = DiscountApportioner.apportion(couponDiscount, couponBase);
+        BigDecimal promotionDiscount = money(promo.totalDiscount());
+        BigDecimal discount = money(promotionDiscount.add(couponDiscount));
         BigDecimal merchandiseAfterDiscount = money(merchandiseGross.subtract(discount));
         BigDecimal shippingGross = merchandiseAfterDiscount.compareTo(properties.getFreeShippingThreshold()) >= 0
             ? money(BigDecimal.ZERO)
             : money(properties.getShippingGross());
 
-        List<QuoteLine> lines = allocate(rawLines, merchandiseGross, discount);
+        List<QuoteLine> lines = buildLines(rawLines, promo, couponShares);
         TaxPart shippingTax = splitTax(shippingGross, properties.getShippingVatRate());
 
         BigDecimal merchandiseNet = money(lines.stream()
@@ -79,6 +123,16 @@ public class PricingService {
         BigDecimal vatTotal = money(merchandiseVat.add(shippingTax.vat()));
         BigDecimal grandTotal = money(merchandiseAfterDiscount.add(shippingGross));
 
+        List<AppliedPromotion> appliedPromotions = promo.applied().stream()
+            .map(applied -> new AppliedPromotion(
+                applied.rule().id(),
+                applied.rule().name(),
+                applied.rule().type().name(),
+                money(applied.discount()),
+                applied.rule().stackableWithCoupon()
+            ))
+            .toList();
+
         return new Quote(
             "TRY",
             lines,
@@ -88,38 +142,57 @@ public class PricingService {
             netTotal,
             vatTotal,
             grandTotal,
-            coupon == null ? null : coupon.code()
+            coupon == null ? null : coupon.code(),
+            promotionDiscount,
+            money(couponDiscount),
+            appliedPromotions
         );
+    }
+
+    private PromotionEngine.Result applyPromotions(List<RawLine> rawLines) {
+        List<PromotionEngine.Rule> rules = promotions.findActive();
+        boolean needsFacets = rules.stream().anyMatch(rule ->
+            "CATEGORY".equals(rule.targetScope()) || "BRAND".equals(rule.targetScope()));
+        List<PromotionEngine.Line> engineLines = new ArrayList<>();
+        for (RawLine raw : rawLines) {
+            PromotionRepository.Facets facets = needsFacets
+                ? promotions.facets(raw.sku().skuId())
+                : new PromotionRepository.Facets(null, java.util.Set.of());
+            engineLines.add(new PromotionEngine.Line(
+                raw.sku().productSlug(),
+                facets.brandSlug(),
+                facets.categorySlugs(),
+                money(raw.sku().publicPrice()),
+                raw.quantity(),
+                raw.gross()
+            ));
+        }
+        return PromotionEngine.evaluate(rules, engineLines);
+    }
+
+    public boolean releaseCoupon(String redemptionKey) {
+        return coupons.release(redemptionKey);
     }
 
     public Coupon consumeCoupon(String couponCode, String redemptionKey) {
         return coupons.consume(couponCode, redemptionKey);
     }
 
-    private List<QuoteLine> allocate(
+    private List<QuoteLine> buildLines(
         List<RawLine> rawLines,
-        BigDecimal merchandiseGross,
-        BigDecimal discount
+        PromotionEngine.Result promo,
+        List<BigDecimal> couponShares
     ) {
         List<QuoteLine> result = new ArrayList<>();
-        BigDecimal allocated = money(BigDecimal.ZERO);
-
         for (int index = 0; index < rawLines.size(); index++) {
             RawLine raw = rawLines.get(index);
-            BigDecimal lineDiscount;
-            if (discount.signum() == 0) {
-                lineDiscount = money(BigDecimal.ZERO);
-            } else if (index == rawLines.size() - 1) {
-                lineDiscount = money(discount.subtract(allocated));
-            } else {
-                lineDiscount = money(discount
-                    .multiply(raw.gross())
-                    .divide(merchandiseGross, 8, RoundingMode.HALF_UP));
-                allocated = money(allocated.add(lineDiscount));
-            }
-
-            if (lineDiscount.compareTo(raw.gross()) > 0) lineDiscount = raw.gross();
+            PromotionEngine.LineResult promoLine = promo.lines().get(index);
+            BigDecimal promotionPart = money(promoLine.discount());
+            BigDecimal lineDiscount = money(promotionPart.add(couponShares.get(index)));
             BigDecimal discountedGross = money(raw.gross().subtract(lineDiscount));
+            if (discountedGross.signum() < 0) {
+                throw new PricingException("İndirim satır tutarını aşamaz.");
+            }
             TaxPart tax = splitTax(discountedGross, raw.sku().vatRate());
             result.add(new QuoteLine(
                 raw.sku().skuCode(),
@@ -132,7 +205,10 @@ public class PricingService {
                 lineDiscount,
                 tax.net(),
                 tax.vat(),
-                discountedGross
+                discountedGross,
+                promotionPart,
+                promoLine.rule() == null ? null : promoLine.rule().id(),
+                promoLine.rule() == null ? null : promoLine.rule().name()
             ));
         }
         return List.copyOf(result);
@@ -191,7 +267,19 @@ public class PricingService {
         BigDecimal discount,
         BigDecimal net,
         BigDecimal vat,
-        BigDecimal gross
+        BigDecimal gross,
+        /** Part of {@code discount} that came from an automatic promotion; the rest is the coupon share. */
+        BigDecimal promotionDiscount,
+        Long promotionId,
+        String promotionName
+    ) {}
+
+    public record AppliedPromotion(
+        long id,
+        String name,
+        String type,
+        BigDecimal discount,
+        boolean stackableWithCoupon
     ) {}
 
     public record Quote(
@@ -203,6 +291,10 @@ public class PricingService {
         BigDecimal netTotal,
         BigDecimal vatTotal,
         BigDecimal grandTotal,
-        String couponCode
+        String couponCode,
+        /** {@code discount} = promotionDiscount + couponDiscount. */
+        BigDecimal promotionDiscount,
+        BigDecimal couponDiscount,
+        List<AppliedPromotion> promotions
     ) {}
 }

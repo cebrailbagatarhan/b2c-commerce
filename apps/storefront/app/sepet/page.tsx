@@ -1,9 +1,16 @@
 "use client";
 
+import { brand } from "@29harf/ui/brand";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@29harf/ui";
+import { DiscountRows } from "@/app/components/discount-rows";
 import { StoreHeader } from "@/app/components/store-header";
 import { useCart } from "@/app/cart/cart-provider";
 import type { ServerCartLine } from "@/lib/cart-client";
+import { saleUnitLabel } from "@/lib/sale-unit";
+import { cartAnnouncement } from "@/lib/cart-announcement";
+import { DeliveryInfo } from "@/app/components/delivery-info";
+import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
 function money(value: number | null | undefined) {
   return new Intl.NumberFormat("tr-TR", {
@@ -16,7 +23,7 @@ function CartVisual({ line }: { line: ServerCartLine }) {
   if (line.imageUrl) {
     return <img className="store-product-image" src={line.imageUrl} alt={line.productName} />;
   }
-  return <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">29H</span>;
+  return <span className="h29-product-card__placeholder" aria-label="Ürün görseli alanı">{brand.initials}</span>;
 }
 
 export default function CartPage() {
@@ -24,13 +31,23 @@ export default function CartPage() {
   const items = cart?.items ?? [];
   const quote = cart?.quote ?? null;
 
+  // Polite announcement when quantities, totals or applied promotions change after the first render.
+  const announcement = hydrated ? cartAnnouncement(itemCount, quote) : "";
+  const [announced, setAnnounced] = useState("");
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    if (previous.current !== null && previous.current !== announcement) setAnnounced(announcement);
+    previous.current = announcement;
+  }, [hydrated, announcement]);
+
   return (
     <>
       <StoreHeader />
       <main id="main-content" className="cart-page">
         <div className="storefront__notice">
           <strong>Kalıcı sepet</strong>
-          <span>Misafir sepeti güvenli cookie ile korunur; girişte kullanıcı sepetiyle tek kez birleştirilir.</span>
+          <span>Ürünlerin bu tarayıcıda saklanır; giriş yaptığında hesabındaki sepetle birleştirilir.</span>
         </div>
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/">Ana sayfa</a><span>/</span><span>Sepetim</span></nav>
         <header className="cart-heading">
@@ -38,15 +55,25 @@ export default function CartPage() {
           {hydrated && itemCount > 0 && <strong>{itemCount} ürün</strong>}
         </header>
 
+        {cart?.mergePending && (
+          <p className="account-message" role="status">
+            Misafir sepetin ürün sınırını aştığı için henüz birleştirilemedi. Ürünlerin korunuyor;
+            bu sepetten bazı ürünleri çıkarıp sayfayı yenileyerek birleştirmeyi tamamlayabilirsin.
+          </p>
+        )}
         {error && <p className="account-message" role="alert">{error}</p>}
+        <p className="h29-visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-testid="cart-live">{announced}</p>
 
         {!hydrated ? <div className="cart-loading" aria-busy="true">Sepet yükleniyor…</div> : items.length === 0 ? (
+          <>
           <section className="cart-empty">
             <span>Sepetin boş</span>
             <h2>Beğendiğin ürünleri sepete ekleyebilirsin.</h2>
             <p>Mağazadaki ürünlerden başlayabilirsin.</p>
             <a className="h29-button h29-button--primary h29-button--md" href="/">Alışverişe dön</a>
           </section>
+          <RecentlyViewedRail />
+          </>
         ) : (
           <div className="cart-layout">
             <section className="cart-lines" aria-label="Sepetteki ürünler">
@@ -63,9 +90,12 @@ export default function CartPage() {
                     <CartVisual line={line} />
                   </a>
                   <div className="cart-line__info">
-                    <span>{line.brand ?? "29 Harf AVM"}</span>
+                    <span>{line.brand ?? brand.name}</span>
                     <h2><a href={`/urun/${line.productSlug}`}>{line.productName}</a></h2>
                     <small>SKU: {line.skuCode} · {line.available ? "Satışa açık" : "Stok/satış durumu değişti"}</small>
+                    {saleUnitLabel(line.saleUnit, line.packageQuantity) && (
+                      <small className="cart-line__unit">Satış birimi: {saleUnitLabel(line.saleUnit, line.packageQuantity)}</small>
+                    )}
                     {line.priceChanged && (
                       <p className="account-message" role="status">
                         Fiyat değişti: sepete eklenirken {money(line.observedUnitPrice)}, güncel {money(line.currentUnitPrice)}.
@@ -109,7 +139,7 @@ export default function CartPage() {
               {quote ? (
                 <>
                   <div><small>Ürünler</small><strong>{money(quote.merchandiseGross)}</strong></div>
-                  {quote.discount > 0 && <div><small>İndirim</small><strong>−{money(quote.discount)}</strong></div>}
+                  <DiscountRows quote={quote} />
                   <div><small>Kargo</small><strong>{quote.shippingGross === 0 ? "Ücretsiz" : money(quote.shippingGross)}</strong></div>
                   <div><small>KDV</small><strong>{money(quote.vatTotal)}</strong></div>
                   <div className="cart-summary__total"><small>Genel toplam</small><strong>{money(quote.grandTotal)}</strong></div>
@@ -122,11 +152,12 @@ export default function CartPage() {
               )}
               {cart?.pricingError && <p className="account-message" role="alert">{cart.pricingError}</p>}
               {quote && !cart?.pricingError ? (
-                <a className="h29-button h29-button--primary h29-button--lg cart-checkout-link" href="/odeme">Checkout'a geç</a>
+                <a className="h29-button h29-button--primary h29-button--lg cart-checkout-link" href="/odeme">Teslimat ve ödemeye geç</a>
               ) : (
-                <Button size="lg" disabled>Checkout kullanılamıyor</Button>
+                <Button size="lg" disabled>Şu anda devam edilemiyor</Button>
               )}
-              <p>Checkout'ta fiyat, stok, adres, teslimat ve koşul sürümü sunucuda yeniden doğrulanır. Gerçek ödeme N14'e kadar kapalıdır.</p>
+              <p>Sonraki adımda adresini ve teslimat seçimini kontrol edebilirsin. Bu test ortamında gerçek ödeme alınmaz.</p>
+              <DeliveryInfo heading="Kargo ve iade" />
             </aside>
           </div>
         )}

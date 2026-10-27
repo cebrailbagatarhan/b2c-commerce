@@ -1,4 +1,11 @@
+import { brand } from "@29harf/ui/brand";
 import { expect, test } from "@playwright/test";
+import { watchCsp, type CspGuard } from "./csp-guard";
+
+// Every test of this file also fails on a Content-Security-Policy violation.
+let cspGuard: CspGuard;
+test.beforeEach(async ({ page }) => { cspGuard = await watchCsp(page); });
+test.afterEach(() => { expect(cspGuard.violations()).toEqual([]); });
 
 function channel(value: number) {
   const normalized = value / 255;
@@ -19,9 +26,18 @@ test("desktop gallery, modal keyboard and contrast", async ({ page }) => {
   await page.goto("/ui-kit");
   await expect(page.getByRole("heading", { name: /ürün keşfini hızlandıran/i })).toBeVisible();
 
-  expect(ratio("#12352f", "#ffffff")).toBeGreaterThanOrEqual(4.5);
-  expect(ratio("#c2410c", "#ffffff")).toBeGreaterThanOrEqual(4.5);
-  expect(ratio("#667085", "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  // Read rendered tokens so contrast checks track the actual theme.
+  const palette = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return ["brand-900", "brand-700", "accent-700", "muted"].map(
+      (name) => style.getPropertyValue(`--h29-color-${name}`).trim(),
+    );
+  });
+  for (const color of palette) expect(ratio(color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  const mark = page.locator(".h29-brand__mark svg").first();
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveText(brand.initials);
+  await expect(page.getByRole("img", { name: brand.name }).first()).toBeVisible();
 
   await page.keyboard.press("Tab");
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement as HTMLElement).outlineStyle);

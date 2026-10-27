@@ -7,7 +7,19 @@ import {
   checkoutGet,
   checkoutMutation,
   type CheckoutView,
+  type BillingProfile,
 } from "@/lib/checkout-client";
+
+import {
+  goToPayment,
+  paymentConfig,
+  prepareOrder,
+  startPayment,
+  type PaymentConfig,
+} from "@/lib/payment-client";
+
+import { BillingProfileFields } from "./billing-profile-fields";
+import { DiscountRows } from "@/app/components/discount-rows";
 
 function money(value: number | null | undefined) {
   return new Intl.NumberFormat("tr-TR", {
@@ -26,6 +38,7 @@ function addressText(address: CustomerAddress) {
 }
 
 export function CheckoutFlow() {
+  const [billingProfile, setBillingProfile] = useState<BillingProfile>({ type: "INDIVIDUAL", companyName: null, taxOffice: null, taxId: null });
   const [checkout, setCheckout] = useState<CheckoutView | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [shippingAddressId, setShippingAddressId] = useState<number | null>(null);
@@ -37,6 +50,7 @@ export function CheckoutFlow() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [payment, setPayment] = useState<PaymentConfig>({ provider: "disabled", enabled: false, demo: false });
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   const load = useCallback(async () => {
@@ -47,6 +61,7 @@ export function CheckoutFlow() {
         accountGet<CustomerAddress[]>("addresses"),
       ]);
       setCheckout(draft);
+      setBillingProfile(draft.billingProfile ?? { type: "INDIVIDUAL", companyName: null, taxOffice: null, taxId: null });
       setAddresses(addressList);
       setShippingAddressId(
         draft.shippingAddressId
@@ -77,7 +92,26 @@ export function CheckoutFlow() {
 
   useEffect(() => {
     void load();
+    void paymentConfig().then(setPayment);
   }, [load]);
+
+  async function beginPayment() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const order = await prepareOrder();
+      const started = await startPayment(order.orderKey);
+      goToPayment(started.redirectUrl);
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      if (status === 401) {
+        window.location.href = "/hesap/giris?next=/odeme";
+        return;
+      }
+      setMessage(error instanceof Error ? error.message : "Ödeme başlatılamadı.");
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (message) errorRef.current?.focus();
@@ -126,6 +160,7 @@ export function CheckoutFlow() {
     await run(() => checkoutMutation("addresses", "PUT", {
       shippingAddressId,
       billingAddressId,
+      billingProfile,
     }));
   }
 
@@ -257,6 +292,7 @@ export function CheckoutFlow() {
                   ))}
                 </fieldset>
 
+                <BillingProfileFields value={billingProfile} onChange={setBillingProfile} disabled={busy} />
                 <Button type="submit" disabled={busy || !shippingAddressId || !billingAddressId}>
                   {busy ? "Doğrulanıyor…" : "Teslimata devam et"}
                 </Button>
@@ -274,7 +310,7 @@ export function CheckoutFlow() {
 
             <div className="checkout-address-summary">
               <div><small>Teslimat</small><strong>{selectedShippingAddress?.label ?? "Seçili adres"}</strong></div>
-              <div><small>Fatura</small><strong>{selectedBillingAddress?.label ?? "Seçili adres"}</strong></div>
+              <div><small>Fatura</small><strong>{selectedBillingAddress?.label ?? "Seçili adres"}</strong><small>{billingProfile.type === "BUSINESS" ? `Kurumsal · ${billingProfile.companyName}` : "Bireysel fatura"}</small></div>
             </div>
 
             <fieldset className="checkout-shipping-group">
@@ -354,13 +390,37 @@ export function CheckoutFlow() {
             {checkout.termsAccepted && (
               <div className="checkout-success" role="status">
                 <strong>Checkout doğrulaması tamamlandı.</strong>
-                <span>Ödeme sağlayıcısı N14 kapsamında bağlanacak; gerçek ödeme şu anda kapalıdır.</span>
+                <span>Bu test ortamında gerçek ödeme alınmaz.</span>
               </div>
             )}
 
-            <Button size="lg" disabled>
-              Gerçek ödeme henüz kapalı
-            </Button>
+            {payment.enabled && payment.demo ? (
+              <>
+                <div className="checkout-blocker" role="note">
+                  <strong>Demo ödeme — gerçek para çekilmez</strong>
+                  <p>Bu ortamda ödeme demo sağlayıcıyla simüle edilir. Kart bilgisi istenmez.</p>
+                </div>
+                <Button
+                  size="lg"
+                  disabled={busy || !checkout.termsAccepted || !checkout.readyForPayment}
+                  onClick={() => void beginPayment()}
+                >
+                  {busy ? "Yönlendiriliyor…" : "Demo ödemeye geç"}
+                </Button>
+              </>
+            ) : payment.enabled ? (
+              <Button
+                size="lg"
+                disabled={busy || !checkout.termsAccepted || !checkout.readyForPayment}
+                onClick={() => void beginPayment()}
+              >
+                {busy ? "Yönlendiriliyor…" : "Güvenli ödemeye geç"}
+              </Button>
+            ) : (
+              <Button size="lg" disabled>
+                Gerçek ödeme henüz kapalı
+              </Button>
+            )}
           </section>
         )}
       </section>
@@ -370,7 +430,7 @@ export function CheckoutFlow() {
         {quote ? (
           <>
             <div><small>Ürünler</small><strong>{money(quote.merchandiseGross)}</strong></div>
-            {quote.discount > 0 && <div><small>İndirim</small><strong>−{money(quote.discount)}</strong></div>}
+            <DiscountRows quote={quote} />
             <div><small>Kargo</small><strong>{quote.shippingGross === 0 ? "Ücretsiz" : money(quote.shippingGross)}</strong></div>
             <div><small>KDV</small><strong>{money(quote.vatTotal)}</strong></div>
             <div className="checkout-summary__total"><small>Genel toplam</small><strong>{money(quote.grandTotal)}</strong></div>

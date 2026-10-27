@@ -1,0 +1,32 @@
+# Yerel Alertmanager yapılandırması. Gerçek alıcı (e-posta, Slack, telefon çağrısı) YOKTUR: işletme
+# kanalı seçince `receivers` altındaki yorum satırlarındaki örnek doldurulur. Sırlar bu dosyaya
+# yazılmaz; sağlayıcının secret mekanizmasından verilir.
+route:
+  receiver: local-null
+  group_by: [alertname, check]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # Kritik alarmlar sayfalanır (çağrı/telefon); uyarılar mesai içi kanala/biletleme sistemine gider.
+    - matchers: ['severity="critical"']
+      receiver: local-null # TODO(işletme): çağrı kanalı
+      repeat_interval: 1h
+
+receivers:
+  - name: local-null
+    # webhook_configs:
+    #   - url_file: /etc/alertmanager/secrets/webhook-url
+    # email_configs:
+    #   - to: ops@example.invalid   # gerçek adres işletmeden alınır
+    #     send_resolved: true
+
+inhibit_rules:
+  # Aynı alarmın kritik seviyesi ateşlenirken uyarı seviyesi tekrar bildirilmez.
+  - source_matchers: ['severity="critical"']
+    target_matchers: ['severity="warning"']
+    equal: [alertname, check]
+  # API metrik uç noktası kapalıyken diğer alarmlar zaten kördür; yalnız onu bildir.
+  - source_matchers: ['alertname="CommerceApiMetricsDown"']
+    target_matchers: ['service="commerce-api"']
+    equal: [service]

@@ -34,16 +34,15 @@ public class SearchIndexOutboxWorker {
     }
 
     public boolean runOnce(String workerId) {
+        // Never claim events while search is disabled: they stay READY and are applied once enabled.
+        if (!elastic.enabled()) return false;
+
         outbox.recoverStale(lockTimeout);
         Optional<SearchIndexOutboxEntry> claimed = outbox.claimNext(workerId);
         if (claimed.isEmpty()) return false;
 
         SearchIndexOutboxEntry entry = claimed.orElseThrow();
         try {
-            if (!elastic.enabled()) {
-                throw new SearchEngineUnavailableException("Search indexing worker cannot run while Elasticsearch is disabled.");
-            }
-
             Optional<SearchIndexDocument> document = documents.findPublicById(entry.productId());
             if (document.isPresent()) {
                 indices.index(elastic.alias(), document.orElseThrow());
@@ -51,6 +50,13 @@ public class SearchIndexOutboxWorker {
                 indices.delete(elastic.alias(), entry.productId());
             }
             outbox.succeed(entry.id(), workerId);
+        } catch (SearchEngineUnavailableException exception) {
+            if (exception.transientFailure()) {
+                // Engine outage: back off without burning attempts and stop draining this poll.
+                outbox.release(entry, workerId, exception, backoff(entry.attempts() + 1));
+                return false;
+            }
+            outbox.fail(entry, workerId, exception, backoff(entry.attempts()));
         } catch (RuntimeException exception) {
             outbox.fail(entry, workerId, exception, backoff(entry.attempts()));
         }

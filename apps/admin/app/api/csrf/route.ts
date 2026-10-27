@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { appendSetCookies } from "../../../lib/upstream-headers";
 
 function apiBase() {
   return (
@@ -22,8 +23,7 @@ export async function GET(request: NextRequest) {
   const headers = new Headers();
   const type = upstream.headers.get("content-type");
   if (type) headers.set("content-type", type);
-  const setCookie = upstream.headers.get("set-cookie");
-  if (setCookie) headers.append("set-cookie", setCookie);
+  appendSetCookies(upstream.headers, headers);
 
   return new NextResponse(upstream.body, {
     status: upstream.status,

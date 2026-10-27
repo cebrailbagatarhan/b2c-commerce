@@ -1,7 +1,21 @@
+import { csrfToken } from "@/lib/csrf";
+
 export type PublicAccount = {
   id: number;
   email: string;
   emailVerified: boolean;
+  fullName: string | null;
+  phone: string | null;
+  version: number;
+};
+
+export type AccountSession = {
+  id: number;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  device: string | null;
+  current: boolean;
 };
 
 export type CustomerAddress = {
@@ -31,6 +45,14 @@ export type FavoriteProduct = {
   imageAlt: string | null;
 };
 
+export type StockAlertItem = {
+  skuCode: string;
+  variantKey: string;
+  productName: string;
+  productSlug: string;
+  createdAt: string;
+};
+
 export type OrderSummary = {
   orderKey: string;
   status: "AWAITING_PAYMENT" | "PAID" | "EXPIRED" | "CANCELLED" | "PAYMENT_REVIEW";
@@ -53,6 +75,9 @@ export type OrderLine = {
   discount: number;
   vat: number;
   gross: number;
+  /** Sale unit and package size at order time; null for orders placed before the unit was recorded. */
+  saleUnit?: string | null;
+  packageQuantity?: number | null;
 };
 
 export type OrderEvent = {
@@ -76,22 +101,41 @@ export type OrderShipment = {
   updatedAt: string;
 };
 
+/** Normalized carrier event (only present when a carrier integration produced tracking data). */
+export type OrderTrackingEntry = {
+  packageKey: string;
+  status: string;
+  label: string;
+  occurredAt: string;
+  location: string | null;
+};
+
+/** Customer's own iade faturası / iptal belgesi; never carries internal references, numbers or errors. */
+export type OrderCreditDocument = {
+  documentKey: string;
+  kind: "RETURN" | "CANCEL";
+  title: string;
+  status: "PREPARING" | "ISSUED";
+  amount: number;
+  currency: string;
+  issuedAt: string | null;
+  documentAvailable: boolean;
+  message: string;
+};
+
 export type OrderDetail = {
+  invoice?: { status: string; documentAvailable: boolean; message: string };
+  creditDocuments?: OrderCreditDocument[];
+  /** Neutral processing notice; never carries ERP references or errors. */
+  processing?: { state: "RECEIVED" | "PROCESSING"; message: string } | null;
   order: OrderSummary;
   lines: OrderLine[];
   events: OrderEvent[];
   shipments: OrderShipment[];
+  tracking?: OrderTrackingEntry[];
   cancellationAllowed: boolean;
 };
 
-async function csrf() {
-  const response = await fetch("/api/account/csrf", {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("CSRF token alınamadı.");
-  return (await response.json() as { token: string }).token;
-}
 
 export async function accountGet<T>(path: string): Promise<T> {
   const response = await fetch(`/api/account/${path}`, {
@@ -111,7 +155,7 @@ export async function accountMutation<T>(
   method: "POST" | "PUT" | "DELETE",
   body?: unknown,
 ): Promise<T | null> {
-  const token = await csrf();
+  const token = await csrfToken();
   const response = await fetch(`/api/account/${path}`, {
     method,
     credentials: "include",
