@@ -22,6 +22,7 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
   const [detail, setDetail] = useState<OrderDetail | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +60,16 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
     }
   }
 
+  async function copyOrderReference() {
+    if (!detail) return;
+    try {
+      await navigator.clipboard.writeText(detail.order.orderKey);
+      setCopyStatus("Sipariş numarası kopyalandı.");
+    } catch {
+      setCopyStatus("Kopyalanamadı. Sipariş numarasını seçerek kopyalayabilirsin.");
+    }
+  }
+
   if (!detail) {
     return <div className="account-loading" aria-busy="true">{message || "Sipariş yükleniyor…"}</div>;
   }
@@ -73,6 +84,10 @@ export function OrderDetailView({ orderKey }: { orderKey: string }) {
         <div>
           <span>Sipariş</span>
           <h1>{detail.order.orderKey}</h1>
+          <Button variant="secondary" onClick={() => void copyOrderReference()}>
+            Sipariş numarasını kopyala
+          </Button>
+          <span role="status" aria-live="polite" data-testid="order-copy-status">{copyStatus}</span>
           <p>
             {new Date(detail.order.createdAt).toLocaleString("tr-TR")} ·
             {" "}{detail.order.status} · {detail.order.fulfilmentStatus}
