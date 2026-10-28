@@ -1,5 +1,12 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Ekim 2026 — arama sayfalamasında ilk/son bağlantıları (incelemede)
+
+- **Kapsam:** `/arama` sonuçlarında ilk ve son sayfa bağlantıları; bitişik sayfalarda yinelenen bağlantılar gizlenir. Sorgu ve mevcut filtreler korunur. Önceki açık #57 sepet sıralama ve #58 kargo eşiği işleri tekrarlanmaz.
+- **Kod/test:** `apps/storefront/lib/search-pagination.ts`, `apps/storefront/app/arama/page.tsx`, `apps/storefront/tests/search-pagination.test.mjs`.
+- **Yerel kanıt:** Node.js 22.16, `node --experimental-strip-types --test tests/search-pagination.test.mjs`: izole kopyada 2/2 başarılı. Tam Next.js/TypeScript, Playwright, API/DB/EXT doğrulaması yapılmadı; CI sonucu PR'da ayrıca izlenecek.
+- **Güvenlik/geri dönüş:** Yalnız gezinme bağlantıları; backend, ödeme, Netsis, migration, veri yazma, secret veya production deploy değişmedi. PR birleştirilmedi.
+
 ## 27 Ekim 2026 — müşteri sipariş numarası kopyalama (PR #56)
 
 - **Görev / durum:** Sipariş detayında erişilebilir panoya kopyalama ve panoya erişim reddinde elle kopyalama yönlendirmesi; incelemeye açık.
