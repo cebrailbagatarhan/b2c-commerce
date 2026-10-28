@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Ekim 2026 — Sepette ücretsiz kargo hedefi (PR incelemede)
+
+- **Kapsam:** Sepet kargo/iade bilgisinde, sunucunun `/api/v1/pricing/shipping-info` kuralına ve indirim/kupon sonrası ürün tutarına göre ücretsiz kargoya kalan miktar gösterilir. Geçersiz/eksik kuralda veya fiyatlama hatasında hedef gösterilmez. Gerçek kargo tutarı ve ödeme kararı backend'de kalır.
+- **Kod/test:** `apps/storefront/lib/shipping-info.ts`, `app/components/delivery-info.tsx`, `app/sepet/page.tsx`, `tests/share.test.mjs`. İki yeni birim testi eklendi.
+- **Kanıt/engel:** GitHub Actions ve TypeScript/build sonuçları PR üzerinde kontrol edilecektir; bu kayıt tek başına başarılı CI kanıtı değildir. Gerçek ödeme/kargo/ERP, veritabanı, production deploy veya main merge yapılmadı.
+- **Geri dönüş:** PR birleştirilmezse mevcut kargo gösterimi değişmez; migration ve veri değişikliği yoktur.
+
+
 ## 27 Ekim 2026 — müşteri sipariş numarası kopyalama (PR #56)
 
 - **Görev / durum:** Sipariş detayında erişilebilir panoya kopyalama ve panoya erişim reddinde elle kopyalama yönlendirmesi; incelemeye açık.
