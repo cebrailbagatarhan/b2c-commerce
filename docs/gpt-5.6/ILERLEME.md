@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 29 Ekim 2026 — Hesabım favori araması (PR #60)
+
+- **Kapsam:** Favori ürünlerde ad ve markaya göre, Türkçe karakter duyarsız yerel arama; eşleşme sayacı ve boş sonuç mesajı. Mevcut favori sırası ve silme davranışı korunur.
+- **Kod / test:** `apps/storefront/lib/favorite-search.ts`, `apps/storefront/app/hesabim/account-dashboard.tsx`, `account-dashboard.module.css`, `apps/storefront/tests/favorite-search.test.mjs`.
+- **Kanıt:** İzole Node.js 22.16.0 `node --experimental-strip-types --test tests/favorite-search.test.mjs`: 4/4 başarılı. PR #60 Platform CI #40839582974 ilk denemede başarısız; iş adımı/log doğrulaması ve tam Next.js/Playwright kabulü henüz yok.
+- **API / DB / EXT:** Yalnız istemcide önceden yüklenmiş favoriler filtrelenir; yeni API isteği, veri yazma, migration veya dış servis yoktur. Gerçek hesap tarayıcı testi ayrıca gereklidir.
+- **Geri dönüş:** Bu branch/PR alınmaz; main veya canlı sistem değiştirilmedi. Açık PR #57–#59 ile işlev çakışması yok; ortak ilerleme dosyası merge sırasında kontrol edilmelidir.
+
 ## 27 Ekim 2026 — müşteri sipariş numarası kopyalama (PR #56)
 
 - **Görev / durum:** Sipariş detayında erişilebilir panoya kopyalama ve panoya erişim reddinde elle kopyalama yönlendirmesi; incelemeye açık.
