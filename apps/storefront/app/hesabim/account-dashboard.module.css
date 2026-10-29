@@ -133,3 +133,37 @@
     gap: 10px;
   }
 }
+
+.favoriteSearch {
+  display: grid;
+  gap: 7px;
+  max-width: 440px;
+  margin: 0 0 14px;
+}
+
+.favoriteSearch label {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.favoriteSearch input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--h29-color-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--h29-color-ink);
+  font: inherit;
+}
+
+.favoriteSearch input:focus-visible {
+  outline: 2px solid var(--h29-color-brand-400);
+  outline-offset: 2px;
+}
+
+.favoriteSearch p {
+  margin: 0;
+  color: var(--h29-color-muted);
+  font-size: 12px;
+}
