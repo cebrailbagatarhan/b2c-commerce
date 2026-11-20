@@ -219,18 +219,19 @@ public class CatalogExportJobService {
     @Transactional
     public Optional<Claimed> claim(String workerId) {
         List<Claimed> rows = jdbc.query("""
-            update catalog_export_jobs j
-            set status = 'IN_PROGRESS', attempts = j.attempts + 1, locked_at = now(), locked_by = ?,
-                lease_expires_at = now() + make_interval(secs => ?), started_at = coalesce(j.started_at, now()),
-                updated_at = now()
-            from (
+            with c as materialized (
                 select id from catalog_export_jobs
                 where (status = 'PENDING' and next_attempt_at <= now())
                    or (status = 'IN_PROGRESS' and lease_expires_at < now())
                 order by next_attempt_at, id
                 for update skip locked
                 limit 1
-            ) c
+            )
+            update catalog_export_jobs j
+            set status = 'IN_PROGRESS', attempts = j.attempts + 1, locked_at = now(), locked_by = ?,
+                lease_expires_at = now() + make_interval(secs => ?), started_at = coalesce(j.started_at, now()),
+                updated_at = now()
+            from c
             where j.id = c.id
             returning j.id, j.job_key, j.staff_account_id, j.format, j.filters::text as filters, j.attempts
             """, (rs, n) -> {

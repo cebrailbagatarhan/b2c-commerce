@@ -81,3 +81,46 @@ test("Excel template accepts text codes and rejects numeric barcode",async({page
   await page.getByLabel("Ürün dosyası").setInputFiles({name:"urunler.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(await workbook.xlsx.writeBuffer())});await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
   await expect(page.getByText("0000129",{exact:true})).toBeVisible();expect(state.rows[0].skuCode).toBe("000SKU");
 });
+test("large CSV preview paginates by 50 rows and filters by status and search query without overflow",async({page})=>{
+  const state=await mock(page);
+  await page.route("**/api/admin/catalog/imports/preview",r=>{
+    state.rows=r.request().postDataJSON();
+    return r.fulfill({json:{
+      id:"preview-large",
+      valid:false,
+      status:"PREVIEW",
+      lines:state.rows.map((input,i)=>({
+        row:i+2,
+        action:i===119?"UPDATE":"CREATE",
+        input,
+        before:i===119?{publicPrice:"80.00"}:{},
+        after:{barcode:input.barcode,publicPrice:input.publicPrice,stockQuantity:input.stockQuantity,vatRate:input.vatRate,saleUnit:"ADET",packageQuantity:"1.000"},
+        errors:i===65?["Kategori bulunamadı."]:[],
+      })),
+    }});
+  });
+  await page.setViewportSize({width:320,height:950});
+  await page.goto("/urunler/aktarim");
+  const csvLines=Array.from({length:120},(_,i)=>`SKU-${String(i+1).padStart(4,"0")};000${i+1000};15,00;3;20;Çizgili Ürün ${i+1};cizgili-urun-${i+1};kirtasiye;Örnek Marka;Açıklama`);
+  await page.getByLabel("Ürün dosyası").setInputFiles({name:"buyuk.csv",mimeType:"text/csv",buffer:Buffer.from(`${header}\n${csvLines.join("\n")}`)});
+  await page.getByRole("button",{name:"Dosyayı kontrol et"}).click();
+  await expect(page.getByRole("heading",{name:"120 satırın önizlemesi"})).toBeVisible();
+  await expect(page.getByText("Yeni taslak ürün: 119 · Mevcut SKU güncellemesi: 1 · Hatalı satır: 1")).toBeVisible();
+  await expect(page.locator(".import-preview-list article")).toHaveCount(50);
+  await expect(page.getByText("Sayfa 1 / 3 (120 satır)")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.getByRole("button",{name:"Sonraki sayfa →"}).click();
+  await expect(page.getByText("Sayfa 2 / 3 (120 satır)")).toBeVisible();
+  await expect(page.getByText("Satır 52 · SKU-0051")).toBeVisible();
+
+  await page.getByLabel("Önizleme durumu").selectOption("errors");
+  await expect(page.locator(".import-preview-list article")).toHaveCount(1);
+  await expect(page.getByText("Satır 67 · SKU-0066")).toBeVisible();
+
+  await page.getByLabel("Önizleme durumu").selectOption("all");
+  await page.getByLabel("Önizlemede ara").fill("cizgili urun 120");
+  await expect(page.locator(".import-preview-list article")).toHaveCount(1);
+  await expect(page.getByText("Satır 121 · SKU-0120")).toBeVisible();
+});
+

@@ -9,13 +9,22 @@ import { FavoriteButton } from "@/app/components/favorite-button";
 import { StockAlertButton } from "@/app/components/stock-alert-button";
 import { PriceAlertButton } from "@/app/components/price-alert-button";
 import { saleUnitLabel } from "@/lib/sale-unit";
+import { buildVariantUrl, resolveInitialVariantSku } from "@/lib/variant-selection";
 
-export function ProductPurchasePanel({ product, children }: { product: DemoProduct; children?: ReactNode }) {
+export function ProductPurchasePanel({
+  product,
+  initialSku,
+  children,
+}: {
+  product: DemoProduct;
+  initialSku?: string;
+  children?: ReactNode;
+}) {
   const { addItem, busy, error } = useCart();
   const [added, setAdded] = useState(false);
   const [localError, setLocalError] = useState("");
   const variants = product.variants ?? [];
-  const [selectedSku, setSelectedSku] = useState(() => variants.find(v => v.stockQuantity >= 1)?.skuCode ?? variants[0]?.skuCode ?? product.skuCode);
+  const [selectedSku, setSelectedSku] = useState(() => resolveInitialVariantSku(variants, product.skuCode, initialSku));
   const selected = variants.find(v => v.skuCode === selectedSku);
   const chosenProduct = selected ? { ...product, skuCode: selected.skuCode, priceMinor: selected.priceMinor, stockQuantity: selected.stockQuantity } : product;
   const price = formatDemoPrice(chosenProduct.priceMinor);
@@ -23,6 +32,16 @@ export function ProductPurchasePanel({ product, children }: { product: DemoProdu
   const apiMode = product.source === "api";
   const inStock = (chosenProduct.stockQuantity ?? 0) >= 1;
   const cartReady = apiMode && Boolean(chosenProduct.skuCode) && inStock;
+
+  function handleVariantChange(nextSku: string) {
+    setSelectedSku(nextSku);
+    setAdded(false);
+    setLocalError("");
+    if (typeof window !== "undefined") {
+      const nextUrl = buildVariantUrl(window.location.pathname, window.location.search, nextSku, variants.length);
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }
 
   async function handleAdd() {
     setLocalError("");
@@ -42,7 +61,7 @@ export function ProductPurchasePanel({ product, children }: { product: DemoProdu
         <h1>{product.name}</h1>
         <p>{product.shortDescription}</p>
         {variants.length > 1 && <label className="product-variant-picker">Seçenek
-          <select aria-label="Ürün seçeneği" value={selectedSku} disabled={busy} onChange={e => { setSelectedSku(e.target.value); setAdded(false); setLocalError(""); }}>
+          <select aria-label="Ürün seçeneği" value={selectedSku} disabled={busy} onChange={e => handleVariantChange(e.target.value)}>
             {variants.map(v => <option key={v.skuCode} value={v.skuCode}>{v.label}{saleUnitLabel(v.saleUnit, v.packageQuantity) ? ` · ${saleUnitLabel(v.saleUnit, v.packageQuantity)}` : ""} · {formatDemoPrice(v.priceMinor)}{v.stockQuantity < 1 ? " · Tükendi" : ""}</option>)}
           </select>
         </label>}

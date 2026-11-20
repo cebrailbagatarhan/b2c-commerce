@@ -115,6 +115,7 @@ class InvoiceCreditDocumentIntegrationTests extends InvoiceTestBase {
 
     @Test
     void splitRefundsOfOneLineCreditExactlyTheInvoicedNetAndVat() throws Exception {
+        jdbc.execute("analyze invoice_documents");
         Fixture f = invoiced("credit-split@example.test", 3);
         Cookie admin = staff("ADMIN");
         List<String> refundKeys = new ArrayList<>();

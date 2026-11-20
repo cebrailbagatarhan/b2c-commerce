@@ -173,6 +173,14 @@ public class CarrierShipmentService {
     public Optional<Claimed> claim(String workerId) {
         int lease = Math.max(5, properties.getLeaseSeconds());
         List<Claimed> rows = jdbc.query("""
+            with c as materialized (
+                select id from carrier_shipments
+                where (status in ('PENDING', 'FAILED') and next_attempt_at <= now())
+                   or (status = 'IN_PROGRESS' and lease_expires_at < now())
+                order by next_attempt_at, id
+                for update skip locked
+                limit 1
+            )
             update carrier_shipments j
             set attempts = j.attempts + 1,
                 outcome_unknown = j.outcome_unknown or j.status = 'IN_PROGRESS',
@@ -180,14 +188,7 @@ public class CarrierShipmentService {
                 locked_at = now(), locked_by = ?,
                 lease_expires_at = now() + make_interval(secs => ?),
                 last_attempt_at = now(), updated_at = now()
-            from (
-                select id from carrier_shipments
-                where (status in ('PENDING', 'FAILED') and next_attempt_at <= now())
-                   or (status = 'IN_PROGRESS' and lease_expires_at < now())
-                order by next_attempt_at, id
-                for update skip locked
-                limit 1
-            ) c
+            from c
             where j.id = c.id
             returning j.id, j.order_id, j.package_key, j.idempotency_key, j.attempts, j.outcome_unknown,
                       j.parcel_count, j.desi, j.weight_kg,
