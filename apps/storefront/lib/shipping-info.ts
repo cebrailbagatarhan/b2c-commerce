@@ -27,3 +27,21 @@ export function shippingText(info: Pick<ShippingInfo, "shippingGross" | "freeShi
   }
   return `Kargo ücreti ${formatter.format(fee)}.`;
 }
+
+/**
+ * Cart guidance based on the backend's configured shipping threshold and the
+ * merchandise total AFTER promotions/coupons. Never infer a shipping promise
+ * when the rule or the amount is missing/invalid.
+ */
+export function freeShippingProgressText(
+  info: Pick<ShippingInfo, "shippingGross" | "freeShippingThreshold">,
+  merchandiseAfterDiscount: number,
+): string | null {
+  const fee = Number(info.shippingGross);
+  const threshold = Number(info.freeShippingThreshold);
+  if (!Number.isFinite(fee) || fee <= 0 || !Number.isFinite(threshold) || threshold <= 0
+    || !Number.isFinite(merchandiseAfterDiscount) || merchandiseAfterDiscount < 0) return null;
+  const remainingCents = Math.max(0, Math.round((threshold - merchandiseAfterDiscount) * 100));
+  if (remainingCents === 0) return "Sepetin ücretsiz kargo sınırına ulaştı.";
+  return `Ücretsiz kargo için ${formatter.format(remainingCents / 100)} daha ürün ekleyebilirsin.`;
+}

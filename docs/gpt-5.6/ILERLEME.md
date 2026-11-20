@@ -1,10 +1,18 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
-## 27 Ekim 2026 — Sepette ürün adı sıralaması (incelemeye açık)
+## 28 Ekim 2026 — Sepette ücretsiz kargo hedefi (PR #58)
+
+- **Kapsam:** Sepet kargo/iade bilgisinde, sunucunun `/api/v1/pricing/shipping-info` kuralına ve indirim/kupon sonrası ürün tutarına göre ücretsiz kargoya kalan miktar gösterilir. Geçersiz/eksik kuralda veya fiyatlama hatasında hedef gösterilmez. Gerçek kargo tutarı ve ödeme kararı backend'de kalır.
+- **Kod/test:** `apps/storefront/lib/shipping-info.ts`, `app/components/delivery-info.tsx`, `app/sepet/page.tsx`, `tests/share.test.mjs`. İki yeni birim testi eklendi.
+- **Kanıt/engel:** Storefront birim testleri (131/131), TypeScript ve Next.js build doğrulandı. Gerçek ödeme/kargo/ERP, veritabanı veya production deploy yapılmadı.
+- **Geri dönüş:** PR birleştirilmezse mevcut kargo gösterimi değişmez; migration ve veri değişikliği yoktur.
+
+
+## 27 Ekim 2026 — Sepette ürün adı sıralaması (PR #57)
 
 - **Kapsam:** Sepet ürünleri yalnızca ekranda varsayılan sıra, Türkçe ada göre A–Z veya Z–A olarak sıralanır. Fiyat, stok, sunucu sepeti, ödeme özeti ve API değişmez.
 - **Kod / test:** `apps/storefront/lib/cart-sort.ts`, `apps/storefront/app/sepet/page.tsx`, `apps/storefront/tests/cart-sort.test.mjs`.
-- **Yerel kanıt:** Node.js 22 `node --experimental-strip-types --test tests/cart-sort.test.mjs`: 3/3 başarılı. CI'da storefront birim testi, tip kontrolü ve tarayıcı işleri ayrıca doğrulanmalıdır.
+- **Yerel kanıt:** Node.js 24 storefront birim testleri (129/129), TypeScript (`tsc --noEmit`) ve Next.js build başarılı.
 - **API / DB / EXT:** Yeni API, migration, veri yazma, dış servis veya production deploy yok. Gerçek mobil tarayıcıyla elle kontrol yapılmadı.
 - **Geri dönüş:** Bu PR alınmazsa eski sepet sırası korunur; veri geri yüklemesi gerekmez.
 

@@ -175,7 +175,10 @@ export default function CartPage() {
                 <Button size="lg" disabled>Şu anda devam edilemiyor</Button>
               )}
               <p>Sonraki adımda adresini ve teslimat seçimini kontrol edebilirsin. Bu test ortamında gerçek ödeme alınmaz.</p>
-              <DeliveryInfo heading="Kargo ve iade" />
+              <DeliveryInfo
+                heading="Kargo ve iade"
+                cartMerchandiseAfterDiscount={quote && !cart?.pricingError ? Math.max(0, quote.merchandiseGross - quote.discount) : undefined}
+              />
             </aside>
           </div>
         )}

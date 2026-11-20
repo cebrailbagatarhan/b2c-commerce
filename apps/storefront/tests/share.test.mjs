@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildShareUrl, whatsappShareHref } from "../lib/share.ts";
-import { dispatchText, shippingText } from "../lib/shipping-info.ts";
+import { dispatchText, freeShippingProgressText, shippingText } from "../lib/shipping-info.ts";
 import { reasonLabel, reorderHeadline } from "../lib/reorder-summary.ts";
 
 test("share URL prefers the canonical and strips query/hash (no tracking params)", () => {
@@ -43,4 +43,19 @@ test("reorder summary copy", () => {
   assert.equal(reorderHeadline({ added: [{}], reduced: [{}], skipped: [] }), "2 ürün güncel fiyat ve stokla sepetine eklendi.");
   assert.equal(reasonLabel("OUT_OF_STOCK"), "stokta yok");
   assert.equal(reasonLabel(null), "");
+});
+
+test("free shipping progress uses merchandise after discounts and configured threshold", () => {
+  const rule = { shippingGross: 79.9, freeShippingThreshold: 1500 };
+  assert.match(freeShippingProgressText(rule, 1350.25), /149,75.*daha/);
+  assert.equal(freeShippingProgressText(rule, 1500), "Sepetin ücretsiz kargo sınırına ulaştı.");
+  assert.equal(freeShippingProgressText(rule, 1750), "Sepetin ücretsiz kargo sınırına ulaştı.");
+});
+
+test("free shipping progress is hidden without a reliable paid-shipping rule", () => {
+  assert.equal(freeShippingProgressText({ shippingGross: 0, freeShippingThreshold: 1500 }, 500), null);
+  assert.equal(freeShippingProgressText({ shippingGross: 79.9, freeShippingThreshold: 0 }, 500), null);
+  assert.equal(freeShippingProgressText({ shippingGross: 79.9, freeShippingThreshold: 1500 }, NaN), null);
+  assert.equal(freeShippingProgressText({ shippingGross: 79.9, freeShippingThreshold: 1500 }, -1), null);
+  assert.equal(freeShippingProgressText({ shippingGross: Infinity, freeShippingThreshold: 1500 }, 100), null);
 });
