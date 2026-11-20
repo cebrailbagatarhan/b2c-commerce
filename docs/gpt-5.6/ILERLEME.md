@@ -1,5 +1,13 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 28 Ekim 2026 — arama sayfalamasında ilk/son bağlantıları (PR #59)
+
+- **Kapsam:** `/arama` sonuçlarında ilk ve son sayfa bağlantıları; bitişik sayfalarda yinelenen bağlantılar gizlenir. Sorgu ve mevcut filtreler korunur.
+- **Kod/test:** `apps/storefront/lib/search-pagination.ts`, `apps/storefront/app/arama/page.tsx`, `apps/storefront/tests/search-pagination.test.mjs`. (`arama/page.tsx` içindeki eksik JSX parantezi kapatıldı.)
+- **Yerel kanıt:** Node.js 24 storefront birim testleri (133/133), TypeScript (`tsc --noEmit`) ve Next.js build doğrulandı.
+- **Güvenlik/geri dönüş:** Yalnız gezinme bağlantıları; backend, ödeme, Netsis, migration, veri yazma, secret veya production deploy değişmedi.
+
+
 ## 28 Ekim 2026 — Sepette ücretsiz kargo hedefi (PR #58)
 
 - **Kapsam:** Sepet kargo/iade bilgisinde, sunucunun `/api/v1/pricing/shipping-info` kuralına ve indirim/kupon sonrası ürün tutarına göre ücretsiz kargoya kalan miktar gösterilir. Geçersiz/eksik kuralda veya fiyatlama hatasında hedef gösterilmez. Gerçek kargo tutarı ve ödeme kararı backend'de kalır.
@@ -15,7 +23,6 @@
 - **Yerel kanıt:** Node.js 24 storefront birim testleri (129/129), TypeScript (`tsc --noEmit`) ve Next.js build başarılı.
 - **API / DB / EXT:** Yeni API, migration, veri yazma, dış servis veya production deploy yok. Gerçek mobil tarayıcıyla elle kontrol yapılmadı.
 - **Geri dönüş:** Bu PR alınmazsa eski sepet sırası korunur; veri geri yüklemesi gerekmez.
-
 
 ## 27 Ekim 2026 — müşteri sipariş numarası kopyalama (PR #56)
 

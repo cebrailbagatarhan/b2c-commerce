@@ -3,29 +3,10 @@ import { StoreProductCard } from "@/app/components/store-product-card";
 import { CatalogFilterFields } from "@/app/components/catalog-filter-fields";
 import { loadProductRatings } from "@/lib/product-rating-server";
 import { loadSearchCatalog, loadSearchFacets } from "@/lib/catalog-data";
+import { pageHref, paginationTargets, type SearchParams } from "@/lib/search-pagination";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ürün arama", robots: { index: false, follow: true } };
-
-type SearchParams = {
-  q?: string;
-  category?: string;
-  brand?: string;
-  minPrice?: string;
-  maxPrice?: string;
-  attribute?: string;
-  sort?: string;
-  page?: string;
-};
-
-function pageHref(params: SearchParams, page: number) {
-  const next = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value && key !== "page") next.set(key, value);
-  });
-  next.set("page", String(page));
-  return `/arama?${next.toString()}`;
-}
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
@@ -41,6 +22,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     page,
   }),loadSearchFacets(params.category)]);
   const ratings = await loadProductRatings(result.items);
+  const pagination = paginationTargets(page, result.totalPages);
 
   return (
     <>
@@ -96,9 +78,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 </div>
                 {result.totalPages > 1 && (
                   <nav className="catalog-pagination" aria-label="Arama sonuç sayfaları">
-                    {page > 0 && <a href={pageHref(params, page - 1)}>← Önceki</a>}
+                    {pagination.first !== null && <a href={pageHref(params, pagination.first)}>« İlk sayfa</a>}
+                    {pagination.previous !== null && <a href={pageHref(params, pagination.previous)}>← Önceki</a>}
                     <span>Sayfa {page + 1} / {result.totalPages}</span>
-                    {page + 1 < result.totalPages && <a href={pageHref(params, page + 1)}>Sonraki →</a>}
+                    {pagination.next !== null && <a href={pageHref(params, pagination.next)}>Sonraki →</a>}
+                    {pagination.last !== null && <a href={pageHref(params, pagination.last)}>Son sayfa »</a>}
                   </nav>
                 )}
               </>
