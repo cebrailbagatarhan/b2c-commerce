@@ -4,9 +4,34 @@
 
 - **Kapsam:** Favori ürünlerde ad ve markaya göre, Türkçe karakter duyarsız yerel arama; eşleşme sayacı ve boş sonuç mesajı. Mevcut favori sırası ve silme davranışı korunur.
 - **Kod / test:** `apps/storefront/lib/favorite-search.ts`, `apps/storefront/app/hesabim/account-dashboard.tsx`, `account-dashboard.module.css`, `apps/storefront/tests/favorite-search.test.mjs`.
-- **Kanıt:** İzole Node.js 22.16.0 `node --experimental-strip-types --test tests/favorite-search.test.mjs`: 4/4 başarılı. PR #60 Platform CI #40839582974 ilk denemede başarısız; iş adımı/log doğrulaması ve tam Next.js/Playwright kabulü henüz yok.
-- **API / DB / EXT:** Yalnız istemcide önceden yüklenmiş favoriler filtrelenir; yeni API isteği, veri yazma, migration veya dış servis yoktur. Gerçek hesap tarayıcı testi ayrıca gereklidir.
-- **Geri dönüş:** Bu branch/PR alınmaz; main veya canlı sistem değiştirilmedi. Açık PR #57–#59 ile işlev çakışması yok; ortak ilerleme dosyası merge sırasında kontrol edilmelidir.
+- **Kanıt:** Node.js 24 storefront birim testleri (137/137), TypeScript (`tsc --noEmit`) ve Next.js build doğrulandı.
+- **API / DB / EXT:** Yalnız istemcide önceden yüklenmiş favoriler filtrelenir; yeni API isteği, veri yazma, migration veya dış servis yoktur.
+- **Geri dönüş:** Bu PR alınmazsa mevcut favori listesi davranışı değişmez; migration veya veri değişikliği yoktur.
+
+
+## 28 Ekim 2026 — arama sayfalamasında ilk/son bağlantıları (PR #59)
+
+- **Kapsam:** `/arama` sonuçlarında ilk ve son sayfa bağlantıları; bitişik sayfalarda yinelenen bağlantılar gizlenir. Sorgu ve mevcut filtreler korunur.
+- **Kod/test:** `apps/storefront/lib/search-pagination.ts`, `apps/storefront/app/arama/page.tsx`, `apps/storefront/tests/search-pagination.test.mjs`. (`arama/page.tsx` içindeki eksik JSX parantezi kapatıldı.)
+- **Yerel kanıt:** Node.js 24 storefront birim testleri (133/133), TypeScript (`tsc --noEmit`) ve Next.js build doğrulandı.
+- **Güvenlik/geri dönüş:** Yalnız gezinme bağlantıları; backend, ödeme, Netsis, migration, veri yazma, secret veya production deploy değişmedi.
+
+
+## 28 Ekim 2026 — Sepette ücretsiz kargo hedefi (PR #58)
+
+- **Kapsam:** Sepet kargo/iade bilgisinde, sunucunun `/api/v1/pricing/shipping-info` kuralına ve indirim/kupon sonrası ürün tutarına göre ücretsiz kargoya kalan miktar gösterilir. Geçersiz/eksik kuralda veya fiyatlama hatasında hedef gösterilmez. Gerçek kargo tutarı ve ödeme kararı backend'de kalır.
+- **Kod/test:** `apps/storefront/lib/shipping-info.ts`, `app/components/delivery-info.tsx`, `app/sepet/page.tsx`, `tests/share.test.mjs`. İki yeni birim testi eklendi.
+- **Kanıt/engel:** Storefront birim testleri (131/131), TypeScript ve Next.js build doğrulandı. Gerçek ödeme/kargo/ERP, veritabanı veya production deploy yapılmadı.
+- **Geri dönüş:** PR birleştirilmezse mevcut kargo gösterimi değişmez; migration ve veri değişikliği yoktur.
+
+
+## 27 Ekim 2026 — Sepette ürün adı sıralaması (PR #57)
+
+- **Kapsam:** Sepet ürünleri yalnızca ekranda varsayılan sıra, Türkçe ada göre A–Z veya Z–A olarak sıralanır. Fiyat, stok, sunucu sepeti, ödeme özeti ve API değişmez.
+- **Kod / test:** `apps/storefront/lib/cart-sort.ts`, `apps/storefront/app/sepet/page.tsx`, `apps/storefront/tests/cart-sort.test.mjs`.
+- **Yerel kanıt:** Node.js 24 storefront birim testleri (129/129), TypeScript (`tsc --noEmit`) ve Next.js build başarılı.
+- **API / DB / EXT:** Yeni API, migration, veri yazma, dış servis veya production deploy yok. Gerçek mobil tarayıcıyla elle kontrol yapılmadı.
+- **Geri dönüş:** Bu PR alınmazsa eski sepet sırası korunur; veri geri yüklemesi gerekmez.
 
 ## 27 Ekim 2026 — müşteri sipariş numarası kopyalama (PR #56)
 
