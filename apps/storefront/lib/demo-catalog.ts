@@ -135,6 +135,11 @@ export const products: DemoProduct[] = [
     name: "Comfort Yoga Matı", shortDescription: "Ev egzersizi için kaymaz yüzeyli demo mat.",
     priceMinor: 84990, currency: "TRY", visual: "yoga", tone: "violet",
     features: ["6 mm kalınlık", "Taşıma bandı", "Kaymaz yüzey"],
+    skuCode: "DEMO-YOGA-01",
+    variants: [
+      { skuCode: "DEMO-YOGA-01", barcode: "0008690001", label: "Renk: Mor · 6 mm", priceMinor: 84990, stockQuantity: 4, saleUnit: "ADET", packageQuantity: 1 },
+      { skuCode: "DEMO-YOGA-02", barcode: "0008690002", label: "Renk: Lacivert · 8 mm", priceMinor: 94990, stockQuantity: 2, saleUnit: "ADET", packageQuantity: 1 },
+    ],
   },
 ];
 

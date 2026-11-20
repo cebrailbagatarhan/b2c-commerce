@@ -61,3 +61,72 @@ export async function downloadImportTemplate() {
   const url=URL.createObjectURL(new Blob([buffer as BlobPart],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   const a=document.createElement("a");a.href=url;a.download="urun-aktarim-sablonu.xlsx";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+export const IMPORT_PREVIEW_PAGE_SIZE = 50;
+export type ImportPreviewFilterMode = "all" | "errors" | "create" | "update";
+export type ImportPreviewSummary = {
+  total: number;
+  createCount: number;
+  updateCount: number;
+  errorCount: number;
+};
+
+function normalizeSearchText(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("tr-TR").replace(/ı/g, "i");
+}
+
+export function summarizeImportLines(lines: readonly ImportLine[]): ImportPreviewSummary {
+  let createCount = 0;
+  let updateCount = 0;
+  let errorCount = 0;
+  for (const line of lines) {
+    if (line.action === "CREATE") createCount++;
+    else if (line.action === "UPDATE") updateCount++;
+    if (line.errors.length > 0) errorCount++;
+  }
+  return { total: lines.length, createCount, updateCount, errorCount };
+}
+
+export function filterImportLines(
+  lines: readonly ImportLine[],
+  mode: ImportPreviewFilterMode,
+  query = "",
+): ImportLine[] {
+  const term = normalizeSearchText(query.trim());
+  return lines.filter((line) => {
+    if (mode === "errors" && line.errors.length === 0) return false;
+    if (mode === "create" && line.action !== "CREATE") return false;
+    if (mode === "update" && line.action !== "UPDATE") return false;
+    if (!term) return true;
+    const haystack = normalizeSearchText([
+      String(line.row),
+      line.input?.skuCode ?? "",
+      line.input?.barcode ?? "",
+      line.input?.name ?? "",
+      line.input?.slug ?? "",
+      line.input?.brandName ?? "",
+      line.input?.categorySlug ?? "",
+      ...line.errors,
+    ].join(" "));
+    return haystack.includes(term);
+  });
+}
+
+export function paginateImportLines(
+  lines: readonly ImportLine[],
+  page: number,
+  pageSize = IMPORT_PREVIEW_PAGE_SIZE,
+): { items: ImportLine[]; page: number; totalPages: number; totalItems: number } {
+  const safeSize = Math.max(1, pageSize);
+  const totalItems = lines.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+  const clampedPage = Math.min(Math.max(0, page), totalPages - 1);
+  const start = clampedPage * safeSize;
+  return {
+    items: lines.slice(start, start + safeSize),
+    page: clampedPage,
+    totalPages,
+    totalItems,
+  };
+}
+

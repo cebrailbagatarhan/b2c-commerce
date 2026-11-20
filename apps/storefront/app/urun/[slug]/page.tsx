@@ -51,8 +51,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ sku?: string }>;
+}) {
+  const [{ slug }, query] = await Promise.all([params, searchParams ?? Promise.resolve<{ sku?: string }>({})]);
   const catalog = await getCatalog(slug);
   if (!catalog) redirect(`/arama?q=${encodeURIComponent(slug)}`);
 
@@ -96,7 +102,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         <section className="product-detail">
           <ProductGallery product={product} />
-          <ProductPurchasePanel key={product.slug} product={product}>
+          <ProductPurchasePanel key={product.slug} product={product} initialSku={query?.sku}>
             <DeliveryInfo />
             <ShareButtons title={product.name} path={`/urun/${encodeSlug(product.slug)}`} canonical={slugCanonicalUrl("urun", product.slug)} />
           </ProductPurchasePanel>

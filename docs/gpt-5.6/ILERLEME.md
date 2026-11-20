@@ -1,5 +1,14 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 20 Kasım 2026 — Açık PR'ların (#57–#60) main'e birleştirilmesi, varyant derin bağlantısı (`?sku=`) ve toplu aktarım önizleme sayfalaması
+
+- **PR birleştirmeleri:** Açık bekleyen dört PR (`#57` sepette Türkçe alfabetik sıralama, `#58` sepette ücretsiz kargo hedefi, `#59` arama sayfalamasında ilk/son sayfa bağlantıları, `#60` Hesabım favori araması) `main` ile uzlaştırıldı; `#59` içindeki eksik JSX kapanış parantezi düzeltildi ve tümü `main`'e alındı (`2976f00`). Birleşik `main` üzerinde [Local computer stack #44748978972](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/44748978972) ve [Platform CI #44748978880](https://github.com/cebrailbagatarhan/29harf-b2b-laravel/actions/runs/44748978880) işleri doğrulandı.
+- **Mağaza varyant derin bağlantısı (`N23` / `N30`):** `/urun/{slug}?sku=KOD` adresinde ilgili aktif varyant (ikincil veya stoksuz varyant dahil) ön seçili açılır; seçenek değiştirildiğinde URL `?sku=` parametresi `history.replaceState` ile güncellenir, SEO canonical adresi temiz `/urun/{slug}` olarak korunur (`apps/storefront/lib/variant-selection.ts`, `app/urun/[slug]/page.tsx`, `app/urun/[slug]/purchase-panel.tsx`, `tests/variant-selection.test.mjs`).
+- **Panel toplu ürün aktarımı önizleme sayfalaması ve filtreleri (`N24 K3` / `N30`):** 1000 satıra çıkarılan aktarım önizleme ekranına özet sayaçları (yeni taslak ürün, mevcut SKU güncellemesi, hatalı satır), durum filtresi (`Tümü`, `Hatalı satırlar`, `Yeni taslak ürünler`, `Mevcut SKU güncellemeleri`), Türkçe karakter duyarsız arama ve 50 satırlık sayfalama eklendi (`apps/admin/lib/catalog-import.ts`, `app/_components/catalog-import-screen.tsx`, `tests/catalog-import.test.mjs`).
+- **Tarayıcı ve birim doğrulaması:** Mağaza birim testleri `141/141`, panel birim testleri `54/54`, OpenAPI `generate` + `typecheck`, mağaza ve panel `tsc --noEmit` ve `next build` başarılı. Playwright tarayıcı testleri: `e2e/storefront-merged-features.spec.ts` `4/4` (varyant `?sku=` derin bağlantısı, sepet Türkçe sıralama + ücretsiz kargo hedefi, yardım merkezi SSS araması, Hesabım favori araması; 320/390 px taşma ve CSP kontrolü dahil), `admin-e2e/catalog-workflow.spec.ts` `7/7` (120 satırlık önizleme sayfalama ve durum/arama filtresi dahil), `admin-e2e/staff-two-factor.spec.ts` `9/9`.
+- **Migration / dış bağımlılık:** Yeni migration, API kırılması veya canlı dağıtım yoktur. Gerçek Netsis, ödeme, kargo ve e-posta sağlayıcı kabulleri ayrı `DIS_BAGIMLILIK` kapısıdır.
+
+
 ## 29 Ekim 2026 — Hesabım favori araması (PR #60)
 
 - **Kapsam:** Favori ürünlerde ad ve markaya göre, Türkçe karakter duyarsız yerel arama; eşleşme sayacı ve boş sonuç mesajı. Mevcut favori sırası ve silme davranışı korunur.
