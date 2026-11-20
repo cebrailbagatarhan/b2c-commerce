@@ -1,5 +1,14 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 27 Ekim 2026 — Sepette ürün adı sıralaması (incelemeye açık)
+
+- **Kapsam:** Sepet ürünleri yalnızca ekranda varsayılan sıra, Türkçe ada göre A–Z veya Z–A olarak sıralanır. Fiyat, stok, sunucu sepeti, ödeme özeti ve API değişmez.
+- **Kod / test:** `apps/storefront/lib/cart-sort.ts`, `apps/storefront/app/sepet/page.tsx`, `apps/storefront/tests/cart-sort.test.mjs`.
+- **Yerel kanıt:** Node.js 22 `node --experimental-strip-types --test tests/cart-sort.test.mjs`: 3/3 başarılı. CI'da storefront birim testi, tip kontrolü ve tarayıcı işleri ayrıca doğrulanmalıdır.
+- **API / DB / EXT:** Yeni API, migration, veri yazma, dış servis veya production deploy yok. Gerçek mobil tarayıcıyla elle kontrol yapılmadı.
+- **Geri dönüş:** Bu PR alınmazsa eski sepet sırası korunur; veri geri yüklemesi gerekmez.
+
+
 ## 27 Ekim 2026 — müşteri sipariş numarası kopyalama (PR #56)
 
 - **Görev / durum:** Sipariş detayında erişilebilir panoya kopyalama ve panoya erişim reddinde elle kopyalama yönlendirmesi; incelemeye açık.
