@@ -82,7 +82,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     {pagination.previous !== null && <a href={pageHref(params, pagination.previous)}>← Önceki</a>}
                     <span>Sayfa {page + 1} / {result.totalPages}</span>
                     {pagination.next !== null && <a href={pageHref(params, pagination.next)}>Sonraki →</a>}
-                    {pagination.last !== null && <a href={pageHref(params, pagination.last)}>Son sayfa »</a>
+                    {pagination.last !== null && <a href={pageHref(params, pagination.last)}>Son sayfa »</a>}
                   </nav>
                 )}
               </>
