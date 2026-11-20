@@ -9,6 +9,7 @@ import { useCart } from "@/app/cart/cart-provider";
 import type { ServerCartLine } from "@/lib/cart-client";
 import { saleUnitLabel } from "@/lib/sale-unit";
 import { cartAnnouncement } from "@/lib/cart-announcement";
+import { sortCartLines, type CartSortMode } from "@/lib/cart-sort";
 import { DeliveryInfo } from "@/app/components/delivery-info";
 import { RecentlyViewedRail } from "@/app/components/recently-viewed-rail";
 
@@ -30,6 +31,8 @@ export default function CartPage() {
   const { cart, itemCount, hydrated, busy, error, setQuantity, removeItem, clear } = useCart();
   const items = cart?.items ?? [];
   const quote = cart?.quote ?? null;
+  const [sortMode, setSortMode] = useState<CartSortMode>("original");
+  const displayItems = sortCartLines(items, sortMode);
 
   // Polite announcement when quantities, totals or applied promotions change after the first render.
   const announcement = hydrated ? cartAnnouncement(itemCount, quote) : "";
@@ -84,7 +87,22 @@ export default function CartPage() {
                 </div>
               )}
 
-              {items.map((line) => (
+              {items.length > 1 && (
+                <div className="cart-line__controls">
+                  <label htmlFor="cart-sort">Ürünleri sırala</label>
+                  <select
+                    id="cart-sort"
+                    value={sortMode}
+                    onChange={(event) => setSortMode(event.target.value as CartSortMode)}
+                  >
+                    <option value="original">Sepetteki sıra</option>
+                    <option value="name-asc">Ürün adı (A–Z)</option>
+                    <option value="name-desc">Ürün adı (Z–A)</option>
+                  </select>
+                </div>
+              )}
+
+              {displayItems.map((line) => (
                 <article className="cart-line" key={line.skuCode}>
                   <a className="cart-line__visual" href={`/urun/${line.productSlug}`} aria-label={`${line.productName} ürününü incele`}>
                     <CartVisual line={line} />
