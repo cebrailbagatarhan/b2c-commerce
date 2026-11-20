@@ -181,6 +181,15 @@ public class InvoiceDocumentService {
     public Optional<Claimed> claim(String workerId) {
         int lease = Math.max(5, properties.getLeaseSeconds());
         List<Claimed> rows = jdbc.query("""
+            with c as materialized (
+                select id from invoice_documents
+                where (
+                    (status in ('PENDING', 'FAILED') and next_attempt_at <= now())
+                    or (status = 'IN_PROGRESS' and lease_expires_at < now()))
+                order by next_attempt_at, id
+                for update skip locked
+                limit 1
+            )
             update invoice_documents j
             set attempts = j.attempts + 1,
                 outcome_unknown = j.outcome_unknown or j.status = 'IN_PROGRESS',
@@ -190,15 +199,7 @@ public class InvoiceDocumentService {
                 lease_expires_at = now() + make_interval(secs => ?),
                 last_attempt_at = now(),
                 updated_at = now()
-            from (
-                select id from invoice_documents
-                where (
-                    (status in ('PENDING', 'FAILED') and next_attempt_at <= now())
-                    or (status = 'IN_PROGRESS' and lease_expires_at < now()))
-                order by next_attempt_at, id
-                for update skip locked
-                limit 1
-            ) c
+            from c
             where j.id = c.id
             returning j.id, j.order_id, (select order_key from commerce_orders where id = j.order_id) as order_key,
                       j.idempotency_key, j.attempts, j.outcome_unknown, j.trigger_source, j.kind, j.document_key,

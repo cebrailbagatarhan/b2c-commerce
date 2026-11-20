@@ -43,16 +43,17 @@ public class StockAlertProcessor {
     @Transactional
     public Optional<Long> claim() {
         List<long[]> rows = jdbc.query("""
-            update stock_alert_events e
-            set attempts = e.attempts + 1,
-                available_at = now() + make_interval(secs => ?)
-            from (
+            with c as materialized (
                 select id from stock_alert_events
                 where processed_at is null and available_at <= now()
                 order by id
                 for update skip locked
                 limit 1
-            ) c
+            )
+            update stock_alert_events e
+            set attempts = e.attempts + 1,
+                available_at = now() + make_interval(secs => ?)
+            from c
             where e.id = c.id
             returning e.id, e.attempts
             """,

@@ -87,6 +87,14 @@ public class OrderExportService {
     public Optional<Claimed> claim(String workerId) {
         int lease = Math.max(5, properties.getLeaseSeconds());
         List<Claimed> rows = jdbc.query("""
+            with c as materialized (
+                select id from order_export_jobs
+                where (status in ('PENDING', 'FAILED') and next_attempt_at <= now())
+                   or (status = 'IN_PROGRESS' and lease_expires_at < now())
+                order by next_attempt_at, id
+                for update skip locked
+                limit 1
+            )
             update order_export_jobs j
             set attempts = j.attempts + 1,
                 outcome_unknown = j.outcome_unknown or j.status = 'IN_PROGRESS',
@@ -96,14 +104,7 @@ public class OrderExportService {
                 lease_expires_at = now() + make_interval(secs => ?),
                 last_attempt_at = now(),
                 updated_at = now()
-            from (
-                select id from order_export_jobs
-                where (status in ('PENDING', 'FAILED') and next_attempt_at <= now())
-                   or (status = 'IN_PROGRESS' and lease_expires_at < now())
-                order by next_attempt_at, id
-                for update skip locked
-                limit 1
-            ) c
+            from c
             where j.id = c.id
             returning j.id, j.order_id, j.external_key, j.attempts, j.outcome_unknown
             """,
