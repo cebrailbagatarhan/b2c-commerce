@@ -1,5 +1,14 @@
 # 29 Harf AVM — yeni uygulama ilerlemesi
 
+## 29 Ekim 2026 — Hesabım favori araması (PR #60)
+
+- **Kapsam:** Favori ürünlerde ad ve markaya göre, Türkçe karakter duyarsız yerel arama; eşleşme sayacı ve boş sonuç mesajı. Mevcut favori sırası ve silme davranışı korunur.
+- **Kod / test:** `apps/storefront/lib/favorite-search.ts`, `apps/storefront/app/hesabim/account-dashboard.tsx`, `account-dashboard.module.css`, `apps/storefront/tests/favorite-search.test.mjs`.
+- **Kanıt:** Node.js 24 storefront birim testleri (137/137), TypeScript (`tsc --noEmit`) ve Next.js build doğrulandı.
+- **API / DB / EXT:** Yalnız istemcide önceden yüklenmiş favoriler filtrelenir; yeni API isteği, veri yazma, migration veya dış servis yoktur.
+- **Geri dönüş:** Bu PR alınmazsa mevcut favori listesi davranışı değişmez; migration veya veri değişikliği yoktur.
+
+
 ## 28 Ekim 2026 — arama sayfalamasında ilk/son bağlantıları (PR #59)
 
 - **Kapsam:** `/arama` sonuçlarında ilk ve son sayfa bağlantıları; bitişik sayfalarda yinelenen bağlantılar gizlenir. Sorgu ve mevcut filtreler korunur.

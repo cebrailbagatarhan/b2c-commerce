@@ -4,6 +4,7 @@ import { brand } from "@29harf/ui/brand";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "@29harf/ui";
 import styles from "./account-dashboard.module.css";
+import { filterFavorites } from "@/lib/favorite-search";
 import { StockAlertsSection } from "./stock-alerts-section";
 import { PriceAlertsSection } from "./price-alerts-section";
 import { ProductQuestionsSection } from "./product-questions-section";
@@ -43,6 +44,7 @@ export function AccountDashboard() {
   const [account, setAccount] = useState<PublicAccount | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [favorites, setFavorites] = useState<FavoriteProduct[]>([]);
+  const [favoriteQuery, setFavoriteQuery] = useState("");
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [form, setForm] = useState(emptyAddress);
   const [message, setMessage] = useState("");
@@ -135,6 +137,8 @@ export function AccountDashboard() {
     await accountMutation("logout", "POST");
     window.location.href = "/";
   }
+
+  const visibleFavorites = filterFavorites(favorites, favoriteQuery);
 
   if (loading) {
     return <div className="account-loading" aria-busy="true">Hesap yükleniyor…</div>;
@@ -263,8 +267,13 @@ export function AccountDashboard() {
 
       <section className="account-section" id="favoriler">
         <div className="account-section__heading"><div><span>Listelerim</span><h2>Favoriler</h2></div><strong>{favorites.length}</strong></div>
+        {favorites.length > 0 && <div className={styles.favoriteSearch}>
+          <label htmlFor="favorite-search">Favorilerde ara</label>
+          <input id="favorite-search" type="search" value={favoriteQuery} onChange={(event) => setFavoriteQuery(event.target.value)} placeholder="Ürün veya marka ara" autoComplete="off" />
+          <p role="status">{visibleFavorites.length} / {favorites.length} favori gösteriliyor</p>
+        </div>}
         <div className="favorite-list">
-          {favorites.map((favorite) => (
+          {visibleFavorites.map((favorite) => (
             <article key={favorite.slug}>
               <div>
                 <span>{favorite.brand ?? brand.name}</span>
@@ -275,6 +284,7 @@ export function AccountDashboard() {
             </article>
           ))}
           {favorites.length === 0 && <div className="account-empty">Henüz favori ürün yok. Ürün detayından kalp ikonuyla ekleyebilirsin.</div>}
+          {favorites.length > 0 && visibleFavorites.length === 0 && <div className="account-empty">Aramanla eşleşen favori bulunamadı.</div>}
         </div>
       </section>
 
