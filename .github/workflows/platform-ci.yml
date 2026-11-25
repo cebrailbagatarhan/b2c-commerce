@@ -37,13 +37,6 @@ jobs:
         run: npm run test:ui
       - name: Verify co-purchase shelf and recently viewed (fixture storefront, mock API)
         run: npx playwright test --config playwright.recommendations.config.ts
-      - name: Upload design system screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: storefront-browser-screenshots
-          path: apps/storefront/test-results/*.png
-          if-no-files-found: warn
 
   admin:
     runs-on: ubuntu-latest
@@ -67,11 +60,6 @@ jobs:
       - name: Verify admin mobile layout and failure handling
         working-directory: apps/storefront
         run: npx playwright test --config playwright.admin.config.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: admin-browser-review
-          path: apps/storefront/test-results/
 
   contract:
     runs-on: ubuntu-latest
